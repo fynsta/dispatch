@@ -34,6 +34,11 @@ export async function writePageText(page: PDFPageProxy, container: HTMLElement, 
   await new TextLayer({ textContentSource: page.streamTextContent(), container, viewport }).render()
 }
 
+export async function pageText(page: PDFPageProxy) {
+  const { items } = await page.getTextContent()
+  return items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('')
+}
+
 async function pageOf(pdf: PDFDocumentProxy, destination: string | unknown[]) {
   const [target] = (typeof destination === 'string' ? await pdf.getDestination(destination) : destination) ?? []
   if (typeof target === 'number') return target + 1

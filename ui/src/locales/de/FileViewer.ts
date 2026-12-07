@@ -4,6 +4,7 @@ export default {
   'Previous file': 'Vorherige Datei',
   'Next file': 'Nächste Datei',
   'Page {n}': 'Seite {n}',
+  'Find in the PDF': 'Im PDF finden',
   'Save…': 'Speichern …',
   '… {size} KB more, which Save has': '… {size} KB mehr, die „Speichern“ sichert',
 } satisfies Record<string, string>

@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { account, day, FakeServer, mail, Refusal, type Call } from '../../../test/fake-backend'
 import { framed } from '../../../test/frames'
+import { highlights } from '../../../test/highlights'
 import { applyAppearance } from '../appearance'
 import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderAction, type ReaderControl } from './Reader'
@@ -869,21 +870,6 @@ describe('signed and encrypted mail', () => {
 })
 
 describe('find', () => {
-  function highlights(view: Window = window) {
-    const marked = new Map<string, Set<Range>>()
-    const own = (view as Window & { CSS?: typeof CSS }).CSS
-    const css = { ...own, escape: own?.escape ?? ((s: string) => s), highlights: marked }
-    if (view === window) vi.stubGlobal('CSS', css)
-    else Object.assign(view, { CSS: css })
-    Object.assign(view, {
-      Highlight: class extends Set<Range> {
-        constructor(...ranges: Range[]) {
-          super(ranges)
-        }
-      },
-    })
-    return (name: string) => [...(marked.get(name) ?? [])].map((r) => r.toString())
-  }
   const bar = () => screen.queryByRole('search', { name: 'Find' })
   const field = () => screen.getByRole('textbox', { name: 'Find' }) as HTMLInputElement
   const count = () => bar()!.querySelector('[aria-live]')!.textContent

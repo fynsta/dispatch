@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { attachmentUrl } from '../api'
 import { stepped } from '../listKeys'
+import { inField } from '../keys'
 import { LongText } from './LongText'
 import { PdfPages } from './PdfPages'
 import { resizeAround, useZoom } from './zoom'
@@ -86,7 +87,7 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
 
   function keys(e: KeyboardEvent<HTMLElement>) {
     const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (by && many) return void (e.preventDefault(), step(by))
+    if (by && many && !inField(e.target)) return void (e.preventDefault(), step(by))
     if (e.key === ' ' && e.target === e.currentTarget) (e.preventDefault(), onClose())
   }
 

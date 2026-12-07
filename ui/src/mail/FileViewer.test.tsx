@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { highlights } from '../../../test/highlights'
 import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
 import * as pdf from './pdf'
@@ -31,7 +32,9 @@ const command = (key: string) => ({ key, metaKey: mac, ctrlKey: !mac })
 const drawn: number[] = []
 const watched = new Map<Element, (entries: { isIntersecting: boolean }[]) => void>()
 const scrolled = (page: Element, near: boolean) => act(() => watched.get(page)!([{ isIntersecting: near }]))
+const texts = ['Revenue by region', 'Costs and revenue']
 const page = (number: number) => ({
+  pageNumber: number,
   getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
   render: () => ({ promise: Promise.resolve(drawn.push(number)), cancel: () => {} }),
 })
@@ -41,7 +44,8 @@ beforeEach(() => {
   watched.clear()
   standIn(pdf, {
     openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n) }), destroy: async () => {} }),
-    writePageText: async (_, container) => void (container.textContent = 'Revenue by region'),
+    writePageText: async (page, container) => void (container.textContent = texts[page.pageNumber - 1]),
+    pageText: async (page) => texts[page.pageNumber - 1],
     writePageLinks: async () => {},
   })
   vi.stubGlobal(
@@ -129,6 +133,32 @@ describe('a file shown in the window', () => {
     expect(web).toHaveAttribute('target', '_blank')
     fireEvent.click(within(first).getByRole('link', { name: 'Results' }))
     await vi.waitFor(() => expect(scrolledTo.mock.contexts).toContain(screen.getByRole('group', { name: 'Page 2' })))
+  })
+
+  it('finds in a PDF’s every page with ⌘F, drawing the page of the match', async () => {
+    const marked = highlights()
+    const scrolledTo = vi.spyOn(Element.prototype, 'scrollIntoView')
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const second = await screen.findByRole('group', { name: 'Page 2' })
+    await vi.waitFor(() => expect(drawn).toHaveLength(2))
+    scrolled(second, false)
+    fireEvent.keyDown(screen.getByRole('dialog'), { ...command('f'), code: 'KeyF' })
+    const field = screen.getByRole('textbox', { name: 'Find' })
+    expect(field).toHaveFocus()
+    fireEvent.change(field, { target: { value: 'revenue' } })
+    const count = () => screen.getByRole('search', { name: 'Find' }).querySelector('[aria-live]')!.textContent
+    await vi.waitFor(() => expect(count()).toBe('1 of 2'))
+    expect(marked('find-current')).toEqual(['Revenue'])
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(count()).toBe('2 of 2')
+    expect(scrolledTo.mock.contexts).toContain(second)
+    scrolled(second, true)
+    await vi.waitFor(() => expect(marked('find-current')).toEqual(['revenue']))
+    expect(marked('find')).toEqual(['Revenue'])
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('search', { name: 'Find' })).toBeNull()
+    expect(marked('find')).toEqual([])
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('goes to the other files with ← and →, round', async () => {

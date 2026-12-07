@@ -337,9 +337,20 @@
   cursor: zoom-out;
 }
 
-.pdf-pages {
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
   align-self: stretch;
   justify-self: stretch;
+  min-height: 0;
+}
+
+.pdf-find {
+  margin: var(--s2) var(--s3) 0;
+}
+
+.pdf-pages {
+  flex: 1;
   padding: var(--s3);
   overflow: auto;
 }
@@ -393,6 +404,16 @@
 .pdf-text ::selection {
   background: color-mix(in srgb, AccentColor, transparent 50%);
   color: transparent;
+}
+
+.pdf-text ::highlight(find) {
+  color: transparent;
+  background-color: color-mix(in srgb, var(--find-mark), transparent 50%);
+}
+
+.pdf-text ::highlight(find-current) {
+  color: transparent;
+  background-color: color-mix(in srgb, var(--find-mark-current), transparent 30%);
 }
 
 .pdf-text br::selection {

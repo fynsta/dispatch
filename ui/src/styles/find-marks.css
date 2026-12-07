@@ -1,9 +1,14 @@
+:root {
+  --find-mark: #ffe58a;
+  --find-mark-current: #ffa94d;
+}
+
 ::highlight(find) {
   color: #1c1a14;
-  background-color: #ffe58a;
+  background-color: var(--find-mark);
 }
 
 ::highlight(find-current) {
   color: #1c1a14;
-  background-color: #ffa94d;
+  background-color: var(--find-mark-current);
 }
