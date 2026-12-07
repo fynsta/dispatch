@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, typeIn, click, row, button }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, row, button, pointAt }) => {
   const seen = []
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
@@ -15,6 +15,7 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, row, button }) => 
   await sleep(2400)
   await say('Suggest tasks lists them')
   await click(button(/Suggest tasks/))
+  await pointAt(null)
   await until('the suggestions', () => document.querySelectorAll('.suggested-task').length, 45000).catch(() => null)
   await sleep(1200)
   seen.push(`suggested: ${[...document.querySelectorAll('.suggested-title')].map((n) => n.textContent).join(' | ')}`)
@@ -48,7 +49,7 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, row, button }) => 
   await press('E', () => keydown(body, 'e'))
   await sleep(1800)
   seen.push(`toast: ${$('[role=status]')?.textContent}`)
-  await press('⌘2', () => keydown(body, '2', { metaKey: true }))
+  await press('⇧⌘2', () => keydown(body, '@', { code: 'Digit2', metaKey: true, shiftKey: true }))
   await sleep(1800)
   seen.push(`Upcoming: ${groups().join(' / ')}: ${rows().join(' | ')}`)
   await say('', 600)

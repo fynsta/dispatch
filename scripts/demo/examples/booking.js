@@ -30,7 +30,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     await say('People book at the same address', 2000)
     seen.push(
       `server: ${text('.server-settings')
-        .match(/Linked to [^.]+\.|People book at [^ ]+\./g)
+        .match(/Linked to [\d.:]+\d|People book at [\d.:]+\d/g)
         ?.join(' ')}`,
     )
     await sleep(1200)
@@ -68,7 +68,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     const into = $('.availability-calendar select')
     seen.push(`booked in to begin with: ${into.selectedOptions[0].textContent}`)
     await click(into)
-    const work = [...into.options].find((o) => o.textContent === 'Work')
+    const work = [...into.options].find((o) => /Work$/.test(o.textContent))
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(into, work.value)
     into.dispatchEvent(new Event('change', { bubbles: true }))
     await say('…into any calendar of yours', 1800)

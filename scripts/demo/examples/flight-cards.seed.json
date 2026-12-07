@@ -9,8 +9,7 @@
       "name": "Mila",
       "color": "#1BADF8",
       "events": [
-        { "summary": "Flight to Doha (QR 124)", "day": 9, "at": "15:10", "minutes": 400, "location": "Zürich ZRH" },
-        { "summary": "Flight to Lisbon (TP 935)", "day": 16, "at": "06:00", "minutes": 165, "location": "Zürich ZRH" }
+        { "summary": "Flight to Doha (QR 96)", "day": 9, "at": "12:00", "minutes": 400, "location": "Zürich ZRH" }
       ]
     }
   ]
