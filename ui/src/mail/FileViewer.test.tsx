@@ -138,6 +138,20 @@ describe('a file shown in the window', () => {
     expect(sheets.style.getPropertyValue('--zoom')).toBe('1')
   })
 
+  it('zooms with ⌘+ pressed the moment the pages show', async () => {
+    const pressed = new Promise<boolean>((resolve) => {
+      const showing = new MutationObserver(() => {
+        const pages = document.querySelector('[role=document]')
+        if (!pages) return
+        showing.disconnect()
+        resolve(fireEvent.keyDown(pages, command('+')))
+      })
+      showing.observe(document.body, { childList: true, subtree: true })
+    })
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    expect(await pressed).toBe(false)
+  })
+
   it('opens a PDF’s web links in the browser, and goes to its own pages', async () => {
     const scrolledTo = vi.spyOn(Element.prototype, 'scrollIntoView')
     const chapters = { getDestination: async (name: string) => (name === 'results' ? [{ num: 12, gen: 0 }, { name: 'XYZ' }] : null), getPageIndex: async () => 1 }
@@ -214,6 +228,24 @@ describe('a file shown in the window', () => {
     expect(screen.queryByRole('search', { name: 'Find' })).toBeNull()
     expect(marked('find')).toEqual([])
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('marks the match found as the count shows it', async () => {
+    const marked = highlights()
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    await screen.findByRole('group', { name: 'Page 2' })
+    await vi.waitFor(() => expect(drawn).toHaveLength(2))
+    fireEvent.keyDown(screen.getByRole('dialog'), { ...command('f'), code: 'KeyF' })
+    const counted = new Promise<string[]>((resolve) => {
+      const counting = new MutationObserver(() => {
+        if (screen.getByRole('search', { name: 'Find' }).querySelector('[aria-live]')!.textContent !== '1 of 2') return
+        counting.disconnect()
+        resolve(marked('find-current'))
+      })
+      counting.observe(document.body, { childList: true, subtree: true, characterData: true })
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find' }), { target: { value: 'revenue' } })
+    expect(await counted).toEqual(['Revenue'])
   })
 
   it('goes to the other files with ← and →, round', async () => {

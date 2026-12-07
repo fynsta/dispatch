@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { matchesIn } from '../find'
 import { Keys, keyOf } from '../keys'
@@ -63,7 +63,7 @@ export function usePdfFind(pdf: PDFDocumentProxy | null, box: RefObject<HTMLElem
     revealing.current = true
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => keymap['find-in']?.includes(keyOf(e) ?? '') && (e.preventDefault(), open())
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
@@ -73,7 +73,7 @@ export function usePdfFind(pdf: PDFDocumentProxy | null, box: RefObject<HTMLElem
     if (finding.open) (field.current?.focus(), field.current?.select())
   }, [asked])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = sheets.current
     if (!root || !found.length) return
     const ranges = found.map((match) => {

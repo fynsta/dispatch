@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { zoomOf } from '../keys'
 
@@ -15,7 +15,7 @@ export function resizeAround(box: HTMLElement, content: HTMLElement, x: number, 
 }
 
 export function useZoom(box: RefObject<HTMLElement | null>, zoomed: (by: number | null, x: number, y: number) => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scroller = box.current
     if (!scroller) return
     const pinch = (e: WheelEvent) => {
