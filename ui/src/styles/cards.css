@@ -308,17 +308,7 @@
 }
 
 .new-time-note {
-  min-width: 0;
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  outline: none;
-}
-
-.new-time-note:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  padding-block: var(--s2);
 }
 
 .new-time-foot {

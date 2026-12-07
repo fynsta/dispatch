@@ -33,7 +33,7 @@ export function NewContactSheet({ places, onSave, onManage, onClose }: {
         {places.length > 1 && (
           <label className="stacked">
             <span>{t('Save to')}</span>
-            <Select className="new-contact-place" value={where} onChange={(e) => setWhere(e.target.value)}>
+            <Select value={where} onChange={(e) => setWhere(e.target.value)}>
               {places.map((p) => (
                 <option key={placeKey(p)} value={placeKey(p)}>
                   {'email' in p ? accountName(p) : p.name}

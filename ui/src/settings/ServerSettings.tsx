@@ -6,6 +6,7 @@ import { t, tn } from '../i18n'
 import { computer } from '../platform'
 import { useWork } from '../useWork'
 import { Group, Hint } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { hostOf } from '../../../server/net/hosts.ts'
 import type { ServerState } from '../../../server/api/link.js'
@@ -69,11 +70,11 @@ export function ServerSettings() {
         <Group>
           <label className="stacked">
             <span>{t('Address')}</span>
-            <input value={url} placeholder="https://dispatch.example.com" spellCheck={false} autoComplete="off" onChange={(e) => setUrl(e.target.value)} onKeyDown={onField} />
+            <TextBox value={url} placeholder="https://dispatch.example.com" spellCheck={false} autoComplete="off" onChange={(e) => setUrl(e.target.value)} onKeyDown={onField} />
           </label>
           <label className="stacked">
             <span>{t('Token')}</span>
-            <input type="password" value={token} autoComplete="off" spellCheck={false} onChange={(e) => setToken(e.target.value)} onKeyDown={onField} />
+            <TextBox type="password" value={token} autoComplete="off" spellCheck={false} onChange={(e) => setToken(e.target.value)} onKeyDown={onField} />
           </label>
           <Hint>{t('On the server, cat /var/lib/dispatch/token shows the token; in Docker, docker compose exec dispatch cat /data/token.')}</Hint>
           <div className="server-actions">
@@ -136,7 +137,7 @@ export function ServerSettings() {
           ) : (
             <>
               <div className="server-public">
-                <input
+                <TextBox
                   aria-label={t('Public address')}
                   value={address ?? state.public ?? ''}
                   placeholder="https://dispatch.example.com"

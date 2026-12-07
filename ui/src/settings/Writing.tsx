@@ -6,6 +6,7 @@ import { t, tn, tx } from '../i18n'
 import { DictationSettings } from './Dictation'
 import { Action } from '../components/Action'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
+import { TextArea } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import type { Settings, Snippet } from '../../../server/api/settings.js'
 import type { TemplateInfo } from '../../../server/api/compose.js'
@@ -88,7 +89,7 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
               <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
             </label>
             <Action icon={<Trash2 size={15} />} label={t('Remove snippet')} tip={t('Remove')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))} />
-            <textarea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
+            <TextArea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
           </div>
         ))}
         {!snippets.length && <CardEmpty>{t('No snippets yet.')}</CardEmpty>}

@@ -5,6 +5,7 @@ import { isAddress } from '../../../server/text/addresses.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { Action } from '../components/Action'
 import { Group } from '../components/Controls'
+import { TextArea, TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import type { SectionEntry } from './sections'
 import type { Account, Identity } from '../../../server/api/accounts.js'
@@ -58,7 +59,7 @@ export function IdentitySettings({
 
   const edit = (id: string, i: number, change: Partial<Typed>) => setTyped((all) => ({ ...all, [id]: (all[id] ?? []).map((one, j) => (j === i ? { ...one, ...change } : one)) }))
   const signature = (account: Account, email: string) => (
-    <textarea
+    <TextArea
       rows={2}
       aria-label={t('Signature for {email}', { email })}
       value={signatures[`${account.id} ${email}`] ?? ''}
@@ -85,8 +86,8 @@ export function IdentitySettings({
             ))}
             {(typed[a.id] ?? []).map((one, i) => (
               <div key={i} className="identity-edit">
-                <input value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
-                <input
+                <TextBox value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
+                <TextBox
                   value={one.email}
                   onChange={(e) => edit(a.id, i, { email: e.target.value })}
                   placeholder="address@example.com"

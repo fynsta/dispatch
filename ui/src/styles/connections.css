@@ -21,21 +21,28 @@
   gap: 2px;
 }
 
-.settings-body .connections .source-about input {
+.source-name {
+  width: 100%;
   height: 28px;
   margin-left: -7px;
   padding: 0 6px;
-  border-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: none;
+  color: var(--fg);
   font-weight: 500;
+  outline: 0;
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-.settings-body .connections .source-about input:hover:not(:focus) {
+.source-name:hover:not(:focus) {
   border-color: var(--line);
 }
 
-.settings-body .connections .source-about input:focus {
+.source-name:focus {
+  border-color: var(--accent);
   background: var(--bg);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .source-url {
@@ -109,7 +116,7 @@
   gap: var(--s2);
 }
 
-.calendar-server input {
+.calendar-server > .text-box {
   flex: 1;
 }
 
@@ -171,9 +178,8 @@
   margin-top: var(--s4);
 }
 
-.key-tools input {
+.key-tools > .text-box {
   flex: 1;
-  min-width: 0;
 }
 
 .key-said {
@@ -389,17 +395,8 @@
   width: min(440px, 92vw);
 }
 
-.new-contact-place {
-  width: 100%;
-  padding-block: 10px;
-}
-
 .split-sheet {
   width: min(520px, 92vw);
-}
-
-.split-sheet .query {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .finds {

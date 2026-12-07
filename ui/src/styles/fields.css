@@ -1,0 +1,45 @@
+.text-box,
+.text-area,
+.select-box {
+  min-width: 0;
+  padding: 10px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+  outline: 0;
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
+}
+
+:is(.text-box, .text-area, .select-box):hover:not(:focus, :disabled) {
+  border-color: color-mix(in srgb, var(--fg) 22%, var(--line));
+}
+
+:is(.text-box, .text-area, .select-box):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+:is(.text-box, .text-area, .select-box)[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.query-box {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.text-area {
+  padding-block: var(--s2);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.select-box {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}

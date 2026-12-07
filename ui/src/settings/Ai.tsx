@@ -5,6 +5,7 @@ import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { useCalled } from '../useCalled'
 import { CardEmpty, Group, Hint, Switch } from '../components/Controls'
+import { TextArea, TextBox } from '../components/TextBox'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
 import { Kbd } from '../components/Kbd'
@@ -133,7 +134,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
               {state.provider === 'other' && (
                 <div className="stacked">
                   <span>{t('Address')}</span>
-                  <input
+                  <TextBox
                     key={state.url ?? ''}
                     aria-label={t('Address')}
                     defaultValue={state.url ?? ''}
@@ -173,7 +174,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
           <Group title={t('Writing with AI')}>
             <label className="stacked">
               <span>{t('How you write')}</span>
-              <textarea
+              <TextArea
                 key={state.style}
                 rows={3}
                 defaultValue={state.style}

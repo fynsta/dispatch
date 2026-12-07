@@ -7,6 +7,7 @@ import { COMPOSING } from '../../../server/keys.ts'
 import { Kbd } from '../components/Kbd'
 import { computer } from '../platform'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import { Downloading, ownName, useDownload } from '../voice/Dictation'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
@@ -124,7 +125,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
               {state.provider === 'other' && (
                 <label className="stacked">
                   <span>{t('Address')}</span>
-                  <input
+                  <TextBox
                     key={state.url ?? ''}
                     defaultValue={state.url ?? ''}
                     placeholder="http://localhost:8080/v1"

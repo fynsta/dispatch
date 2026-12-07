@@ -5,6 +5,7 @@ import { call } from '../api'
 import { CardEmpty, Group } from '../components/Controls'
 import { AccountTitle, SourceRow } from '../settings/Connections'
 import { Offer } from '../components/Offer'
+import { TextBox } from '../components/TextBox'
 import { SetAside } from '../settings/SetAside'
 import { t, tn } from '../i18n'
 import { shortDate } from '../times'
@@ -72,7 +73,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   const field = (key: 'url' | 'username' | 'password' | 'base', label: string, placeholder: string, autoFocus = false) => (
     <label className="stacked">
       <span>{label}</span>
-      <input
+      <TextBox
         autoFocus={autoFocus}
         type={key === 'password' ? 'password' : 'text'}
         spellCheck={false}

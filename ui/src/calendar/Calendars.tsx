@@ -7,6 +7,7 @@ import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
 import { AccountTitle, SourceRow } from '../settings/Connections'
 import { Offer } from '../components/Offer'
+import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
@@ -108,6 +109,7 @@ export function CalendarSettings({
       }
       name={
         <input
+          className="source-name"
           key={calendar.name}
           defaultValue={calendar.name}
           aria-label={t('Name of {name}', { name: calendar.name })}
@@ -159,7 +161,7 @@ export function CalendarSettings({
               calendars && !hasOwn && <CardEmpty>{t('No calendars yet.')}</CardEmpty>
             ) : asking?.id === account.id ? (
               <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
-                <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
+                <TextBox autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
                 <button type="submit" className="ghost" disabled={busy}>
                   {t('Access calendars')}
                 </button>

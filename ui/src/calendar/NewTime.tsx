@@ -4,6 +4,7 @@ import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
+import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { describe } from '../times'
 import { instantIn, wallOf } from '../dates'
@@ -72,7 +73,7 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
           ))}
         </div>
       )}
-      <input
+      <TextBox
         className="new-time-note"
         aria-label={t('Note')}
         placeholder={invite.organizer ? t('A note for {name}', { name: displayName(invite.organizer) }) : t('A note')}

@@ -517,11 +517,6 @@
   margin: 0;
 }
 
-.account-settings textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-
 .sheet .hint {
   margin: 6px 0 0;
 }
@@ -627,9 +622,8 @@
   gap: var(--s2);
 }
 
-.shared-add input {
+.shared-add > .text-box {
   flex: 1;
-  min-width: 0;
 }
 
 .server-actions {
@@ -649,7 +643,7 @@
   margin: 0;
 }
 
-.server-public input {
+.server-public > .text-box {
   flex: 1;
 }
 
@@ -661,33 +655,14 @@
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-.account-email-field,
-label.stacked input,
-label.stacked textarea,
-.ai-key input,
-.key-tools input,
-.account-server input {
+.stacked > :is(.text-box, .text-area, .select-box) {
   width: 100%;
-  padding: 10px var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  outline: 0;
-  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-.account-email-field {
+.settings-body .account-email-field {
+  height: auto;
+  padding-block: 10px;
   font-size: var(--text-lg);
-}
-
-.account-email-field:focus,
-label.stacked input:focus,
-label.stacked textarea:focus,
-.ai-key input:focus,
-.key-tools input:focus,
-.account-server input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .stacked {
@@ -719,6 +694,10 @@ summary {
   grid-template-columns: 1fr 90px;
   gap: 10px;
   margin-top: var(--s3);
+}
+
+.account-server .text-box {
+  width: 100%;
 }
 
 .primary {

@@ -10,6 +10,7 @@ import { call } from '../api'
 import { ACCOUNT_KINDS, accountDetail, accountName, shortName } from '../../../server/accounts/names.ts'
 import { Confirm } from '../components/Confirm'
 import { Group, Hint, IconChoice } from '../components/Controls'
+import { TextArea, TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { AccountMark, Pictogram } from '../components/AccountMark'
 import { useWork } from '../useWork'
@@ -57,7 +58,7 @@ function SharedMailboxes({ account, shared, onChanged, onOpen }: { account: Acco
           add()
         }}
       >
-        <input
+        <TextBox
           type="email"
           value={address}
           onChange={(e) => (setAddress(e.target.value), setError(null))}
@@ -129,7 +130,7 @@ export function AccountSettings({
       <Group title={t('Profile')}>
         <label className="stacked">
           <span>{t('Name in Dispatch')}</span>
-          <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
+          <TextBox autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
         </label>
         <IconChoice
           label={t('Color')}
@@ -148,11 +149,11 @@ export function AccountSettings({
         />
         <label className="stacked">
           <span>{t('Your name, as recipients see it')}</span>
-          <input value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('None, just the address')} />
+          <TextBox value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('None, just the address')} />
         </label>
         <label className="stacked">
           <span>{t('Signature')}</span>
-          <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder={t('No signature')} />
+          <TextArea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder={t('No signature')} />
         </label>
       </Group>
 

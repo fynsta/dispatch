@@ -2,6 +2,7 @@ import { ArrowRight, AtSign, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { Back, Group } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { t } from '../i18n'
 import { call, type ServerError } from '../api'
@@ -221,7 +222,7 @@ function EmailStep({ busy, onBack, onSubmit }: { busy: boolean; onBack: () => vo
       <Back onClick={onBack} />
       <h2>{t('Add an account')}</h2>
       <p className="muted">{t('Enter your email address.')}</p>
-      <input {...field} className="account-email-field" autoFocus placeholder={t('you@example.com')} />
+      <TextBox {...field} className="account-email-field" autoFocus placeholder={t('you@example.com')} />
       <button className="primary wide" disabled={busy || !ready}>
         {busy ? t('Looking it up…') : t('Continue')}
       </button>
@@ -257,11 +258,11 @@ function ServerFields({ protocol, server, onChange }: { protocol: string; server
     <div className="account-server">
       <label>
         <span>{t('{protocol} server', { protocol })}</span>
-        <input value={server.host} onChange={(e) => onChange({ ...server, host: e.target.value })} />
+        <TextBox value={server.host} onChange={(e) => onChange({ ...server, host: e.target.value })} />
       </label>
       <label className="account-server-port">
         <span>{t('Port')}</span>
-        <input value={server.port} inputMode="numeric" onChange={(e) => onChange({ ...server, port: Number(e.target.value) || 0 })} />
+        <TextBox value={server.port} inputMode="numeric" onChange={(e) => onChange({ ...server, port: Number(e.target.value) || 0 })} />
       </label>
     </div>
   )
@@ -296,7 +297,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
       <ServiceHead service={step.discovery.service?.id ?? 'other'} email={step.email} />
       <label className="stacked">
         <span>{t('Your name, as recipients see it')}</span>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        <TextBox autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {note && (
         <section className="app-password" aria-label={t('Which password')}>
@@ -320,7 +321,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
       )}
       <label className="stacked">
         <span>{app ? t(app.name) : note ? t('App password') : t('Password')}</span>
-        <input
+        <TextBox
           type="password"
           value={password}
           placeholder={app?.example.replace(/[a-z]/g, 'x')}
@@ -336,7 +337,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
         <ServerFields protocol="SMTP" server={smtp} onChange={setSmtp} />
         <label className="stacked">
           <span>{t('Username, if not the address')}</span>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={step.email} />
+          <TextBox value={username} onChange={(e) => setUsername(e.target.value)} placeholder={step.email} />
         </label>
       </details>
       <button className="primary wide" disabled={busy || !password}>

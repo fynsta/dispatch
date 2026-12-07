@@ -11,6 +11,7 @@ import { t } from '../i18n'
 import { useWork } from '../useWork'
 import { composingKey, keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
+import { TextBox } from '../components/TextBox'
 import type { PersonInfo } from '../../../server/api/people.js'
 
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details: ContactDetails }
@@ -77,15 +78,15 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
       </header>
       <label className="stacked">
         <span>{t('Name')}</span>
-        <input value={fields.name} autoFocus onChange={(e) => set({ name: e.target.value })} />
+        <TextBox value={fields.name} autoFocus onChange={(e) => set({ name: e.target.value })} />
       </label>
       <label className="stacked">
         <span>{t('Organisation')}</span>
-        <input value={fields.organization} onChange={(e) => set({ organization: e.target.value })} />
+        <TextBox value={fields.organization} onChange={(e) => set({ organization: e.target.value })} />
       </label>
       <label className="stacked">
         <span>{t('Title')}</span>
-        <input value={fields.title} onChange={(e) => set({ title: e.target.value })} />
+        <TextBox value={fields.title} onChange={(e) => set({ title: e.target.value })} />
       </label>
       <div className="stacked">
         <span>{t('Addresses')}</span>
@@ -118,7 +119,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
           ))}
         </ul>
         <div className="contact-edit-add">
-          <input
+          <TextBox
             type="email"
             value={adding}
             placeholder={t('Add an address')}

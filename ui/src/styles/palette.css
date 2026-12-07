@@ -285,11 +285,6 @@
   gap: var(--s3);
 }
 
-.mailbox select {
-  width: 100%;
-  padding-block: 10px;
-}
-
 .mailbox .wide {
   margin-top: var(--s6);
 }

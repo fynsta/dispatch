@@ -5,6 +5,7 @@ import { changesOf, clash, clashes, commanded, sameKeys, SHORTCUTS, type Keymap 
 import { DEFAULT_KEYMAP, findsShortcut, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
 import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -125,7 +126,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
         })}
       </Hint>
       <div className="key-tools">
-        <input type="search" placeholder={t('Find a shortcut or a key')} aria-label={t('Find a shortcut')} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <TextBox type="search" placeholder={t('Find a shortcut or a key')} aria-label={t('Find a shortcut')} value={filter} onChange={(e) => setFilter(e.target.value)} />
         <button className="ghost" disabled={!changed} onClick={() => (onSave({}), setNotice(t('Every shortcut has its own keys again')))}>
           {t('Reset all')}
         </button>

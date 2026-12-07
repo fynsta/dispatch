@@ -15,6 +15,7 @@ import {
 import { t } from '../i18n'
 import { Action } from '../components/Action'
 import { Select } from '../components/Select'
+import { TextArea, TextBox } from '../components/TextBox'
 import { monthName } from '../times'
 
 type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
@@ -67,7 +68,7 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
                 </option>
               ))}
             </Select>
-            <input type="tel" value={p.value} aria-label={t('Phone number')} autoFocus={added === `phone ${i}`} onChange={(e) => set({ phones: at(draft.phones, i, { ...p, value: e.target.value }) })} />
+            <TextBox type="tel" value={p.value} aria-label={t('Phone number')} autoFocus={added === `phone ${i}`} onChange={(e) => set({ phones: at(draft.phones, i, { ...p, value: e.target.value }) })} />
             {remove(t('Remove this number'), () => set({ phones: draft.phones.filter((_, j) => j !== i) }))}
           </div>
         ))}
@@ -91,14 +92,14 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
                 <span className="contact-details-gap" />
                 {remove(t('Remove this postal address'), () => set({ places: draft.places.filter((_, j) => j !== i) }))}
               </div>
-              <textarea rows={2} value={p.street} placeholder={t('Street')} aria-label={t('Street')} autoFocus={added === `place ${i}`} onChange={(e) => change({ street: e.target.value })} />
+              <TextArea rows={2} value={p.street} placeholder={t('Street')} aria-label={t('Street')} autoFocus={added === `place ${i}`} onChange={(e) => change({ street: e.target.value })} />
               <div className="contact-details-row">
-                <input className="contact-details-short" value={p.postalCode} placeholder={t('Postal code')} aria-label={t('Postal code')} onChange={(e) => change({ postalCode: e.target.value })} />
-                <input value={p.city} placeholder={t('City')} aria-label={t('City')} onChange={(e) => change({ city: e.target.value })} />
+                <TextBox className="contact-details-short" value={p.postalCode} placeholder={t('Postal code')} aria-label={t('Postal code')} onChange={(e) => change({ postalCode: e.target.value })} />
+                <TextBox value={p.city} placeholder={t('City')} aria-label={t('City')} onChange={(e) => change({ city: e.target.value })} />
               </div>
               <div className="contact-details-row">
-                <input value={p.region} placeholder={t('Region')} aria-label={t('Region')} onChange={(e) => change({ region: e.target.value })} />
-                <input value={p.country} placeholder={t('Country')} aria-label={t('Country')} onChange={(e) => change({ country: e.target.value })} />
+                <TextBox value={p.region} placeholder={t('Region')} aria-label={t('Region')} onChange={(e) => change({ region: e.target.value })} />
+                <TextBox value={p.country} placeholder={t('Country')} aria-label={t('Country')} onChange={(e) => change({ country: e.target.value })} />
               </div>
             </div>
           )
@@ -109,7 +110,7 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
       <div className="stacked">
         <span>{t('Birthday')}</span>
         <div className="contact-details-row">
-          <input
+          <TextBox
             className="contact-details-short"
             inputMode="numeric"
             value={draft.birthday.day}
@@ -125,7 +126,7 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
               </option>
             ))}
           </Select>
-          <input
+          <TextBox
             className="contact-details-short"
             inputMode="numeric"
             value={draft.birthday.year}
@@ -141,7 +142,7 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
         <span>{t('Websites')}</span>
         {draft.websites.map((w, i) => (
           <div key={i} className="contact-details-row">
-            <input type="url" value={w} aria-label={t('Website')} spellCheck={false} autoFocus={added === `site ${i}`} onChange={(e) => set({ websites: at(draft.websites, i, e.target.value) })} />
+            <TextBox type="url" value={w} aria-label={t('Website')} spellCheck={false} autoFocus={added === `site ${i}`} onChange={(e) => set({ websites: at(draft.websites, i, e.target.value) })} />
             {remove(t('Remove this website'), () => set({ websites: draft.websites.filter((_, j) => j !== i) }))}
           </div>
         ))}
@@ -150,7 +151,7 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
 
       <label className="stacked">
         <span>{t('Note')}</span>
-        <textarea rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+        <TextArea rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
     </>
   )

@@ -4,6 +4,7 @@ import { t, tn, tx } from '../i18n'
 import { stepOf, useListKeys } from '../listKeys'
 import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import { Suggestions } from '../components/Suggestions'
 import type { AiCatalog } from '../../../server/api/ai.js'
 import type { Provider } from '../../../server/ai/providers.ts'
@@ -46,7 +47,7 @@ export function KeyField({ label, saved, provider, lent, onSave, children }: { l
         </div>
       ) : (
         <div className="ai-key">
-          <input type="password" aria-label={t('Key')} value={key} placeholder={provider.looks ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), saveKey())} />
+          <TextBox type="password" aria-label={t('Key')} value={key} placeholder={provider.looks ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), saveKey())} />
           <button className="primary" disabled={!key.trim()} onClick={saveKey}>
             {t('Save')}
           </button>
@@ -143,7 +144,7 @@ export function ModelField({
       <span id={`${id}-label`}>{label}</span>
       <div className="ai-key">
         <div className="model-field">
-          <input
+          <TextBox
             ref={field}
             role="combobox"
             aria-labelledby={`${id}-label`}

@@ -6,6 +6,7 @@ import { t, tn } from '../i18n'
 import { shown, titled } from '../keys'
 import { system } from '../platform'
 import { Hint, Switch } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import type { View } from '../app/view'
 import { subjectOf, threadsOf, type Thread } from './threads'
 import { useReorder } from '../order'
@@ -54,11 +55,11 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
       <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
       <label className="stacked">
         <span>{t('Name')}</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={typed || t('Newsletters')} autoFocus={Boolean(start)} />
+        <TextBox value={name} onChange={(e) => setName(e.target.value)} placeholder={typed || t('Newsletters')} autoFocus={Boolean(start)} />
       </label>
       <label className="stacked">
         <span>{t('Search for')}</span>
-        <input className="query" value={words} onChange={(e) => setWords(e.target.value)} placeholder="is:bulk" spellCheck={false} autoFocus={!start} />
+        <TextBox className="query-box" value={words} onChange={(e) => setWords(e.target.value)} placeholder="is:bulk" spellCheck={false} autoFocus={!start} />
       </label>
       {typed && (
         <div className="finds" aria-live="polite">

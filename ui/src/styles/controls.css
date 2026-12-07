@@ -51,7 +51,7 @@
   margin-bottom: 0;
 }
 
-.settings-body div.stacked.inline > :is(select, .choice) {
+.settings-body div.stacked.inline > :is(.select-box, .choice) {
   width: auto;
   max-width: 100%;
   margin-left: auto;
@@ -61,53 +61,13 @@
   margin-top: var(--s2);
 }
 
-.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .account-email-field), textarea) {
+:where(.settings-body) :is(.text-box, .text-area, .select-box) {
   width: 100%;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 400;
-  outline: 0;
-  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-.settings-body input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .account-email-field) {
-  height: 36px;
-  padding: 0 var(--s3);
-}
-
-.settings-body .select-box {
-  width: 100%;
+:where(.settings-body) :is(.text-box, .select-box) {
   height: 36px;
   padding-block: 0;
-  font-weight: 400;
-}
-
-.settings-body textarea,
-.settings-body label.stacked textarea {
-  padding: var(--s2) var(--s3);
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.settings-body :is(input, textarea)::placeholder {
-  color: var(--faint);
-}
-
-.settings-body :is(input, textarea):hover:not(:focus, :disabled) {
-  border-color: color-mix(in srgb, var(--fg) 22%, var(--line));
-}
-
-.settings-body :is(input, textarea):focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.settings-body [aria-invalid='true'] {
-  border-color: var(--danger);
 }
 
 .settings-body :is(.ghost, .primary) {
@@ -253,11 +213,13 @@
 }
 
 .settings-body .snippet-edit .name input {
+  min-width: 0;
   height: 34px;
   padding: 0 var(--s3) 0 2px;
   border: 0;
-  box-shadow: none;
   background: none;
+  color: var(--fg);
+  outline: 0;
 }
 
 .composer.taking-files::after,

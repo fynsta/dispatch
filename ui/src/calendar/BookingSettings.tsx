@@ -8,6 +8,7 @@ import { Action } from '../components/Action'
 import { CardEmpty, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { Select } from '../components/Select'
+import { TextBox } from '../components/TextBox'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
 import { useWeekStart } from '../weekStart'
@@ -207,7 +208,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             </label>
             <label className="stacked">
               <span>{t('Title')}</span>
-              <input defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
+              <TextBox defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
             </label>
             <Hint>{t('{name} is the name of whoever books.')}</Hint>
             <Choice
@@ -221,11 +222,11 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
               onChange={(where) => save({ place: placeFor(where, s.place) })}
             />
             {whereOf(s.place) === 'place' && (
-              <input aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
+              <TextBox aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
             )}
             <label className="stacked">
               <span>{t('Notes')}</span>
-              <input defaultValue={s.notes} onBlur={(e) => e.target.value !== s.notes && save({ notes: e.target.value })} />
+              <TextBox defaultValue={s.notes} onBlur={(e) => e.target.value !== s.notes && save({ notes: e.target.value })} />
             </label>
           </>
         ) : (
@@ -236,11 +237,11 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       <Group title={t('What the page says')}>
         <label className="stacked">
           <span>{t('Your name')}</span>
-          <input defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value.trim() })} />
+          <TextBox defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value.trim() })} />
         </label>
         <label className="stacked">
           <span>{t('A sentence')}</span>
-          <input defaultValue={s.line} placeholder={t('Pick a time for a call.')} onBlur={(e) => e.target.value !== s.line && save({ line: e.target.value.trim() })} />
+          <TextBox defaultValue={s.line} placeholder={t('Pick a time for a call.')} onBlur={(e) => e.target.value !== s.line && save({ line: e.target.value.trim() })} />
         </label>
       </Group>
 

@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Back } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { hasWords } from '../../../server/text/fold.ts'
 
@@ -42,7 +43,7 @@ export function SetAside({ label, items, undo, onUndo }: { label: string; items:
       {open && (
         <Subpage title={label} onBack={() => (setOpen(false), setFilter(''))}>
           {items.length > 8 && (
-            <input type="search" className="set-aside-filter" autoFocus value={filter} placeholder={t('Filter')} aria-label={t('Filter')} onChange={(e) => setFilter(e.target.value)} />
+            <TextBox type="search" className="set-aside-filter" autoFocus value={filter} placeholder={t('Filter')} aria-label={t('Filter')} onChange={(e) => setFilter(e.target.value)} />
           )}
           <ul className="set-aside">
             {shown.map(([key, name]) => (

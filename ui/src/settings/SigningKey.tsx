@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Switch } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import { either, t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 
@@ -35,7 +36,7 @@ export function FilePassword({ label, add, busy, onAdd, onCancel }: { label: str
     <form onSubmit={(e) => (e.preventDefault(), onAdd(password))}>
       <label className="stacked">
         <span>{label}</span>
-        <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+        <TextBox type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <div className="settings-buttons">
         <button type="submit" className="primary" disabled={busy}>

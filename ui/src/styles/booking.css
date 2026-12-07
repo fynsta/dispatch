@@ -44,10 +44,6 @@
   gap: var(--s3);
 }
 
-.settings-body .booking-range .time-picker-value {
-  width: auto;
-}
-
 .booking-day-off {
   display: flex;
   align-items: center;

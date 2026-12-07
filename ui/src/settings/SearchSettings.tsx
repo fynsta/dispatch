@@ -7,6 +7,7 @@ import { shown, useKey } from '../keys'
 import { savedOf, splittable, viewOf } from '../mail/searches'
 import { splitBell } from '../mail/Splits'
 import { Action } from '../components/Action'
+import { TextBox } from '../components/TextBox'
 import { moved, useReorder, type Spot } from '../order'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
@@ -63,8 +64,8 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
           tip={shown(t('Drag, or ⌥↑ and ⌥↓, to change the order'))}
           {...grip}
         />
-        <input className="name" aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
-        <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
+        <TextBox aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
+        <TextBox className="query-box" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
         <div className="actions">
           {s.split && (
             <Action

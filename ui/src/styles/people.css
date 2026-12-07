@@ -341,19 +341,9 @@
   gap: var(--s1);
 }
 
-.contact-edit-add input {
+.contact-edit-add > .text-box {
   flex: 1;
-  min-width: 0;
-  padding: 8px var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  outline: 0;
-}
-
-.contact-edit-add input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  padding-block: 8px;
 }
 
 .contact-edit-buttons {
@@ -369,32 +359,27 @@
   margin-bottom: var(--s1);
 }
 
-.contact-details-row > input,
-.contact-details-place textarea,
-.contact-edit label.stacked textarea {
-  flex: 1;
-  min-width: 0;
-  padding: 7px var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  outline: 0;
+.contact-details-row > :is(.text-box, .select-box) {
+  padding-block: 7px;
+  padding-left: var(--s2);
 }
 
-.contact-details-row > select {
+.contact-details-row > .text-box {
+  flex: 1;
+  padding-right: var(--s2);
+}
+
+.contact-details-row > .select-box {
   flex: none;
-  padding-left: var(--s2);
 }
 
 .contact-details-row > .contact-details-short {
   flex: 0 0 5.5em;
 }
 
-.contact-details-row > input:focus,
-.contact-details-place textarea:focus,
-.contact-edit label.stacked textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+.contact-edit .text-area {
+  width: 100%;
+  padding-inline: var(--s2);
 }
 
 .contact-details-gap {
@@ -409,12 +394,6 @@
 
 .contact-details-place .contact-details-row {
   margin-bottom: 0;
-}
-
-.contact-details-place textarea,
-.contact-edit label.stacked textarea {
-  width: 100%;
-  resize: vertical;
 }
 
 .contact-details-add {

@@ -8,6 +8,7 @@ import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { DatePicker } from '../components/DatePicker'
 import { Select } from '../components/Select'
+import { TextArea, TextBox } from '../components/TextBox'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { folderName } from '../mail/folders'
@@ -133,12 +134,12 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
           {subject && (
             <label className="stacked">
               <span>{t('Subject')}</span>
-              <input value={reply.subject} onChange={(e) => set({ subject: e.target.value })} placeholder={t('The subject of the message it answers')} />
+              <TextBox value={reply.subject} onChange={(e) => set({ subject: e.target.value })} placeholder={t('The subject of the message it answers')} />
             </label>
           )}
           <label className="stacked">
             <span>{t('Message')}</span>
-            <textarea rows={6} value={reply.text} onChange={(e) => set({ text: e.target.value })} placeholder={t('I’m away until Monday and will answer then.')} />
+            <TextArea rows={6} value={reply.text} onChange={(e) => set({ text: e.target.value })} placeholder={t('I’m away until Monday and will answer then.')} />
           </label>
           {schedule && (
             <>
@@ -246,7 +247,7 @@ function ForwardField({ value, forwardsTo, onChange }: { value: string; forwards
           ))}
         </Select>
       ) : (
-        <input type="email" value={value} onChange={(e) => onChange(e.target.value || undefined)} placeholder={t('phone@example.com')} spellCheck={false} />
+        <TextBox type="email" value={value} onChange={(e) => onChange(e.target.value || undefined)} placeholder={t('phone@example.com')} spellCheck={false} />
       )}
     </label>
   )
@@ -276,7 +277,7 @@ function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCanc
       {WHEN_FIELDS.filter((f) => when.includes(f.key)).map((f) => (
         <label key={f.key} className="stacked">
           <span>{t(f.label)}</span>
-          <input value={draft.when[f.key] ?? ''} onChange={(e) => setWhen({ [f.key]: e.target.value })} placeholder={t(f.placeholder)} spellCheck={false} />
+          <TextBox value={draft.when[f.key] ?? ''} onChange={(e) => setWhen({ [f.key]: e.target.value })} placeholder={t(f.placeholder)} spellCheck={false} />
         </label>
       ))}
       {when.includes('attachment') && (

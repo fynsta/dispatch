@@ -711,12 +711,6 @@
   font-size: var(--text-xs);
 }
 
-.writing textarea {
-  width: 100%;
-  resize: vertical;
-  line-height: 1.5;
-}
-
 .snippet-edit {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -724,7 +718,7 @@
   gap: var(--s2);
 }
 
-.snippet-edit textarea {
+.snippet-edit > .text-area {
   grid-column: 1 / -1;
 }
 
@@ -741,7 +735,7 @@
   color: var(--danger);
 }
 
-.identity-edit textarea,
+.identity-edit > .text-area,
 .identity-found {
   grid-column: 1 / -1;
 }
@@ -795,10 +789,6 @@
   color: var(--accent);
 }
 
-.settings-body .saved-search-edit .query {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-}
-
 .settings-body .saved-search-edit .saved-where .switch {
   flex: 1;
   margin-top: 0;
@@ -825,11 +815,6 @@
 .template-summary {
   grid-column: 1 / -1;
   margin: 0;
-}
-
-.snippet-edit textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .context-menu {

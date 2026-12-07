@@ -4,6 +4,7 @@ import { DatePicker } from '../components/DatePicker'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { Kbd } from '../components/Kbd'
+import { TextArea } from '../components/TextBox'
 import { composingKey, keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useAsked } from '../useCalled'
@@ -78,7 +79,7 @@ function FormField({ field, values, onChange }: { field: Field; values: Values; 
     return (
       <label className="stacked extension-form-field">
         <span>{field.label}</span>
-        <textarea autoFocus rows={3} value={value as string} onChange={(e) => onChange(e.target.value)} />
+        <TextArea autoFocus rows={3} value={value as string} onChange={(e) => onChange(e.target.value)} />
       </label>
     )
   const ticked = value as string[]

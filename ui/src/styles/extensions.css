@@ -26,15 +26,6 @@
   gap: var(--s1);
 }
 
-.extension-form-field textarea {
-  width: 100%;
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  resize: vertical;
-}
-
 .extension-choices {
   display: grid;
   gap: var(--s2);

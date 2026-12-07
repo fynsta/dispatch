@@ -4,6 +4,7 @@ import { isAddress } from '../../../server/text/addresses.ts'
 import { SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
 import { CardEmpty, Choice, Group, Switch, UnlabelledSwitch } from '../components/Controls'
+import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { mac } from '../platform'
 import type { SectionEntry } from './sections'
@@ -147,7 +148,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
       {adding ? (
         <div className="source-row vip-row">
           <AtSign size={16} className="muted" />
-          <input
+          <TextBox
             autoFocus
             className="vip-add"
             value={typed}

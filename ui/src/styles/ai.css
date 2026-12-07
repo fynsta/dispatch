@@ -4,9 +4,8 @@
   gap: var(--s2);
 }
 
-.ai-key input {
+.ai-key > .text-box {
   flex: 1;
-  min-width: 0;
 }
 
 .ai-key code {
@@ -200,7 +199,7 @@
   min-width: 0;
 }
 
-.settings-body .model-field input {
+.model-field > .text-box {
   padding-right: 32px;
 }
 
