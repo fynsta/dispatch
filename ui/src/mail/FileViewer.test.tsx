@@ -65,15 +65,27 @@ describe('a file shown in the window', () => {
   })
 
   it('frees a PDF’s page out of view, and draws it again when back', async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(450)
+    vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(450)
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
-    const first = await screen.findByLabelText('Page 1')
-    await vi.waitFor(() => expect(first).toHaveProperty('width', 450 * devicePixelRatio))
+    const first = await screen.findByRole('img', { name: 'Page 1' })
+    await vi.waitFor(() => expect(first.querySelector('canvas')).toHaveProperty('width', 450 * devicePixelRatio))
     scrolled(first, false)
-    expect(first).toHaveProperty('width', 0)
+    expect(first.querySelector('canvas')).toBeNull()
     scrolled(first, true)
-    expect(first).toHaveProperty('width', 450 * devicePixelRatio)
-    await vi.waitFor(() => expect(drawn.filter((n) => n === 1)).toHaveLength(2))
+    await vi.waitFor(() => expect(first.querySelector('canvas')).toHaveProperty('width', 450 * devicePixelRatio))
+    expect(drawn.filter((n) => n === 1)).toHaveLength(2)
+  })
+
+  it('zooms a PDF by pinching, and draws it again once the pinch ends', async () => {
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const pages = await screen.findByRole('document', { name: 'report.pdf' })
+    await vi.waitFor(() => expect(drawn).toHaveLength(2))
+    fireEvent.wheel(pages, { ctrlKey: true, deltaY: -50 })
+    const sheets = pages.firstElementChild as HTMLElement
+    expect(Number(sheets.style.getPropertyValue('--zoom'))).toBeCloseTo(Math.exp(0.5))
+    await vi.waitFor(() => expect(drawn).toHaveLength(4))
+    fireEvent.wheel(pages, { ctrlKey: true, deltaY: 500 })
+    expect(sheets.style.getPropertyValue('--zoom')).toBe('1')
   })
 
   it('goes to the other files with ← and →, round', async () => {

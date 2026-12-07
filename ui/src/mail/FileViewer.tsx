@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { flushSync } from 'react-dom'
 import { attachmentUrl } from '../api'
 import { stepped } from '../listKeys'
 import { LongText } from './LongText'
 import { PdfPages } from './PdfPages'
+import { resizeAround, usePinch } from './zoom'
 import { Dialog } from '../components/Dialog'
 import { FileName } from '../components/FileCard'
 import { VideoPlayer } from '../components/VideoPlayer'
@@ -57,27 +57,13 @@ function Picture({ url, alt }: { url: string; alt: string }) {
     return Math.min(w, clientWidth, (clientHeight * w) / h)
   }
 
-  function zoomTo(next: number | null, x: number, y: number) {
-    const before = picture.current!.getBoundingClientRect()
-    const across = (x - before.left) / before.width
-    const down = (y - before.top) / before.height
-    flushSync(() => setWidth(next !== null && next > fitted() + 1 ? next : null))
-    const after = picture.current!.getBoundingClientRect()
-    box.current!.scrollLeft += after.left + across * after.width - x
-    box.current!.scrollTop += after.top + down * after.height - y
-  }
+  const zoomTo = (next: number | null, x: number, y: number) =>
+    resizeAround(box.current!, picture.current!, x, y, () => setWidth(next !== null && next > fitted() + 1 ? next : null))
 
-  useEffect(() => {
-    const scroller = box.current!
-    const pinch = (e: WheelEvent) => {
-      if (!e.ctrlKey || !picture.current?.naturalWidth) return
-      e.preventDefault()
-      const now = picture.current.getBoundingClientRect().width
-      zoomTo(Math.min(now * Math.exp(-e.deltaY / 100), picture.current.naturalWidth * MAX_ZOOM), e.clientX, e.clientY)
-    }
-    scroller.addEventListener('wheel', pinch, { passive: false })
-    return () => scroller.removeEventListener('wheel', pinch)
-  }, [])
+  usePinch(box, (by, x, y) => {
+    const { naturalWidth } = picture.current!
+    if (naturalWidth) zoomTo(Math.min(picture.current!.getBoundingClientRect().width * by, naturalWidth * MAX_ZOOM), x, y)
+  })
 
   function click(e: MouseEvent) {
     const { naturalWidth } = picture.current!
