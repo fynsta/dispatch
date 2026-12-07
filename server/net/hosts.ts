@@ -1,5 +1,5 @@
 import { getDomain } from 'tldts'
-import { domainOf, isFreeMail } from '../text/addresses.ts'
+import { addressKey, domainOf, isFreeMail } from '../text/addresses.ts'
 
 export function hostOf(url: string | URL) {
   try {
@@ -46,6 +46,12 @@ export const siteOf = (host: string | null | undefined) => {
 export function organisationOf(address: string): string {
   const domain = domainOf(address)
   return domain && !isFreeMail(domain) ? siteOf(domain) : ''
+}
+
+export function inOrganisationOf(addresses: Iterable<string>): (address: string) => boolean {
+  const own = new Set([...addresses].map(addressKey))
+  const organisations = new Set([...own].map(organisationOf).filter(Boolean))
+  return (address) => own.has(addressKey(address)) || organisations.has(organisationOf(address))
 }
 
 export function typedUrl(typed: string) {

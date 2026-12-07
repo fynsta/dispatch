@@ -37,7 +37,8 @@ import { useClosedLinks } from './useClosedLinks'
 import { usePreSendQuestions, type Asking } from './usePreSendQuestions'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
-import { addressedTo, ownBy } from '../../../server/text/addresses.ts'
+import { addressedTo } from '../../../server/text/addresses.ts'
+import { useOwnAddresses } from '../app/useOwnAddresses'
 import type { Snippet } from '../../../server/api/settings.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 import { classes } from '../classes'
@@ -110,21 +111,22 @@ export function Composer(props: Props) {
 
   const choices = senderChoices({ accounts, identities, signatures, setDraft })
   const { senders } = choices
+  const { isOwn } = useOwnAddresses(accounts, identities)
   const saving = useDraftSaving({ initial, draft, latest, forwarding: Boolean(attaching), signatures, certified: (d) => certified(accounts, d), windowed, onClose })
   const { status, setStatus } = saving
   const security = useMessageSecurity({ accounts, draft, setDraft, setStatus })
-  const { own, canSign, toggleSign, toggleEncrypt, toggleProtect } = security
+  const { sendingAccount, canSign, toggleSign, toggleEncrypt, toggleProtect } = security
   const signature = signatureFor(signatures, draft)
   const writer = useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names: peopleNamed })
   const { writing, openWriting } = writer
   const files = useComposerFiles({
-    attaching, draft, setDraft, latest, own, arrived: saving.arrived, unqueue: () => setQueued(null), setError, unask: () => setAsking(null), ownEnd: (text) => ownEnd(text, signature), apply,
+    attaching, draft, setDraft, latest, sendingAccount, arrived: saving.arrived, unqueue: () => setQueued(null), setError, unask: () => setAsking(null), ownEnd: (text) => ownEnd(text, signature), apply,
   })
   const { arriving, waiting } = files
   const exposure = useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed })
   const links = useClosedLinks(draft)
   const questions = usePreSendQuestions({
-    draft, setDraft, asking, setAsking, own, fromAddress: security.fromAddress, ownAddresses: senders.map((s) => s.email.toLowerCase()), nudges,
+    draft, setDraft, asking, setAsking, sendingAccount, fromAddress: security.fromAddress, isOwn, nudges,
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
     unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
   })
@@ -305,13 +307,13 @@ export function Composer(props: Props) {
           offers={offers}
           found={finder.found}
           onKeyDown={onBodyKey}
-          isOwn={ownBy(senders.map((s) => s.email))}
+          isOwn={isOwn}
           spellcheck={spellcheck}
           running={writer.running}
           hints={{ snippets: snippets.length > 0, templates: templates.length > 0, ai, dictation: d.usable }}
         />
         <SnippetChoices offers={offers} />
-        <ComposerFiles draft={draft} files={files} account={security.own} fromAddress={security.fromAddress} />
+        <ComposerFiles draft={draft} files={files} account={sendingAccount} fromAddress={security.fromAddress} />
         <ComposerNotes draft={draft} links={links} exposure={exposure} security={security} inside={files.inside} error={questions.addressError || error} />
         <TemplateNaming offers={offers} />
         <ComposerAsk asking={asking} questions={questions} files={files} links={links} onAnyway={anyway} />

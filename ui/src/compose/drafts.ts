@@ -69,7 +69,7 @@ export function replyDraft(
   signature?: string,
   from?: string,
   part?: string,
-  { group, members, isOwn: own = ownBy([account.email, from]) }: Answering = {},
+  { group, members, isOwn = ownBy([account.email, from]) }: Answering = {},
 ): Draft {
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && (account.smime || account.pgp) && { encrypt: true }) }
   if (kind === 'forward') {
@@ -83,10 +83,10 @@ export function replyDraft(
     }
   }
   const sender =
-    kind === 'list' && message.list?.post ? [{ name: message.list.name, address: message.list.post }] : kind === 'list' && group ? [group] : repliedTo(message, own)
+    kind === 'list' && message.list?.post ? [{ name: message.list.name, address: message.list.post }] : kind === 'list' && group ? [group] : repliedTo(message, isOwn)
   const seen = new Set(sender.map((p) => p.address?.toLowerCase()))
   const inGroup = (p: Person) => Boolean(p.address && members?.has(p.address.toLowerCase()))
-  const others = [...message.to, ...message.cc].filter((p) => p.address && !own(p) && !inGroup(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
+  const others = [...message.to, ...message.cc].filter((p) => p.address && !isOwn(p) && !inGroup(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
   return {
     ...draft,
     to: list(sender),
@@ -95,23 +95,23 @@ export function replyDraft(
     ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], originalOf(message, part), true),
     inReplyTo: message.messageId,
     references: [...message.references, message.messageId].filter((id): id is string => Boolean(id)),
-    answering: answeringOf(kind, message, own),
+    answering: answeringOf(kind, message, isOwn),
   }
 }
 
-function repliedTo(message: Message, own: (p: Person) => boolean): Person[] {
-  if (!own(message.from)) return message.replyTo.length ? message.replyTo : [message.from]
-  const others = message.to.filter((p) => !own(p))
+function repliedTo(message: Message, isOwn: (p: Person) => boolean): Person[] {
+  if (!isOwn(message.from)) return message.replyTo.length ? message.replyTo : [message.from]
+  const others = message.to.filter((p) => !isOwn(p))
   return others.length ? others : message.to
 }
 
-function answeringOf(kind: ReplyKind, message: Message, own: (p: Person) => boolean): NonNullable<Draft['answering']> {
+function answeringOf(kind: ReplyKind, message: Message, isOwn: (p: Person) => boolean): NonNullable<Draft['answering']> {
   const lower = (people: Person[]) => [...new Set(people.map((p) => p.address?.toLowerCase()).filter((a): a is string => Boolean(a)))]
   const author = message.from.address?.toLowerCase()
   const listed = message.list ? lower([...(message.list.post ? [{ name: '', address: message.list.post }] : []), ...message.replyTo]).filter((a) => a !== author || a === message.list?.post?.toLowerCase()) : []
   const onList = (p: Person) => listed.includes(p.address?.toLowerCase() ?? '')
-  const replied = repliedTo(message, own)
-  const sender = replied.filter((p) => !onList(p)).length ? replied.filter((p) => !onList(p)) : [message.from].filter((p) => !onList(p) && !own(p))
+  const replied = repliedTo(message, isOwn)
+  const sender = replied.filter((p) => !onList(p)).length ? replied.filter((p) => !onList(p)) : [message.from].filter((p) => !onList(p) && !isOwn(p))
   return {
     sender: list(sender),
     people: lower([message.from, ...message.to, ...message.cc]),
@@ -147,12 +147,12 @@ export function replyAs(
   account: Account,
   identities: Identity[],
   signatures: Record<string, string>,
-  part?: string,
-  about: Answering = {},
+  part: string | undefined,
+  about: Answering & Required<Pick<Answering, 'isOwn'>>,
   sharedBy?: string,
 ) {
   const from = identityFor(message, account, identities) ?? identities.find((i) => i.source === 'shared' && i.email === sharedBy?.toLowerCase())?.email
-  return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, { isOwn: ownBy([account.email, ...identities.map((i) => i.email)]), ...about })
+  return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, about)
 }
 
 export function sentAs(draft: Draft, account: Account, identities: Identity[], id: string): { summary: Summary; message: Message } {

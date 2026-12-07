@@ -22,10 +22,10 @@ type Scope = {
 }
 
 export function useMessageSecurity({ accounts, draft, setDraft, setStatus }: Scope) {
-  const own = accounts.find((a) => a.id === draft.accountId)
-  const fromAddress = (draft.from ?? own?.email ?? '').toLowerCase()
+  const sendingAccount = accounts.find((a) => a.id === draft.accountId)
+  const fromAddress = (draft.from ?? sendingAccount?.email ?? '').toLowerCase()
   const canSign = certified(accounts, draft)
-  const signing = canSign && (draft.sign ?? (own?.smime ?? own?.pgp)!.sign)
+  const signing = canSign && (draft.sign ?? (sendingAccount?.smime ?? sendingAccount?.pgp)!.sign)
   const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
   const encrypting = canSign && Boolean(draft.encrypt)
   const toggleEncrypt = () => canSign && setDraft(({ protect, ...d }) => ({ ...d, encrypt: !encrypting }))
@@ -55,7 +55,7 @@ export function useMessageSecurity({ accounts, draft, setDraft, setStatus }: Sco
     setLooked(Date.now())
   }
 
-  const keyHere = Boolean(own?.pgp?.addresses.includes(fromAddress))
+  const keyHere = Boolean(sendingAccount?.pgp?.addresses.includes(fromAddress))
   const attachedKey = draft.attachments.find((a) => a.contentType === 'application/pgp-keys')
   async function toggleKey() {
     if (attachedKey) return setDraft((d) => ({ ...d, attachments: d.attachments.filter((a) => a !== attachedKey) }))
@@ -66,7 +66,7 @@ export function useMessageSecurity({ accounts, draft, setDraft, setStatus }: Sco
   const sealing: Partial<Draft> = { ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined }
 
   return {
-    own, fromAddress, canSign, signing, toggleSign, encrypting, toggleEncrypt, protecting, toggleProtect, copied, copyPassword,
+    sendingAccount, fromAddress, canSign, signing, toggleSign, encrypting, toggleEncrypt, protecting, toggleProtect, copied, copyPassword,
     unencryptable, looked, lookForKeys, keyHere, attachedKey, toggleKey, sealing,
   }
 }

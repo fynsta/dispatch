@@ -489,15 +489,40 @@
   font-weight: 600;
 }
 
-.person-waits {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s1) var(--s2);
+.person-exchange {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--s4);
   margin-top: var(--s1);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.person-facts .person-waits dt {
+  color: var(--accent);
+}
+
+.person-waits dd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.person-waits-open {
+  display: grid;
+  min-width: 0;
   color: var(--accent);
   font-weight: 600;
+}
+
+.person-waits-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
   font-size: var(--text-sm);
+  font-weight: 400;
 }
 
 .person-waits-open,
@@ -515,6 +540,8 @@ button.attendee-name:hover,
 }
 
 .person-done {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -584,6 +611,11 @@ button.attendee-name:hover,
 
 .person .entry[data-selected] {
   background: var(--selected);
+}
+
+.person .entry.open .when {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .person .entry[data-selected]::before {

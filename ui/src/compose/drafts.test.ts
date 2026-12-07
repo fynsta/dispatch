@@ -271,6 +271,7 @@ describe('identities', () => {
     { name: 'Me', email: 'me@alias.com', source: 'google' },
     { name: 'Sales', email: 'sales@example.com', source: 'manual' },
   ]
+  const yours = { isOwn: ownBy(identities.map((i) => i.email)) }
 
   it('answers from the address a message was sent to', () => {
     expect(identityFor(message({ to: [ben], cc: [{ name: '', address: 'Sales@Example.com' }] }), account, identities)).toBe('sales@example.com')
@@ -300,7 +301,7 @@ describe('identities', () => {
     const sales = { name: 'Sales', address: 'sales@example.com' }
     const m = message({ to: [me, alias, ben], cc: [sales, { name: 'Ben', address: 'BEN@example.com' }, carla, carla] })
     expect(identityFor(m, account, identities)).toBeUndefined()
-    const draft = replyAs('all', m, account, identities, {})
+    const draft = replyAs('all', m, account, identities, {}, undefined, yours)
     expect(draft.to).toBe('Anna <anna@example.com>')
     expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
   })
@@ -308,11 +309,11 @@ describe('identities', () => {
   it('answers shared-folder mail as that mailbox, unless it went to another of your addresses', () => {
     const team = { name: '', email: 'team@example.com', source: 'shared' as const }
     const m = message({ to: [ben] })
-    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {}, 'Team@example.com')).toMatchObject({ from: 'team@example.com' })
-    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {}, 'other@example.com')).not.toHaveProperty('from')
-    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {})).not.toHaveProperty('from')
+    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, yours, 'Team@example.com')).toMatchObject({ from: 'team@example.com' })
+    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, yours, 'other@example.com')).not.toHaveProperty('from')
+    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, yours)).not.toHaveProperty('from')
     const toSales = message({ to: [{ name: 'Sales', address: 'sales@example.com' }] })
-    expect(replyAs('reply', toSales, account, [...identities, team], {}, undefined, {}, 'team@example.com')).toMatchObject({ from: 'sales@example.com' })
+    expect(replyAs('reply', toSales, account, [...identities, team], {}, undefined, yours, 'team@example.com')).toMatchObject({ from: 'sales@example.com' })
   })
 
   it('leaves the user’s other accounts out of reply all', () => {
@@ -323,13 +324,13 @@ describe('identities', () => {
 
   it('answers your own message from an alias to its recipients', () => {
     const m = message({ from: { name: 'Me', address: 'me@alias.com' }, to: [ben], cc: [me, carla] })
-    const draft = replyAs('all', m, account, identities, {})
+    const draft = replyAs('all', m, account, identities, {}, undefined, yours)
     expect(draft).toMatchObject({ from: 'me@alias.com', to: 'Ben <ben@example.com>', cc: 'carla@example.com' })
   })
 
   it('replies from the identity a message went to', () => {
     const m = message({ to: [{ name: 'Sales', address: 'Sales@example.com' }] })
-    const draft = replyAs('reply', m, account, identities, { me: 'Me', 'me sales@example.com': 'Sales team' })
+    const draft = replyAs('reply', m, account, identities, { me: 'Me', 'me sales@example.com': 'Sales team' }, undefined, yours)
     expect(draft.from).toBe('sales@example.com')
     expect(draft.text).toMatch(/^\n\n-- \nSales team\n/)
   })

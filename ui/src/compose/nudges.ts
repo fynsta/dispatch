@@ -50,11 +50,11 @@ export function typoOf(address: string, contacts: Contact[]): string | undefined
 
 export function nudgeFor(
   draft: Pick<Draft, 'to' | 'cc' | 'bcc' | 'inReplyTo' | 'answering'>,
-  { own, contacts, waived }: { own: string[]; contacts: Contact[]; waived: ReadonlySet<string> },
+  { from, isOwn, contacts, waived }: { from: string; isOwn: (p: { address: string }) => boolean; contacts: Contact[]; waived: ReadonlySet<string> },
 ): Nudge | undefined {
   const to = addressesIn(draft.to)
   const cc = addressesIn(draft.cc)
-  const all = [...new Set([...to, ...cc, ...addressesIn(draft.bcc)])].filter((a) => a.includes('@') && !own.includes(a))
+  const all = [...new Set([...to, ...cc, ...addressesIn(draft.bcc)])].filter((a) => a.includes('@') && !isOwn({ address: a }))
   const { answering } = draft
   const known = new Set(answering?.people)
 
@@ -70,7 +70,7 @@ export function nudgeFor(
   }
 
   if (!waived.has('external') && answering) {
-    const company = own.length ? organisationOf(own[0]) : ''
+    const company = organisationOf(from)
     const inside = (a: string) => organisationOf(a) === company
     if (company && answering.people.every(inside)) {
       const outsiders = all.filter((a) => !inside(a) && !known.has(a))

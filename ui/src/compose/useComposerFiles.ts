@@ -22,7 +22,7 @@ type Scope = {
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   latest: React.RefObject<Draft>
-  own: Account | undefined
+  sendingAccount: Account | undefined
   arrived: (d: Draft, withFiles: Draft) => void
   unqueue: () => void
   setError: (error: string) => void
@@ -31,7 +31,7 @@ type Scope = {
   apply: (edit: Edit) => void
 }
 
-export function useComposerFiles({ attaching, draft, setDraft, latest, own, arrived, unqueue, setError, unask, ownEnd, apply }: Scope) {
+export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAccount, arrived, unqueue, setError, unask, ownEnd, apply }: Scope) {
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [uploading, setUploading] = useState<Attachment[]>([])
   const picker = useFilePicker(attach, { multiple: true })
@@ -61,7 +61,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
   const limit = filesLimit(serverSaid)
   const tooLarge = total > limit
 
-  const cloud = own ? providerOf(own).cloud : null
+  const cloud = sendingAccount ? providerOf(sendingAccount).cloud : null
   const canShare = Boolean(cloud)
   const [unshared, setUnshared] = useState<{ error: ServerError; files: Attachment[] } | null>(null)
   const [inside, setInside] = useState(false)

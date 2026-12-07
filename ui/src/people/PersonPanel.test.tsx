@@ -164,7 +164,7 @@ describe('the panel’s buttons', () => {
           person={doctor}
           people={[doctor]}
           info={{ ...nobody(doctor.address), name: doctor.name }}
-          rows={[]}
+          rows={[{ kind: 'conversation', summary: older }]}
           accounts={[me]}
           isOwn={() => false}
           selected={null}
@@ -228,8 +228,9 @@ describe('the person panel', () => {
     expect([...panel()!.querySelectorAll('.person-lines button')].map((b) => b.textContent)).toEqual([expect.stringMatching(/^anna@example\.comused /), 'anna@schmidt.example'])
     expect(aside.getByRole('button', { name: 'anna@schmidt.example' })).toHaveAttribute('title', 'Write to anna@schmidt.example')
     expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
-    expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
-    expect(panel()!.querySelector('.entry .gist')!.textContent).toBe('You: About message ' + sent.uid)
+    expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: The plan', 'Re: Offsite', 'plan.pdf'])
+    expect(panel()!.querySelectorAll('.entry .gist')[1].textContent).toBe('You: About message ' + sent.uid)
+    expect([...panel()!.querySelectorAll('.entry[aria-current] .when')].map((w) => w.textContent)).toEqual(['Open'])
     expect(panel()!.querySelector('.their-time .event-zone-name')!.textContent).toMatch(/^\d?\d:\d\d( [AP]M)?( tomorrow| yesterday)? for them$/)
     expect(panel()!.querySelector('.their-time .zone-pick')!.getAttribute('title')).toMatch(/^UTC−[45]\nBy when their mail was sent$/)
   })
@@ -335,8 +336,10 @@ describe('the person panel', () => {
     await start()
     await readPlan()
     press('[')
-    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
+    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(3))
     press('I', { shiftKey: true })
+    expect(marked()).toBe('Re: The plan')
+    press('j')
     expect(marked()).toBe('Re: Offsite')
     press('j')
     expect(marked()).toBe('plan.pdf')
@@ -353,8 +356,9 @@ describe('the person panel', () => {
     const server = await start()
     await readPlan()
     press('[')
-    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
+    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(3))
     press('I', { shiftKey: true })
+    press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Re: Offsite'))
     expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
@@ -368,7 +372,7 @@ describe('the person panel', () => {
     server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
     await readPlan()
     press('[')
-    await waitFor(() => expect(panel()!.querySelector('.person-waits-open')?.textContent).toBe('Waiting for your answer'))
+    await waitFor(() => expect([...panel()!.querySelectorAll('.person-waits-open span')].map((s) => s.textContent)).toEqual(['Waiting for your answer', 'Lunch?']))
     fireEvent.click(panel()!.querySelector('.person-waits-open')!)
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Lunch?'))
     expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
@@ -430,12 +434,26 @@ describe('the person panel', () => {
     await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@example.com>'))
   })
 
+  it('searches all mail with / from a conversation in another folder', async () => {
+    const server = await start()
+    press('g')
+    press('e')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Archive'))
+    await readPlan()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('I', { shiftKey: true })
+    press('/')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(annaMail))
+    expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBeNull()
+  })
+
   it('searches all mail with them', async () => {
     const server = await start()
     await readPlan()
-    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
-    fireEvent.click(within(panel()!).getAllByRole('button', { name: /All mail/ })[0])
-    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:ben@example.com'))
+    press('[')
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    fireEvent.click(await within(panel()!).findByRole('button', { name: /All mail/ }))
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(annaMail))
     expect(panel()).toBeNull()
   })
 
@@ -460,10 +478,6 @@ describe('the person panel', () => {
       return server.requests('GET messages').at(-1)!.params.get('q')
     }
 
-    it('from All mail above their conversations', async () => {
-      expect(await searchAnna(() => fireEvent.click(panel()!.querySelector('h3 .link')!))).toBe(annaMail)
-    })
-
     it('from All files', async () => {
       expect(await searchAnna(() => fireEvent.click(within(panel()!).getByRole('button', { name: 'All files' })))).toBe(`${annaMail} has:attachment`)
     })
@@ -475,41 +489,14 @@ describe('the person panel', () => {
 })
 
 describe('the person panel beside the list', () => {
-  it('shows the people of the selected conversation', async () => {
+  it('waits for a conversation to open', async () => {
     const server = await start()
+    await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
+    press('i')
+    expect(panel()).toBeNull()
+    expect(server.requests('GET person')).toEqual([])
+    await readPlan()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
-    expect(document.querySelector('.reader')).toBeNull()
-    expect(server.requests('GET person').at(-1)!.params.get('address')).toBe('ben@example.com')
-    press(']')
-    await waitFor(() => expect(within(panel()!).getByText('Product Lead · Acme GmbH')).toBeTruthy())
-    expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
-    press('Enter')
-    await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
-    expect(shown()).toBe('Ben Okafor')
-  })
-
-  it('hides and shows with I beside a conversation', async () => {
-    const server = await start()
-    await waitFor(() => expect(panel()).toBeTruthy())
-    press('i')
-    expect(panel()).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ person: { hidden: true } })
-    press('i')
-    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
-    press('I', { shiftKey: true })
-    press('c')
-    await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@example.com>'))
-  })
-
-  it('stays out of a narrow window’s list', async () => {
-    await start({ room: false })
-    expect(panel()).toBeNull()
-    press('i')
-    await waitFor(() => expect(panel()).toHaveClass('over'))
-    expect(shown()).toBe('Ben Okafor')
-    press('Escape')
-    expect(panel()).toBeNull()
-    expect(firstShown('.list-row')).toBeTruthy()
   })
 
   it('stays out of the list while mail opens beside it', async () => {

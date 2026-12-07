@@ -16,6 +16,7 @@ import { linkText } from './links'
 import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
 import { ownBy } from '../../../server/text/addresses.ts'
+import { inOrganisationOf } from '../../../server/net/hosts.ts'
 
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))
 
@@ -32,7 +33,7 @@ function open(messages: Summary[], { always = false, imagesFrom = [], own = [], 
   const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
-    const images = useImages(always, imagesFrom, own, actions.onTrust)
+    const images = useImages(always, imagesFrom, inOrganisationOf(own), actions.onTrust)
     return <Reader thread={thread} conversation={thread.messages} isOwn={ownBy([me.email])} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
   render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })

@@ -1,5 +1,5 @@
 import { classes } from '../classes'
-import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, SquarePen, UserPen, Users, X } from 'lucide-react'
+import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Reply, SquarePen, UserPen, Users, X } from 'lucide-react'
 import { FileKind, FileName } from '../components/FileCard'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { useNow } from '../useNow'
@@ -28,7 +28,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import type { PersonFile, PersonInfo, Whereabouts } from '../../../server/api/people.js'
 
-type ConversationRow = { kind: 'conversation'; summary: Summary }
+type ConversationRow = { kind: 'conversation'; summary: Summary; open?: boolean }
 type FileRow = { kind: 'file'; file: PersonFile }
 export type PersonRow = ConversationRow | FileRow
 type Group = NonNullable<PersonInfo['group']>
@@ -42,9 +42,8 @@ export function rowsOf(info: PersonInfo | null, open: { threadId: string | null;
   const isInOpenThread = (m: Summary) => (m.threadId && m.threadId === open.threadId) || open.ids.includes(m.messageId ?? '')
   return [
     ...info.conversations
-      .filter((c) => !isOpenConversation(c))
       .slice(0, CONVERSATIONS_SHOWN)
-      .map((c): PersonRow => ({ kind: 'conversation', summary: c.latest })),
+      .map((c): PersonRow => ({ kind: 'conversation', summary: c.latest, open: Boolean(isOpenConversation(c)) })),
     ...info.files.filter((f) => !isInOpenThread(f.message)).map((file): PersonRow => ({ kind: 'file', file })),
   ]
 }
@@ -97,19 +96,13 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const conversations = rows.filter((r): r is ConversationRow => r.kind === 'conversation')
   const files = rows.filter((r): r is FileRow => r.kind === 'file')
   const allMail = withAll({ address, addresses: info?.addresses })
-  const selectedAttrs = (row: PersonRow) => ({ 'data-selected': (selected !== null && rows[selected] === row) || undefined })
+  const isSelected = (row: PersonRow) => selected !== null && rows[selected] === row
   const menu = onMenu
     ? (e: MouseEvent<HTMLElement>) => {
         e.preventDefault()
         onMenu(menuPlace(e))
       }
     : undefined
-  const face = (
-    <>
-      <Avatar person={{ name, address }} large />
-      <h2>{heading}</h2>
-    </>
-  )
   const top: TopProps = {
     name,
     firstName,
@@ -118,108 +111,38 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
     onSearchAll: () => onSearch(allMail),
     onMenu: menu,
     strip: people.length > 1 && <PeopleStrip people={people} address={address} onPerson={onPerson} />,
-    head: (
-      <header className="person-head">
-        {menu ? (
-          <button className="profile" title={titled(t('What to do with {name}', { name: firstName }), key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
-            {face}
-          </button>
-        ) : (
-          face
-        )}
-        <button className="address" title={t('Copy address')} onClick={() => onCopy(address)}>
-          <span>{address}</span>
-          <Copy size={13} />
-        </button>
-      </header>
-    ),
+    head: <PersonHead name={name} heading={heading} firstName={firstName} address={address} onMenu={menu} onCopy={onCopy} />,
   }
 
   return (
     <PersonAside label={name} over={over} always={always}>
       {always ? <PersonTopInPage {...top} onEdit={info?.savedIn ? onEdit : undefined} /> : <PersonTopInPanel {...top} onClose={onClose} />}
 
-      {(place || group || where || (info && (info.addresses.length > 0 || info.count > 0 || info.details))) && (
-        <dl className="person-facts">
-          {group && <GroupFact group={group} accounts={accounts} onAllowed={onAllowed} />}
-          {place && (
-            <div>
-              <dt aria-label={t('Works at')}>
-                <span className="person-place-badge" style={{ '--hue': hueFor(info?.domain ?? place) } as CSSProperties} aria-hidden>
-                  {(info?.organization || info?.domain || place)[0].toUpperCase()}
-                </span>
-              </dt>
-              <dd className="org">{place}</dd>
-            </div>
-          )}
-          {info && where && <TheirTime info={info} where={where} />}
-          {info && info.addresses.length > 0 && (
-            <div>
-              <dt aria-label={t('Their addresses')}>
-                <AtSign size={15} />
-              </dt>
-              <dd className="person-lines">
-                {info.used.map((u) => (
-                  <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
-                    <span>
-                      {u.address}
-                      {info.labels[u.address] && <span className="person-line-label"> · {info.labels[u.address]}</span>}
-                    </span>
-                    {u.last && <span className="muted small">{t('used {when}', { when: dateInSentence(u.last) })}</span>}
-                  </button>
-                ))}
-              </dd>
-            </div>
-          )}
-          {info?.details && <ContactFacts details={info.details} onCopy={onCopy} />}
-          {info && info.count > 0 && <MailFact info={info} onOpen={onOpen} onDone={onDone} />}
-        </dl>
-      )}
+      <dl className="person-facts">
+        {group && <GroupFact group={group} accounts={accounts} onAllowed={onAllowed} />}
+        {place && <PlaceFact place={place} initial={(info?.organization || info?.domain || place)[0]} hue={hueFor(info?.domain ?? place)} />}
+        {info && where && <TheirTime info={info} where={where} />}
+        {info && info.addresses.length > 0 && <AddressesFact info={info} onWriteTo={onWriteTo} />}
+        {info?.details && <ContactFacts details={info.details} onCopy={onCopy} />}
+        {info && info.count > 0 && <MailFact info={info} />}
+        {info?.unanswered && <WaitingFact unanswered={info.unanswered} onOpen={onOpen} onDone={onDone} />}
+      </dl>
 
       {children}
 
-      {group?.members && group.members.length > 0 && (
-        <section>
-          <h3 className="caps-label">{t('In it')}</h3>
-          {group.members.map((m) => (
-            <button key={m.address} className="entry member" title={t('All mail with {name}', { name: m.name || m.address })} onClick={() => onSearch(`with:${m.address}`)}>
-              <Avatar person={m} small />
-              <span className="title">
-                <span>{m.name || m.address}</span>
-              </span>
-              {m.name && <span className="gist">{m.address}</span>}
-            </button>
-          ))}
-          {group.size != null && group.size > group.members.length && <p className="muted small">{t('and {n} more', { n: group.size - group.members.length })}</p>}
-        </section>
-      )}
+      {group?.members && group.members.length > 0 && <MembersSection group={group} members={group.members} onSearch={onSearch} />}
 
       {conversations.length > 0 && (
         <section>
           <h3 className="caps-label">
             {t('Conversations')}
-            <button className="link" onClick={() => onSearch(allMail)}>
+            <button className="link" title={titled(t('All mail with {name}', { name: firstName }), always ? undefined : key('search'))} onClick={() => onSearch(allMail)}>
               {t('All mail')}
             </button>
           </h3>
-          {conversations.map((row) => {
-            const m = row.summary
-            const account = accounts.length > 1 ? accounts.find((a) => a.id === m.accountId) : undefined
-            return (
-              <button key={m.id} className={m.seen ? 'entry' : 'entry unread'} onClick={() => onOpen(row)} {...selectedAttrs(row)}>
-                <span className="title">
-                  {!m.seen && <span className="dot" />}
-                  {account && <AccountMark account={account} title={accountName(account)} />}
-                  <span>{subjectOf(m.subject)}</span>
-                </span>
-                <span className="when" title={fullDate(m.date)}>{shortDate(m.date)}</span>
-                <span className="gist">
-                  {isOwn(m.from) && t('You: ')}
-                  {m.snippet}
-                </span>
-              </button>
-            )
-          })}
+          {conversations.map((row) => (
+            <ConversationEntry key={row.summary.id} row={row} accounts={accounts} isOwn={isOwn} selected={isSelected(row)} onOpen={onOpen} />
+          ))}
         </section>
       )}
 
@@ -231,33 +154,127 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               {t('All files')}
             </button>
           </h3>
-          {files.map((row, i) => {
-            const { file } = row
-            return (
-              <div key={`${file.message.id} ${i}`} className="entry attached" role="button" tabIndex={0} onClick={() => onOpen(row)} {...selectedAttrs(row)}>
-                <FileKind filename={file.name} contentType={file.type} />
-                <span className="title">
-                  <FileName filename={file.name} className="person-file-name" />
-                </span>
-                {quickLook?.shows(file) && (
-                  <Action
-                    className="small"
-                    icon={<Eye size={13} />}
-                    label={t('Preview {name}', { name: file.name })}
-                    tip={t('Preview')}
-                    keys="Space"
-                    onClick={(e) => (e.stopPropagation(), quickLook.open(file))}
-                  />
-                )}
-                <span className="gist">{[size(file.size), file.fromYou && t('from you'), shortDate(file.date)].filter(Boolean).join(' · ')}</span>
-              </div>
-            )
-          })}
+          {files.map((row, i) => (
+            <FileEntry key={`${row.file.message.id} ${i}`} row={row} quickLook={quickLook} selected={isSelected(row)} onOpen={onOpen} />
+          ))}
         </section>
       )}
 
       {after}
     </PersonAside>
+  )
+}
+
+function PersonHead({ name, heading, firstName, address, onMenu, onCopy }: { name: string; heading: string; firstName: string; address: string; onMenu?: (e: MouseEvent<HTMLElement>) => void; onCopy: (address: string) => void }) {
+  const key = useKey()
+  const face = (
+    <>
+      <Avatar person={{ name, address }} large />
+      <h2>{heading}</h2>
+    </>
+  )
+  return (
+    <header className="person-head">
+      {onMenu ? (
+        <button className="profile" title={titled(t('What to do with {name}', { name: firstName }), key('person-menu'))} aria-haspopup="menu" onClick={onMenu} onContextMenu={onMenu}>
+          {face}
+        </button>
+      ) : (
+        face
+      )}
+      <button className="address" title={t('Copy address')} onClick={() => onCopy(address)}>
+        <span>{address}</span>
+        <Copy size={13} />
+      </button>
+    </header>
+  )
+}
+
+function ConversationEntry({ row, accounts, isOwn, selected, onOpen }: { row: ConversationRow; accounts: Account[]; isOwn: (p: Person) => boolean; selected: boolean; onOpen: (row: PersonRow) => void }) {
+  const m = row.summary
+  const account = accounts.length > 1 ? accounts.find((a) => a.id === m.accountId) : undefined
+  return (
+    <button className={classes('entry', !m.seen && 'unread', row.open && 'open')} aria-current={row.open || undefined} data-selected={selected || undefined} onClick={() => onOpen(row)}>
+      <span className="title">
+        {!m.seen && <span className="dot" />}
+        {account && <AccountMark account={account} title={accountName(account)} />}
+        <span>{subjectOf(m.subject)}</span>
+      </span>
+      <span className="when" title={fullDate(m.date)}>{row.open ? t('Open', undefined, 'conversation') : shortDate(m.date)}</span>
+      <span className="gist">
+        {isOwn(m.from) && t('You: ')}
+        {m.snippet}
+      </span>
+    </button>
+  )
+}
+
+function FileEntry({ row, quickLook, selected, onOpen }: { row: FileRow; quickLook: Props['quickLook']; selected: boolean; onOpen: (row: PersonRow) => void }) {
+  const { file } = row
+  return (
+    <div className="entry attached" role="button" tabIndex={0} data-selected={selected || undefined} onClick={() => onOpen(row)}>
+      <FileKind filename={file.name} contentType={file.type} />
+      <span className="title">
+        <FileName filename={file.name} className="person-file-name" />
+      </span>
+      {quickLook?.shows(file) && (
+        <Action className="small" icon={<Eye size={13} />} label={t('Preview {name}', { name: file.name })} tip={t('Preview')} keys="Space" onClick={(e) => (e.stopPropagation(), quickLook.open(file))} />
+      )}
+      <span className="gist">{[size(file.size), file.fromYou && t('from you'), shortDate(file.date)].filter(Boolean).join(' · ')}</span>
+    </div>
+  )
+}
+
+function MembersSection({ group, members, onSearch }: { group: Group; members: NonNullable<Group['members']>; onSearch: (query: string) => void }) {
+  const unlisted = group.size != null ? group.size - members.length : 0
+  return (
+    <section>
+      <h3 className="caps-label">{t('In it')}</h3>
+      {members.map((m) => (
+        <button key={m.address} className="entry member" title={t('All mail with {name}', { name: m.name || m.address })} onClick={() => onSearch(`with:${m.address}`)}>
+          <Avatar person={m} small />
+          <span className="title">
+            <span>{m.name || m.address}</span>
+          </span>
+          {m.name && <span className="gist">{m.address}</span>}
+        </button>
+      ))}
+      {unlisted > 0 && <p className="muted small">{t('and {n} more', { n: unlisted })}</p>}
+    </section>
+  )
+}
+
+function PlaceFact({ place, initial, hue }: { place: string; initial: string; hue: number }) {
+  return (
+    <div>
+      <dt aria-label={t('Works at')}>
+        <span className="person-place-badge" style={{ '--hue': hue } as CSSProperties} aria-hidden>
+          {initial.toUpperCase()}
+        </span>
+      </dt>
+      <dd className="org">{place}</dd>
+    </div>
+  )
+}
+
+function AddressesFact({ info, onWriteTo }: { info: PersonInfo; onWriteTo?: (address: string) => void }) {
+  return (
+    <div>
+      <dt aria-label={t('Their addresses')}>
+        <AtSign size={15} />
+      </dt>
+      <dd className="person-lines">
+        {info.used.map((u) => (
+          <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
+            <span>
+              {u.address}
+              {info.labels[u.address] && <span className="person-line-label"> · {info.labels[u.address]}</span>}
+            </span>
+            {u.last && <span className="muted small">{t('used {when}', { when: dateInSentence(u.last) })}</span>}
+          </button>
+        ))}
+      </dd>
+    </div>
   )
 }
 
@@ -272,7 +289,7 @@ type TopProps = {
   onMenu?: (e: MouseEvent<HTMLElement>) => void
 }
 
-function PersonTopInPanel({ firstName, writes, strip, head, onWrite, onSearchAll, onMenu, onClose }: TopProps & { onClose?: () => void }) {
+function PersonTopInPanel({ firstName, writes, strip, head, onWrite, onMenu, onClose }: TopProps & { onClose?: () => void }) {
   const key = useKey()
   return (
     <>
@@ -282,16 +299,13 @@ function PersonTopInPanel({ firstName, writes, strip, head, onWrite, onSearchAll
         {onClose && <Action icon={<X size={16} />} label={t('Hide person panel')} keys={key('person-panel')} onClick={onClose} />}
       </div>
       {head}
-      <div className="person-actions">
-        {writes && (
+      {writes && (
+        <div className="person-actions">
           <button className="write" title={titled(t('Write to {name}', { name: firstName }), key('compose'))} onClick={onWrite}>
             <SquarePen size={15} /> {t('Write')}
           </button>
-        )}
-        <button title={titled(t('All mail with {name}', { name: firstName }), key('search'))} onClick={onSearchAll}>
-          <Mails size={15} /> {t('All mail')}
-        </button>
-      </div>
+        </div>
+      )}
     </>
   )
 }
@@ -357,8 +371,7 @@ function membershipText(group: Group) {
   return t('Only your organisation’s admin can let Dispatch see who is in it')
 }
 
-function MailFact({ info, onOpen, onDone }: { info: PersonInfo; onOpen: (row: PersonRow) => void; onDone?: (message: Summary) => void }) {
-  const unanswered = info.unanswered
+function MailFact({ info }: { info: PersonInfo }) {
   return (
     <div>
       <dt aria-label={t('Mail')}>
@@ -366,17 +379,10 @@ function MailFact({ info, onOpen, onDone }: { info: PersonInfo; onOpen: (row: Pe
       </dt>
       <dd>
         <div className="numbers">{mailCountText(info.count, info.since!, info.syncing)}</div>
-        {!info.bulk && <div className="muted small">{lastExchangedText(info)}</div>}
-        {unanswered && (
-          <div className="person-waits">
-            <button className="person-waits-open" onClick={() => onOpen({ kind: 'conversation', summary: unanswered })}>
-              {t('Waiting for your answer')}
-            </button>
-            {onDone && (
-              <button className="person-done" title={t('It needs no answer: mark it done')} onClick={() => onDone(unanswered)}>
-                <Check size={13} /> {t('Done')}
-              </button>
-            )}
+        {!info.bulk && (
+          <div className="person-exchange">
+            <LastFrom who={t('From them')} when={info.fromThem.last} />
+            <LastFrom who={t('From you')} when={info.fromYou.last} />
           </div>
         )}
       </dd>
@@ -384,13 +390,34 @@ function MailFact({ info, onOpen, onDone }: { info: PersonInfo; onOpen: (row: Pe
   )
 }
 
-function lastExchangedText(info: PersonInfo) {
-  return [
-    info.fromThem.last && t('Last from them {when}', { when: dateInSentence(info.fromThem.last) }),
-    info.fromYou.last ? t('from you {when}', { when: dateInSentence(info.fromYou.last) }) : t('You haven’t written to them'),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+function WaitingFact({ unanswered, onOpen, onDone }: { unanswered: Summary; onOpen: (row: PersonRow) => void; onDone?: (message: Summary) => void }) {
+  return (
+    <div className="person-waits">
+      <dt aria-label={t('Waiting for your answer')}>
+        <Reply size={15} />
+      </dt>
+      <dd>
+        <button className="person-waits-open" onClick={() => onOpen({ kind: 'conversation', summary: unanswered })}>
+          <span>{t('Waiting for your answer')}</span>
+          <span className="person-waits-subject">{subjectOf(unanswered.subject)}</span>
+        </button>
+        {onDone && (
+          <button className="person-done" title={t('It needs no answer: mark it done')} onClick={() => onDone(unanswered)}>
+            <Check size={13} /> {t('Done')}
+          </button>
+        )}
+      </dd>
+    </div>
+  )
+}
+
+function LastFrom({ who, when }: { who: string; when: string | null }) {
+  return (
+    <>
+      <span className="muted">{who}</span>
+      <span title={when ? fullDate(when) : undefined}>{when ? shortDate(when) : t('Never')}</span>
+    </>
+  )
 }
 
 function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
@@ -419,8 +446,8 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
   )
 }
 
-function mailCountText(count: number, from: string, syncing: boolean) {
-  const start = new Date(from)
+function mailCountText(count: number, since: string, syncing: boolean) {
+  const start = new Date(since)
   const now = new Date()
   const parts = { n: <strong key="n">{count}</strong>, since: monthText(start, now) }
   if (start.getFullYear() === now.getFullYear() && start.getMonth() === now.getMonth()) {
@@ -431,5 +458,4 @@ function mailCountText(count: number, from: string, syncing: boolean) {
   return count === 1 ? tx('{n} message since {since}', parts) : tx('{n} messages since {since}', parts)
 }
 
-const nonBreaking = (text: string) => text.replace(/ /g, '\u00a0')
-const dateInSentence = (date: string) => nonBreaking(shortDate(date, { inSentence: true }))
+const dateInSentence = (date: string) => shortDate(date, { inSentence: true }).replace(/ /g, '\u00a0')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostOf, organisationOf, shownHost, typedWebAddresses } from './hosts.ts'
+import { hostOf, inOrganisationOf, organisationOf, shownHost, typedWebAddresses } from './hosts.ts'
 
 describe('organisationOf', () => {
   it('takes a subdomain as its organisation', () => {
@@ -9,6 +9,14 @@ describe('organisationOf', () => {
     expect(organisationOf('prof@geo.uni-nord.ch')).toBe('uni-nord.ch')
     expect(organisationOf('anna@mail.sap.de')).toBe('sap.de')
     expect(organisationOf('anna@gmail.com')).toBe('')
+  })
+})
+
+describe('inOrganisationOf', () => {
+  it('takes in your own addresses and your organisation’s, not your mail provider’s', () => {
+    const inOwn = inOrganisationOf(['Mila@Firma.de', 'mila@gmail.com'])
+    expect(['mila@firma.de', 'bo@eu.firma.de', 'mila@gmail.com'].map(inOwn)).toEqual([true, true, true])
+    expect(['anna@gmail.com', 'anna@other.de'].map(inOwn)).toEqual([false, false])
   })
 })
 

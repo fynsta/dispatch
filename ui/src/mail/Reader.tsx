@@ -128,7 +128,7 @@ function marksOf(m: Summary, focused: boolean, depth: number | undefined, lane: 
 }
 
 export function Reader(props: Props) {
-  const { thread, conversation, isOwn: own, bodies, dismissed = [], trustedSenders = [], muted, labels = [], onLabel, folderOf, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, safetyVersion, strip, onSuggested, startAt } = props
+  const { thread, conversation, isOwn, bodies, dismissed = [], trustedSenders = [], muted, labels = [], onLabel, folderOf, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, safetyVersion, strip, onSuggested, startAt } = props
   const { open: openMenu, menu } = useContextMenu({ withKeys: true })
   const key = useKey()
   const [bodiesRead, setBodiesRead] = useState(0)
@@ -167,7 +167,7 @@ export function Reader(props: Props) {
   const translated = translatedThread?.id === thread.id && !translatedThread.off ? translatedThread : null
   const translate = (from?: string) => setTranslatedThread({ id: thread.id, from })
   const translatingOf = (m: Summary): Translating => ({
-    shown: Boolean(translated) && !own(m.from),
+    shown: Boolean(translated) && !isOwn(m.from),
     onOriginal: () => setTranslatedThread({ id: thread.id, off: true }),
     onTranslate: translate,
     onAlways: onAlwaysTranslated && ((language) => (onAlwaysTranslated(language), translate(language))),
@@ -176,7 +176,7 @@ export function Reader(props: Props) {
     onUntranslated,
   })
   const translateAsOpened = (summary: Summary, language?: string) => {
-    if (own(summary.from) || !foreign(language, translator) || !alwaysTranslated.some((one) => sameLanguage(one, language))) return
+    if (isOwn(summary.from) || !foreign(language, translator) || !alwaysTranslated.some((one) => sameLanguage(one, language))) return
     setTranslatedThread((was) => (was?.id === thread.id ? was : { id: thread.id, from: language }))
   }
   const [told, setTold] = useState(new Map<string, Told>())
@@ -295,17 +295,17 @@ export function Reader(props: Props) {
     root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
-  const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, own) || newest
+  const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, isOwn) || newest
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
-  const others = fromOthers(list, own)
+  const others = fromOthers(list, isOwn)
   const heading = useTranslated({ accountId: thread.latest.accountId, texts: translated ? [thread.subject, ...others.map((m) => m.snippet)] : null, from: translated?.from, by: translator.by })
   const snippetOf = (m: Summary) => (others.includes(m) ? heading.translations?.[others.indexOf(m) + 1] : undefined) ?? m.snippet
   const subject = heading.translations?.[0] || thread.subject
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
-  const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
+  const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !isOwn(m.from) ? () => onPerson(m.from) : undefined)
   const quotedWhy = (m: QuotedSummary) =>
-    own(m.from) || [...m.to, ...m.quoted.cc].some(own) ? t('Sent to or by you, but no longer in your mailbox.') : t('Sent before you were on the conversation.')
-  const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, own), date: describe(new Date(m.date), new Date(), { inSentence: true }) })
+    isOwn(m.from) || [...m.to, ...m.quoted.cc].some(isOwn) ? t('Sent to or by you, but no longer in your mailbox.') : t('Sent before you were on the conversation.')
+  const heard = (m: Summary) => t('From {name}, {date}', { name: senderName(m.from, isOwn), date: describe(new Date(m.date), new Date(), { inSentence: true }) })
 
   return (
     <div className="reader" ref={root}>
@@ -358,7 +358,7 @@ export function Reader(props: Props) {
             const jump = layout === 'time' && i > 0 && repliedTo && repliedTo !== list[i - 1] && (
               <button className="in-reply-to" onClick={() => show(repliedTo)}>
                 <CornerDownRight size={13} aria-hidden />
-                <span className="to">{t('to {name}', { name: recipientName(repliedTo.from, own) })}</span>
+                <span className="to">{t('to {name}', { name: recipientName(repliedTo.from, isOwn) })}</span>
                 <span className="snippet" title="">{repliedTo.snippet}</span>
               </button>
             )
@@ -367,7 +367,7 @@ export function Reader(props: Props) {
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
             const quoteTag = isQuoted(m) && (
-              <span className="quoted-tag" title={`${quotedWhy(m)} ${own(m.quoted.in.from) ? t('Read from your reply.') : t('Read from {name}’s reply.', { name: displayName(m.quoted.in.from) })}`}>
+              <span className="quoted-tag" title={`${quotedWhy(m)} ${isOwn(m.quoted.in.from) ? t('Read from your reply.') : t('Read from {name}’s reply.', { name: displayName(m.quoted.in.from) })}`}>
                 <Quote size={12} aria-hidden />
                 {t('Quoted')}
               </span>
@@ -379,7 +379,7 @@ export function Reader(props: Props) {
                   <section className={m.draft ? `reader-message is-draft${going ? ' is-sending' : ''}` : isQuoted(m) ? 'reader-message is-quoted' : 'reader-message'} aria-label={heard(m)} {...marks}>
                     <MessageHead
                       m={m}
-                      own={own}
+                      isOwn={isOwn}
                       avatar={sender(m)}
                       onSender={showSender(m)}
                       told={told.get(m.id)}
@@ -423,7 +423,7 @@ export function Reader(props: Props) {
                     )}
                   </section>
                 ) : (
-                  <FoldedMessage m={m} own={own} avatar={sender(m, true)} quoteTag={quoteTag} folderTag={folderTag} snippet={m.draft ? tag : snippetOf(m)} marks={marks} onOpen={() => toggle(m)} />
+                  <FoldedMessage m={m} isOwn={isOwn} avatar={sender(m, true)} quoteTag={quoteTag} folderTag={folderTag} snippet={m.draft ? tag : snippetOf(m)} marks={marks} onOpen={() => toggle(m)} />
                 )}
               </Fragment>
             )
@@ -434,7 +434,7 @@ export function Reader(props: Props) {
         </div>
         {!isFeed(thread) && (
           <button className="reply-hint" onClick={() => (picked && answered === focusedMessage ? onReply('reply', { message: answered }) : onReply('reply'))}>
-            {t('Reply to {name} …', { name: own(answered.from) ? displayName(answered.to[0] ?? {}) : displayName(answered.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
+            {t('Reply to {name} …', { name: isOwn(answered.from) ? displayName(answered.to[0] ?? {}) : displayName(answered.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
           </button>
         )}
       </article>
@@ -445,7 +445,7 @@ export function Reader(props: Props) {
 
 type MessageHeadProps = {
   m: Summary
-  own: (p: Person) => boolean
+  isOwn: (p: Person) => boolean
   avatar: ReactNode
   onSender?: () => void
   told?: Told
@@ -458,7 +458,7 @@ type MessageHeadProps = {
   onReply?: (kind: ReplyKind) => void
 } & Pick<Props, 'bodies' | 'safetyVersion' | 'onPerson' | 'onPersonMenu' | 'onUnsubscribe'>
 
-function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag, onToggle, unfolded, onToggleField, onReply, bodies, safetyVersion, onPerson, onPersonMenu, onUnsubscribe }: MessageHeadProps) {
+function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, folderTag, onToggle, unfolded, onToggleField, onReply, bodies, safetyVersion, onPerson, onPersonMenu, onUnsubscribe }: MessageHeadProps) {
   const key = useKey()
   const by = told?.by
   return (
@@ -489,7 +489,7 @@ function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag,
       <div className="reader-who">
         <div>
           <Named person={m.from} onPerson={onSender} title={m.feed && feedTitle(m)} onMenu={onPersonMenu}>
-            <strong>{senderName(m.from, own)}</strong>
+            <strong>{senderName(m.from, isOwn)}</strong>
           </Named>{' '}
           <span className="muted">{isFeed(m) && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
           <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
@@ -497,8 +497,8 @@ function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag,
             <span className="muted via by">
               {tx('by {name}', {
                 name: (
-                  <Named key="by" person={by} onPerson={own(by) ? undefined : onPerson} onMenu={onPersonMenu}>
-                    {own(by) ? t('you') : displayName(by)}
+                  <Named key="by" person={by} onPerson={isOwn(by) ? undefined : onPerson} onMenu={onPersonMenu}>
+                    {isOwn(by) ? t('you') : displayName(by)}
                   </Named>
                 ),
               })}
@@ -513,7 +513,7 @@ function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag,
           {tag && <span className="draft-tag">{tag}</span>}
           {quoteTag}
         </div>
-        {!isFeed(m) && <Recipients summary={m} bodies={bodies} version={safetyVersion} unfolded={unfolded} onToggle={onToggleField} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} />}
+        {!isFeed(m) && <Recipients summary={m} bodies={bodies} version={safetyVersion} unfolded={unfolded} onToggle={onToggleField} onPerson={onPerson} onPersonMenu={onPersonMenu} isOwn={isOwn} />}
       </div>
       {folderTag}
       <time className="muted small">{sentOn(m, (date) => describe(new Date(date)))}</time>
@@ -528,11 +528,11 @@ function MessageHead({ m, own, avatar, onSender, told, tag, quoteTag, folderTag,
   )
 }
 
-function FoldedMessage({ m, own, avatar, quoteTag, folderTag, snippet, marks, onOpen }: { m: Summary; own: (p: Person) => boolean; avatar: ReactNode; quoteTag: ReactNode; folderTag: ReactNode; snippet: ReactNode; marks: ReturnType<typeof marksOf>; onOpen: () => void }) {
+function FoldedMessage({ m, isOwn, avatar, quoteTag, folderTag, snippet, marks, onOpen }: { m: Summary; isOwn: (p: Person) => boolean; avatar: ReactNode; quoteTag: ReactNode; folderTag: ReactNode; snippet: ReactNode; marks: ReturnType<typeof marksOf>; onOpen: () => void }) {
   return (
     <button className={isQuoted(m) ? 'reader-message folded is-quoted' : 'reader-message folded'} aria-expanded={false} onClick={onOpen} {...marks}>
       {avatar}
-      <strong>{senderName(m.from, own)}</strong>
+      <strong>{senderName(m.from, isOwn)}</strong>
       {quoteTag}
       <span className="snippet" title="">{snippet}</span>
       {!!m.files?.length && <FileCount n={m.files.length} />}

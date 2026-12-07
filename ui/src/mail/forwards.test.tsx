@@ -91,7 +91,7 @@ describe('ForwardedText', () => {
   it('shows a plain-text forward as a card, whose sender opens their panel', () => {
     const onPerson = vi.fn<(p: Person) => void>()
     const text = 'Can you take this one?\n\n---------- Forwarded message ---------\nFrom: Anna Becker <anna@example.org>\nDate: Tue, 28 Oct 2026 at 09:14\nSubject: Rooms\nTo: Lea <lea@example.org>\n\nHi Lea.'
-    const { container } = render(<ForwardedText text={text} subject="Fwd: Rooms" own={() => false} onPerson={onPerson} />)
+    const { container } = render(<ForwardedText text={text} subject="Fwd: Rooms" isOwn={() => false} onPerson={onPerson} />)
     expect(container.querySelector('.forwarded-card-body')?.textContent).toBe('Hi Lea.')
     expect(container.textContent).not.toContain('Forwarded message')
     expect(screen.getByRole('group', { name: 'Forwarded' })).toBeTruthy()

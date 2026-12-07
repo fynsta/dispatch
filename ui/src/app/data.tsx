@@ -15,7 +15,7 @@ import { useToasting, type Toasting } from './toast'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, Label, Muted, Person, Summary } from '../../../server/api/mail.js'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
-import { ownBy } from '../../../server/text/addresses.ts'
+import { useOwnAddresses } from './useOwnAddresses'
 import type { KeptDraft, Outbox } from '../../../server/api/compose.js'
 import type { Reminder, Scheduled } from '../../../server/api/later.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -48,7 +48,7 @@ export type Data = Counts & {
   roleOf: (accountId: string, path: string) => string | null
   folderLabelOf: (accountId: string, path: string) => string
   isOwn: (p: Person) => boolean
-  ownAddresses: string[]
+  inOwnOrganisation: (address: string) => boolean
   bodies: Bodies
   conversations: Conversations
   settings: Settings
@@ -81,6 +81,8 @@ export type Data = Counts & {
 type ListSetting = { [K in keyof Settings]-?: NonNullable<Settings[K]> extends string[] ? K : never }[keyof Settings]
 
 const DataContext = createContext<Data | null>(null)
+
+const NO_ACCOUNTS: Account[] = []
 
 export function useData(): Data {
   const data = useContext(DataContext)
@@ -136,11 +138,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [folders],
   )
-  const ownAddresses = useMemo(
-    () => [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))],
-    [accounts, identities],
-  )
-  const isOwn = useMemo(() => ownBy(ownAddresses), [ownAddresses])
+  const { isOwn, inOwnOrganisation } = useOwnAddresses(accounts ?? NO_ACCOUNTS, identities)
 
   const saveSettings = useCallback(
     (changes: Partial<Settings>, saved?: () => void) => {
@@ -289,13 +287,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data: Data = useMemo(
     () => ({
-      accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
+      accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, inOwnOrganisation,
       bodies, conversations, settings, settingsLoaded, language, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts,
       scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
     }),
     [
-      accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
+      accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, inOwnOrganisation, bodies, conversations, settings,
       settingsLoaded, language, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
       refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,

@@ -15,7 +15,7 @@ import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { below } from '../components/ContextMenu'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
-import { idsOf, newestFromOthers, threadsOf, writtenTo, type Thread } from '../mail/threads'
+import { correspondentOf, idsOf, newestFromOthers, othersAmong, threadsOf, type Thread } from '../mail/threads'
 import type { Undo } from './screen'
 import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
@@ -34,7 +34,6 @@ export function usePeople({
   inContacts,
   everyoneWanted,
   elsewhere,
-  listThread,
   previewedPerson,
   dayShown,
   roomForPerson,
@@ -50,7 +49,6 @@ export function usePeople({
   inContacts: boolean
   everyoneWanted: boolean
   elsewhere: boolean
-  listThread: Thread | null
   previewedPerson: Correspondent | null
   dayShown: Date | null
   roomForPerson: () => boolean
@@ -64,7 +62,7 @@ export function usePeople({
   trust: (address: string) => void
 }) {
   const { openThread, openConversation } = useList()
-  const { accounts, accountIds, settings, saveSettings, notify, ownAddresses, isOwn, bodies, k } = useData()
+  const { accounts, accountIds, settings, saveSettings, notify, inOwnOrganisation, isOwn, bodies, k } = useData()
   const { setOverlay, remember } = useScreen()
   const shows = (file: PersonFile) => look.shows({ filename: file.name, contentType: file.type })
   const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
@@ -93,39 +91,25 @@ export function usePeople({
   }, [])
   useEffect(refreshAddressBooks, [refreshAddressBooks])
 
-  function addressBooksChanged() {
-    refreshAddressBooks()
-    setPeople({})
-    list.listAgain()
-  }
 
   const personSettings = settings.person ?? {}
-  const personThread = openThread ? (isFeed(openThread) ? null : openThread) : listThread
-  const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
-  const personOfMessage = (m?: Summary | null) => (m ? (isOwn(m.from) ? writtenTo(m, isOwn) : m.from) : undefined)
-  const peopleHere = [
-    ...new Map(
-      readList
-        .flatMap((m) => [m.from, ...m.to, ...(copiedTo[m.id] ?? [])])
-        .concat(clickedIn && clickedIn.threadId === openThread?.id ? [clickedIn.person] : [])
-        .filter((p) => p.address && !isOwn(p))
-        .map((p) => [p.address!.toLowerCase(), p]),
-    ).values(),
-  ]
+  const personThread = openThread && !isFeed(openThread) ? openThread : null
+  const readList = personThread ? (openConversation ?? personThread.messages) : []
+  const clickedHere = clickedIn && clickedIn.threadId === personThread?.id ? [clickedIn.person] : []
+  const peopleHere = othersAmong([...readList.flatMap((m) => [m.from, ...m.to, ...(copiedTo[m.id] ?? [])]), ...clickedHere], isOwn)
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
+  const newestHere = newestFromOthers(readList, isOwn) ?? readList.at(-1)
   const listedPerson = pickedContact ?? previewedPerson
   const shownPerson: Person | undefined = listedPerson
     ? { name: listedPerson.name, address: listedPerson.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
-      personOfMessage(focusedHere) ??
-      personOfMessage(newestFromOthers(readList, isOwn) ?? readList.at(-1)))
+      (focusedHere && correspondentOf(focusedHere, isOwn)) ??
+      (newestHere && correspondentOf(newestHere, isOwn)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
   const personGroups = personInfo ? (groups ?? []).filter((g) => g.members.some((m) => m.address === personInfo.address || personInfo.addresses.includes(m.address))) : []
   const mailWith = (address: string) => withAll({ address, addresses: people[address]?.addresses })
-  const personVisible =
-    Boolean(listedPerson && !dayShown) ||
-    Boolean(personThread && shownPerson && !dayShown && ((!personSettings.hidden && roomForPerson()) || personOver))
+  const personVisible = !dayShown && (Boolean(listedPerson) || Boolean(personThread && shownPerson && ((!personSettings.hidden && roomForPerson()) || personOver)))
   const personRows = rowsOf(personInfo, { threadId: personThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
   useEffect(() => {
@@ -135,6 +119,7 @@ export function usePeople({
   }, [personThread?.id])
 
   const [askedAgain, setAskedAgain] = useState(0)
+  const askAgain = () => setAskedAgain((n) => n + 1)
   useCalled('GET /api/person', personVisible && shownAddress ? [{ address: shownAddress }] : null, [personVisible, shownAddress, askedAgain], (info) =>
     setPeople((known) => ({ ...known, [shownAddress!]: info })),
   )
@@ -149,20 +134,25 @@ export function usePeople({
     list,
     addressBooks,
     contactsChanged,
-    askAgain: () => setAskedAgain((n) => n + 1),
+    askAgain,
     afterSaving: (address) => address === shownAddress && personVisible && setEditing(address),
   })
 
   const savePerson = (changes: NonNullable<Settings['person']>) => saveSettings({ person: { ...settings.person, ...changes } })
 
+  function leavePerson() {
+    setPersonOver(false)
+    setPersonRow(null)
+  }
+
   function togglePerson() {
-    if (personOver) return (setPersonOver(false), setPersonRow(null))
+    if (personOver) return leavePerson()
     if (roomForPerson()) savePerson({ hidden: !personSettings.hidden })
     else setPersonOver(true)
   }
 
   function hidePerson() {
-    if (personOver) return (setPersonOver(false), setPersonRow(null))
+    if (personOver) return leavePerson()
     savePerson({ hidden: true })
   }
 
@@ -181,7 +171,7 @@ export function usePeople({
   }
 
   function writeToPerson(person = shownPerson) {
-    const id = personThread ? personThread.accountId : openThread && !isFeed(openThread) ? openThread.accountId : writingAccount()
+    const id = personThread?.accountId ?? writingAccount()
     if (person?.address && id) write(id, recipientOf(person))
   }
 
@@ -196,10 +186,16 @@ export function usePeople({
   }
 
   function searchWith(query: string) {
-    setPersonOver(false)
-    setPersonRow(null)
+    leavePerson()
     showView()
     searchFor(query)
+  }
+
+  const vips = settings.notifications?.vips ?? []
+
+  function setVip(address: string, name: string, on: boolean) {
+    saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) } })
+    notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
   }
 
   function personCommands(person: Person & { inGroup?: string }, inMenu = false): Command[] {
@@ -215,7 +211,7 @@ export function usePeople({
       { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`${mailWith(address)} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
-      ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom ?? [], ownAddresses)
+      ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom ?? [], inOwnOrganisation)
         ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
         : []),
       vips.includes(address)
@@ -243,13 +239,6 @@ export function usePeople({
     ]
   }
 
-  const vips = settings.notifications?.vips ?? []
-
-  function setVip(address: string, name: string, on: boolean) {
-    saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) } })
-    notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
-  }
-
   function editPerson(address: string) {
     if (!inContacts) setPersonPicked(address)
     if (!personVisible) setPersonOver(true)
@@ -265,7 +254,19 @@ export function usePeople({
 
   function contactsChanged() {
     setPeople({})
-    setAskedAgain((n) => n + 1)
+    askAgain()
+    list.listAgain()
+  }
+
+  function addressBooksChanged() {
+    refreshAddressBooks()
+    contactsChanged()
+  }
+
+  function peopleChanged() {
+    refreshBlocked().catch(() => {})
+    groupsChanged()
+    askAgain()
     list.listAgain()
   }
 
@@ -376,10 +377,8 @@ export function usePeople({
   }
 
   function openPersonRow(row: PersonRow) {
-    const m = row.kind === 'conversation' ? row.summary : row.file.message
-    setPersonRow(null)
-    setPersonOver(false)
-    openAlone(m)
+    leavePerson()
+    openAlone(row.kind === 'conversation' ? row.summary : row.file.message)
   }
 
   async function quickLookPersonFile(file: PersonFile) {
@@ -418,12 +417,10 @@ export function usePeople({
         openPersonMenu(shownPerson)
         return true
       case 'search':
-        setPersonRow(null)
-        searchFor(mailWith(shownAddress!))
+        searchWith(mailWith(shownAddress!))
         return true
       case 'person-into':
-        setPersonRow(null)
-        setPersonOver(false)
+        leavePerson()
         return true
     }
     return false
@@ -453,7 +450,7 @@ export function usePeople({
     },
     copied: (summary: Summary, cc: Person[]) => void (cc.length && setCopiedTo((known) => ({ ...known, [summary.id]: cc }))),
     savePerson,
-    askAgain: () => setAskedAgain((n) => n + 1),
+    askAgain,
     togglePerson,
     hidePerson,
     stepPerson,
@@ -482,12 +479,7 @@ export function usePeople({
     fileLook: { shows, open: quickLookPersonFile },
     copyAddress,
     addressBooksChanged,
-    peopleChanged: () => {
-      refreshBlocked().catch(() => {})
-      groupsChanged()
-      setAskedAgain((n) => n + 1)
-      list.listAgain()
-    },
+    peopleChanged,
     contacts: list.listed,
     everyone: contacts,
     writeToGroup,

@@ -163,7 +163,7 @@ export function MessageBody({
         </div>
       ) : (
         <PlainText paragraphs={paragraphs} translations={translated.translations} onLink={linkMenu} onSelection={selectionMenu} onOpen={askFirst} onHover={hover}>
-          <ForwardedText text={plainShown} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+          <ForwardedText text={plainShown} subject={message.subject} isOwn={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
         </PlainText>
       )}
       {(trimmed !== null || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}

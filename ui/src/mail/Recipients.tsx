@@ -11,11 +11,11 @@ import { phrase } from '../../../server/text/i18n.ts'
 export type Field = 'to' | 'cc' | 'bcc'
 export const FIELDS: Field[] = ['to', 'cc', 'bcc']
 
-export const recipientName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('me') : displayName(person))
+export const recipientName = (person: Person, isOwn: (p: Person) => boolean) => (isOwn(person) ? t('me') : displayName(person))
 
-export const senderName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('Me') : displayName(person))
+export const senderName = (person: Person, isOwn: (p: Person) => boolean) => (isOwn(person) ? t('Me') : displayName(person))
 
-type PersonActions = { own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
+type PersonActions = { isOwn: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
 export function Named({ person, onPerson, onMenu, title, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; title?: string; children: ReactNode }) {
   if (!onPerson || !person.address) return <>{children}</>
@@ -57,7 +57,7 @@ const LABELS: Record<Field, string> = { to: phrase('to {people}'), cc: phrase('c
 const COUNT_WIDTH_UNMEASURED = 32
 const SPACE = 4
 
-function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonMenu }: PersonActions & { field: Field; people: Person[]; open: boolean; onToggle: () => void }) {
+function RecipientLine({ field, people, open, onToggle, isOwn, onPerson, onPersonMenu }: PersonActions & { field: Field; people: Person[]; open: boolean; onToggle: () => void }) {
   const line = useRef<HTMLDivElement>(null)
   const names = useRef<HTMLSpanElement>(null)
   const count = useRef<HTMLButtonElement>(null)
@@ -95,8 +95,8 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
       {people.map((p, i) => {
         const person = (
           <span className="recipients-person" style={folded && i >= fit.shown ? { visibility: 'hidden' } : undefined}>
-            <Named person={p} onPerson={own(p) ? undefined : onPerson} onMenu={onPersonMenu} title={p.address}>
-              {recipientName(p, own)}
+            <Named person={p} onPerson={isOwn(p) ? undefined : onPerson} onMenu={onPersonMenu} title={p.address}>
+              {recipientName(p, isOwn)}
             </Named>
             {i < people.length - 1 && <span className={folded && i === fit.shown - 1 ? 'recipients-comma' : undefined}>,</span>}
           </span>

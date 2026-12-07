@@ -9,6 +9,7 @@ import { filesOf, largestFile, withoutFile } from './largest'
 import { fixed, nudgeFor, type Nudge } from './nudges'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
+import type { Person } from '../../../server/api/mail.js'
 import type { Contact } from '../../../server/api/people.js'
 
 export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge; then: 'send' | 'later'; done?: boolean }
@@ -18,9 +19,9 @@ type Scope = {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   asking: Asking | null
   setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
-  own: Account | undefined
+  sendingAccount: Account | undefined
   fromAddress: string
-  ownAddresses: string[]
+  isOwn: (p: Person) => boolean
   nudges: boolean
   arriving: string[]
   uploading: Attachment[]
@@ -34,7 +35,7 @@ type Scope = {
 }
 
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, asking, setAsking, own, fromAddress, ownAddresses, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
+  const { draft, setDraft, asking, setAsking, sendingAccount, fromAddress, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
   const waived = useRef(new Set<Asking['about']>())
   const [addressError, setAddressError] = useState('')
 
@@ -46,7 +47,7 @@ export function usePreSendQuestions(scope: Scope) {
 
   const noReply = useMemo(() => [...new Set(addressedTo(draft).filter(isRobot))], [draft.to, draft.cc, draft.bcc])
 
-  const refused = own?.sendRefused && (!draft.from || draft.from.toLowerCase() === own.email) ? own : undefined
+  const refused = sendingAccount?.sendRefused && (!draft.from || draft.from.toLowerCase() === sendingAccount.email) ? sendingAccount : undefined
 
   function addressed() {
     const entries = [draft.to, draft.cc, draft.bcc].flatMap((line) => entriesIn(line ?? ''))
@@ -63,7 +64,7 @@ export function usePreSendQuestions(scope: Scope) {
   function concern(): Pick<Asking, 'about' | 'nudge'> | undefined {
     if (!waived.current.has('refused') && refused) return { about: 'refused' }
     if (!waived.current.has('noreply') && noReply.length) return { about: 'noreply' }
-    const nudge = nudges ? nudgeFor(draft, { own: [fromAddress, ...ownAddresses], contacts, waived: waived.current }) : undefined
+    const nudge = nudges ? nudgeFor(draft, { from: fromAddress, isOwn, contacts, waived: waived.current }) : undefined
     if (nudge) return { about: nudge.about, nudge }
     const attached = filesOf(draft.attachments).length > 0 || arriving.length > 0
     if (!waived.current.has('size') && tooLarge && !uploading.length) return { about: 'size' }

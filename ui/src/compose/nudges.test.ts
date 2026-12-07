@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, typoOf, type Answering } from './nudges'
+import { ownBy } from '../../../server/text/addresses.ts'
 
-const own = ['fynn@firma.de']
+const me = 'mila@firma.de'
+const own = { from: me, isOwn: ownBy([me]) }
 const none = new Set<string>()
 const people = (names: string[]) => names.map((n) => `${n}@firma.de`)
-const answering = (extra: Partial<Answering> = {}): Answering => ({ sender: 'Anna <anna@firma.de>', people: people(['anna', 'fynn']), ...extra })
+const answering = (extra: Partial<Answering> = {}): Answering => ({ sender: 'Anna <anna@firma.de>', people: people(['anna', 'mila']), ...extra })
 const contacts = [
   { name: 'Lena', address: 'lena.vogel@firma.de', weight: 12 },
   { name: 'Rare', address: 'rarely@firma.de', weight: 1 },
@@ -28,7 +30,7 @@ describe('typoOf', () => {
 
 describe('nudgeFor', () => {
   const reply = (to: string, cc: string, extra: Partial<Parameters<typeof nudgeFor>[0]> = {}) => ({ to, cc, bcc: '', inReplyTo: '<a@x>', answering: answering(), ...extra })
-  const ask = (draft: Parameters<typeof nudgeFor>[0], waived = none) => nudgeFor(draft, { own, contacts, waived })
+  const ask = (draft: Parameters<typeof nudgeFor>[0], waived = none) => nudgeFor(draft, { ...own, contacts, waived })
   const many = people(Array.from({ length: MANY_RECIPIENTS }, (_, i) => `p${i}`))
 
   it('asks before a reply to all reaches many', () => {
@@ -56,8 +58,8 @@ describe('nudgeFor', () => {
   })
   it('lets outsiders already in the thread be', () => {
     expect(ask(reply('anna@firma.de', 'ben@extern.com', { answering: answering({ people: [...people(['anna']), 'ben@extern.com'] }) }))).toBeUndefined()
-    expect(nudgeFor(reply('ben@extern.com', 'carl@other.com', { answering: answering({ people: ['ben@extern.com', 'fynn@firma.de'] }) }), { own, contacts, waived: none })).toBeUndefined()
-    expect(nudgeFor(reply('x@y.com', ''), { own: ['me@gmail.com'], contacts, waived: none })).toBeUndefined()
+    expect(nudgeFor(reply('ben@extern.com', 'carl@other.com', { answering: answering({ people: ['ben@extern.com', me] }) }), { ...own, contacts, waived: none })).toBeUndefined()
+    expect(nudgeFor(reply('x@y.com', ''), { from: 'me@gmail.com', isOwn: ownBy(['me@gmail.com']), contacts, waived: none })).toBeUndefined()
   })
   it('asks about each thing once', () => {
     const draft = reply('anna@firma.de', 'Ben <ben@extern.com>')
@@ -78,7 +80,7 @@ describe('corrected', () => {
 describe('the organisation', () => {
   it('counts a colleague at a subdomain as inside', () => {
     const draft = { to: 'anna@firma.de', cc: 'bo@eu.firma.de', bcc: '', inReplyTo: '<a@x>', answering: answering() }
-    expect(nudgeFor(draft, { own, contacts, waived: none })).toBeUndefined()
+    expect(nudgeFor(draft, { ...own, contacts, waived: none })).toBeUndefined()
   })
 })
 

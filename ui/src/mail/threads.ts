@@ -85,3 +85,11 @@ export const fromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) 
 export const newestFromOthers = <M extends Summary>(messages: M[], isOwn: (p: Person) => boolean) => fromOthers(messages, isOwn).at(-1)
 
 export const writtenTo = (message: Pick<Summary, 'to'>, isOwn: (p: Person) => boolean) => message.to.find((p) => p.address && !isOwn(p))
+
+export const correspondentOf = (message: Pick<Summary, 'from' | 'to'>, isOwn: (p: Person) => boolean) => (isOwn(message.from) ? writtenTo(message, isOwn) : message.from)
+
+export function othersAmong(people: Person[], isOwn: (p: Person) => boolean) {
+  const byAddress = new Map<string, Person>()
+  for (const p of people) if (p.address && !isOwn(p)) byAddress.set(p.address.toLowerCase(), p)
+  return [...byAddress.values()]
+}

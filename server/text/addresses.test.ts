@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
+import { addressIn, answeringAs, ownAddressesOf, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -128,6 +128,17 @@ describe('what to call someone', () => {
   it('calls a role’s address by the address', () => {
     expect(firstNameOf({ address: 'info@acme.com' })).toBe('info@acme.com')
     expect(firstNameOf({ address: 'billing-noreply@shop.example' })).toBe('billing-noreply@shop.example')
+  })
+})
+
+describe('your own addresses', () => {
+  it('are every account’s and every identity’s', () => {
+    expect(ownAddressesOf([{ email: 'Mila@test.local' }, { email: 'jo@test.local' }], { a1: [{ email: 'mila.k@test.local' }] })).toEqual(['mila@test.local', 'jo@test.local', 'mila.k@test.local'])
+  })
+
+  it('find the identity answering, written in any case', () => {
+    const identities = [{ email: 'Mila@Test.local' }, { email: 'jo@test.local' }]
+    expect(answeringAs([{ address: 'anna@example.com' }, { address: 'mila@test.LOCAL' }], identities)).toBe(identities[0])
   })
 })
 

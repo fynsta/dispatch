@@ -1,6 +1,5 @@
 import { useState, type MouseEvent } from 'react'
 import { domainOf } from '../../../server/text/addresses.ts'
-import { organisationOf } from '../../../server/net/hosts.ts'
 import { isFeed } from './threadFacts'
 import { browse } from '../browser'
 import { titled } from '../keys'
@@ -38,10 +37,10 @@ export type Images = {
   allow: (address: string) => void
 }
 
-export function useImages(always: boolean, imagesFrom: string[], own: string[], allow: (address: string) => void): Images {
+export function useImages(always: boolean, imagesFrom: string[], inOwnOrganisation: (address: string) => boolean, allow: (address: string) => void): Images {
   const [shown, setShown] = useState(new Set<string>())
   const whose = (summary: Summary, message: Message) => [summary.origin?.address, message.from.address].flatMap((a) => (a ? [a.toLowerCase()] : []))
-  const asks = (summary: Summary, message: Message) => (always ? '' : (whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, own)) ?? ''))
+  const asks = (summary: Summary, message: Message) => (always ? '' : (whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, inOwnOrganisation)) ?? ''))
   return {
     shows: (summary, message) => shown.has(summary.id) || isFeed(summary) || (!!message.from.address && !asks(summary, message)),
     asks,
@@ -52,9 +51,5 @@ export function useImages(always: boolean, imagesFrom: string[], own: string[], 
 
 export const senderDomain = (address: string) => (address.includes('@') ? domainOf(address) : '')
 
-export const imagesAllowed = (address: string, imagesFrom: string[], own: string[]) =>
-  !!address &&
-  (imagesFrom.includes(address) ||
-    own.includes(address) ||
-    (!!senderDomain(address) && imagesFrom.includes(`@${senderDomain(address)}`)) ||
-    (!!organisationOf(address) && own.some((mine) => organisationOf(mine) === organisationOf(address))))
+export const imagesAllowed = (address: string, imagesFrom: string[], inOwnOrganisation: (address: string) => boolean) =>
+  !!address && (imagesFrom.includes(address) || (!!senderDomain(address) && imagesFrom.includes(`@${senderDomain(address)}`)) || inOwnOrganisation(address))

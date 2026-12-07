@@ -10,13 +10,17 @@ export const displayName = (p: { name?: string | null; address?: string | null }
 
 export const addressKey = (value: unknown): string => String(value ?? '').trim().toLowerCase()
 
+export const ownAddressesOf = (accounts: { email: string }[], identities: Record<string, { email: string }[]>) => [
+  ...new Set([...accounts.map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map(addressKey)),
+]
+
 export function ownBy(addresses: Iterable<string | null | undefined>): (p: { address?: string | null }) => boolean {
   const mine = new Set([...addresses].map(addressKey).filter(Boolean))
   return (p) => mine.has(addressKey(p.address))
 }
 
 export const answeringAs = <I extends { email: string }>(people: { address?: string | null }[], own: I[]): I | undefined =>
-  people.map((p) => own.find((identity) => identity.email === p.address?.toLowerCase())).find(Boolean)
+  people.map((p) => own.find((identity) => addressKey(identity.email) === addressKey(p.address))).find(Boolean)
 
 type Entry = { name?: string; address?: string; group?: Entry[] }
 

@@ -16,7 +16,7 @@ type Props = {
 }
 
 export function ComposerNotes({ draft, links: { closed, closedText }, exposure: { exposed, moveToBcc, setExposureSettled }, security, inside, error }: Props) {
-  const { own, fromAddress, canSign, encrypting, unencryptable, lookForKeys, toggleProtect, protecting, copyPassword, copied, looked } = security
+  const { sendingAccount, fromAddress, canSign, encrypting, unencryptable, lookForKeys, toggleProtect, protecting, copyPassword, copied, looked } = security
   return (
     <>
       {closed.length > 0 && (
@@ -47,7 +47,7 @@ export function ComposerNotes({ draft, links: { closed, closedText }, exposure: 
       {encrypting && unencryptable && !error && (
         <div className="note unencryptable">
           {unencryptable.problem}
-          {own?.pgp && (
+          {sendingAccount?.pgp && (
             <button className="link" onClick={lookForKeys}>
               {t('Look for their keys')}
             </button>

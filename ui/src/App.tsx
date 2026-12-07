@@ -98,7 +98,7 @@ function Main() {
   }
   const hovered = useRef<Thread | null>(null)
   const reader = useRef<ReaderControl | null>(null)
-  const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.ownAddresses, trust)
+  const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.inOwnOrganisation, trust)
 
   const lists = useLists()
   const list = lists[listOf(section)]
@@ -145,14 +145,12 @@ function Main() {
   const files = useMailFiles({ reader, images })
   const { look, folderShown, pickImport, exportFolder } = files
 
-  const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
   const typed = !inFeeds && looking.searchText?.trim() !== search ? (looking.searchText?.trim() ?? '') : ''
   const people = usePeople({
     inContacts,
     everyoneWanted: peopleOn && Boolean(searchedElsewhere || typed),
     elsewhere,
-    listThread,
     previewedPerson: besideList && list.selected?.kind === 'person' ? list.selected.person : null,
     dayShown,
     roomForPerson: space.roomForPerson,
