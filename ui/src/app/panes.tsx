@@ -10,7 +10,7 @@ import { withAll } from '../people/contactList'
 import { PersonAside, PersonPanel } from '../people/PersonPanel'
 import { displayName } from '../../../server/text/addresses.ts'
 import { PeoplePicked } from '../people/PeoplePicked'
-import { EditContact } from '../people/EditContact'
+import { contactOf, ContactForm } from '../people/ContactForm'
 import { PersonFoot, PersonInPeople } from '../people/PersonInPeople'
 import { Reader } from '../mail/Reader'
 import { translatableOf } from '../ai/Translation'
@@ -226,7 +226,9 @@ function personPanel(scope: AppLayoutScope, person: Person) {
   if (people.editing && people.personInfo)
     return (
       <PersonAside label={people.personInfo.name || displayName(person)} over={people.personOver} always={whole}>
-        <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />
+        <ContactForm title={t('Edit contact')} contact={contactOf(people.personInfo)} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing}>
+          {people.personInfo.savedIn && <p className="muted small">{t('Saved in {place}', { place: people.personInfo.savedIn })}</p>}
+        </ContactForm>
       </PersonAside>
     )
   return (

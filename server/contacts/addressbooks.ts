@@ -241,7 +241,7 @@ export const changeGroup = (id: string, group: string, { add, remove }: { add?: 
     const cards = (address: string) => contacts.filter((c) => c.book === target.book && c.uid && c.addresses.includes(address))
     if (add) {
       const address = addressKey(add.address)
-      const uid = cards(address)[0]?.uid ?? (await carddav.add(book, target.book, { address, name: add.name ?? '' }))
+      const uid = cards(address)[0]?.uid ?? (await carddav.add(book, target.book, { addresses: [address], name: add.name ?? '' }))
       await carddav.changeGroup(book, target, { add: `urn:uuid:${uid}` })
     }
     if (remove) {

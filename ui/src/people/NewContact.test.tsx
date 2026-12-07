@@ -8,8 +8,29 @@ describe('a new contact', () => {
     const onSave = vi.fn(async () => {})
     const place = { id: 'a', email: 'me@example.com', kind: 'google' } as Account
     render(<NewContactSheet places={[place]} onSave={onSave} onManage={() => {}} onClose={() => {}} />)
-    fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'jürgen@example.de' } })
+    fireEvent.change(screen.getByLabelText('Add an address'), { target: { value: 'jürgen@example.de' } })
     fireEvent.click(screen.getByRole('button', { name: /Save/ }))
-    expect(onSave).toHaveBeenCalledWith({ name: '', address: 'jürgen@example.de', organization: '' }, place)
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: '', addresses: ['jürgen@example.de'], organization: '' }), place)
+  })
+
+  it('takes a title, further addresses and details', () => {
+    const onSave = vi.fn(async () => {})
+    const place = { id: 'a', email: 'me@example.com', kind: 'google' } as Account
+    render(<NewContactSheet places={[place]} onSave={onSave} onManage={() => {}} onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nora Neu' } })
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Lead' } })
+    const address = screen.getByLabelText('Add an address')
+    fireEvent.change(address, { target: { value: 'nora@neu.example' } })
+    fireEvent.keyDown(address, { key: 'Enter' })
+    fireEvent.change(address, { target: { value: 'Nora@Home.example' } })
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Tea' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Nora Neu', title: 'Lead', addresses: ['nora@neu.example', 'nora@home.example'], details: expect.objectContaining({ notes: 'Tea' }) }), place)
+  })
+
+  it('saves nowhere while there is no place to save to', () => {
+    render(<NewContactSheet places={[]} onSave={async () => {}} onManage={() => {}} onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Add an address'), { target: { value: 'nora@neu.example' } })
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
   })
 })

@@ -3,7 +3,7 @@ import { getAccount } from '../accounts/accounts.ts'
 import { loginOf } from '../accounts/names.ts'
 import { getSecret } from '../secrets.ts'
 import { absolute, discover, collectionName, etagsOf, hrefIn, isResource, multiget, request as davRequest, responses, syncCollection, syncedOrByEtags, writable, xml, type RequestOptions } from '../net/dav.ts'
-import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
+import { readCards, readGroups, withContact, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
 import type { AddressBook } from '../api/people.js'
 
 export type CardDavContact = Card & Kept
@@ -102,7 +102,8 @@ async function putNew(book: AddressBook, remote: string, cardOf: (uid: string) =
   return uid
 }
 
-export const add = (book: AddressBook, remote: string, person: { name?: string; address: string; organization?: string }) => putNew(book, remote, (uid) => writeCard({ ...person, uid }))
+export const add = (book: AddressBook, remote: string, fields: Parameters<typeof withContact>[1]) =>
+  putNew(book, remote, (uid) => withContact(writeCard({ uid, name: fields.name, address: fields.addresses[0], organization: fields.organization }), fields))
 
 export const addGroup = (book: AddressBook, remote: string, name: string) => putNew(book, remote, (uid) => writeGroup({ uid, name }))
 

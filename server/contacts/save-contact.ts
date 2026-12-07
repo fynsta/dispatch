@@ -8,7 +8,7 @@ import { addressKey, isAddress } from '../text/addresses.ts'
 import { forget, recordAt, savedContacts } from './saved.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content, Where } from './duplicates.ts'
-import { sourceOf } from './sources.ts'
+import { beyondBasics, sourceOf } from './sources.ts'
 import type { ContactSource, Fields } from './sources.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
@@ -27,8 +27,26 @@ function writerAt(place: Where): { account: Account; source: ContactSource } {
 
 type Target = Account | { book: string }
 const inBook = (target: Target): target is { book: string } => Boolean((target as { book?: string }).book)
-type SaveAction = { place: Where; address: string; name: string; organization: string }
-type EditAction = SaveAction & { title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails; remove?: Where[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
+type Given = { name?: string; organization?: string; title?: string; addresses?: string[]; labels?: AddressLabels; details?: Partial<ContactDetails> }
+type SaveAction = Fields & { place: Where; address: string }
+type EditAction = SaveAction & { remove?: Where[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
+
+function fieldsOf(given: Given): Fields {
+  const addresses = [...new Set((given.addresses ?? []).map(addressKey).filter(Boolean))]
+  if (!addresses.length) throw new Error(t('A contact needs an address.'))
+  const wrong = addresses.find((a) => !isAddress(a))
+  if (wrong) throw new Error(t('{address} isn’t an address.', { address: wrong }))
+  const refused = given.details && detailsRefusal(given.details)
+  if (refused) throw new Error(t(refused.text, refused.values))
+  return {
+    name: String(given.name ?? '').trim(),
+    organization: String(given.organization ?? '').trim(),
+    title: String(given.title ?? '').trim(),
+    addresses,
+    labels: cleanLabels(Object.fromEntries(Object.entries(given.labels ?? {}).map(([a, label]) => [a.toLowerCase(), String(label ?? '')])), addresses),
+    ...(given.details && { details: cleanDetails(given.details) }),
+  }
+}
 
 export const lineOf = (place: Where) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
 
@@ -37,58 +55,47 @@ export const placeName = (place: Where) => {
   return place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : account ? accountName(account) : ''
 }
 
-export async function saveContact(account: Target, { address, name = '', organization = '' }: { address: string; name?: string; organization?: string }) {
-  address = addressKey(address)
-  name = String(name ?? '').trim()
-  organization = String(organization ?? '').trim()
-  if (!isAddress(address)) throw new Error(t('That isn’t an address to save.'))
+export async function saveContact(account: Target, given: Given) {
+  const fields = fieldsOf(given)
   const place: Where = inBook(account) ? { book: account.book } : { account: account.id }
   if (inBook(account) && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
-  const writer = place.account ? writerAt(place) : null
-  const saved = (await savedContacts()).get(address)
-  if (saved) throw new Error(t('{name} is among your contacts already.', { name: saved.name || address }))
-  await writer?.source.mayWrite(writer.account)
-  wait({ kind: 'save', line: lineOf(place), place, address, name, organization })
+  if (place.account) writerAt(place)
+  const saved = await savedContacts()
+  const theirs = fields.addresses.find((a) => saved.has(a))
+  if (theirs) throw new Error(t('{name} is among your contacts already.', { name: saved.get(theirs)!.name || theirs }))
+  await mayChange(place, fields)
+  wait({ kind: 'save', line: lineOf(place), place, address: fields.addresses[0], ...fields })
   told()
 }
 
 doer<SaveAction>('save', {
   where: (action) => placeName(action.place),
-  async run({ place, address, name, organization }) {
+  async run({ place, address, ...fields }) {
     if (place.book) {
-      await addressBooks.addContact(place.book, { address, name, organization })
+      await addressBooks.addContact(place.book, fields)
       log.info('contacts: saved someone to an address book')
       return
     }
     const { account, source } = writerAt(place)
-    await source.save(account, { address, name, organization })
+    const contact = await source.save(account, { address, name: fields.name, organization: fields.organization })
+    if (beyondBasics(fields)) await source.edit(account, contact, fields)
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
   refused: (action, error) => say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })
 
-export async function editContact(address: string, fields: { name?: string; organization?: string; title?: string; addresses?: string[]; labels?: AddressLabels; details?: Partial<ContactDetails> }) {
+export async function editContact(address: string, given: Given) {
   address = addressKey(address)
-  const name = String(fields.name ?? '').trim()
-  const organization = String(fields.organization ?? '').trim()
-  const title = String(fields.title ?? '').trim()
-  const addresses = [...new Set((fields.addresses ?? []).map(addressKey).filter(Boolean))]
-  const labels = cleanLabels(Object.fromEntries(Object.entries(fields.labels ?? {}).map(([a, label]) => [a.toLowerCase(), String(label ?? '')])), addresses)
-  if (!addresses.length) throw new Error(t('A contact needs an address.'))
-  const wrong = addresses.find((a) => !isAddress(a))
-  if (wrong) throw new Error(t('{address} isn’t an address.', { address: wrong }))
-  const refused = fields.details && detailsRefusal(fields.details)
-  if (refused) throw new Error(t(refused.text, refused.values))
-  const details = fields.details ? cleanDetails(fields.details) : undefined
+  const fields = fieldsOf(given)
   const saved = await savedContacts()
   const contact = saved.get(address)
   if (!contact?.place) throw new Error(t('{name} isn’t among your saved contacts.', { name: address }))
   const theirs = new Set([address, ...(contact.addresses ?? [])])
-  const taken = addresses.find((a) => !theirs.has(a) && saved.has(a))
+  const taken = fields.addresses.find((a) => !theirs.has(a) && saved.has(a))
   if (taken) throw new Error(t('{address} is another contact’s already.', { address: taken }))
-  await mayChange(contact.place, { addresses, details })
-  wait({ kind: 'edit', line: lineOf(contact.place), place: contact.place, address, name, organization, title, addresses, labels, ...(details && { details }) })
+  await mayChange(contact.place, fields)
+  wait({ kind: 'edit', line: lineOf(contact.place), place: contact.place, address, ...fields })
   told()
 }
 

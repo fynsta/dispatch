@@ -160,7 +160,7 @@ export type Routes = {
   // `members` is null when nothing Dispatch can query lists them.
   'GET /api/group-members': { query: { address: string }; answer: { members: { name: string; address: string }[] | null } }
   // Saves to an account's contacts (`accountId`) or a CardDAV book (`bookId`).
-  'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; address: string; name?: string; organization?: string }; answer: { saved: true } }
+  'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; addresses: string[]; name?: string; organization?: string; title?: string; labels?: AddressLabels; details?: ContactDetails }; answer: { saved: true } }
   // Edits the saved contact with `address`; `addresses` lists all of theirs, main first; `details` replaces the details if given.
   'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails }; answer: { changed: true } }
   'GET /api/contacts/duplicates': { answer: DuplicateGroup[] }

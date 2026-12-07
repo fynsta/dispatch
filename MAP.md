@@ -202,7 +202,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
   few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on, and `copies.ts` offers a saved contact a linked copy in the accounts their mail comes to. In the UI, `app/usePeople.tsx` holds the person panel, People's keys and what changes contacts (saving them in `app/useContactSaving.ts`, blocking in `app/useBlocking.ts`), `app/usePeopleList.ts` People's list, what it shows and who is picked in it, `app/useGroups.ts` what changes groups, and `people/` the
-  list (`contactList.ts` filtering, sorting and searching it), the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
+  list (`contactList.ts` filtering, sorting and searching it), the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `ContactForm.tsx`, the form a contact is edited in and, in `NewContact.tsx`'s sheet, made in, with
   `EditDetails.tsx`, `ContactFacts.tsx`, the details in the panel, and `DuplicateContacts.tsx`, the merge sheet).
 - `feeds/` (server): feeds. `store.ts` keeps feeds.db, `following.ts` follows a feed or an
   OPML file's, `folders.ts` groups them, `spanning.ts` names the folders that span every feed (All feeds, Today…) for both sides, `fetching.ts` fetches each when due, `items.ts` saves their items and forgets old read ones, `icons.ts` finds feeds' and items' icons, `web.ts` asks the web as the feed reader, `reading.ts` shows them as

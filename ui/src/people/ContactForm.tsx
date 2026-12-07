@@ -1,5 +1,5 @@
 import { ArrowUp, Plus, X } from 'lucide-react'
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
 import { cleanLabels } from '../../../server/contacts/address-labels.ts'
 import type { AddressLabels } from '../../../server/contacts/address-labels.ts'
@@ -15,34 +15,52 @@ import type { PersonInfo } from '../../../server/api/people.js'
 
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details: ContactDetails }
 
-export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSave: (fields: ContactFields) => Promise<void>; onCancel: () => void }) {
-  const [fields, setFields] = useState<Omit<ContactFields, 'details'>>({
-    name: info.name,
-    organization: info.organization ?? '',
-    title: info.title ?? '',
-    addresses: [info.address, ...info.addresses],
-    labels: info.labels,
-  })
-  const [draft, setDraft] = useState(() => draftOf(info.details))
+type Start = Omit<ContactFields, 'details'> & { details: ContactDetails | null }
+
+const NOBODY: Start = { name: '', organization: '', title: '', addresses: [], labels: {}, details: null }
+
+export const contactOf = (info: PersonInfo): Start => ({
+  name: info.name,
+  organization: info.organization ?? '',
+  title: info.title ?? '',
+  addresses: [info.address, ...info.addresses],
+  labels: info.labels,
+  details: info.details,
+})
+
+export function ContactForm({ title, contact: { details, ...contact } = NOBODY, onSave, onCancel, children }: {
+  title: string
+  contact?: Start
+  onSave?: (fields: ContactFields) => Promise<void>
+  onCancel: () => void
+  children?: ReactNode
+}) {
+  const [fields, setFields] = useState(contact)
+  const [draft, setDraft] = useState(() => draftOf(details))
   const [adding, setAdding] = useState('')
   const { busy, error, setError, run } = useWork()
   const set = (change: Partial<typeof fields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
   const typed = adding.trim().toLowerCase()
+  const addresses = !typed || fields.addresses.includes(typed) ? fields.addresses : [...fields.addresses, typed]
+
+  function mistyped() {
+    if (!typed || isAddress(typed)) return false
+    setError(t('{address} isn’t an address.', { address: typed }))
+    return true
+  }
 
   function add() {
-    if (!typed) return
-    if (!isAddress(typed)) return setError(t('{address} isn’t an address.', { address: typed }))
-    if (!fields.addresses.includes(typed)) set({ addresses: [...fields.addresses, typed] })
+    if (mistyped()) return
+    set({ addresses })
     setAdding('')
   }
 
   function submit(e?: FormEvent) {
     e?.preventDefault()
-    if (busy) return
-    if (typed) return add()
+    if (busy || !onSave || !addresses.length || mistyped()) return
     const made = detailsOf(draft)
     if ('refusal' in made) return setError(made.refusal)
-    run(() => onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), labels: cleanLabels(fields.labels, fields.addresses), details: made.details }))
+    run(() => onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), addresses, labels: cleanLabels(fields.labels, addresses), details: made.details }))
   }
 
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
@@ -52,10 +70,10 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
   }
 
   return (
-    <form className="contact-edit" aria-label={t('Edit contact')} onSubmit={submit} onKeyDown={onKey}>
+    <form className="contact-edit" aria-label={title} onSubmit={submit} onKeyDown={onKey} noValidate>
       <header>
-        <Avatar person={{ name: fields.name, address: fields.addresses[0] }} large />
-        <h2>{t('Edit contact')}</h2>
+        <Avatar person={{ name: fields.name, address: addresses[0] }} large />
+        <h2>{title}</h2>
       </header>
       <label className="stacked">
         <span>{t('Name')}</span>
@@ -107,16 +125,20 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
             aria-label={t('Add an address')}
             spellCheck={false}
             onChange={(e) => (setAdding(e.target.value), setError(null))}
-            onKeyDown={(e) => e.key === 'Enter' && !e.metaKey && !e.ctrlKey && (e.preventDefault(), add())}
+            onKeyDown={(e) => e.key === 'Enter' && typed && !e.metaKey && !e.ctrlKey && (e.preventDefault(), add())}
           />
           <Action className="small" icon={<Plus size={14} />} label={t('Add')} disabled={!typed} onClick={add} />
         </div>
       </div>
       <EditDetails draft={draft} onChange={(d) => (setDraft(d), setError(null))} />
-      {info.savedIn && <p className="muted small">{t('Saved in {place}', { place: info.savedIn })}</p>}
-      {error && <p className="error small">{error}</p>}
+      {children}
+      {error && (
+        <p className="error small" role="alert">
+          {error}
+        </p>
+      )}
       <div className="contact-edit-buttons">
-        <button type="submit" className="primary" disabled={busy || !fields.addresses.length}>
+        <button type="submit" className="primary" disabled={busy || !onSave || !addresses.length}>
           {t('Save')} <Kbd keys="⌘↵" />
         </button>
         <button type="button" onClick={onCancel}>

@@ -3,11 +3,12 @@ import { call, type ServerError } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
-import { placesFor, type ContactPlace, type NewContactFields } from '../people/NewContact'
+import { placesFor, type ContactPlace } from '../people/NewContact'
+import type { ContactFields } from '../people/ContactForm'
 import { addressesOf, hasAddress } from '../people/contactList'
 import { useData } from './data'
 import { useScreen } from './screen'
-import type { usePeopleList } from './usePeopleList'
+import type { SavedContact, usePeopleList } from './usePeopleList'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, PersonInfo } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
@@ -37,7 +38,8 @@ export function useContactSaving({
 
   const contactPlaces = () => placesFor(accounts ?? [], addressBooks, 'contacts')
 
-  const saveIn = (place: ContactPlace, fields: NewContactFields) => call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), ...fields })
+  const saveIn = (place: ContactPlace, fields: Pick<ContactFields, 'name' | 'organization' | 'addresses'> & Partial<ContactFields>) =>
+    call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), ...fields })
 
   function savable(address: string): ContactPlace[] {
     if (isSaved(address) !== false || people[address]?.bulk) return []
@@ -92,19 +94,19 @@ export function useContactSaving({
     remember({ run: () => call('POST /api/contacts/merge/undo', { id }).then(() => notify(t('Undone'))) })
   }
 
-  async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
-    address = address.toLowerCase()
+  async function saveNewContact(fields: ContactFields, place: ContactPlace) {
+    const { name, organization, addresses } = fields
     try {
-      await saveIn(place, { name, address, organization })
+      await saveIn(place, fields)
     } catch (e) {
-      if (askedAccess(e, place, t('Save {name} to contacts', { name: name || address }), () => saveToContacts({ name, address }, place, organization))) return
+      if (askedAccess(e, place, t('Save {name} to contacts', { name: name || addresses[0] }), () => void saveNewContact(fields, place).catch((again) => notify((again as Error).message)))) return
       throw e
     }
     setOverlay(null)
-    saved(place, { name, address, organization }, true)
+    saved(place, { name, address: addresses[0], organization }, true)
   }
 
-  function saved(place: ContactPlace, { name, address, organization }: NewContactFields, added = false) {
+  function saved(place: ContactPlace, { name, address, organization }: SavedContact, added = false) {
     setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
     list.listSaved({ name, address, organization }, added)
     const shown = name || address
@@ -135,7 +137,7 @@ export function useContactSaving({
     const name = info?.name || contact?.name || displayName(person)
     const organization = given ?? info?.organization ?? contact?.organization ?? ''
     try {
-      await saveIn(place, { name, address, organization })
+      await saveIn(place, { name, organization, addresses: [address] })
       saved(place, { name, address, organization })
       afterSaving(address)
     } catch (e) {

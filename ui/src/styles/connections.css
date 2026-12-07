@@ -389,7 +389,7 @@
   width: min(440px, 92vw);
 }
 
-.new-contact select {
+.new-contact-place {
   width: 100%;
   padding: 10px var(--s3);
   border: 1px solid var(--line);
@@ -400,7 +400,7 @@
   outline: 0;
 }
 
-.new-contact select:focus {
+.new-contact-place:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }

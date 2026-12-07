@@ -25,6 +25,9 @@ export type People = { profiles: Map<string, Profile>; unaddressed: Unaddressed[
 export type Fields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails }
 export type Lookup = 'people' | 'pictures' | 'profiles'
 
+export const beyondBasics = ({ title, addresses, labels, details }: Fields) =>
+  Boolean(title || addresses.length > 1 || Object.keys(labels).length || (details && (details.phones.length || details.places.length || details.birthday || details.websites.length || details.notes)))
+
 export type ContactSource = {
   people(account: Account): Promise<People>
   listsPictures?: boolean

@@ -118,14 +118,12 @@ function photoOf(line: Line | undefined): Photo | null {
 }
 
 export function writeCard({ uid = randomUUID(), name = '', address, organization = '' }: { uid?: string; name?: string; address: string; organization?: string }) {
-  const [, n] = nameLines(name)
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
     PRODID,
     `UID:${uid}`,
-    `FN:${escapeText(name || address)}`,
-    n,
+    ...nameLines(name, address),
     `EMAIL;TYPE=INTERNET:${address}`,
     ...(organization ? [`ORG:${escapeText(organization)}`] : []),
     'END:VCARD',
@@ -149,9 +147,9 @@ function rewritten(lines: string[], dropped: (line: string) => boolean, add: str
 
 const withLines = (text: string, drop: string[], add: string[]) => rewritten(unfoldedLines(text),(l) => drop.includes(local(l)), add)
 
-const nameLines = (name: string) => {
+const nameLines = (name: string, address: string) => {
   const { given, family } = givenAndFamily(name)
-  return [`FN:${escapeText(name)}`, `N:${escapeText(family)};${escapeText(given)};;;`]
+  return [`FN:${escapeText(name || address)}`, `N:${escapeText(family)};${escapeText(given)};;;`]
 }
 
 export function withContact(text: string, { name, organization = '', title = '', addresses, labels = {}, details }: { name: string; organization?: string; title?: string; addresses: string[]; labels?: AddressLabels; details?: ContactDetails }) {
@@ -160,12 +158,12 @@ export function withContact(text: string, { name, organization = '', title = '',
   const valueOf = (line: string) => mailtoAddress(line.slice(line.indexOf(':') + 1))
   const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
   const card = components(text).find((c) => c.name === 'VCARD')
-  const renamed = !card || readCard(card).name !== name
+  const renamed = !card || readCard(card).name !== (name || addresses[0])
   const four = lines.some((l) => /^VERSION:4/i.test(l.trim()))
   const emailLabels = lines.filter((l) => local(l) === 'X-ABLABEL' && emails.some((e) => lineGroup(e) && lineGroup(e) === lineGroup(l)))
   const replaced = [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE', ...(details ? DETAIL_LINES : [])]
   return rewritten(lines, (l) => emailLabels.includes(l) || replaced.includes(local(l)), [
-    ...(renamed ? nameLines(name) : []),
+    ...(renamed ? nameLines(name, addresses[0]) : []),
     ...labelledEmails(lines, addresses.map((a) => ({ line: emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`, label: labels[a] })), emailLabels),
     ...(organization || department ? [`ORG:${escapeText(organization)}${department ? `;${escapeText(department)}` : ''}`] : []),
     ...(title ? [`TITLE:${escapeText(title)}`] : []),

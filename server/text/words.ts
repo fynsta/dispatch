@@ -739,7 +739,6 @@ export const GERMAN = {
   'Couldn’t reach Spotlight: {error}': 'Spotlight war nicht erreichbar: {error}',
   'Spotlight took too long to answer.': 'Spotlight hat zu lange nicht geantwortet.',
   'Spotlight gave no answer.': 'Spotlight hat keine Antwort gegeben.',
-  'That isn’t an address to save.': 'Das ist keine Adresse, die gespeichert werden kann.',
   'Only Google and Microsoft accounts have contacts Dispatch can add to.': 'Nur Google- und Microsoft-Konten haben Kontakte, zu denen Dispatch hinzufügen kann.',
   '{name} is among your contacts already.': '{name} ist schon unter deinen Kontakten.',
   'This isn’t a settings file Dispatch exported.': 'Das ist keine Einstellungsdatei, die Dispatch exportiert hat.',

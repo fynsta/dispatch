@@ -148,12 +148,12 @@ describe('CardDAV', () => {
   it('saves someone to the address book as a new card', async () => {
     const path = await makeBook('Contacts')
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
-    await saveContact({ book: book.id }, { address: 'New@Example.com', name: 'Nora Neu', organization: 'Neu AG' })
+    await saveContact({ book: book.id }, { addresses: ['New@Example.com', 'nora@home.example'], name: 'Nora Neu', organization: 'Neu AG', title: 'Lead' })
     await settled()
-    expect((await savedContacts()).get('new@example.com')).toMatchObject({ name: 'Nora Neu', organization: 'Neu AG' })
+    expect((await savedContacts()).get('new@example.com')).toMatchObject({ name: 'Nora Neu', organization: 'Neu AG', title: 'Lead', addresses: ['nora@home.example'] })
     const listing = await (await dav(path, 'PROPFIND', undefined, { depth: '1' })).text()
     expect(listing.match(/\.vcf/g)).toHaveLength(1)
-    await expect(saveContact({ book: book.id }, { address: 'new@example.com', name: 'Nora Neu' })).rejects.toThrow('among your contacts already')
+    await expect(saveContact({ book: book.id }, { addresses: ['new@example.com'], name: 'Nora Neu' })).rejects.toThrow('among your contacts already')
   })
 
   it('merges copies in one book into one', async () => {

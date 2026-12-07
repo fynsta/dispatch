@@ -75,7 +75,7 @@ afterEach(async () => {
 describe('saving someone to Google contacts', () => {
   it('creates a contact with their name, address and organisation', async () => {
     googleAllowed.add(google.id)
-    await save(google, { address: ' Anna@Acme.example ', name: 'Anna Schmidt', organization: 'Acme GmbH' })
+    await save(google, { addresses: [' Anna@Acme.example '], name: 'Anna Schmidt', organization: 'Acme GmbH' })
     expect(requests).toHaveLength(1)
     expect(requests[0]).toMatchObject({ host: 'people.googleapis.com', path: '/v1/people:createContact', method: 'POST', token: 'Bearer mail-me@gmail.com' })
     expect(requests[0].body).toEqual({ names: [{ unstructuredName: 'Anna Schmidt' }], emailAddresses: [{ value: 'anna@acme.example' }], organizations: [{ name: 'Acme GmbH' }] })
@@ -84,7 +84,7 @@ describe('saving someone to Google contacts', () => {
 
   it('writes no name or organisation it doesn’t know', async () => {
     googleAllowed.add(google.id)
-    await save(google, { address: 'ben@gmail.com' })
+    await save(google, { addresses: ['ben@gmail.com'] })
     expect(requests[0].body).toEqual({ emailAddresses: [{ value: 'ben@gmail.com' }] })
   })
 
@@ -92,7 +92,7 @@ describe('saving someone to Google contacts', () => {
     googleAllowed.add(google.id)
     let letGo
     fetch.mockImplementationOnce(async () => (await new Promise((resolve) => (letGo = resolve)), Response.json({ resourceName: 'people/c1' })))
-    await saveContact(google, { address: 'anna@acme.example', name: 'Anna' })
+    await saveContact(google, { addresses: ['anna@acme.example'], name: 'Anna' })
     expect(told).toBe(1)
     expect(waitingOf('save')).toMatchObject([{ address: 'anna@acme.example', name: 'Anna', place: { account: google.id } }])
     await vi.waitFor(() => expect(letGo).toBeTypeOf('function'))
@@ -103,7 +103,7 @@ describe('saving someone to Google contacts', () => {
   })
 
   it('asks for the permission while the account hasn’t allowed it', async () => {
-    await expect(saveContact(google, { address: 'anna@acme.example', name: 'Anna' })).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })
+    await expect(saveContact(google, { addresses: ['anna@acme.example'], name: 'Anna' })).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })
     expect(requests).toEqual([])
     expect(saved.forget).not.toHaveBeenCalled()
   })
@@ -111,14 +111,14 @@ describe('saving someone to Google contacts', () => {
   it('says so where Google says the token’s scopes aren’t enough', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [403, { error: { message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }]
-    await save(google, { address: 'anna@acme.example' })
+    await save(google, { addresses: ['anna@acme.example'] })
     expect(notices).toEqual(['Couldn’t save anna@acme.example to me@gmail.com: Google hasn’t allowed Dispatch to add to this account’s contacts.'])
   })
 
   it('says what else Google refused and does not try again', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [400, { error: { message: 'Invalid email address.' } }]
-    await save(google, { address: 'anna@acme.example', name: 'Anna' })
+    await save(google, { addresses: ['anna@acme.example'], name: 'Anna' })
     expect(notices).toEqual(['Couldn’t save Anna to me@gmail.com: Invalid email address.'])
     expect(waitingOf('save')).toEqual([])
     expect(told).toBe(2)
@@ -128,7 +128,7 @@ describe('saving someone to Google contacts', () => {
   it('is called off from the outbox without a word', async () => {
     googleAllowed.add(google.id)
     fetch.mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))
-    await save(google, { address: 'anna@acme.example', name: 'Anna' })
+    await save(google, { addresses: ['anna@acme.example'], name: 'Anna' })
     notices.length = 0
     const [waiting] = waitingEverywhere().filter((w) => w.id.startsWith('people:'))
     expect(waiting).toMatchObject({ place: 'me@gmail.com' })
@@ -140,7 +140,7 @@ describe('saving someone to Google contacts', () => {
   it('waits while Google can’t be reached', async () => {
     googleAllowed.add(google.id)
     fetch.mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))
-    await save(google, { address: 'anna@acme.example' })
+    await save(google, { addresses: ['anna@acme.example'] })
     expect(notices).toEqual(['me@gmail.com is offline. Your changes wait until it’s back.'])
     expect(waitingOf('save')).toHaveLength(1)
     resume()
@@ -153,7 +153,7 @@ describe('saving someone to Google contacts', () => {
 describe('saving someone to Outlook contacts', () => {
   it('creates an Outlook contact with their name split as Outlook shows it', async () => {
     microsoftAllowed.add(microsoft.id)
-    await save(microsoft, { address: 'paul@acme.example', name: 'Paul van der Berg', organization: 'Acme GmbH' })
+    await save(microsoft, { addresses: ['paul@acme.example'], name: 'Paul van der Berg', organization: 'Acme GmbH' })
     expect(requests[0]).toMatchObject({ host: 'graph.microsoft.com', path: '/v1.0/me/contacts', method: 'POST', token: 'Bearer contacts-me@northwind.test' })
     expect(requests[0].body).toEqual({
       displayName: 'Paul van der Berg',
@@ -166,11 +166,11 @@ describe('saving someone to Outlook contacts', () => {
   })
 
   it('asks for Contacts.ReadWrite until it is allowed', async () => {
-    await expect(saveContact(microsoft, { address: 'paul@acme.example' })).rejects.toMatchObject({ access: 'microsoft', permission: 'save-contacts' })
+    await expect(saveContact(microsoft, { addresses: ['paul@acme.example'] })).rejects.toMatchObject({ access: 'microsoft', permission: 'save-contacts' })
     expect(requests).toEqual([])
     microsoftAllowed.add(microsoft.id)
     answers['graph.microsoft.com'] = [403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }]
-    await save(microsoft, { address: 'paul@acme.example' })
+    await save(microsoft, { addresses: ['paul@acme.example'] })
     expect(notices).toEqual(['Couldn’t save paul@acme.example to me@northwind.test: Access is denied.'])
   })
 })
@@ -179,15 +179,42 @@ describe('what it never does', () => {
   it('adds no one who is saved already, in any account', async () => {
     googleAllowed.add(google.id)
     vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Schmidt', saved: true }]]))
-    await expect(saveContact(google, { address: 'ANNA@acme.example', name: 'Anna Second' })).rejects.toThrow('Anna Schmidt is among your contacts already.')
+    await expect(saveContact(google, { addresses: ['new@acme.example', 'ANNA@acme.example'], name: 'Anna Second' })).rejects.toThrow('Anna Schmidt is among your contacts already.')
     expect(requests).toEqual([])
   })
 
   it('has no contacts to write to in an account with a password', async () => {
-    await expect(saveContact(add('password', 'me@posteo.de'), { address: 'anna@acme.example' })).rejects.toThrow('Only Google and Microsoft accounts')
+    await expect(saveContact(add('password', 'me@posteo.de'), { addresses: ['anna@acme.example'] })).rejects.toThrow('Only Google and Microsoft accounts')
     googleAllowed.add(google.id)
-    await expect(saveContact(google, { address: 'not an address' })).rejects.toThrow('That isn’t an address to save.')
+    await expect(saveContact(google, { addresses: ['not an address'] })).rejects.toThrow('not an address isn’t an address.')
+    await expect(saveContact(google, { name: 'Anna' })).rejects.toThrow('A contact needs an address.')
     expect(requests).toEqual([])
+  })
+})
+
+describe('saving a contact with more than a name, an address and an organisation', () => {
+  const nora = { name: 'Nora Neu', organization: 'Neu AG', title: 'Lead', addresses: ['nora@neu.example', 'Nora@Home.example'], labels: { 'nora@home.example': 'Privat' } }
+
+  it('gives a new Google contact the rest once it is made', async () => {
+    googleAllowed.add(google.id)
+    await save(google, nora)
+    expect(requests[0]).toMatchObject({ path: '/v1/people:createContact', body: { emailAddresses: [{ value: 'nora@neu.example' }] } })
+    const update = requests.find((r) => r.path === '/v1/people/c1:updateContact')
+    expect(update.body).toMatchObject({ emailAddresses: [{ value: 'nora@neu.example' }, { value: 'nora@home.example', type: 'Privat' }], organizations: [{ name: 'Neu AG', title: 'Lead' }] })
+  })
+
+  it('gives a new Outlook contact the rest once it is made', async () => {
+    microsoftAllowed.add(microsoft.id)
+    answers['graph.microsoft.com'] = [200, { id: 'o1', displayName: 'Nora Neu' }]
+    await save(microsoft, { ...nora, details: { phones: [{ kind: 'mobile', value: '+49 170 1' }] } })
+    expect(requests[0]).toMatchObject({ path: '/v1.0/me/contacts', method: 'POST' })
+    expect(requests.find((r) => r.method === 'PATCH')).toMatchObject({ path: '/v1.0/me/contacts/o1', body: { jobTitle: 'Lead', mobilePhone: '+49 170 1' } })
+  })
+
+  it('makes only the contact where the form’s details are empty', async () => {
+    googleAllowed.add(google.id)
+    await save(google, { name: 'Ben', addresses: ['ben@gmail.com'], labels: {}, details: { phones: [], places: [], birthday: null, websites: [], notes: '' } })
+    expect(requests).toHaveLength(1)
   })
 })
 

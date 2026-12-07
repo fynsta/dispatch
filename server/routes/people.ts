@@ -58,8 +58,8 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
 
   app.post('/api/contacts/save', async (req, res) => {
-    const { accountId, bookId, address, name, organization } = req.body
-    await saveContact(bookId ? { book: String(bookId) } : getAccount(String(accountId)), { address, name, organization })
+    const { accountId, bookId, name, organization, title, addresses, labels, details } = req.body
+    await saveContact(bookId ? { book: String(bookId) } : getAccount(String(accountId)), { name, organization, title, addresses, labels, details })
     res.json({ saved: true })
   })
 

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
 import { byNextBirthday, correspondent, hasAddress, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
-import type { NewContactFields } from '../people/NewContact'
 import { useCalled } from '../useCalled'
 import { personEntry, personId } from '../list/entries'
 import { useEntries } from '../list/useEntries'
@@ -10,6 +9,8 @@ import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
 import { workDomain } from '../../../server/text/addresses.ts'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
+
+export type SavedContact = { name: string; address: string; organization: string }
 
 export function usePeopleList({
   inContacts,
@@ -92,7 +93,7 @@ export function usePeopleList({
     showPeople()
   }
 
-  function listSaved({ name, address, organization }: NewContactFields, added: boolean) {
+  function listSaved({ name, address, organization }: SavedContact, added: boolean) {
     setContacts((list) =>
       !added || list?.some((c) => c.address === address)
         ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)

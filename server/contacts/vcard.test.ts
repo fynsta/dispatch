@@ -166,6 +166,26 @@ describe('writing a vCard', () => {
   it('names someone without a name by their address', () => {
     expect(readCards(writeCard({ address: 'x@example.com' }))[0].name).toBe('x@example.com')
   })
+
+  it('gives a new card everything a contact has', () => {
+    const details = { ...noDetails(), phones: [{ kind: 'mobile', value: '+49 170 1' }], notes: 'Tea' }
+    const text = withContact(writeCard({ uid: 'u1', name: 'Nora Neu', address: 'nora@neu.example', organization: 'Neu AG' }), {
+      name: 'Nora Neu',
+      organization: 'Neu AG',
+      title: 'Lead',
+      addresses: ['nora@neu.example', 'nora@home.example'],
+      labels: { 'nora@home.example': 'Privat' },
+      details,
+    })
+    expect(readCards(text)).toEqual([
+      { uid: 'u1', name: 'Nora Neu', addresses: ['nora@neu.example', 'nora@home.example'], labels: { 'nora@home.example': 'Privat' }, organization: 'Neu AG', department: null, title: 'Lead', photo: null, details, updated: null },
+    ])
+  })
+
+  it('keeps a card without a name named by its address when it changes', () => {
+    const changed = withContact(writeCard({ uid: 'u1', address: 'x@example.com' }), { name: '', title: 'Lead', addresses: ['x@example.com'] })
+    expect(changed).toContain('FN:x@example.com\r\n')
+  })
 })
 
 describe('changing a vCard', () => {
