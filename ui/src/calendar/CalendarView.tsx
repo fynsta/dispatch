@@ -144,7 +144,7 @@ export const CalendarView = forwardRef<
   })
   const weekStart = useWeekStart()
   const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
-  useEffect(() => onView?.({ day: anchor, marked: mode === 'month' ? [] : days }), [days])
+  useEffect(() => void onView?.({ day: anchor, marked: mode === 'month' ? [] : days }), [days])
   const { from, to } = spanOf(days)
   const { list, loaded, error, styleOf, cardOf, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   const openWhenFound = useOpenWhenFound(list, loaded, openId)

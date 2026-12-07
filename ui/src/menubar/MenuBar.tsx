@@ -50,7 +50,7 @@ export function MenuBar() {
 
   const mail = data?.mail ?? []
   const current = mail[selected]
-  useEffect(() => document.querySelector('.menubar-row.current')?.scrollIntoView?.({ block: 'nearest' }), [selected, replying])
+  useEffect(() => void document.querySelector('.menubar-row.current')?.scrollIntoView?.({ block: 'nearest' }), [selected, replying])
 
   async function done(m: Mail) {
     try {

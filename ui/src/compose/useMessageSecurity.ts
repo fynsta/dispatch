@@ -38,7 +38,7 @@ export function useMessageSecurity({ accounts, draft, setDraft, setStatus }: Sco
   const [unencryptable, setUnencryptable] = useState<{ problem: string; missing: string[] } | null>(null)
   const [looked, setLooked] = useState<'looking' | number>(0)
   const lockedTo = encrypting ? addressedTo(draft).join(',') : ''
-  useEffect(() => setUnencryptable(null), [lockedTo, draft.accountId, looked])
+  useEffect(() => void setUnencryptable(null), [lockedTo, draft.accountId, looked])
   useCalled(
     'GET /api/encryption',
     lockedTo && looked !== 'looking' ? [{ account: draft.accountId, addresses: lockedTo }] : null,

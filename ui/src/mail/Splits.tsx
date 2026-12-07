@@ -41,7 +41,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
   const [found, setFound] = useState<Thread[] | null>(null)
   const typed = words.trim()
 
-  useEffect(() => setFound(null), [typed, inbox.account])
+  useEffect(() => void setFound(null), [typed, inbox.account])
   useCalled('GET /api/messages', typed ? [{ account: inbox.account, q: `${typed} in:inbox` }] : null, [typed, inbox.account], (page) => setFound(threadsOf(page.messages)), {
     delay: 300,
     failed: () => setFound([]),

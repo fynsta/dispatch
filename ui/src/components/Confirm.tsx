@@ -35,7 +35,7 @@ export function Ask({
   const focused = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const opened = useRef(Date.now())
-  useLayoutEffect(() => (focused.current ?? heading.current?.parentElement?.querySelector<HTMLButtonElement>('button.primary'))?.focus(), [waiting])
+  useLayoutEffect(() => void (focused.current ?? heading.current?.parentElement?.querySelector<HTMLButtonElement>('button.primary'))?.focus(), [waiting])
 
   const dismiss = () => (onCancel?.(), onClose())
   const give = (answer: Answer) => (onClose(), answer.run?.())

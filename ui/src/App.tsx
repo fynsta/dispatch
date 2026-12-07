@@ -169,7 +169,7 @@ function Main() {
   useHandoff(desktop.handoff ? shownConversation : undefined)
   useListShown(section === 'mail' ? { ...view, ...(search && { q: search }) } : null)
 
-  useEffect(() => focusBack(), [])
+  useEffect(focusBack, [])
 
   useEffect(() => {
     refreshTemplates()

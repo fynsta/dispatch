@@ -48,6 +48,15 @@ describe('the menu bar popover', () => {
     expect(current()).toContain('Ben')
   })
 
+  it('keeps showing its mail after moving, where scrolling answers a promise', async () => {
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => Promise.resolve() as never)
+    open([row(2, 'Anna', 'Lunch?'), row(1, 'Ben', 'Numbers')])
+    await screen.findByText('Lunch?')
+    press('j')
+    press('k')
+    expect(screen.getByText('Numbers')).toBeInTheDocument()
+  })
+
   it('takes up keys changed in the window while it was hidden', async () => {
     const server = open([row(1, 'Anna', 'Lunch?')])
     await screen.findByText('Lunch?')

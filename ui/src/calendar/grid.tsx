@@ -88,7 +88,7 @@ const hourInMiddle = (hours: HTMLElement, height: number) => (hours.scrollTop + 
 export function useHourHeight(hours: RefObject<HTMLDivElement | null>) {
   const [height, setHeight] = useState(() => stored<number>(KEPT_HOUR) ?? STANDARD_HOUR)
   const keptInMiddle = useRef<number | null>(null)
-  useEffect(() => store(KEPT_HOUR, height), [height])
+  useEffect(() => void store(KEPT_HOUR, height), [height])
   useLayoutEffect(() => {
     if (hours.current && keptInMiddle.current !== null) hours.current.scrollTop = keptInMiddle.current * height - hours.current.clientHeight / 2
     keptInMiddle.current = null

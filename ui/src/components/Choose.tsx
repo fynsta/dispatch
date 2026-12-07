@@ -32,7 +32,7 @@ export function Choose<T>({
   const listed = [...(typed ? [{ ...typed, typed: true }] : []), ...options.filter((o) => has(o.label, term) && !(typed && o.value === typed.value))]
   const move = useListKeys({ count: listed.length, index, onIndex: setIndex, list })
 
-  useEffect(() => setIndex(0), [text])
+  useEffect(() => void setIndex(0), [text])
 
   function pick(option?: Option<T>) {
     if (!option) return

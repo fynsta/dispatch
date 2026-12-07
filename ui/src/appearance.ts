@@ -20,9 +20,9 @@ export function applyAppearance(appearance: Appearance = {}) {
 export const useAppearance = current.use
 
 export function useWindowLooks({ appearance, language }: Pick<Settings, 'appearance' | 'language'>) {
-  useEffect(() => applyAppearance(appearance), [appearance])
+  useEffect(() => void applyAppearance(appearance), [appearance])
   useLanguage()
-  useEffect(() => setLanguage(language), [language])
+  useEffect(() => void setLanguage(language), [language])
 }
 
 export const motionAllowed = (view: Window | null = window) => Boolean(view?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)

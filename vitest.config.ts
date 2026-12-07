@@ -12,7 +12,7 @@ export default defineConfig({
       {
         test: {
           name: 'server',
-          include: ['main.test.ts', 'desktop/**/*.test.ts', 'server/**/*.test.ts', 'raycast/src/**/*.test.ts', 'extensions/**/*.test.ts'],
+          include: ['main.test.ts', 'desktop/**/*.test.ts', 'server/**/*.test.ts', 'raycast/src/**/*.test.ts', 'extensions/**/*.test.ts', 'scripts/*.test.ts'],
           exclude: ['server/**/*.servers.test.ts'],
           environment: 'node',
           setupFiles: ['test/server-setup.ts'],

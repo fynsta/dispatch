@@ -21,7 +21,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   const [at, setAt] = useState(0)
   const [moved, setMoved] = useState(false)
   const [list, held] = useFadingRef<HTMLUListElement>()
-  useEffect(() => setText(shownAs(value)), [value])
+  useEffect(() => void setText(shownAs(value)), [value])
   useLayoutEffect(() => {
     const item = list.current?.children[at] as HTMLElement | undefined
     if (open && item) list.current!.scrollTop = item.offsetTop - (list.current!.clientHeight - item.offsetHeight) / 2

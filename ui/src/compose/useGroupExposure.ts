@@ -29,7 +29,7 @@ export function useGroupExposure({ draft, setDraft, showCopies, bccRequest, onEx
     }
     return most
   }, [draft.to, draft.cc, contactGroups, exposureSettled])
-  useEffect(() => onExposed?.(Boolean(exposed)), [Boolean(exposed)])
+  useEffect(() => void onExposed?.(Boolean(exposed)), [Boolean(exposed)])
   useEffect(() => () => onExposed?.(false), [])
 
   function moveToBcc() {

@@ -3,6 +3,6 @@
   // whether what they import is there, and every name they use is defined, is checked.
   "extends": "./tsconfig.json",
   "compilerOptions": { "strict": false, "noImplicitAny": false },
-  "include": ["main.test.ts", "desktop/**/*.test.ts", "server/**/*.test.ts", "test/**/*.ts"],
+  "include": ["main.test.ts", "desktop/**/*.test.ts", "server/**/*.test.ts", "scripts/*.test.ts", "test/**/*.ts"],
   "exclude": []
 }

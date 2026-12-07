@@ -23,7 +23,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying 
   const rewriting = mode === 'rewrite' || mode === 'selection'
   const dictation = useSpokenLine({ voice, value: instruction, setValue: setInstruction, onAsk: (said) => !running && onAsk(said) })
 
-  useEffect(() => field.current?.focus(), [])
+  useEffect(() => void field.current?.focus(), [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return

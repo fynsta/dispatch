@@ -78,7 +78,7 @@ export const TasksView = forwardRef<
   const selectedTask = selected?.kind === 'task' ? selected.task : null
   const at = selection.index
   const [shut, setShut] = useState(false)
-  useEffect(() => setShut(false), [selected?.id])
+  useEffect(() => void setShut(false), [selected?.id])
 
   const actedOn = tasksIn(selection.actedOn)
   const withPickers: TaskActions = { ...actions, pickList: onPickList, openMail: onOpenMail }
@@ -99,7 +99,7 @@ export const TasksView = forwardRef<
 
   const draggedTasks = dragging ? (checked.has(taskId(dragging.id)) ? actedOn : all.filter((t) => t.id === dragging.id)) : null
   const draggedIds = draggedTasks?.map((t) => t.id).join() ?? ''
-  useEffect(() => onDragging(draggedTasks), [draggedIds])
+  useEffect(() => void onDragging(draggedTasks), [draggedIds])
 
   function shift(task: Task, by: number) {
     const group = groups.find((g) => g.tasks.some((t) => t.id === task.id))

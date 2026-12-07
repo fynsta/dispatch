@@ -79,7 +79,7 @@ export function EventEditor({
   const { busy, error, setError, run } = useWork()
   const [otherDay, setOtherDay] = useState(false)
   const title = useRef<HTMLInputElement>(null)
-  useEffect(() => title.current?.focus(), [])
+  useEffect(() => void title.current?.focus(), [])
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (setFields((f) => ({ ...f, [key]: value })), setError(null))
   const calendar = calendars.find((c) => c.id === fields.calendar)
   const account = accounts.find((a) => a.id === calendar?.source)

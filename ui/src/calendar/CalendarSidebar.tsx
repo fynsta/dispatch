@@ -50,7 +50,7 @@ export function CalendarSidebar({
   onManage: () => void
 }) {
   const [focus, setFocus] = useState(day)
-  useEffect(() => setFocus(day), [day.getTime()])
+  useEffect(() => void setFocus(day), [day.getTime()])
   const { open, menu } = useContextMenu()
   const openMenu = (e: MouseEvent, spot: CalendarSpot) => (e.stopPropagation(), open(e, menuOf(spot)))
   const fold = folding(collapsed, onCollapse)

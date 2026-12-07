@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "vite build && rolldown -c",
     "start": "npm run build && electron .",
-    "typecheck": "tsc --noEmit -p ui && tsc -p . && node scripts/test-imports.mjs && node scripts/imports.mjs window && node scripts/imports.mjs cycles",
+    "typecheck": "tsc --noEmit -p ui && tsc -p . && node scripts/test-imports.mjs && node scripts/imports.mjs window && node scripts/imports.mjs cycles && node scripts/effects.mjs",
     "package": "scripts/install-mac.sh",
     "package:mac": "scripts/zip-mac.sh",
     "helpers": "scripts/build-helpers.sh",

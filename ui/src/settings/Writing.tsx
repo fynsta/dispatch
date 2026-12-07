@@ -115,7 +115,7 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
 function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemplates: (templates: TemplateInfo[]) => void }) {
   const [name, setName] = useState(template.name)
   const [error, setError] = useState('')
-  useEffect(() => setName(template.name), [template.name])
+  useEffect(() => void setName(template.name), [template.name])
   const files = filesOf(template.attachments)
   const change = (request: Promise<TemplateInfo[]>) =>
     request

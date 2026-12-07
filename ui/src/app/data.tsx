@@ -116,7 +116,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const defaultSendingAccount = defaultSendingAccountOf(unordered ?? [], settings.defaultSendingAccount)?.id
   useWindowLooks(settings)
-  useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
+  useEffect(() => void setWeekStart(settings.weekStart), [settings.weekStart])
 
   const accountOf = useCallback((id?: string | null) => accounts?.find((a) => a.id === id), [accounts])
   const nameOf = useCallback(

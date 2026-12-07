@@ -28,7 +28,7 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
     setFree(times)
     if (times[0]) setTime(times[0])
   })
-  useEffect(() => row.current?.querySelector<HTMLElement>('.date-picker-value')?.focus(), [invite.uid])
+  useEffect(() => void row.current?.querySelector<HTMLElement>('.date-picker-value')?.focus(), [invite.uid])
 
   function setStart(date: string, at: string) {
     const from = instantIn(date, at)

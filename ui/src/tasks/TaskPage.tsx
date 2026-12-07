@@ -89,7 +89,7 @@ export function TaskPage({
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
   const [title, setTitle] = useState(task.title)
-  useEffect(() => setTitle(task.title), [task.id, task.title])
+  useEffect(() => void setTitle(task.title), [task.id, task.title])
 
   const saveTitle = () => {
     if (title.trim() && title.trim() !== task.title) actions.change(task, { title: title.trim() })
@@ -164,7 +164,7 @@ function leave(e: KeyboardEvent<HTMLElement>, save: () => void) {
 
 function Notes({ task, actions }: { task: Task; actions: TaskActions }) {
   const [notes, setNotes] = useState(task.notes)
-  useEffect(() => setNotes(task.notes), [task.id, task.notes])
+  useEffect(() => void setNotes(task.notes), [task.id, task.notes])
   const save = () => notes.trim() !== task.notes.trim() && actions.change(task, { notes })
   return (
     <section className="task-section">
@@ -253,7 +253,7 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
 
 function StepLine({ step, actions, field, onKey }: { step: Task; actions: TaskActions; field: (el: HTMLInputElement | null) => void; onKey: (e: KeyboardEvent<HTMLInputElement>, value: string) => boolean }) {
   const [title, setTitle] = useState(step.title)
-  useEffect(() => setTitle(step.title), [step.title])
+  useEffect(() => void setTitle(step.title), [step.title])
   const save = () => (title.trim() && title.trim() !== step.title ? void actions.change(step, { title: title.trim() }) : setTitle(step.title))
   return (
     <input

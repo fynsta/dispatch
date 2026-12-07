@@ -10,7 +10,7 @@ import type { Message, Summary } from '../../../server/api/mail.js'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [uid])
+  useEffect(() => void setFailed(false), [uid])
   if (failed) return fallback ? <Globe size={18} className="linked-page-icon" /> : null
   return <img className="page-icon" src={feedPageIconUrl(uid)} alt="" onError={() => setFailed(true)} />
 }

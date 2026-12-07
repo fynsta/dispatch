@@ -329,7 +329,8 @@ or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes s
 - `scripts/`: packaging (`build-mac.sh`, which `install-mac.sh` and `zip-mac.sh` use, and `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
   videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
   who imports a module's names, and whether a server module the window bundles imports Node's, which
-  `npm run typecheck` checks), with `test-imports.mjs` sharing its reading of imports in `modules.mjs`. The data
+  `npm run typecheck` checks), with `test-imports.mjs` sharing its reading of imports in `modules.mjs`, and
+  `effects.mjs` (no effect in `ui/src` returns its expression, which React would call as its cleanup). The data
   scripts (`update-*.mjs`) share fetching and writing in `data-source.mjs`.
 - `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)), and what Google's APIs were
   measured to do ([GOOGLE.md](docs/GOOGLE.md)); `design/`: mockups.

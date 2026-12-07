@@ -342,7 +342,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     }
   }
 
-  useEffect(() => setConversation((c) => (c && c.threadId === opened?.id ? c : null)), [opened?.id, conversationAsked])
+  useEffect(() => void setConversation((c) => (c && c.threadId === opened?.id ? c : null)), [opened?.id, conversationAsked])
   useEffect(() => {
     if (!opened) return
     let on = true

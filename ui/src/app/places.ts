@@ -20,7 +20,7 @@ export function usePlace<S extends SectionId>(section: S, home: Places[S]) {
   const [place, setPlace] = useState<Places[S]>(() => stored<Places[S]>(`place.${section}`) ?? home)
   const latest = useRef(place)
   latest.current = place
-  useEffect(() => store(`place.${section}`, place), [section, place])
+  useEffect(() => void store(`place.${section}`, place), [section, place])
   useEffect(() => {
     held.set(section, { now: () => latest.current, set: setPlace, home })
     return () => void held.delete(section)

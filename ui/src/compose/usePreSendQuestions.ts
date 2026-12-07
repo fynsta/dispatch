@@ -38,7 +38,7 @@ export function usePreSendQuestions(scope: Scope) {
   const waived = useRef(new Set<Asking['about']>())
   const [addressError, setAddressError] = useState('')
 
-  useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])
+  useEffect(() => void setAsking(null), [draft.text, draft.subject, draft.attachments])
   useEffect(() => void waived.current.delete('size'), [draft.attachments])
 
   const [contacts, setContacts] = useState<Contact[]>([])

@@ -30,7 +30,7 @@ type BookedActions = Pick<BookedCardProps, 'onShowEvent' | 'onAddEvents'> & {
 export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
   const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
   const [versionRead, setVersionRead] = useState(version)
-  useEffect(() => (setBooked((message[kind] ?? []) as Booked[K]), setVersionRead(version)), [message])
+  useEffect(() => void (setBooked((message[kind] ?? []) as Booked[K]), setVersionRead(version)), [message])
   const stale = booked.some((b) => !b.event) || version !== versionRead
   useCalled('GET /api/bookings', version && stale ? [messageAsked(summary)] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
   return booked

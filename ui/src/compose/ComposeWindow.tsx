@@ -39,9 +39,9 @@ export function ComposeWindow({ id }: { id: string }) {
     return () => source.close()
   }, [id])
 
-  useEffect(() => focusBack(), [])
+  useEffect(focusBack, [])
   useWindowLooks(settings)
-  useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
+  useEffect(() => void setWeekStart(settings.weekStart), [settings.weekStart])
 
   const done = (body: { draft?: Draft; at?: string }) => call('POST /api/windows/:id/close', { id }, body).catch((e) => setFailed((e as Error).message))
 

@@ -160,7 +160,7 @@ export function MailFrame({
     doc.close()
     return prepare(doc)
   }, [source])
-  useLayoutEffect(() => showTranslations(pieces.current, translations), [translations, laidOut])
+  useLayoutEffect(() => void showTranslations(pieces.current, translations), [translations, laidOut])
   const translated = useRef(translations)
   translated.current = translations
 

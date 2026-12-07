@@ -57,7 +57,7 @@ export function Availability({
       })
       .catch((e) => setError(e.message))
   }, [])
-  useEffect(() => setTimes(null), [length, lengths, calendar])
+  useEffect(() => void setTimes(null), [length, lengths, calendar])
   useCalled('GET /api/booking/free', lengths ? [{ length: String(length), calendar: calendar ?? undefined }] : null, [length, lengths, calendar], setTimes, { failed: (e) => setError(e.message) })
 
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(new Date(), i)).map((day) => ({ key: dayKey(day), start: day.getTime() })), [])

@@ -17,7 +17,7 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
   const panel = useRef<HTMLElement>(null)
 
   useCalled('POST /api/ai/tasks', [{ items, subject }], [], ({ suggestions }) => setSuggestions(suggestions), { failed: (e) => setError(e.message) })
-  useEffect(() => panel.current?.focus(), [])
+  useEffect(() => void panel.current?.focus(), [])
 
   async function make(i: number) {
     const s = suggestions?.[i]
