@@ -307,10 +307,6 @@
   font-size: var(--text-sm);
 }
 
-.new-time-note {
-  padding-block: var(--s2);
-}
-
 .new-time-foot {
   display: flex;
   justify-content: flex-end;

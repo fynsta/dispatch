@@ -1,5 +1,6 @@
 @import './styles/base.css';
 @import './styles/fields.css';
+@import './styles/toggles.css';
 @import './styles/head.css';
 @import './styles/window-bar.css';
 @import './styles/rail.css';

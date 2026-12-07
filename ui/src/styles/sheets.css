@@ -135,29 +135,15 @@
 }
 
 .welcome-field {
-  display: flex;
-  align-items: center;
   width: min(380px, 84vw);
   padding: 5px 5px 5px var(--s4);
-  border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--raised);
+  background-color: var(--raised);
   box-shadow: 0 6px 20px rgba(11, 31, 77, 0.08);
-  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
   animation: welcome-letter 520ms 560ms var(--ease-out) backwards;
 }
 
-.welcome-field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-.welcome-field input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
+.welcome-field > .text-frame-input {
   font-size: var(--text-lg);
 }
 

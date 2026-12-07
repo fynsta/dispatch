@@ -1,8 +1,9 @@
 .text-box,
 .text-area,
-.select-box {
+.select-box,
+.text-frame {
   min-width: 0;
-  padding: 10px var(--s3);
+  padding: 0 var(--s3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background-color: var(--bg);
@@ -13,17 +14,35 @@
   transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
 }
 
-:is(.text-box, .text-area, .select-box):hover:not(:focus, :disabled) {
+:is(.text-box, .text-area, .select-box, .text-frame):hover:not(:focus-within, :disabled) {
   border-color: color-mix(in srgb, var(--fg) 22%, var(--line));
 }
 
-:is(.text-box, .text-area, .select-box):focus {
+:is(.text-box, .text-area, .select-box, .text-frame):focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  box-shadow: var(--focus-ring);
+}
+
+.text-box,
+.select-box {
+  height: 36px;
 }
 
 :is(.text-box, .text-area, .select-box)[aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+.text-box-quiet {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.text-box-quiet:hover:not(:focus-within, :disabled) {
+  border-color: var(--line);
+}
+
+.text-box-quiet:focus-within {
+  background-color: var(--bg);
 }
 
 .query-box {
@@ -42,4 +61,27 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
+}
+
+.text-frame {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.text-frame > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.text-frame-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-overflow: ellipsis;
 }

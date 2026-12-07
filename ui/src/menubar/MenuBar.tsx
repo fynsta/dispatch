@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, itemOf } from '../api'
 import { conversationOf, subjectOf } from '../mail/threads'
 import { Avatar } from '../components/Avatar'
+import { TextBox } from '../components/TextBox'
 import { t, tn } from '../i18n'
 import { keymapOf, keyOf, shown, useWindowKeydown } from '../keys'
 import { stepped } from '../listKeys'
@@ -114,7 +115,7 @@ export function MenuBar() {
               </span>
             </button>
             {i === selected && replying && (
-              <input
+              <TextBox
                 ref={reply}
                 className="menubar-reply"
                 value={text}

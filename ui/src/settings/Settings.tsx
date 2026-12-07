@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { SheetSearch } from '../components/SheetSearch'
+import { SwitchToggle } from '../components/Controls'
 import { t } from '../i18n'
 import { stepOf, stepped } from '../listKeys'
 import { rank } from '../meaning'
@@ -167,7 +168,7 @@ export function SectionHeading({ title, section, settings, onTurn }: { title: st
   return (
     <label className="switch section-heading">
       <h2>{title}</h2>
-      <input type="checkbox" role="switch" checked={sectionOn(settings, section)} onChange={(e) => onTurn(section, e.target.checked)} />
+      <SwitchToggle checked={sectionOn(settings, section)} onChange={(on) => onTurn(section, on)} />
     </label>
   )
 }

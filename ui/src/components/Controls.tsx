@@ -116,20 +116,36 @@ export const IconChoice = <T extends string | number>({ options, className, ...r
   <RadioChoice {...rest} className={`icon-choice ${className}`} options={options.map(([option, name, icon]) => [option, icon, name])} />
 )
 
-export function Switch({ label, note, checked, disabled, onChange }: { label: string; note?: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
+type Toggled = { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }
+
+export const SwitchToggle = ({ onChange, ...props }: Toggled & { 'aria-label'?: string }) => (
+  <input type="checkbox" role="switch" className="switch-toggle" {...props} onChange={(e) => onChange(e.target.checked)} />
+)
+
+export function Switch({ label, note, ...toggled }: Toggled & { label: string; note?: ReactNode }) {
   return (
-    <label className={disabled ? 'switch disabled' : 'switch'}>
+    <label className={toggled.disabled ? 'switch disabled' : 'switch'}>
       <span>{label}</span>
       {note && <span className="switch-note muted small">{note}</span>}
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <SwitchToggle {...toggled} />
     </label>
   )
 }
 
-export const UnlabelledSwitch = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
-  <span className="switch">
-    <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
-  </span>
+type Ticked = Toggled & { label: ReactNode }
+
+export const Checkbox = ({ label, onChange, ...props }: Ticked) => (
+  <label className="check-label">
+    <input type="checkbox" className="check-box" {...props} onChange={(e) => onChange(e.target.checked)} />
+    <span>{label}</span>
+  </label>
+)
+
+export const Radio = ({ label, onChange, ...props }: Ticked & { name: string }) => (
+  <label className="check-label">
+    <input type="radio" className="radio-dot" {...props} onChange={(e) => onChange(e.target.checked)} />
+    <span>{label}</span>
+  </label>
 )
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>

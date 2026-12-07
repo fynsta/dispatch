@@ -94,8 +94,8 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
           {fields.addresses.map((a, i) => (
             <li key={a}>
               <span>{a}</span>
-              <input
-                className="contact-edit-label"
+              <TextBox
+                className="text-box-quiet contact-edit-label"
                 value={fields.labels[a] ?? ''}
                 placeholder={t('Label')}
                 aria-label={t('Label of {address}', { address: a })}

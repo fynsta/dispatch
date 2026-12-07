@@ -82,7 +82,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
 
   return (
     <form
-      className="search-field"
+      className="text-frame search-field"
       onSubmit={(e) => {
         e.preventDefault()
         if (picked) return choose(picked)
@@ -108,6 +108,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
       )}
       {scopeMenu.menu}
       <input
+        className="text-frame-input"
         autoFocus
         role="combobox"
         aria-label={t('Search')}

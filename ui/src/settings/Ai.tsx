@@ -4,7 +4,7 @@ import { call } from '../api'
 import { locale, number, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { useCalled } from '../useCalled'
-import { CardEmpty, Group, Hint, Switch } from '../components/Controls'
+import { CardEmpty, Group, Hint, Switch, SwitchToggle } from '../components/Controls'
 import { TextArea, TextBox } from '../components/TextBox'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
@@ -95,7 +95,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
             {tx('With your own key. Only what you ask about is sent, when you press {key}.', { key: <Kbd key="key" keys="⌘J" /> })}
           </span>
         </span>
-        <input type="checkbox" role="switch" checked={state.on} onChange={(e) => save({ on: e.target.checked })} />
+        <SwitchToggle checked={state.on} onChange={(on) => save({ on })} />
       </label>
       {state.ready && onTour && (
         <button className="ai-tour" onClick={onTour}>

@@ -31,7 +31,7 @@ export function ComposerFind({ find, spellcheck, running }: { find: ReturnType<t
     >
       {find.findBar === 'replace' && (
         <div className="find-replace">
-          <input ref={find.replaceField} value={find.finding.replacement} onChange={(e) => find.look({ replacement: e.target.value })} onKeyDown={find.onReplaceKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
+          <input className="text-frame-input" ref={find.replaceField} value={find.finding.replacement} onChange={(e) => find.look({ replacement: e.target.value })} onKeyDown={find.onReplaceKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
           <button className="ghost small" disabled={find.match < 0 || running} onClick={find.replace}>
             {t('Replace')} <kbd>↵</kbd>
           </button>

@@ -142,6 +142,10 @@
   padding: var(--s8) var(--s8) var(--s7);
 }
 
+:where(.settings-body) :is(.text-box, .text-area, .select-box) {
+  width: 100%;
+}
+
 .settings-subpage > h2 {
   margin: var(--s4) 0 var(--s4);
 }
@@ -415,48 +419,6 @@
   color: var(--muted);
 }
 
-.switch input:disabled {
-  opacity: 0.5;
-}
-
-.switch input {
-  appearance: none;
-  flex: none;
-  position: relative;
-  width: 34px;
-  height: 20px;
-  margin: 0;
-  border-radius: var(--pill);
-  background: var(--line);
-  transition: background var(--fast) ease;
-}
-
-.switch input::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform var(--fast) var(--ease-out);
-}
-
-.switch input:checked {
-  background: var(--accent);
-}
-
-.switch input:checked::after {
-  transform: translateX(14px);
-}
-
-.switch input:focus-visible {
-  outline: 0;
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
 .setting-status {
   margin: 0;
 }
@@ -659,7 +621,7 @@
   width: 100%;
 }
 
-.settings-body .account-email-field {
+.account-email-field {
   height: auto;
   padding-block: 10px;
   font-size: var(--text-lg);

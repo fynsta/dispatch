@@ -1,33 +1,7 @@
 .sheet-search {
-  display: flex;
   flex: none;
-  align-items: center;
-  gap: var(--s2);
   height: 34px;
   padding: 0 var(--s1) 0 var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--muted);
-  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
-}
-
-.sheet-search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.sheet-search svg {
-  flex: none;
-}
-
-.sheet-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--fg);
 }
 
 .sheet-search .icon {

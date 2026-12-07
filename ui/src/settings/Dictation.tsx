@@ -6,7 +6,7 @@ import { shown } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
 import { Kbd } from '../components/Kbd'
 import { computer } from '../platform'
-import { Choice, Group, Hint, Switch } from '../components/Controls'
+import { Choice, Group, Hint, Radio, Switch } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { Downloading, ownName, useDownload } from '../voice/Dictation'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
@@ -95,10 +95,12 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
               <span>{t('Whisper’s model')}</span>
               {(['turbo', 'small'] as const).map((model) => (
                 <div key={model} className="check-row">
-                  <label className="check">
-                    <input type="radio" name="whisper-model" checked={state.model === model} onChange={() => save({ model })} />
-                    {model === 'turbo' ? t('Accurate, {size}', { size: size(state.models.turbo.size) }) : t('Fast, {size}', { size: size(state.models.small.size) })}
-                  </label>
+                  <Radio
+                    name="whisper-model"
+                    label={model === 'turbo' ? t('Accurate, {size}', { size: size(state.models.turbo.size) }) : t('Fast, {size}', { size: size(state.models.small.size) })}
+                    checked={state.model === model}
+                    onChange={() => save({ model })}
+                  />
                   {downloading({ model }) ||
                     (state.models[model].here ? (
                       <button className="link" onClick={() => removeModel(model)}>

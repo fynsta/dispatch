@@ -800,16 +800,13 @@
   font-weight: 400;
 }
 
-.snippet-edit .name {
-  gap: var(--s1);
+.snippet-name {
+  height: 36px;
+  gap: 6px;
 }
 
-.snippet-edit .name span {
+.snippet-name > span {
   color: var(--faint);
-}
-
-.snippet-edit .name input {
-  flex: 1;
 }
 
 .template-summary {

@@ -205,8 +205,8 @@ function WelcomeStep({ busy, onSubmit }: { busy: boolean; onSubmit: (email: stri
   return (
     <form className="welcome-start" onSubmit={submit}>
       <WelcomeArt />
-      <div className="welcome-field">
-        <input {...field} autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} />
+      <div className="text-frame welcome-field">
+        <input {...field} className="text-frame-input" autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} />
         <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={t('Continue  ↵')} disabled={busy || !ready}>
           {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
         </button>

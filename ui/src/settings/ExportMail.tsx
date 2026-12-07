@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiLines } from '../api'
 import { accountName } from '../../../server/accounts/names.ts'
-import { Back, Choice, Group } from '../components/Controls'
+import { Back, Checkbox, Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
 import type { ExportLine as Line } from '../../../server/api/files.js'
 import type { Account } from '../../../server/api/accounts.js'
@@ -60,10 +60,7 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
           <span>{t('Include')}</span>
           <span className="export-mail-include">
             {INCLUDED.map(([key, label]) => (
-              <label key={key} className="check">
-                <input type="checkbox" checked={include[key]} disabled={working} onChange={(e) => setInclude((i) => ({ ...i, [key]: e.target.checked }))} />
-                <span>{t(label)}</span>
-              </label>
+              <Checkbox key={key} label={t(label)} checked={include[key]} disabled={working} onChange={(on) => setInclude((i) => ({ ...i, [key]: on }))} />
             ))}
           </span>
         </div>

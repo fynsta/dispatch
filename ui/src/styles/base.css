@@ -18,6 +18,7 @@
   --accent: #245acb;
   --accent-fg: #ffffff;
   --accent-ring: rgba(36, 90, 203, 0.22);
+  --focus-ring: 0 0 0 3px var(--accent-ring);
   --star: #a67500;
   --woke: var(--star);
 
@@ -320,7 +321,7 @@ a {
   .reader-message[data-focused]::before,
   .unread .dot,
   .list-row[data-checked] .box,
-  .switch input:checked {
+  :is(.switch-toggle, .check-box, .radio-dot):checked {
     forced-color-adjust: none;
     background: Highlight;
     border-color: Highlight;
@@ -330,16 +331,17 @@ a {
     color: HighlightText;
   }
 
-  .switch input {
+  .switch-toggle {
     border: 1px solid CanvasText;
   }
 
-  .switch input::after {
+  .switch-toggle::after {
     forced-color-adjust: none;
     background: CanvasText;
   }
 
-  .switch input:checked::after {
+  :is(.switch-toggle, .check-box, .radio-dot):checked::after {
+    forced-color-adjust: none;
     background: HighlightText;
   }
 
@@ -347,7 +349,7 @@ a {
   input:focus,
   textarea:focus,
   select:focus,
-  .search-field:focus-within {
+  .text-frame:focus-within {
     outline: 2px solid Highlight;
     outline-offset: 1px;
   }

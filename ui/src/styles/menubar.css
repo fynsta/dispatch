@@ -94,15 +94,11 @@ html:has(.menubar) body {
 
 .menubar-reply {
   display: block;
-  box-sizing: border-box;
   width: calc(100% - var(--menubar-indent) - var(--s3));
+  height: auto;
   margin: 0 var(--s3) var(--s2) var(--menubar-indent);
   padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
   user-select: text;
 }
 

@@ -7,7 +7,7 @@
   font-weight: 400;
 }
 
-.export-mail-include > label.check {
+.export-mail-include > .check-label {
   width: auto;
 }
 

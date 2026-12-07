@@ -268,14 +268,11 @@
   opacity: 0.55;
 }
 
-.mailbox label.check {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
+.mailbox .check-label {
   margin-top: var(--s3);
 }
 
-.mailbox .stacked > label.check {
+.mailbox .stacked > .check-label {
   margin-top: var(--s2);
 }
 

@@ -7,6 +7,7 @@ import { useWork } from '../useWork'
 import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { DatePicker } from '../components/DatePicker'
+import { Checkbox, Radio } from '../components/Controls'
 import { Select } from '../components/Select'
 import { TextArea, TextBox } from '../components/TextBox'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
@@ -126,10 +127,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
       {unsupported.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
       {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
       <form onSubmit={save}>
-        <label className="check">
-          <input type="checkbox" checked={reply.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-          <span>{t('Send an auto-reply')}</span>
-        </label>
+        <Checkbox label={t('Send an auto-reply')} checked={reply.enabled} onChange={(enabled) => set({ enabled })} />
         <fieldset disabled={!reply.enabled}>
           {subject && (
             <label className="stacked">
@@ -143,14 +141,11 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
           </label>
           {schedule && (
             <>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={Boolean(reply.start)}
-                  onChange={(e) => set(e.target.checked ? { start: dayKey(new Date()), end: dayKey(addDays(new Date(), 7)) } : { start: null, end: null })}
-                />
-                <span>{t('Only between two days')}</span>
-              </label>
+              <Checkbox
+                label={t('Only between two days')}
+                checked={Boolean(reply.start)}
+                onChange={(on) => set(on ? { start: dayKey(new Date()), end: dayKey(addDays(new Date(), 7)) } : { start: null, end: null })}
+              />
               {reply.start && (
                 <div className="dates">
                   <div className="stacked">
@@ -169,10 +164,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
             <div className="stacked" role="radiogroup" aria-labelledby="audience">
               <span id="audience">{t('Who gets it')}</span>
               {audiences.map((a) => (
-                <label key={a} className="check">
-                  <input type="radio" name="audience" checked={reply.audience === a} onChange={() => set({ audience: a })} />
-                  <span>{t(AUDIENCE[a])}</span>
-                </label>
+                <Radio key={a} name="audience" label={t(AUDIENCE[a])} checked={reply.audience === a} onChange={() => set({ audience: a })} />
               ))}
             </div>
           )}
@@ -281,10 +273,7 @@ function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCanc
         </label>
       ))}
       {when.includes('attachment') && (
-        <label className="check">
-          <input type="checkbox" checked={Boolean(draft.when.attachment)} onChange={(e) => setWhen({ attachment: e.target.checked })} />
-          <span>{t('Has attachments')}</span>
-        </label>
+        <Checkbox label={t('Has attachments')} checked={Boolean(draft.when.attachment)} onChange={(attachment) => setWhen({ attachment })} />
       )}
       <h3>{t('Then')}</h3>
       {then.includes('folder') && (
@@ -306,15 +295,13 @@ function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCanc
         </label>
       )}
       {THEN_CHECKS.filter((c) => then.includes(c.key)).map((c) => (
-        <label key={c.key} className="check">
-          <input
-            type="checkbox"
-            checked={Boolean(draft.then[c.key])}
-            disabled={c.key === 'archive' && Boolean(draft.then.folder || draft.then.trash)}
-            onChange={(e) => setThen({ [c.key]: e.target.checked })}
-          />
-          <span>{t(c.label)}</span>
-        </label>
+        <Checkbox
+          key={c.key}
+          label={t(c.label)}
+          checked={Boolean(draft.then[c.key])}
+          disabled={c.key === 'archive' && Boolean(draft.then.folder || draft.then.trash)}
+          onChange={(on) => setThen({ [c.key]: on })}
+        />
       ))}
       {then.includes('forward') && (forwardsTo?.length !== 0) && <ForwardField value={draft.then.forward ?? ''} forwardsTo={forwardsTo} onChange={(forward) => setThen({ forward })} />}
       {note && <p className="muted small">{note}</p>}

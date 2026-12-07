@@ -5,7 +5,7 @@ import { t, tn } from '../i18n'
 import { dayText, lengthText, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
 import { Action } from '../components/Action'
-import { CardEmpty, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
+import { CardEmpty, Checkbox, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { Select } from '../components/Select'
 import { TextBox } from '../components/TextBox'
@@ -52,10 +52,7 @@ function WeekdayHours({ day, ranges, onChange }: { day: number; ranges: Range[];
   const setRange = (i: number, range: Range) => onChange(ranges.map((r, j) => (j === i ? range : r)))
   return (
     <div className="booking-day">
-      <label className="check">
-        <input type="checkbox" checked={ranges.length > 0} onChange={(e) => onChange(e.target.checked ? DEFAULTS.hours[1] : [])} />
-        {weekdayName(day)}
-      </label>
+      <Checkbox label={weekdayName(day)} checked={ranges.length > 0} onChange={(on) => onChange(on ? DEFAULTS.hours[1] : [])} />
       <div className="booking-ranges">
         {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
         {ranges.map(([from, to], i) => (

@@ -84,9 +84,9 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
       >
         {snippets.map((s, i) => (
           <div key={i} className="snippet-edit">
-            <label className="name">
+            <label className="text-frame snippet-name">
               <span>;</span>
-              <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
+              <input className="text-frame-input" value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
             </label>
             <Action icon={<Trash2 size={15} />} label={t('Remove snippet')} tip={t('Remove')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))} />
             <TextArea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
@@ -129,9 +129,9 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
 
   return (
     <div className="snippet-edit template-edit">
-      <label className="name">
+      <label className="text-frame snippet-name">
         <span>;</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label={t('Template name')} spellCheck={false} />
+        <input className="text-frame-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label={t('Template name')} spellCheck={false} />
       </label>
       <Action icon={<Trash2 size={15} />} label={t('Remove template')} tip={t('Remove')} onClick={() => change(call('DELETE /api/templates/:id', { id: template.id }))} />
       <p className="template-summary muted small">

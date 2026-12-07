@@ -1,30 +1,9 @@
 .search-field {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  flex: 0 1 360px;
-  min-width: 160px;
+  width: 100%;
+  height: 28px;
   padding: 0 6px 0 var(--s3);
-  height: 36px;
-  border-radius: var(--radius);
-  background: var(--hover);
-  color: var(--muted);
   -webkit-app-region: no-drag;
-}
-
-.search-field:focus-within {
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.search-field input {
-  flex: 1;
-  min-width: 0;
-  text-overflow: ellipsis;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--fg);
 }
 
 .search-saved {

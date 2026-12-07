@@ -314,25 +314,11 @@
 .contact-edit-label {
   order: 1;
   flex: 1 0 100%;
-  min-width: 0;
+  height: auto;
   margin-left: calc(-1 * var(--s1));
   padding: 2px var(--s1);
-  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg);
   font-size: var(--text-sm);
-  outline: 0;
-}
-
-.contact-edit-label:hover {
-  border-color: var(--line);
-}
-
-.contact-edit-label:focus {
-  border-color: var(--accent);
-  background: var(--bg);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .contact-edit-add {
@@ -343,7 +329,6 @@
 
 .contact-edit-add > .text-box {
   flex: 1;
-  padding-block: 8px;
 }
 
 .contact-edit-buttons {
@@ -359,14 +344,8 @@
   margin-bottom: var(--s1);
 }
 
-.contact-details-row > :is(.text-box, .select-box) {
-  padding-block: 7px;
-  padding-left: var(--s2);
-}
-
 .contact-details-row > .text-box {
   flex: 1;
-  padding-right: var(--s2);
 }
 
 .contact-details-row > .select-box {
@@ -379,7 +358,6 @@
 
 .contact-edit .text-area {
   width: 100%;
-  padding-inline: var(--s2);
 }
 
 .contact-details-gap {

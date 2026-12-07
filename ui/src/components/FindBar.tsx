@@ -1,5 +1,6 @@
 import { CaseSensitive, ChevronDown, ChevronUp, TextSearch, X } from 'lucide-react'
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
+import { classes } from '../classes'
 import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
 import { Action } from './Action'
@@ -49,9 +50,9 @@ export function FindBar({
     e.stopPropagation()
   }
   return (
-    <div className={className ? `find-bar ${className}` : 'find-bar'} role="search" aria-label={label}>
+    <div className={classes('text-frame find-bar', className)} role="search" aria-label={label}>
       <TextSearch size={15} />
-      <input ref={field} value={query} onChange={(e) => onQuery(e.target.value)} onKeyDown={onKey} placeholder={placeholder} aria-label={t('Find')} spellCheck={false} />
+      <input ref={field} className="text-frame-input" value={query} onChange={(e) => onQuery(e.target.value)} onKeyDown={onKey} placeholder={placeholder} aria-label={t('Find')} spellCheck={false} />
       <span className="muted small nowrap" aria-live="polite">
         {status ?? (query && (count ? t('{n} of {count}', { n: at + 1, count }) : t('Not found')))}
       </span>

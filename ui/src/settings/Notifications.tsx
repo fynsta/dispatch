@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
 import { SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
-import { CardEmpty, Choice, Group, Switch, UnlabelledSwitch } from '../components/Controls'
+import { CardEmpty, Choice, Group, Switch, SwitchToggle } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { mac } from '../platform'
@@ -78,7 +78,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           {accounts.map((a) => (
             <div key={a.id} className="source-row">
               <span className="source-about">{a.email}</span>
-              <UnlabelledSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
+              <SwitchToggle aria-label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
             </div>
           ))}
         </Group>

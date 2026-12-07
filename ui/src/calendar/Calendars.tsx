@@ -108,8 +108,8 @@ export function CalendarSettings({
         />
       }
       name={
-        <input
-          className="source-name"
+        <TextBox
+          className="text-box-quiet source-name"
           key={calendar.name}
           defaultValue={calendar.name}
           aria-label={t('Name of {name}', { name: calendar.name })}

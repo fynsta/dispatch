@@ -18,9 +18,10 @@ export function SheetSearch({
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
 }) {
   return (
-    <div className="sheet-search">
+    <div className="text-frame sheet-search">
       <Search size={15} />
       <input
+        className="text-frame-input"
         type="text"
         role="searchbox"
         value={query}

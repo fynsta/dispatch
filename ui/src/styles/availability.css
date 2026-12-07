@@ -16,9 +16,8 @@
   color: var(--muted);
 }
 
-.availability-calendar select {
+.availability-calendar > .select-box {
   height: 32px;
-  padding-block: 0;
 }
 
 .availability-days {
