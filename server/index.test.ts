@@ -26,6 +26,9 @@ import { mocks } from '../test/backend-mocks.ts'
 import * as copy from './calendar/copy.ts'
 import * as calendarReading from './calendar/reading.ts'
 import * as sources from './calendar/sources.ts'
+import * as caldav from './calendar/caldav.ts'
+import { rowId } from './syncing.ts'
+import { standIn } from '../test/stand-in.ts'
 import * as db from './tasks/db.ts'
 import * as store from './feeds/store.ts'
 import { FEEDS } from './mail/listed.ts'
@@ -2287,6 +2290,17 @@ describe('a server of its own without the UI', () => {
     expect(() => getSecret('shared')).toThrow()
     await hand('DELETE', '/accounts/shared')
     await hand('DELETE', '/accounts/parent')
+  })
+
+  it('books into a calendar of an account a linked Mac just handed over', async () => {
+    const remote = 'https://dav.example.com/mila/work/'
+    standIn(caldav, { calendars: async () => [{ remote, name: 'Work', color: null, writable: true }] })
+    const account = { kind: 'password', name: 'Mila', email: 'mila@example.com', username: 'mila@example.com', ...hosts, calendar: { url: 'https://dav.example.com/mila/' } }
+    expect((await hand('PUT', '/accounts/mila', { account, secret: 'pw' })).status).toBe(200)
+    await hand('PUT', '/booking', { settings: {}, address: 'https://book.example.com' })
+    const made = await hand('POST', '/booking/links', { length: 30, days: [], to: [], calendar: rowId('mila', remote) })
+    expect([made.status, (await made.json()).error]).toEqual([200, undefined])
+    await hand('DELETE', '/accounts/mila')
   })
 
   it('refuses what a linked Mac hands over that would break the server', async () => {

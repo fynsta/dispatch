@@ -6,8 +6,8 @@ import { defaultReminders } from './reminders.ts'
 import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, readEvent, text } from './ical.ts'
-import { onForget } from '../forget.ts'
-import { settings } from '../settings.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
+import { isOn, settings } from '../settings.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
 import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach, rowId } from '../syncing.ts'
@@ -89,6 +89,12 @@ export function forget(accountId: string) {
   for (const { id } of idsOf(accountId)) drop(id)
 }
 onForget(forget)
+
+async function listCalendarsOf(accountId: string) {
+  if (!isOn('calendar')) return
+  await refreshNow(accountId, { list: true }).catch((error) => log.warn('calendars: could not list an account’s calendars', { account: accountId, error }))
+}
+onSignedInAgain(listCalendarsOf)
 
 function drop(id: string) {
   const choices = calendarChoices()
