@@ -20,7 +20,7 @@ type ContextMenu = ReturnType<typeof useContextMenu>
 
 export const hasPreview = (file: File) => !file.locked && hasPages(file.filename)
 
-export const shownAbove = (file: File, message: Message) => Boolean((message.invite && isCalendarFile(file)) || (message.flights?.length && isPass(file)))
+export const shownBelow = (file: File, message: Message) => Boolean((message.invite && isCalendarFile(file)) || (message.flights?.length && isPass(file)))
 
 const aboutFile = (file: File) => (
   <>
@@ -98,7 +98,7 @@ export function MessageFiles({ summary, message, previews, quickLook, onSaveAll,
               <img src={url} alt={f.filename} draggable={false} />
             </a>
           ) : (
-            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={url} preview={previews && hasPreview(f) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
+            <FileCard key={f.index} file={f} meta={shownBelow(f, message) ? t('Shown below') : undefined} href={url} preview={previews && hasPreview(f) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
           )
         })}
         {shown.length < files.length && (
