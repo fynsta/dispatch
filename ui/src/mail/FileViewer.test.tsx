@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
@@ -27,13 +27,16 @@ function laidOut(img: HTMLElement) {
 vi.mock('./pdf', { spy: true })
 
 const drawn: number[] = []
+const watched = new Map<Element, (entries: { isIntersecting: boolean }[]) => void>()
+const scrolled = (page: Element, near: boolean) => act(() => watched.get(page)!([{ isIntersecting: near }]))
 const page = (number: number) => ({
   getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
-  render: () => ({ promise: Promise.resolve(drawn.push(number)) }),
+  render: () => ({ promise: Promise.resolve(drawn.push(number)), cancel: () => {} }),
 })
 
 beforeEach(() => {
   drawn.length = 0
+  watched.clear()
   standIn(pdf, {
     openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n) }), destroy: async () => {} }),
   })
@@ -41,7 +44,8 @@ beforeEach(() => {
     'IntersectionObserver',
     class {
       constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {}
-      observe() {
+      observe(element: Element) {
+        watched.set(element, this.seen)
         this.seen([{ isIntersecting: true }])
       }
       disconnect() {}
@@ -58,6 +62,18 @@ describe('a file shown in the window', () => {
     expect(pdf.openPdf).toHaveBeenCalledWith('/api/attachment?account=a1&folder=INBOX&uid=7&index=0')
     await vi.waitFor(() => expect(drawn.sort()).toEqual([1, 2]))
     expect(screen.getByText('1 of 3')).toBeInTheDocument()
+  })
+
+  it('frees a PDF’s page out of view, and draws it again when back', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(450)
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const first = await screen.findByLabelText('Page 1')
+    await vi.waitFor(() => expect(first).toHaveProperty('width', 450 * devicePixelRatio))
+    scrolled(first, false)
+    expect(first).toHaveProperty('width', 0)
+    scrolled(first, true)
+    expect(first).toHaveProperty('width', 450 * devicePixelRatio)
+    await vi.waitFor(() => expect(drawn.filter((n) => n === 1)).toHaveLength(2))
   })
 
   it('goes to the other files with ← and →, round', async () => {
