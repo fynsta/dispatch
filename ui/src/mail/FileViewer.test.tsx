@@ -42,6 +42,7 @@ beforeEach(() => {
   standIn(pdf, {
     openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n) }), destroy: async () => {} }),
     writePageText: async (_, container) => void (container.textContent = 'Revenue by region'),
+    writePageLinks: async () => {},
   })
   vi.stubGlobal(
     'IntersectionObserver',
@@ -103,6 +104,31 @@ describe('a file shown in the window', () => {
     expect(Number(sheets.style.getPropertyValue('--zoom'))).toBeCloseTo(1.25)
     fireEvent.keyDown(screen.getByRole('dialog'), command('0'))
     expect(sheets.style.getPropertyValue('--zoom')).toBe('1')
+  })
+
+  it('opens a PDF’s web links in the browser, and goes to its own pages', async () => {
+    const scrolledTo = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const chapters = { getDestination: async (name: string) => (name === 'results' ? [{ num: 12, gen: 0 }, { name: 'XYZ' }] : null), getPageIndex: async () => 1 }
+    standIn(pdf, {
+      openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n), ...chapters }), destroy: async () => {} }),
+      writePageLinks: async (_, container, __, links) => {
+        const web = document.createElement('a')
+        links.addLinkAttributes(web, 'https://example.com/terms')
+        web.textContent = 'Terms'
+        const inside = document.createElement('a')
+        inside.href = links.getDestinationHash('results')
+        inside.onclick = () => (links.goToDestination('results'), false)
+        inside.textContent = 'Results'
+        container.append(web, inside)
+      },
+    })
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const first = await screen.findByRole('group', { name: 'Page 1' })
+    const web = await within(first).findByRole('link', { name: 'Terms' })
+    expect(web).toHaveAttribute('href', 'https://example.com/terms')
+    expect(web).toHaveAttribute('target', '_blank')
+    fireEvent.click(within(first).getByRole('link', { name: 'Results' }))
+    await vi.waitFor(() => expect(scrolledTo.mock.contexts).toContain(screen.getByRole('group', { name: 'Page 2' })))
   })
 
   it('goes to the other files with ← and →, round', async () => {

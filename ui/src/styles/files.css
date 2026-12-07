@@ -409,7 +409,30 @@
   top: 0;
 }
 
-.pdf-page canvas {
+.pdf-annotations {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pdf-annotations section {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.pdf-annotations .linkAnnotation > a {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.pdf-text.selecting ~ .pdf-annotations * {
+  pointer-events: none;
+}
+
+.pdf-page > canvas {
   display: block;
   width: 100%;
 }
