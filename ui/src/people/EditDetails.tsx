@@ -94,7 +94,7 @@ export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange
               </div>
               <TextArea rows={2} value={p.street} placeholder={t('Street')} aria-label={t('Street')} autoFocus={added === `place ${i}`} onChange={(e) => change({ street: e.target.value })} />
               <div className="contact-details-row">
-                <TextBox className="contact-details-short" value={p.postalCode} placeholder={t('Postal code')} aria-label={t('Postal code')} onChange={(e) => change({ postalCode: e.target.value })} />
+                <TextBox value={p.postalCode} placeholder={t('Postal code')} aria-label={t('Postal code')} onChange={(e) => change({ postalCode: e.target.value })} />
                 <TextBox value={p.city} placeholder={t('City')} aria-label={t('City')} onChange={(e) => change({ city: e.target.value })} />
               </div>
               <div className="contact-details-row">
