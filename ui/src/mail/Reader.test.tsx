@@ -682,7 +682,7 @@ describe('a message', () => {
     open([mail({ messageId: '<files@test>' })], { thumbnails: true }, { '<files@test>': { attachments: [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 }] } })
     const deck = await screen.findByRole('link', { name: /deck\.pdf/ })
     expect(deck.querySelector('img')).toBeNull()
-    expect(screen.getByText('File previews are off for this sender.')).toBeInTheDocument()
+    expect(screen.getByText('File previews are off for this sender.').compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
     expect(deck.querySelector('img.file-card-thumb')).not.toBeNull()
     expect(screen.queryByText('File previews are off for this sender.')).toBeNull()

@@ -170,6 +170,9 @@ export function MessageBody({
           <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
         </Strip>
       )}
+      {!showsImages && !summary.draft && !isOwn(message.from) && (remoteImages || previews) && (
+        <ImagesOff previewsOnly={!remoteImages} asked={asked} forwarded={Boolean(asked) && asked !== message.from.address?.toLowerCase()} onShow={() => images.show(summary.id)} onAllow={images.allow} />
+      )}
       {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
@@ -179,9 +182,6 @@ export function MessageBody({
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onOpenMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onOpenMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
-      {!showsImages && !summary.draft && !isOwn(message.from) && (remoteImages || previews) && (
-        <ImagesOff previewsOnly={!remoteImages} asked={asked} forwarded={Boolean(asked) && asked !== message.from.address?.toLowerCase()} onShow={() => images.show(summary.id)} onAllow={images.allow} />
-      )}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
       {repeated && !whole ? null : html ? (
