@@ -195,26 +195,38 @@ describe('what it never does', () => {
 describe('saving a contact with more than a name, an address and an organisation', () => {
   const nora = { name: 'Nora Neu', organization: 'Neu AG', title: 'Lead', addresses: ['nora@neu.example', 'Nora@Home.example'], labels: { 'nora@home.example': 'Privat' } }
 
-  it('gives a new Google contact the rest once it is made', async () => {
+  it('makes a Google contact with all of it at once', async () => {
     googleAllowed.add(google.id)
-    await save(google, nora)
-    expect(requests[0]).toMatchObject({ path: '/v1/people:createContact', body: { emailAddresses: [{ value: 'nora@neu.example' }] } })
-    const update = requests.find((r) => r.path === '/v1/people/c1:updateContact')
-    expect(update.body).toMatchObject({ emailAddresses: [{ value: 'nora@neu.example' }, { value: 'nora@home.example', type: 'Privat' }], organizations: [{ name: 'Neu AG', title: 'Lead' }] })
+    await save(google, { ...nora, details: { phones: [{ kind: 'mobile', value: '+49 170 1' }], notes: 'Met in Bonn' } })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      path: '/v1/people:createContact',
+      body: {
+        names: [{ unstructuredName: 'Nora Neu' }],
+        emailAddresses: [{ value: 'nora@neu.example' }, { value: 'nora@home.example', type: 'Privat' }],
+        organizations: [{ name: 'Neu AG', title: 'Lead' }],
+        phoneNumbers: [{ value: '+49 170 1', type: 'mobile' }],
+        biographies: [{ value: 'Met in Bonn' }],
+      },
+    })
   })
 
-  it('gives a new Outlook contact the rest once it is made', async () => {
+  it('makes an Outlook contact with all of it at once', async () => {
     microsoftAllowed.add(microsoft.id)
     answers['graph.microsoft.com'] = [200, { id: 'o1', displayName: 'Nora Neu' }]
     await save(microsoft, { ...nora, details: { phones: [{ kind: 'mobile', value: '+49 170 1' }] } })
-    expect(requests[0]).toMatchObject({ path: '/v1.0/me/contacts', method: 'POST' })
-    expect(requests.find((r) => r.method === 'PATCH')).toMatchObject({ path: '/v1.0/me/contacts/o1', body: { jobTitle: 'Lead', mobilePhone: '+49 170 1' } })
-  })
-
-  it('makes only the contact where the form’s details are empty', async () => {
-    googleAllowed.add(google.id)
-    await save(google, { name: 'Ben', addresses: ['ben@gmail.com'], labels: {}, details: { phones: [], places: [], birthday: null, websites: [], notes: '' } })
     expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      path: '/v1.0/me/contacts',
+      method: 'POST',
+      body: {
+        displayName: 'Nora Neu',
+        companyName: 'Neu AG',
+        jobTitle: 'Lead',
+        emailAddresses: [{ address: 'nora@neu.example', name: 'Nora Neu' }, { address: 'nora@home.example', name: 'Nora Neu - Privat' }],
+        mobilePhone: '+49 170 1',
+      },
+    })
   })
 })
 

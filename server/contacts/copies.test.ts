@@ -65,8 +65,8 @@ describe('a copy of a contact in another account their mail comes to', () => {
     expect(await copyPlaces('anna@acme.example', addresses, [outlook.id])).toEqual([])
     await vi.waitFor(() => expect(waitingOf('copy')).toEqual([]))
     await settled()
-    expect(sent('graph.microsoft.com')).toEqual(['POST /v1.0/me/contacts', 'GET /v1.0/me/contacts/AAMk2', 'PATCH /v1.0/me/contacts/AAMk2'])
-    expect(requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example', name: 'Anna Weber' }, { address: 'anna@posteo.example', name: 'Anna Weber - Privat' }], companyName: 'Acme', jobTitle: 'Lead', mobilePhone: '+49 170 2345678' })
+    expect(sent('graph.microsoft.com')).toEqual(['POST /v1.0/me/contacts'])
+    expect(requests.find((r) => r.method === 'POST')?.body).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example', name: 'Anna Weber' }, { address: 'anna@posteo.example', name: 'Anna Weber - Privat' }], companyName: 'Acme', jobTitle: 'Lead', mobilePhone: '+49 170 2345678' })
     expect(contactLinks().map((l) => l.members.map((m) => m.id))).toEqual([[`${google.id} people/c1`, `${outlook.id} AAMk2`]])
   })
 

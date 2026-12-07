@@ -25,9 +25,6 @@ export type People = { profiles: Map<string, Profile>; unaddressed: Unaddressed[
 export type Fields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails }
 export type Lookup = 'people' | 'pictures' | 'profiles'
 
-export const beyondBasics = ({ title, addresses, labels, details }: Fields) =>
-  Boolean(title || addresses.length > 1 || Object.keys(labels).length || (details && (details.phones.length || details.places.length || details.birthday || details.websites.length || details.notes)))
-
 export type ContactSource = {
   people(account: Account): Promise<People>
   listsPictures?: boolean
@@ -35,7 +32,7 @@ export type ContactSource = {
   picture?(account: Account, address: string): Promise<Photo | undefined>
   profile?(account: Account, address: string): Promise<Profile | undefined>
   mayWrite(account: Account, change?: { addresses?: string[]; details?: ContactDetails }): Promise<void>
-  save(account: Account, contact: { address: string; name: string; organization: string }): Promise<string>
+  save(account: Account, fields: Fields): Promise<string>
   find(account: Account, address: string): Promise<string | undefined>
   edit(account: Account, contact: string, fields: Fields): Promise<void>
   remove(account: Account, contact: string, into: string): Promise<unknown>

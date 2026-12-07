@@ -2,9 +2,17 @@ import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, in1604, PHONE_KI
 import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
 import { day } from '../text/dates.ts'
 
+const isEmpty = (value: unknown) => value == null || value === '' || (typeof value === 'object' && !Object.keys(value).length)
+
+export function filled<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(filled).filter((entry) => !isEmpty(entry)) as T
+  if (!value || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, filled(entry)]).filter(([, entry]) => !isEmpty(entry))) as T
+}
+
 export const GOOGLE_DETAILS = 'phoneNumbers,addresses,birthdays,urls,biographies'
 
-type Kept = { metadata?: unknown }
+export type Kept = { metadata?: unknown }
 type GoogleBirthday = Kept & { date?: { year?: number; month?: number; day?: number }; text?: string }
 
 const dayOf = ({ date, text }: GoogleBirthday) => (date?.month && date.day ? birthdayFrom(date as { year?: number; month: number; day: number }) : birthdayOf(text))

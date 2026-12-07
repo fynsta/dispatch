@@ -70,6 +70,21 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
   }
 
   const resourceOf = (c) => `people/${c.id ?? c.email ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+  function googleWritten(contact, body, fields) {
+    for (const field of fields) {
+      if (field === 'names') contact.name = body.names?.[0]?.displayName ?? body.names?.[0]?.unstructuredName ?? ''
+      else if (field === 'emailAddresses') [contact.email = contact.email, ...contact.emails] = (body.emailAddresses ?? []).map((e) => e.value)
+      else if (field === 'organizations') [contact.organization, contact.title] = [body.organizations?.[0]?.name ?? '', body.organizations?.[0]?.title ?? '']
+      else contact.fields = { ...contact.fields, [field]: body[field] }
+    }
+    return contact
+  }
+  function outlookWritten(contact, { displayName, emailAddresses, companyName, jobTitle, givenName, surname, ...fields }) {
+    Object.assign(contact, { ...(displayName !== undefined && { name: displayName }), organization: companyName, title: jobTitle, fields: { ...contact.fields, ...fields } })
+    ;[contact.email, ...contact.emails] = emailAddresses.map((e) => e.address)
+    contact.named = Object.fromEntries(emailAddresses.map((e) => [e.address, e.name]))
+    return contact
+  }
   const googlePerson = (c) => ({
     resourceName: resourceOf(c),
     etag: `etag-${resourceOf(c)}`,
@@ -223,7 +238,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
     if (path === 'people:createContact' && init?.method === 'POST') {
       if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
       const body = JSON.parse(init.body)
-      const contact = { name: body.names?.[0]?.unstructuredName ?? '', email: body.emailAddresses[0].value, organization: body.organizations?.[0]?.name ?? '' }
+      const contact = googleWritten({}, body, Object.keys(body))
       book.get(email).saved.push(contact)
       created.push({ account: email, provider: 'google', ...contact })
       return answer(googlePerson(contact))
@@ -242,12 +257,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
     if (contact && init?.method === 'PATCH') {
       if (!has(email, [GOOGLE_CONTACTS_WRITE_SCOPE])) return scopeShort(403)
       const body = JSON.parse(init.body)
-      for (const field of url.searchParams.get('updatePersonFields').split(',')) {
-        if (field === 'names') contact.name = body.names?.[0]?.displayName ?? body.names?.[0]?.unstructuredName ?? ''
-        else if (field === 'emailAddresses') [contact.email = contact.email, ...contact.emails] = (body.emailAddresses ?? []).map((e) => e.value)
-        else if (field === 'organizations') [contact.organization, contact.title] = [body.organizations?.[0]?.name ?? '', body.organizations?.[0]?.title ?? '']
-        else contact.fields = { ...contact.fields, [field]: body[field] }
-      }
+      googleWritten(contact, body, url.searchParams.get('updatePersonFields').split(','))
       console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify(Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'etag')))}`)
       return answer(googlePerson(contact))
     }
@@ -429,7 +439,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
     if (path === 'me/contacts' && init?.method === 'POST') {
       if (!has(email, [CONTACTS_WRITE_SCOPE])) return graphDenied()
       const body = JSON.parse(init.body)
-      const contact = { id: `AAMk-${randomUUID().slice(0, 8)}`, name: body.displayName ?? '', email: body.emailAddresses[0].address, organization: body.companyName ?? '' }
+      const contact = outlookWritten({ id: `AAMk-${randomUUID().slice(0, 8)}`, name: '' }, body)
       book.get(email).saved.push(contact)
       created.push({ account: email, provider: 'microsoft', ...contact })
       return answer({ ...body, id: contact.id }, 201)
@@ -458,11 +468,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
         return new Response(null, { status: 204 })
       }
       if (method === 'PATCH') {
-        const { displayName, emailAddresses, companyName, jobTitle, givenName, surname, ...fields } = JSON.parse(init.body)
-        Object.assign(contact, { ...(displayName !== undefined && { name: displayName }), organization: companyName, title: jobTitle, fields: { ...contact.fields, ...fields } })
-        ;[contact.email, ...contact.emails] = emailAddresses.map((e) => e.address)
-        contact.named = Object.fromEntries(emailAddresses.map((e) => [e.address, e.name]))
-        console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify({ emailAddresses, companyName, jobTitle, ...fields })}`)
+        const { displayName, givenName, surname, ...changed } = JSON.parse(init.body)
+        outlookWritten(contact, { displayName, ...changed })
+        console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify(changed)}`)
       }
       return answer(outlookPerson(contact))
     }

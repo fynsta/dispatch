@@ -9,7 +9,7 @@ import { addressKey, givenAndFamily, mailProxies } from '../text/addresses.ts'
 import { labelIn, labelled } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { graphDelta } from './changes.ts'
-import { OUTLOOK_DETAILS, outlookDetails, outlookFields } from './contactfields.ts'
+import { filled, OUTLOOK_DETAILS, outlookDetails, outlookFields } from './contactfields.ts'
 import type { ContactDetails } from './details.ts'
 import { addSaved, noPeople } from './people.ts'
 import type { ContactSource, Fields, People, Profile } from './sources.ts'
@@ -116,16 +116,20 @@ async function mayWrite(account: Account, { addresses = [], details }: { address
 const contactsApi = (account: Account, path: string, call: Call = {}) =>
   askGraph(account, `me/contacts${path}`, { ...call, scope: CONTACTS_WRITE_SCOPE, refused, forbidden: (said) => needsAccess('microsoft', said ?? NO_MICROSOFT, 'save-contacts') })
 
-async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }): Promise<string> {
+function named(name: string) {
   const { given, family } = givenAndFamily(name)
-  const made = await contactsApi(account, '', {
-    method: 'POST',
-    body: {
-      ...(name && { displayName: name, givenName: given, ...(family && { surname: family }) }),
-      emailAddresses: [{ address, ...(name && { name }) }],
-      ...(organization && { companyName: organization }),
-    },
-  })
+  return { displayName: name, givenName: given, surname: family }
+}
+
+const contactWith = ({ name, organization, title, addresses, labels, details }: Fields) => ({
+  companyName: organization,
+  jobTitle: title,
+  emailAddresses: addresses.map((address) => ({ address, name: labelled(name, labels[address]) })),
+  ...(details && outlookFields(details)),
+})
+
+async function save(account: Account, fields: Fields): Promise<string> {
+  const made = await contactsApi(account, '', { method: 'POST', body: filled({ ...named(fields.name), ...contactWith(fields) }) })
   return made.id
 }
 
@@ -145,15 +149,10 @@ function labelsOf(contact: { displayName?: string; emailAddresses?: { name?: str
   )
 }
 
-async function edit(account: Account, contact: string, { name, organization, title, addresses, labels, details }: Fields) {
+async function edit(account: Account, contact: string, fields: Fields) {
   const path = `/${encodeURIComponent(contact)}`
   const current = await contactsApi(account, `${path}?$select=displayName`)
-  const { given, family } = givenAndFamily(name)
-  const names = current.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
-  await contactsApi(account, path, {
-    method: 'PATCH',
-    body: { ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name: labelled(name, labels[address]) })), ...(details && outlookFields(details)) },
-  })
+  await contactsApi(account, path, { method: 'PATCH', body: { ...(current.displayName !== fields.name && named(fields.name)), ...contactWith(fields) } })
 }
 
 const photoPath = (contact: string) => `me/contacts/${encodeURIComponent(contact)}/photo/$value`

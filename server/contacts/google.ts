@@ -7,8 +7,8 @@ import { GOOGLE_CONTACTS_WRITE_SCOPE } from '../accounts/google.ts'
 import * as log from '../log.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { googleList, seldom } from './changes.ts'
-import { bare, GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
-import type { GoogleDetails } from './contactfields.ts'
+import { bare, filled, GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
+import type { GoogleDetails, Kept } from './contactfields.ts'
 import { noDetails } from './details.ts'
 import { addressKey } from '../text/addresses.ts'
 import { addProfile, addSaved, noPeople } from './people.ts'
@@ -92,18 +92,6 @@ async function mayWrite(account: Account) {
   if (!(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw refused()
 }
 
-async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }): Promise<string> {
-  const made = await peopleApi(account, 'people:createContact?personFields=names,emailAddresses,organizations', {
-    method: 'POST',
-    body: {
-      ...(name && { names: [{ unstructuredName: name }] }),
-      emailAddresses: [{ value: address }],
-      ...(organization && { organizations: [{ name: organization }] }),
-    },
-  })
-  return made.resourceName
-}
-
 const GOOGLE_TYPES = ['home', 'work', 'other']
 const isLabel = (type: string | undefined): type is string => Boolean(type && !GOOGLE_TYPES.includes(type.toLowerCase()))
 
@@ -115,19 +103,28 @@ function withLabel({ type, formattedType, ...entry }: { type?: string; formatted
   return kept ? { ...entry, type: kept } : entry
 }
 
-async function edit(account: Account, contact: string, { name, organization, title, addresses, labels, details }: Fields) {
+type Written = GoogleDetails & { names?: Kept[]; emailAddresses?: (Kept & { value?: string })[]; organizations?: (Kept & { department?: string })[] }
+
+function personWith(had: Written & Pick<GooglePerson, 'names'>, { name, organization, title, addresses, labels, details }: Fields) {
+  const [org = {}, ...orgs] = (had.organizations ?? []).map(bare)
+  return {
+    names: had.names && had.names[0]?.displayName === name ? had.names.map(bare) : name ? [{ unstructuredName: name }] : [],
+    emailAddresses: addresses.map((a) => withLabel(bare(had.emailAddresses?.find((e) => e.value?.toLowerCase() === a) ?? { value: a }), labels[a])),
+    organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
+    ...(details && googleFields(had, details)),
+  }
+}
+
+async function save(account: Account, fields: Fields): Promise<string> {
+  const made = await peopleApi(account, 'people:createContact?personFields=names', { method: 'POST', body: filled(personWith({}, fields)) })
+  return made.resourceName
+}
+
+async function edit(account: Account, contact: string, fields: Fields) {
   const person = await peopleApi(account, `${contact}?personFields=names,emailAddresses,organizations,${GOOGLE_DETAILS}`)
-  const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
-  const names = person.names?.[0]?.displayName === name ? person.names.map(bare) : name ? [{ unstructuredName: name }] : []
-  await peopleApi(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations${details ? `,${GOOGLE_DETAILS}` : ''}`, {
+  await peopleApi(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations${fields.details ? `,${GOOGLE_DETAILS}` : ''}`, {
     method: 'PATCH',
-    body: {
-      etag: person.etag,
-      names,
-      emailAddresses: addresses.map((a) => withLabel(bare(person.emailAddresses?.find((e: { value?: string }) => e.value?.toLowerCase() === a) ?? { value: a }), labels[a])),
-      organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
-      ...(details && googleFields(person, details)),
-    },
+    body: { etag: person.etag, ...personWith(person, fields) },
   })
 }
 
@@ -166,7 +163,7 @@ export async function changeGoogleGroup(account: Account, group: string, { add, 
   if (add) {
     const address = addressKey(add.address)
     const [found] = await contactsWith(account, address)
-    const contact = found ?? (await save(account, { address, name: String(add.name ?? '').trim(), organization: '' }))
+    const contact = found ?? (await save(account, { addresses: [address], name: String(add.name ?? '').trim(), organization: '', title: '', labels: {} }))
     await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
   }
   if (remove) {

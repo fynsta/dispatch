@@ -53,13 +53,12 @@ export function keepApart(address: string, accounts: string[]) {
 
 doer<CopyAction>('copy', {
   where: (action) => placeName(action.place),
-  async run({ place, from, address, ...fields }) {
+  async run({ place, from, ...fields }) {
     const account = getAccount(place.account)
     const source = sourceOf(account)
     if (!source) throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
-    const contact = await source.save(account, { address, name: fields.name, organization: fields.organization })
+    const contact = await source.save(account, fields)
     link([from, { account: account.id, contact }])
-    await source.edit(account, contact, fields)
     const picture = await contactPicture(from).catch(() => null)
     if (picture) await source.setPhoto(account, contact, picture)
     forget(account.id)

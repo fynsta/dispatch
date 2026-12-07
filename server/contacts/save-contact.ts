@@ -8,7 +8,7 @@ import { addressKey, isAddress } from '../text/addresses.ts'
 import { forget, recordAt, savedContacts } from './saved.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content, Where } from './duplicates.ts'
-import { beyondBasics, sourceOf } from './sources.ts'
+import { sourceOf } from './sources.ts'
 import type { ContactSource, Fields } from './sources.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
@@ -70,15 +70,14 @@ export async function saveContact(account: Target, given: Given) {
 
 doer<SaveAction>('save', {
   where: (action) => placeName(action.place),
-  async run({ place, address, ...fields }) {
+  async run({ place, ...fields }) {
     if (place.book) {
       await addressBooks.addContact(place.book, fields)
       log.info('contacts: saved someone to an address book')
       return
     }
     const { account, source } = writerAt(place)
-    const contact = await source.save(account, { address, name: fields.name, organization: fields.organization })
-    if (beyondBasics(fields)) await source.edit(account, contact, fields)
+    await source.save(account, fields)
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
