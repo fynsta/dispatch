@@ -45,3 +45,14 @@
 .reader-find:focus-within {
   box-shadow: var(--focus-ring), var(--reader-find-shadow);
 }
+
+/* Forced colours remove box shadows. */
+@media (forced-colors: active) {
+  .reader-find::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1px - var(--s2)) 0 calc(100% + 1px);
+    background: Canvas;
+  }
+}
