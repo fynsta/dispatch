@@ -46,6 +46,10 @@ server/bookings/data/city-data.js records the source, retrieval date and source 
 Changes: cities of 15,000 people or more, with their country, time zone and population; names folded to lower
 case without accents, and names in other languages kept only for cities of 100,000 or more.
 
+PDF fonts via pdf.js: Foxit fonts, PDFium Authors, BSD 3-Clause; Liberation fonts, Red Hat, GPL v2
+with the font exception. Adobe CMaps via pdf.js, Adobe Systems, BSD 3-Clause. Their licenses (LICENSE_FOXIT,
+LICENSE_LIBERATION and the CMaps' LICENSE) ship beside them in the UI's assets.
+
 Public Suffix List via tldts: retain its bundled license and data notices.
 Other dependencies, fonts and logos retain their own licenses and attribution
 notices supplied with their packages or source files.
