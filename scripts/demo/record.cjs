@@ -153,17 +153,13 @@ app.whenReady().then(async () => {
   const debug = win.webContents.debugger
   debug.attach()
   await win.loadURL('about:blank')
-  if (speed !== 1) {
-    await debug.sendCommand('Page.enable')
-    await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${fastClock})(${speed})` })
-  }
   await debug.sendCommand('Page.enable')
+  // An offscreen window never has focus, so Chromium sends no focus or blur events in it.
+  await debug.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  if (speed !== 1) await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${fastClock})(${speed})` })
   await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${fakeVoice})()` })
   const platform = { windows: 'Win32', linux: 'Linux x86_64' }[DEMO_SYSTEM]
-  if (platform) {
-    await debug.sendCommand('Page.enable')
-    await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'platform', { get: () => '${platform}' })` })
-  }
+  if (platform) await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'platform', { get: () => '${platform}' })` })
   if (DEMO_MEDIA) {
     const features = DEMO_MEDIA.split(',').map((f) => f.split(':').map((s) => s.trim())).map(([name, value]) => ({ name, value }))
     await debug.sendCommand('Emulation.setEmulatedMedia', { features })
