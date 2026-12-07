@@ -179,7 +179,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
 
       {group?.members && group.members.length > 0 && (
         <section>
-          <h3>{t('In it')}</h3>
+          <h3 className="caps-label">{t('In it')}</h3>
           {group.members.map((m) => (
             <button key={m.address} className="entry member" title={t('All mail with {name}', { name: m.name || m.address })} onClick={() => onSearch(`with:${m.address}`)}>
               <Avatar person={m} small />
@@ -195,7 +195,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
 
       {conversations.length > 0 && (
         <section>
-          <h3>
+          <h3 className="caps-label">
             {t('Conversations')}
             <button className="link" onClick={() => onSearch(allMail)}>
               {t('All mail')}
@@ -224,7 +224,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
 
       {files.length > 0 && (
         <section>
-          <h3>
+          <h3 className="caps-label">
             {t('Files')}
             <button className="link" onClick={() => onSearch(`${allMail} has:attachment`)}>
               {t('All files')}

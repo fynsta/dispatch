@@ -134,7 +134,7 @@ export function SettingsWindow({
           ) : (
             groups.map(({ heading, sections }) => (
               <div key={heading ?? ''} role="presentation" className="settings-group">
-                {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
+                {heading && <div className="settings-heading caps-label" aria-hidden>{t(heading)}</div>}
                 {sections.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}

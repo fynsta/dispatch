@@ -72,7 +72,7 @@ function ForwardedCard({ header: { from, date, to }, own, onPerson, onPersonMenu
       <div className="forwarded-card-head">
         <Avatar person={from} small />
         <div className="forwarded-card-who">
-          <span className="forwarded-card-kind">
+          <span className="forwarded-card-kind caps-label">
             <Forward size={11} aria-hidden /> {t('Forwarded')}
           </span>
           <span>

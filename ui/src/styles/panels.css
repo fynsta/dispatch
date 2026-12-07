@@ -542,11 +542,6 @@ button.attendee-name:hover,
   display: flex;
   align-items: baseline;
   margin: 0 0 var(--s2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 .person h3 .link {

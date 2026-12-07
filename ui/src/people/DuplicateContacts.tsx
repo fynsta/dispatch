@@ -104,7 +104,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
           {synced.length > 0 && <p className="muted small contact-merge-note">{t('Other accounts keep their own copy, with everything in it.')}</p>}
           <div className="contact-merge-result" aria-live="polite">
             <div className="contact-merge-head">
-              <span className="contact-merge-label">{t('After merging')}</span>
+              <span className="caps-label">{t('After merging')}</span>
               {gained()}
             </div>
             <strong>{merged.name || merged.addresses[0]}</strong>

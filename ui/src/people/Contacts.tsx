@@ -136,7 +136,7 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
       const band = banded ? bandFor(c) : null
       const heading = band && (i === 0 || bandFor(rows[i - 1]) !== band) ? band : null
       const directory = c.directory && !rows[i - 1]?.directory ? t('In a company directory') : null
-      const between: Between[] = heading || directory ? [{ key: `band ${c.address}`, between: <div className="contacts-band" role="presentation">{heading ?? directory}</div> }] : []
+      const between: Between[] = heading || directory ? [{ key: `band ${c.address}`, between: <div className="contacts-band caps-label" role="presentation">{heading ?? directory}</div> }] : []
       return [...between, personEntry(c)]
     })
   }

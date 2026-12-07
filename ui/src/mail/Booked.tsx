@@ -43,7 +43,7 @@ export const bookingCode = (reference?: string) => reference && tx('Booking {cod
 export function BookedEnd({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {
   return (
     <span className={out ? 'booked-end booked-out' : 'booked-end'}>
-      <span className="booked-label">{label}</span>
+      <span className="booked-label caps-label">{label}</span>
       <span className="booked-main">{main}</span>
       <span className="booked-sub">{sub}</span>
     </span>

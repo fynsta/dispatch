@@ -38,7 +38,7 @@ export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onA
     <>
       {coming.length + past.length > 0 && (
         <section className="person-meetings">
-          <h3>{t('Meetings')}</h3>
+          <h3 className="caps-label">{t('Meetings')}</h3>
           {coming.map((o) => meeting(o))}
           {past.length > 0 && coming.length > 0 && <h4>{t('Past')}</h4>}
           {past.map((o) => meeting(o, true))}
@@ -89,7 +89,7 @@ export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing 
     <>
       {(groups.length > 0 || (info.saved && onAddToGroup)) && (
         <section className="person-groups">
-          <h3>{t('Groups')}</h3>
+          <h3 className="caps-label">{t('Groups')}</h3>
           <div className="person-chips">
             {groups.map((g) => (
               <button key={g.id} className="person-chip" title={g.where} onClick={() => onGroup(g)}>

@@ -128,14 +128,6 @@
   margin-bottom: var(--s2);
 }
 
-.contact-merge-label {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .contact-merge-result p {
   margin: var(--s3) 0 0;
 }

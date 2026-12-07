@@ -189,7 +189,7 @@ export function EventEditor({
       {...files.drop}
     >
       <div className="event-editor-head">
-        <span className="event-editor-kind">{event || replacing ? t('Edit event') : t('New event')}</span>
+        <span className="caps-label">{event || replacing ? t('Edit event') : t('New event')}</span>
         <label className="event-calendar-pick" title={t('Calendar')}>
           <span className="calendar-dot" />
           <select aria-label={t('Calendar')} value={fields.calendar} disabled={!moves} onChange={(e) => set('calendar', e.target.value)}>

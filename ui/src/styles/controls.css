@@ -287,14 +287,6 @@
   gap: var(--s3);
 }
 
-.event-editor-kind {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .event-calendar-pick {
   position: relative;
   display: inline-flex;
