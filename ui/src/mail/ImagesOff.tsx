@@ -3,8 +3,16 @@ import { Strip } from '../components/Strip'
 import { t } from '../i18n'
 import { senderDomain } from './reading'
 
-export function ImagesOff({ previewsOnly, asked, forwarded, onShow, onAllow }: { previewsOnly: boolean; asked: string; forwarded: boolean; onShow: () => void; onAllow: (whose: string) => void }) {
+export type Held = 'images' | 'previews'
+
+function sayHeld(held: Held, forwarded: boolean) {
+  if (held === 'previews') return t('File previews are off for this sender.')
+  return forwarded ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')
+}
+
+export function ImagesOff({ held, asked, sender, onShow, onAllow }: { held: Held; asked: string; sender: string | undefined; onShow: () => void; onAllow: (whose: string) => void }) {
   const domain = senderDomain(asked)
+  const forwarded = Boolean(asked) && asked !== sender?.toLowerCase()
   return (
     <Strip
       className="images-off"
@@ -27,7 +35,7 @@ export function ImagesOff({ previewsOnly, asked, forwarded, onShow, onAllow }: {
         </>
       }
     >
-      <span>{previewsOnly ? t('File previews are off for this sender.') : forwarded ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
+      <span>{sayHeld(held, forwarded)}</span>
     </Strip>
   )
 }

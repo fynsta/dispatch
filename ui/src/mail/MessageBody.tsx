@@ -1,10 +1,8 @@
 import { BadgeCheck, Ellipsis, Moon, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { attachmentUrl } from '../api'
 import { foreign, SelectionTranslation, TranslateOffer, TranslationNote, useTranslated, type Translating } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from '../appearance'
 import { useContextMenu } from '../components/ContextMenu'
-import { download } from '../files'
 import { paintsItself } from './dark'
 import { MailFrame } from './MailFrame'
 import { BounceCard } from './Bounce'
@@ -15,7 +13,6 @@ import { CodeCard } from './Code'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
 import { t } from '../i18n'
-import { useKey } from '../keys'
 import { repeats, trimmedOf } from './quotes'
 import { ForwardedText, markForwards } from './forwards'
 import { linkify } from './links'
@@ -28,13 +25,11 @@ import type { Bodies } from './bodies'
 import { linkCommands } from './reading'
 import { hasPreview, MessageFiles } from './MessageFiles'
 import { PageLinks } from './PageLinks'
-import { ImagesOff } from './ImagesOff'
+import { ImagesOff, type Held } from './ImagesOff'
 import { SecurityNote } from './SecurityNote'
 import { Strip } from '../components/Strip'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import { toClipboard } from '../clipboard'
-import { sizeOf } from '../components/FileCard'
-import { kindOf } from '../../../server/mail/filekinds.ts'
 
 export function MessageBody({
   summary,
@@ -79,7 +74,6 @@ export function MessageBody({
   | 'opensBehind' | 'onShowInvite' | 'onInvite' | 'onRemoveInvite' | 'onAnsweredInvite' | 'cardsVersion' | 'onOpenMail'
   | 'onShowEvent' | 'onAddEvents' | 'onPerson' | 'onPersonMenu'
 >) {
-  const key = useKey()
   const { message, error } = useMessage(summary, bodies, onLoaded, safetyVersion, cardsVersion)
   const dark = useDarkScheme()
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
@@ -105,29 +99,6 @@ export function MessageBody({
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null)
   useClosedFromOutside(Boolean(picked), () => setPicked(null))
   const { note, askFirst, asking } = useLinkWarnings(message, { dismissed, trustedSenders, onDismiss })
-
-  function fileMenu(a: Message['attachments'][number], x: number, y: number) {
-    const group = t('File')
-    const about = (
-      <>
-        <strong>{a.filename}</strong>
-        <span>{[kindOf(a.filename, a.contentType).label, sizeOf(a)].filter(Boolean).join(' · ')}</span>
-      </>
-    )
-    openAt(
-      x,
-      y,
-      [
-        ...(quickLook?.shows(a) ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => quickLook.open(summary, a.index) }] : []),
-        { id: 'file-save', label: t('Save…'), group, run: () => download(attachmentUrl(summary, a.index), a.filename) },
-        ...(onSaveAll && (message?.attachments.length ?? 0) > 1
-          ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
-          : []),
-        { id: 'file-copy-name', label: t('Copy name'), group, run: () => void toClipboard(a.filename) },
-      ],
-      about,
-    )
-  }
 
   const linkItems = (url: string) => linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open))
   const linkMenu = (url: string, x: number, y: number) => openAt(x, y, linkItems(url))
@@ -157,9 +128,7 @@ export function MessageBody({
       </div>
     )
   const showsImages = images.shows(summary, message)
-  const asked = images.asks(summary, message)
-  const remoteImages = Boolean(html && hasRemoteContent(html))
-  const previews = Boolean(thumbnails) && message.attachments.some(hasPreview)
+  const held = showsImages || summary.draft || isOwn(message.from) ? null : heldBack(html, Boolean(thumbnails) && message.attachments.some(hasPreview))
   return (
     <>
       <PageLinks summary={summary} message={message} onOpenLink={onOpenLink} onMenu={linkMenu} />
@@ -170,10 +139,8 @@ export function MessageBody({
           <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
         </Strip>
       )}
-      {!showsImages && !summary.draft && !isOwn(message.from) && (remoteImages || previews) && (
-        <ImagesOff previewsOnly={!remoteImages} asked={asked} forwarded={Boolean(asked) && asked !== message.from.address?.toLowerCase()} onShow={() => images.show(summary.id)} onAllow={images.allow} />
-      )}
-      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
+      {held && <ImagesOff held={held} asked={images.asks(summary, message)} sender={message.from.address} onShow={() => images.show(summary.id)} onAllow={images.allow} />}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} previews={Boolean(thumbnails) && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} openMenu={openAt} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onOpenMail} />}
@@ -206,6 +173,11 @@ export function MessageBody({
       {asking}
     </>
   )
+}
+
+function heldBack(html: string | null | undefined, previews: boolean): Held | null {
+  if (html && hasRemoteContent(html)) return 'images'
+  return previews ? 'previews' : null
 }
 
 const linkAt = (target: EventTarget) => (target as HTMLElement).closest<HTMLAnchorElement>('a[href]')?.href
