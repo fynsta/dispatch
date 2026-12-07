@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
+async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const keyIn = (el, k, modifiers) => keydown(el, k, modifiers)
@@ -51,9 +51,10 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn }) => {
 
   await say('With no guest’s calendar to see, it stays out of the way')
   for (const address of ['anna@northwind.test', 'tom@northwind.test']) {
-    await click($(`.event-editor .recipient-remove[aria-label="Remove ${address}"]`))
+    await click($(`.event-editor .remove-mark[aria-label="Remove ${address}"]`))
     await sleep(500)
   }
+  await pointAt(null)
   await until('the strip gone', () => !$('.guest-times'), 10000).catch(() => null)
   seen.push(`guests left: ${[...document.querySelectorAll('.event-editor .recipient-name')].map((n) => n.textContent).join(', ')}; strip shown: ${Boolean($('.guest-times'))}`)
   await sleep(2400)

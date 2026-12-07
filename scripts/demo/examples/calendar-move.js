@@ -53,13 +53,14 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, paletteItems, menu
   await until('the editor', () => $('form[aria-label="Edit event"]'), 10000).catch(() => null)
   const pick = $('form[aria-label="Edit event"] select[aria-label="Calendar"]')
   seen.push(`editor calendars: ${[...pick.options].map((o) => o.textContent).join(', ')}; disabled: ${pick.disabled}`)
-  const family = [...pick.options].find((o) => o.textContent === 'Family')
+  const family = [...pick.options].find((o) => o.value !== pick.value)
   pick.value = family.value
   pick.dispatchEvent(new Event('change', { bubbles: true }))
   await sleep(1200)
   await click([...document.querySelectorAll('.event-editor button')].find((b) => /Save/.test(b.textContent)))
   await until('the old colour', () => dentist() && dentistColor() === before, 15000).catch(() => null)
   seen.push(`dentist color after the editor: ${dentistColor()}`)
+  await press('Esc', () => key('Escape'))
   await say('Back in Family', 2200)
   await say('')
   return seen

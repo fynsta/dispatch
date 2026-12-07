@@ -25,7 +25,7 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, act }) =>
   await until('the week', () => $('.week .event'), 10000).catch(() => null)
   await press('M', () => key('m'))
   await until('the month', () => $('.month .month-event'), 10000).catch(() => null)
-  seen.push(`month: ${$('.calendar-head h1')?.textContent}, ${document.querySelectorAll('.month-day').length} days, today ${$('.month-day.today .month-date')?.textContent}`)
+  seen.push(`month: ${$('.section-head-heading')?.textContent}, ${document.querySelectorAll('.month-day').length} days, today ${$('.month-day.today .month-date')?.textContent}`)
   await say('M shows the month', 2400)
 
   await say('“every” in the line makes an event repeat')
@@ -40,14 +40,14 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, act }) =>
   await until('the yoga', () => chips(/Yoga/).length, 10000).catch(() => null)
   await press('→', () => key('ArrowRight'))
   await until('the yoga repeats', () => chips(/Yoga/).length >= 4, 10000).catch(() => null)
-  seen.push(`${$('.calendar-head h1')?.textContent}: ${said(/Yoga/).join('; ')}`)
+  seen.push(`${$('.section-head-heading')?.textContent}:${said(/Yoga/).join('; ')}`)
   await say('…on every Tuesday from now on', 2600)
 
   await say('From one on: F changes this one and those after it')
   const third = chips(/Yoga/)[2]
   await click(third.chip)
-  await until('the repeats', () => $('.event-detail-repeats'), 10000).catch(() => null)
-  seen.push(`opened: ${$('.event-detail h2')?.textContent}, ${$('.event-detail-repeats')?.textContent}`)
+  await until('the repeats', () => $('.event-detail-time .event-detail-tag'), 10000).catch(() => null)
+  seen.push(`opened: ${$('.event-detail h2')?.textContent}, ${$('.event-detail-time .event-detail-tag')?.textContent}`)
   await sleep(1200)
   await press('E', () => key('e'))
   await until('the editor', () => $('form[aria-label="Edit event"]'), 10000).catch(() => null)
@@ -67,6 +67,8 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, act }) =>
   await say('…the earlier ones stay at seven', 2800)
 
   await say('The editor sets how often, and how many times')
+  await press('T', () => key('t'))
+  await sleep(600)
   await press('C', () => key('c'))
   await until('the new event line', () => $('input[aria-label="New event"]'), 10000).catch(() => null)
   const second = $('input[aria-label="New event"]')
@@ -111,6 +113,10 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, pointAt, act }) =>
   await sleep(1400)
 
   await say('Dragging moves an event to another day')
+  if (!chips(/Haircut/).length) {
+    await press('→', () => key('ArrowRight'))
+    await until('the haircut', () => chips(/Haircut/).length, 5000).catch(() => null)
+  }
   const haircut = chips(/Haircut/)[0]
   const from = haircut.chip.closest('.month-day')
   const to = days()[days().indexOf(from) + 2]

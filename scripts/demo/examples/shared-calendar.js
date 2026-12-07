@@ -19,7 +19,7 @@ async ({ sleep, until, $, say, press, keydown, setValue, palette, click, consent
 
   await say('A shared mailbox’s calendar shows as any account’s', 2000)
   await palette('Manage calendars')
-  const section = () => [...document.querySelectorAll('.calendar-group')].find((s) => s.textContent.includes('sales@northwind.test'))
+  const section = () => [...document.querySelectorAll('.calendars .setting-group')].find((s) => s.textContent.includes('sales@northwind.test'))
   await until('Calendars', () => section())
   await sleep(1000)
   await click([...section().querySelectorAll('button')].find((b) => /Access its calendars/.test(b.textContent)))
