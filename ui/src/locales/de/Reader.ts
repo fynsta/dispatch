@@ -66,7 +66,7 @@ export default {
   'Copy name': 'Namen kopieren',
   'Dark colors': 'Dunkle Farben',
   'Original colors': 'Originalfarben',
-  'Quick Look': 'Übersicht',
+  'Preview': 'Vorschau',
   Download: 'Herunterladen',
   'Download {file}': '{file} herunterladen',
   'Save all': 'Alle speichern',

@@ -242,8 +242,8 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                   <Action
                     className="small"
                     icon={<Eye size={13} />}
-                    label={t('Quick Look {name}', { name: file.name })}
-                    tip={t('Quick Look')}
+                    label={t('Preview {name}', { name: file.name })}
+                    tip={t('Preview')}
                     keys="Space"
                     onClick={(e) => (e.stopPropagation(), quickLook.open(file))}
                   />

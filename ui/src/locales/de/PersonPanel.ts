@@ -18,7 +18,7 @@ export default {
   'You: ': 'Du: ',
   Files: 'Dateien',
   'All files': 'Alle Dateien',
-  'Quick Look {name}': 'Übersicht: {name}',
+  'Preview {name}': 'Vorschau: {name}',
   'from you': 'von dir',
   '{n} message since {since} so far': '{n} Nachricht seit {since} bisher',
   '{n} messages since {since} so far': '{n} Nachrichten seit {since} bisher',
