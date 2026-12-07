@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { attachmentUrl } from '../api'
 import { stepped } from '../listKeys'
 import { LongText } from './LongText'
+import { PdfPages } from './PdfPages'
 import { Dialog } from '../components/Dialog'
 import { FileName } from '../components/FileCard'
 import { VideoPlayer } from '../components/VideoPlayer'
@@ -122,7 +123,7 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
       </div>
       <div className="file-viewer-body" key={url}>
         {look === 'picture' && <Picture url={url} alt={filename} />}
-        {look === 'pdf' && <iframe src={`${url}&view=1`} title={filename} />}
+        {look === 'pdf' && <PdfPages url={url} label={filename} />}
         {look === 'text' && <Text url={url} />}
         {look === 'audio' && <audio src={url} controls />}
         {look === 'video' && <VideoPlayer src={url} />}

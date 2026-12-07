@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
+import * as pdf from './pdf'
 import type { Summary } from '../../../server/api/mail.js'
 
 const summary = { accountId: 'a1', folder: 'INBOX', uid: 7 } as Summary
@@ -22,12 +24,39 @@ function laidOut(img: HTMLElement) {
   return box
 }
 
+vi.mock('./pdf', { spy: true })
+
+const drawn: number[] = []
+const page = (number: number) => ({
+  getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+  render: () => ({ promise: Promise.resolve(drawn.push(number)) }),
+})
+
+beforeEach(() => {
+  drawn.length = 0
+  standIn(pdf, {
+    openPdf: async () => ({ promise: Promise.resolve({ numPages: 2, getPage: async (n: number) => page(n) }), destroy: async () => {} }),
+  })
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private seen: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.seen([{ isIntersecting: true }])
+      }
+      disconnect() {}
+    },
+  )
+})
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('a file shown in the window', () => {
-  it('shows a PDF in a frame rather than saving it', () => {
+  it('draws a PDF’s pages', async () => {
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
-    expect(screen.getByTitle('report.pdf')).toHaveAttribute('src', '/api/attachment?account=a1&folder=INBOX&uid=7&index=0&view=1')
+    expect(await screen.findByRole('document', { name: 'report.pdf' })).toBeInTheDocument()
+    expect(pdf.openPdf).toHaveBeenCalledWith('/api/attachment?account=a1&folder=INBOX&uid=7&index=0')
+    await vi.waitFor(() => expect(drawn.sort()).toEqual([1, 2]))
     expect(screen.getByText('1 of 3')).toBeInTheDocument()
   })
 
@@ -40,7 +69,7 @@ describe('a file shown in the window', () => {
     fireEvent.keyDown(dialog, { key: 'ArrowRight' })
     expect(screen.getByRole('img', { name: 'beach.jpg' })).toHaveAttribute('src', expect.stringContaining('index=3'))
     fireEvent.keyDown(dialog, { key: 'ArrowRight' })
-    expect(screen.getByTitle('report.pdf')).toBeInTheDocument()
+    expect(await screen.findByRole('document', { name: 'report.pdf' })).toBeInTheDocument()
   })
 
   it('closes with Space and saves with its button', () => {

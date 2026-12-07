@@ -70,6 +70,7 @@
     "node-forge": "^1.4.0",
     "nodemailer": "^10.1.7",
     "openpgp": "^6.3.2",
+    "pdfjs-dist": "^6.5.438",
     "pkijs": "^4.0.1",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.1",

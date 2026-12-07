@@ -238,7 +238,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the tour player (`Tour.tsx`; the tours themselves, and the table ⌘K and the overlays read them from, are `app/tours.tsx`), tooltips, date and time pickers, avatars, ⌘F's bar in the reader and the composer (`FindBar.tsx`), the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a
   message, `FileCard.tsx` a file as a card, of the kind `server/mail/filekinds.ts` reads from its name (which also says
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
-  its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the
+  its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`, a PDF's pages drawn with pdf.js `mail/PdfPages.tsx`), `VideoPlayer.tsx` the
   video player of both the file viewer and mail frames (`playersIn`), the switches and choices settings are made of (`Controls.tsx`),
   the icon buttons of every toolbar (`Action.tsx`), the head of every section, which drops buttons into ⋯ as room runs short (`Toolbar.tsx`, on `More.tsx`'s `fitRow`), an account's pictogram in its color (`AccountMark.tsx`), the suggestions under a field as it is typed in (`Suggestions.tsx`), a day picked from a month (`DatePicker.tsx`), and where a card goes beside what it is about (`beside.ts`).
   At the top of `ui/src/`: `classes.ts` joins an element's class names, `useCalled.ts` calls a route from an effect, dropping answers that come too late; `useMeasured.ts` measures an element as it resizes;

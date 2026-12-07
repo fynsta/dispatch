@@ -3,7 +3,9 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   const viewer = () => {
     const dialog = $('.file-viewer')
     if (!dialog) return 'no viewer'
-    const shown = dialog.querySelector('.file-viewer-body iframe, .file-viewer-body img, .file-viewer-body pre')
+    const pages = [...dialog.querySelectorAll('.pdf-page')]
+    if (pages.length) return `${dialog.getAttribute('aria-label')} as ${pages.length} page(s), drawn ${pages.filter((p) => p.width > 300).length}`
+    const shown = dialog.querySelector('.file-viewer-body img, .file-viewer-body pre')
     return `${dialog.getAttribute('aria-label')} as ${shown?.tagName.toLowerCase() ?? 'nothing'}`
   }
   const key = (name) => keydown($('.file-viewer') ?? document.body, name)

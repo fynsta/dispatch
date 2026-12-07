@@ -906,19 +906,6 @@ describe('a message', () => {
     expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('%PDF-1.4')
   })
 
-  it('sends a PDF to be shown in the window, still inert', async () => {
-    mail.message.mockResolvedValue(await simpleParser(report))
-    const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=0&view=1`, { headers: { 'x-dispatch-token': token } })
-    expect(response.headers.get('content-disposition')).toMatch(/^inline; filename="?report\.pdf"?$/)
-    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
-  })
-
-  it('downloads a file the window doesn’t show', async () => {
-    mail.message.mockResolvedValue(await simpleParser(report))
-    const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=1&view=1`, { headers: { 'x-dispatch-token': token } })
-    expect(response.headers.get('content-disposition')).toMatch(/^attachment;/)
-  })
-
   it('names an attachment without a name as the reader lists it', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=1`, { headers: { 'x-dispatch-token': token } })

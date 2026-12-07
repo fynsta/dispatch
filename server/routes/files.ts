@@ -3,7 +3,6 @@ import { basename } from 'node:path'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import { backup } from '../mail/backup.ts'
-import { lookOf } from '../mail/filekinds.ts'
 import { emlName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
 import { expiring } from '../expiring.ts'
 import { messageFileName } from '../text/filenames.ts'
@@ -125,8 +124,6 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
   app.get('/api/attachment', async (req, res) => {
     const { attachment, name } = await attachmentAt(req.query)
     inert(res).attachment(name).type(attachment.contentType)
-    // The window shows a PDF in a frame, which a download would leave empty.
-    if (req.query.view && lookOf({ filename: name, contentType: attachment.contentType }) === 'pdf') res.type('application/pdf').set('content-disposition', res.get('content-disposition')!.replace(/^attachment/, 'inline'))
     res.send(attachment.content)
   })
 

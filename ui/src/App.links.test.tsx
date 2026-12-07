@@ -4,6 +4,10 @@ import { account, day, emit, mail, type FakeServer } from '../../test/fake-backe
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, pickCommand, typeInPalette, sidebarRow, railItem, sidebar, toasted, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
+import { standIn } from '../../test/stand-in'
+import * as pdf from './mail/pdf'
+
+vi.mock('./mail/pdf', { spy: true })
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -334,6 +338,7 @@ describe('from the Mac app', () => {
   })
 
   it('shows in the window what it can, and the rest in Quick Look', async () => {
+    standIn(pdf, { openPdf: () => new Promise(() => {}) })
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'default' }
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
@@ -348,7 +353,8 @@ describe('from the Mac app', () => {
     press('Enter')
     fireEvent.click(await screen.findByRole('link', { name: /^q3\.pdf/ }))
     const viewer = await screen.findByRole('dialog', { name: 'q3.pdf' })
-    expect(within(viewer).getByTitle('q3.pdf')).toHaveAttribute('src', expect.stringContaining('index=2&view=1'))
+    expect(viewer).toBeInTheDocument()
+    expect(pdf.openPdf).toHaveBeenCalledWith(expect.stringContaining('index=2'))
     press('Escape')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.keyDown(screen.getByRole('link', { name: /^q3\.xlsx/ }), { key: ' ' })
