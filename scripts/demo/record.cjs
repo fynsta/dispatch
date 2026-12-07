@@ -11,6 +11,11 @@ if (DEMO_SHOTS) fs.mkdirSync(DEMO_SHOTS, { recursive: true })
 app.dock?.hide()
 // Chromium remembers a page's zoom by host, and a SCALE=2 run would zoom the next ones.
 app.setPath('userData', path.join(DEMO_FRAMES, '..', 'recorder'))
+// Mail and feed pages load pictures only from the web's own ports, so the demo's feed site answers at feeds.test.
+if (process.env.DEMO_FEEDS) {
+  const pac = `function FindProxyForURL(url, host) { return host === 'feeds.test' ? 'PROXY ${new URL(process.env.DEMO_FEEDS).host}' : 'DIRECT' }`
+  app.commandLine.appendSwitch('proxy-pac-url', `data:application/x-ns-proxy-autoconfig,${encodeURIComponent(pac)}`)
+}
 
 function fastClock(speed) {
   const real = performance.now.bind(performance)

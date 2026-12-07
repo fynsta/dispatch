@@ -1,7 +1,7 @@
 {
   "account": { "name": "Mila Krause", "email": "mila@test.local" },
   "signature": "Mila",
-  "settings": { "imagesFrom": ["notifications@github.test.local"] },
+  "settings": { "imagesFrom": ["notifications@github.com"] },
   "messages": [
     {
       "from": "Lena Vogel <lena@test.local>",
@@ -10,7 +10,7 @@
       "minutesAgo": 300
     },
     {
-      "from": "GitHub <notifications@github.test.local>",
+      "from": "GitHub <notifications@github.com>",
       "subject": "[dispatch] Images load slowly on first open (#412)",
       "text": "mara-k opened an issue.",
       "html": "<div style='font-family:-apple-system,Arial;max-width:560px'><p><b>mara-k</b> opened an issue in <b>fynsta/dispatch</b>:</p><h3 style='margin:8px 0'>Images load slowly on first open</h3><p>The first newsletter of the day takes a second before its pictures show.</p><p style='color:#666;font-size:12px'>Reply to this email directly or view it on GitHub.</p><img src='https://github.com/notifications/beacon/AAB3XQ.gif' height='1' width='1' alt=''></div>",

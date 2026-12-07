@@ -211,7 +211,9 @@ To show your change:
    `identities` adds send-as addresses ({ name, email }) as Settings → Identities does (`reply-all-own.seed.json`);
    `settings` sets more of Settings to begin with, such as saved `searches`, as `split-inbox.seed.json` does; `"midweek": true` counts events' days from this week's Wednesday rather than today, so a week view holds them whatever day it is filmed on, as `site-screens.seed.json` does); otherwise `seed.mjs` seeds two.
    `feeds` turns feeds on and follows them, served on this Mac by `feeds.mjs` with a page per item (`feed-folders.seed.json`:
-   each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders).
+   each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders;
+   `"portless": true` serves a feed at `http://feeds.test`, as pictures in feed and mail pages load only from portless
+   addresses, `{web}` in a message's html being that site too, `feed-pitfalls.seed.json`).
    `reminders` is what Apple's Reminders hold, `{ access, lists: [{ name, color, reminders: [{ title, day, at, repeat, important, done }] }] }`:
    every demo answers Reminders from a stand-in (`test/fake-reminders.ts`), never the user's own (`reminders.ts`).
    `translate` is what Apple's translation answers, `{ languages, missing, replies: [{ when, text }], cancels }`, from a

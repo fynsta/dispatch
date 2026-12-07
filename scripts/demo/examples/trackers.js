@@ -47,7 +47,7 @@ async ({ sleep, until, $, say, press, keydown, click, pointAt, row }) => {
   await press('Esc', () => keydown(document.body, 'Escape'))
   await until('the Images load slowly row', () => row(/Images load slowly/), 50000).catch(() => null)
   await click(row(/Images load slowly/))
-  await until('the tracker line', () => /GitHub|tracker/.test(line()), 50000).catch(() => null)
+  await until('the tracker mark', () => $('.trackers'), 50000).catch(() => null)
   await sleep(800)
   seen.push(`GitHub: ${line()}; ${$('.trackers')?.title}`)
   await pointAt($('.trackers'), 600)

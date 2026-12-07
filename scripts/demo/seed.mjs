@@ -8,7 +8,7 @@ import { noDetails } from '../../server/contacts/details.ts'
 import { api, calendarOf, contentOf, dayZero, DOVECOT, dueOf, flagsOf, retry, seedSettings, vevent } from './seeding.mjs'
 import { imapAs } from '../../test/mail-servers.ts'
 
-const { DEMO_IMAP, DEMO_SMTP, DEMO_DAV, DEMO_LDAP, DEMO_FEEDS, DEMO_SEED } = process.env
+const { DEMO_IMAP, DEMO_SMTP, DEMO_DAV, DEMO_LDAP, DEMO_SEED } = process.env
 
 const seed = DEMO_SEED
   ? JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -141,7 +141,7 @@ for (const m of seed.messages ?? []) {
   if (m.id) ids[m.id] = [...thread, id]
   const to = m.account ? seed.others.find((o) => o.email === m.account) : { name, email }
   const fields = { from: m.from, to: m.to ?? `${to.name} <${to.email}>`, cc: m.cc, subject: m.subject, date, messageId: id, ...(m.replyTo && { inReplyTo: thread.at(-1), references: thread.join(' ') }), headers: m.headers ?? [] }
-  const html = m.html?.replaceAll('{web}', `${DEMO_FEEDS}/web`)
+  const html = m.html?.replaceAll('{web}', 'http://feeds.test/web')
   const content = m.mime ? mimeOf(m.mime, fields.headers) : contentOf({ ...m, html, calendar: calendarOf(m, to, zero) })
   const client = await clientOf(m.account ?? email)
   const place = `${m.account ?? email} ${m.folder}`

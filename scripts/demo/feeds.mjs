@@ -9,7 +9,8 @@ const started = Date.now()
 const fetched = new Map()
 const listed = (n) => (item) => !item.later || (fetched.get(n) ?? 0) >= Number(item.later)
 const requested = []
-const base = `http://127.0.0.1:${port}`
+const here = `http://127.0.0.1:${port}`
+const siteOf = (feed) => (feed.portless ? 'http://feeds.test' : here)
 const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => `<p>${escape(p)}</p>`).join('\n')
 const articleOf = (item) => item.html ?? paragraphs(item.text)
 const last = new Map()
@@ -21,6 +22,7 @@ function said(n, item) {
 const dateOf = (item) => new Date(started - (item.minutesAgo ?? 0) * 60_000)
 
 function rss(feed, n) {
+  const base = siteOf(feed)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
   <title>${escape(feed.title)}</title>
@@ -50,6 +52,7 @@ ${feed.items
 }
 
 function atom(feed, n) {
+  const base = siteOf(feed)
   const shown = feed.items.filter(listed(n))
   return `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -76,7 +79,7 @@ ${shown
 `
 }
 
-const page = (title, body, n) => `<!doctype html>
+const page = (title, body, n, base = siteOf(feeds[n])) => `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escape(title)}</title>
 ${[n, ...(feeds[n].also ?? [])].map((m) => `<link rel="alternate" type="application/rss+xml" href="${base}/${m}/feed.xml">`).join('')}<link rel="icon" type="image/png" href="${base}/${n}/icon.png"></head>
 <body><header><nav><a href="${base}/${n}/">Home</a></nav></header>
@@ -119,13 +122,13 @@ function icon(n) {
 }
 
 createServer((req, res) => {
-  const path = req.url.split('?')[0]
+  const path = new URL(req.url, here).pathname
   if (path === '/web/requested') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(requested))
   if (path.startsWith('/web/')) {
     requested.push(path.slice(5))
     return res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(picture(path.slice(5)))
   }
-  const [, n, rest] = req.url.split('?')[0].match(/^\/(\d+)\/(.*)$/) ?? []
+  const [, n, rest] = path.match(/^\/(\d+)\/(.*)$/) ?? []
   const feed = feeds[Number(n)]
   const send = (type, body) => (res.writeHead(200, { 'content-type': `${type}; charset=utf-8` }), res.end(body))
   if (!feed) return res.writeHead(404).end()

@@ -12,20 +12,20 @@ async ({ sleep, until, say, click }) => {
   }
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
-  await until('the feed', () => feedRow('Kottke'), 10000).catch(() => null)
+  await until('the feed', () => feedRow('Field Notes'), 10000).catch(() => null)
   await say('A podcast’s episode', 1000)
-  await open('The Talk Show', 'Ep. 412', (doc) => doc?.querySelector('audio'))
+  await open('Shop Talk', 'Ep. 412', (doc) => doc?.querySelector('audio'))
   seen.push(`episode: ${frame()?.body.textContent.trim()} | audio: ${frame()?.querySelector('audio')?.getAttribute('src')}`)
   await say('plays where it is read', 2500)
 
   await say('A video, as YouTube’s feeds send it', 1000)
-  await open('MKBHD', 'iPhone Duo Review', (doc) => doc?.querySelector('img')?.complete)
+  await open('Pocket Bench', 'iPhone Duo Review', (doc) => doc?.querySelector('img')?.complete)
   const thumbnail = frame()?.querySelector('img')
   seen.push(`video: ${frame()?.body.innerText.trim().replace(/\n+/g, ' / ')} | picture: ${thumbnail?.getAttribute('src')} loaded ${thumbnail?.naturalWidth > 0}`)
   await say('shows its picture and description', 2500)
 
   await say('A picture the feed gives a relative address', 1000)
-  await open('Kottke', 'A map of every tree', (doc) => doc?.querySelector('img')?.complete)
+  await open('Field Notes', 'A map of every tree', (doc) => doc?.querySelector('img')?.complete)
   const map = frame()?.querySelector('img')
   seen.push(`relative: ${map?.getAttribute('src')} loaded ${map?.naturalWidth > 0}`)
   await say('shows, as on the site', 2500)

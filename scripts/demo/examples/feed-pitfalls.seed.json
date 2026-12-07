@@ -4,19 +4,21 @@
   "messages": [{ "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 90 }],
   "feeds": [
     {
-      "title": "The Talk Show",
+      "title": "Shop Talk",
+      "portless": true,
       "items": [
         {
           "title": "Ep. 412: Folding Phones",
-          "author": "John Gruber",
+          "author": "Tom Berger",
           "minutesAgo": 30,
-          "summary": "Joanna Stern returns to the show to talk about a week with the iPhone Duo.",
+          "summary": "Clara Weber returns to the show to talk about a week with the iPhone Duo.",
           "enclosure": { "url": "/web/episode-412.mp3", "type": "audio/mpeg" }
         }
       ]
     },
     {
-      "title": "MKBHD",
+      "title": "Pocket Bench",
+      "portless": true,
       "items": [
         {
           "title": "iPhone Duo Review: Worth the Fold?",
@@ -26,11 +28,12 @@
       ]
     },
     {
-      "title": "Kottke",
+      "title": "Field Notes",
+      "portless": true,
       "items": [
         {
           "title": "A map of every tree in Frankfurt",
-          "author": "Jason Kottke",
+          "author": "Jana Roth",
           "minutesAgo": 120,
           "html": "<p>Someone mapped every tree the city looks after, all 200,000 of them.</p><p><img src=\"/web/banner-tree-map.png\" alt=\"The map\"></p><p>Mine is a plane tree.</p>"
         }
