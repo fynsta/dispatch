@@ -14,9 +14,10 @@ async ({ sleep, until, $, say, click, row, shot }) => {
   await shot('translate-download')
   await say('Download German asks for it with Apple’s prompt', 2000)
   await click(button('Download German'))
-  await until('the translation', () => $('.reader-message .translation')).catch(() => null)
+  const body = () => $('.reader-message .plain')
+  await until('the translation', () => body()?.querySelector('[data-piece]') && !body().querySelector('[data-dispatch-pending]'))
   await sleep(2000)
-  seen.push(`then: ${strip()}; text: ${$('.reader-message .translation')?.textContent.slice(0, 50)}`)
+  seen.push(`then: ${strip()}; text: ${body().textContent.replace(/\s+/g, ' ')}`)
   await shot('translate-downloaded')
   await say('')
   return seen

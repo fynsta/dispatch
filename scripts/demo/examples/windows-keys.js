@@ -7,6 +7,7 @@ async ({ sleep, $, say, press, keydown, keyHere, pointAt, compose }) => {
     await sleep(1400)
     seen.push(`tooltip: ${$('.tooltip')?.textContent.trim() ?? 'none'}`)
     el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }))
+    await pointAt(null)
   }
 
   seen.push(`platform: ${navigator.platform}`)
@@ -33,7 +34,7 @@ async ({ sleep, $, say, press, keydown, keyHere, pointAt, compose }) => {
   await say('? lists every shortcut as Windows and Linux write them')
   await press('?', () => keydown(document.body, '?', { shiftKey: true }))
   await sleep(700)
-  seen.push(`sheet: ${keys('.shortcuts').filter((k) => /Ctrl|Shift|Alt/.test(k)).join(' | ')}`)
+  seen.push(`sheet: ${keys('.shortcuts').filter((k) => /Ctrl|Shift|Alt/.test(k)).slice(0, 12).join(' | ')}`)
   await sleep(2600)
   await press('Esc', () => keyHere('Escape'))
   await sleep(400)

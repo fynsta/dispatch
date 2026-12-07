@@ -7,10 +7,11 @@
   "translate": {
     "missing": ["de"],
     "replies": [
-      {
-        "when": "Mietvertrag",
-        "text": "Dear Mr. Krause,\n\nYour rental agreement for the apartment at Lindenweg 7 runs until March 31, 2027. If you would like to extend it, please let us know by December 31.\n\nIn addition, we would like to renew the windows in the stairwell in the week of November 17. Please make sure that the caretaker can then get into your basement compartment.\n\nYours sincerely\nHausverwaltung Main"
-      }
+      { "when": "Sehr geehrter", "text": "Dear Mr. Krause," },
+      { "when": "Ihr Mietvertrag für", "text": "Your rental agreement for the apartment at Lindenweg 7 runs until March 31, 2027. If you would like to extend it, please let us know by December 31." },
+      { "when": "Treppenhaus", "text": "In addition, we would like to renew the windows in the stairwell in the week of November 17. Please make sure that the caretaker can then get into your basement compartment." },
+      { "when": "Mit freundlichen", "text": "Yours sincerely\nHausverwaltung Main" },
+      { "when": "Mietvertrag", "text": "Your rental agreement: extension" }
     ]
   },
   "messages": [

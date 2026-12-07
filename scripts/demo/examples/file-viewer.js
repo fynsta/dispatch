@@ -1,10 +1,10 @@
-async ({ sleep, $, say, press, keydown, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, click, row }) => {
   const seen = []
   const viewer = () => {
     const dialog = $('.file-viewer')
     if (!dialog) return 'no viewer'
     const pages = [...dialog.querySelectorAll('.pdf-page')]
-    if (pages.length) return `${dialog.getAttribute('aria-label')} as ${pages.length} page(s), drawn ${pages.filter((p) => p.width > 300).length}`
+    if (pages.length) return `${dialog.getAttribute('aria-label')} as ${pages.length} page(s), drawn ${pages.filter((p) => p.querySelector('canvas')?.width > 300).length}`
     const shown = dialog.querySelector('.file-viewer-body img, .file-viewer-body pre')
     return `${dialog.getAttribute('aria-label')} as ${shown?.tagName.toLowerCase() ?? 'nothing'}`
   }
@@ -12,7 +12,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
 
   await say('A message with a PDF, a table and a photo', 1800)
   await say('Clicking its file in the list shows it')
-  await click(row(/Q3 numbers/).querySelector('.row-file'))
+  await click((await until('the message', () => row(/Q3 numbers/))).querySelector('.row-file'))
   await sleep(2600)
   seen.push(`clicked the row’s file: ${viewer()}, row open: ${!!$('.reader')}`)
   await press('Esc', () => key('Escape'))

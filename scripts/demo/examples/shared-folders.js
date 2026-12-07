@@ -32,7 +32,7 @@ async ({ sleep, until, $, say, press, keydown, click, pointAt }) => {
 
   await click(item('Refunds'))
   await until('Refunds', () => subjects().includes('Refund for order 1175'))
-  await sleep(600)
+  await pointAt(null)
   await pointAt(item('Refunds'))
   await sleep(1600)
   seen.push(`Refunds says: ${$('[role=tooltip]')?.textContent}`)

@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, compose }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, recipients, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
@@ -12,7 +12,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, co
   await click(row)
   await until('the reader', () => $('aside.person .people'))
   await sleep(1200)
-  await say('Its picture in the panel shows what it is', 1800)
+  await say('The panel says what the group is and who is in it', 1800)
   await click([...document.querySelectorAll('aside.person .people button')].find((b) => b.getAttribute('aria-label') === 'Team'))
   await until('the group in the panel', () => $('aside.person h2')?.textContent === 'Team' && $('aside.person .person-facts'))
   await sleep(2400)
@@ -21,7 +21,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, co
   await press('⇧L', () => keydown(document.body, 'L', { shiftKey: true }))
   await until('the composer', () => field('To'))
   await sleep(1400)
-  seen.push(`⇧L to: ${field('To').value}`)
+  seen.push(`⇧L to: ${recipients('To')}`)
   await press('Esc', () => keyHere('Escape'))
   await sleep(900)
 
@@ -35,6 +35,6 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, co
   seen.push(`suggested: ${options().join(' | ')}`)
   await press('↵', () => keydown(field('To'), 'Enter'))
   await sleep(1200)
-  seen.push(`to: ${field('To').value}`)
+  seen.push(`to: ${recipients('To')}`)
   return seen
 }

@@ -1,10 +1,10 @@
 {
   "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" },
   "signature": "Mila",
-  "allowed": { "mila@northwind.test": ["groups"] },
+  "allowed": { "mila@northwind.test": ["groups", "group-members"] },
   "groups": {
     "mila@northwind.test": [
-      { "name": "Team", "address": "team@northwind.test", "subclass": "UnifiedGroup" },
+      { "name": "Team", "address": "team@northwind.test", "subclass": "UnifiedGroup", "members": [{ "name": "Mila Krause", "address": "mila@northwind.test" }, { "name": "Lena Vogel", "address": "lena@northwind.test" }, { "name": "Jonas Weber", "address": "jonas@northwind.test" }] },
       { "name": "All staff", "address": "allstaff@northwind.test", "subclass": "PublicDistributionList" }
     ]
   },
