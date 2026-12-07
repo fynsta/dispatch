@@ -46,6 +46,15 @@ export const countryName = (code: string) => nameOf('region', code)
 
 export const locale = (): string | undefined => pickedLocale(chosen)
 
+export const number = (n: number) => n.toLocaleString(locale())
+
+export function roughly(count: number) {
+  if (count < 1000) return number(count)
+  const step = 10 ** (String(count).length - 2)
+  const floored = Math.floor(count / step) * step
+  return `${number(floored)}${floored < count ? '+' : ''}`
+}
+
 export const listed = (items: string[]) => joined(items, locale())
 
 export const either = (items: string[]) => joined(items, locale(), { either: true })

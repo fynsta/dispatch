@@ -63,7 +63,6 @@ export function MailList(scope: AppListScope) {
     )}
     <MessageList
       threads={threads}
-      onFile={scope.files.openNamed}
       selectedId={selectedId}
       checked={isChecked}
       selecting={picked > 0}
@@ -122,6 +121,7 @@ export function MailList(scope: AppListScope) {
         </>
       }
       onOpen={clickRow}
+      onOpenFile={scope.files.showFileNamed}
       onMenu={openRowMenu}
       onHover={(thread) => ((hovered.current = thread), fetchAhead())}
       onCheck={(i, range) => check(mailId(threads[i]), range)}

@@ -1,7 +1,7 @@
 import { Play, Sparkles } from 'lucide-react'
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
-import { locale, t, tn, tx } from '../i18n'
+import { locale, number, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { useCalled } from '../useCalled'
 import { CardEmpty, Group, Hint, Switch } from '../components/Controls'
@@ -210,13 +210,12 @@ function Usage({ usage }: { usage: AiState['usage'] }) {
         <CardEmpty>{t('Nothing asked yet.')}</CardEmpty>
       </Group>
     )
-  const tokens = (n: number) => n.toLocaleString(locale())
   const known = usage.models.some((m) => m.cost !== null)
   return (
     <Group title={t('This month')} hint={t('Estimated at list prices.')}>
       <div className="ai-usage-total">
         <strong>{!known ? t('Tokens only') : usage.priced ? t('About {amount}', { amount: dollars(usage.cost) }) : t('At least {amount}', { amount: dollars(usage.cost) })}</strong>
-        <span className="muted">{t('{input} tokens sent, {output} written', { input: tokens(usage.input), output: tokens(usage.output) })}</span>
+        <span className="muted">{t('{input} tokens sent, {output} written', { input: number(usage.input), output: number(usage.output) })}</span>
       </div>
       <div className="ai-usage-row ai-usage-head" role="presentation">
         <span>{t('Model')}</span>
@@ -227,8 +226,8 @@ function Usage({ usage }: { usage: AiState['usage'] }) {
       {usage.models.map((m) => (
         <div key={m.model ?? ''} className="ai-usage-row">
           <span className={m.model ? 'ai-usage-model' : 'ai-usage-model muted'}>{m.model ?? t('Earlier')}</span>
-          <span>{tokens(m.input)}</span>
-          <span>{tokens(m.output)}</span>
+          <span>{number(m.input)}</span>
+          <span>{number(m.output)}</span>
           <span title={m.cost === null ? t('No price known for this model') : undefined}>{m.cost === null ? '—' : dollars(m.cost)}</span>
         </div>
       ))}

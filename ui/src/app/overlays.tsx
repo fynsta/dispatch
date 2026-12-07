@@ -367,7 +367,7 @@ function writingOverlays(scope: AppOverlaysScope) {
   const { canMarkDone, rowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
   const { filesOver } = scope.fileDrop
-  const { importFolder, importInput } = scope.files
+  const { folderShown, importInput } = scope.files
   const { settings, desktop, setSettings, identities } = scope.data
   const { openSettings, undoLast } = scope.screen
   const { bookable } = booking
@@ -376,7 +376,7 @@ function writingOverlays(scope: AppOverlaysScope) {
     <>
       {filesOver && (
         <div className="files-over" aria-hidden>
-          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to attach to a new message')}
+          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: folderShown()?.name ?? '' }) : t('Drop to attach to a new message')}
         </div>
       )}
       {importInput}

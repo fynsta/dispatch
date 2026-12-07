@@ -7,21 +7,21 @@ import type { useMailFiles } from './useMailFiles'
 
 export function useFileDrop({
   writingAccount,
-  files: { importFolder, importFiles },
+  files: { folderShown, importFiles },
   composer: { composing, composeWith },
 }: {
   writingAccount: () => string | undefined
-  files: Pick<ReturnType<typeof useMailFiles>, 'importFolder' | 'importFiles'>
+  files: Pick<ReturnType<typeof useMailFiles>, 'folderShown' | 'importFiles'>
   composer: Pick<ReturnType<typeof useCompose>, 'composing' | 'composeWith'>
 }) {
   const { overlay } = useScreen()
   const [filesOver, setFilesOver] = useState<'compose' | 'import' | null>(null)
-  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount() || importFolder())
+  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount() || folderShown())
   const dropping = {
     onDragOver: (e: DragEvent) => {
       if (!takesFiles(e)) return
       e.preventDefault()
-      setFilesOver(importFolder() && draggingMail(e.dataTransfer) ? 'import' : 'compose')
+      setFilesOver(folderShown() && draggingMail(e.dataTransfer) ? 'import' : 'compose')
     },
     onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(null),
     onDrop: (e: DragEvent) => {
@@ -29,7 +29,7 @@ export function useFileDrop({
       if (!takesFiles(e)) return
       e.preventDefault()
       const dropped = [...e.dataTransfer.files]
-      const mail = importFolder() ? droppedMail(e.dataTransfer) : Promise.resolve(null)
+      const mail = folderShown() ? droppedMail(e.dataTransfer) : Promise.resolve(null)
       mail.then((found) => {
         if (found) importFiles(found)
         else if (writingAccount()) composeWith(dropped)

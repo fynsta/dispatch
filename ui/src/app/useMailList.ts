@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { call } from '../api'
 import { listKey, useView, type View } from './view'
 import { hideSplash } from '../splash'
-import { locale, t } from '../i18n'
+import { number, t } from '../i18n'
 import { idsOf, sameMessage, sizeKey, threadsOf, type Thread } from '../mail/threads'
 import { EVERY, newestFirst } from '../../../server/mail/listed.ts'
 import { isFeed } from '../mail/threadFacts'
@@ -381,7 +381,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
       covered.current = new Set(listed.current.map((t) => t.id))
       setEverything(threadsOf(asLeft(found.messages, started)))
       notifyEach(found.errors)
-      if (found.more) notify(t('Selected the newest {n} of each account', { n: EVERY.toLocaleString(locale()) }))
+      if (found.more) notify(t('Selected the newest {n} of each account', { n: number(EVERY) }))
     } catch (e) {
       notify((e as Error).message)
     } finally {

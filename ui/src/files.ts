@@ -19,3 +19,9 @@ export function download(href: string, name = '') {
   link.download = name
   link.click()
 }
+
+export function downloadBlob(blob: Blob, name: string) {
+  const href = URL.createObjectURL(blob)
+  download(href, name)
+  setTimeout(() => URL.revokeObjectURL(href), 60_000)
+}

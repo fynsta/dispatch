@@ -24,7 +24,6 @@ import type { Account } from '../../../server/api/accounts.js'
 
 type Props = {
   threads: Thread[]
-  onFile: (message: Summary, name: string) => void
   selectedId: string | null
   checked: (thread: Thread) => boolean
   selecting: boolean
@@ -51,6 +50,7 @@ type Props = {
   entries?: Entry[]
   entryRow?: (entry: Entry) => ReactNode
   onOpen: (index: number) => void
+  onOpenFile: (message: Summary, name: string) => void
   onMenu?: (index: number, x: number, y: number) => void
   onHover?: (thread: Thread) => void
   onCheck: (index: number, range: boolean) => void
@@ -75,7 +75,7 @@ type Files = ReturnType<typeof filesOf>
 
 type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files }
 
-export function MessageList({ threads, onFile, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
   const { density = 'comfortable', listing = 'row' } = useAppearance()
   const roomy = density === 'comfortable'
@@ -132,7 +132,7 @@ export function MessageList({ threads, onFile, selectedId, checked, selecting, i
             <span className="subject">{subjectOf(thread.subject)}</span>
             {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
             {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
-            {roomy && marks.files.length > 0 && <RowFiles files={marks.files} onFile={onFile} />}
+            {roomy && marks.files.length > 0 && <RowFiles files={marks.files} onOpenFile={onOpenFile} />}
             <RowAction thread={thread} />
           </span>
           {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
@@ -313,6 +313,10 @@ function whoOf(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolea
   return to.length ? { to: true, names: to } : { to: false, names: namesOf(thread, isOwn) }
 }
 
+const whoLine = (to: boolean, names: string) => (to ? t('To {names}', { names }) : names)
+
+const draftedTo = (thread: Thread) => thread.latest.to.map(displayName).join(', ')
+
 const messageCount = (thread: Thread, size?: number) => Math.max(size ?? 0, thread.messages.length)
 
 function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
@@ -320,7 +324,7 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
   const who = whoOf(thread, isOwn, sent)
   return [
     !thread.seen && t('Unread'),
-    thread.latest.draft ? `${t('Draft')} ${thread.latest.to.map(displayName).join(', ')}` : who.to ? t('To {names}', { names: who.names.join(', ') }) : who.names.join(', '),
+    thread.latest.draft ? `${t('Draft')} ${draftedTo(thread)}` : whoLine(who.to, who.names.join(', ')),
     !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
     drafted && t('Draft'),
     subjectOf(thread.subject),
@@ -337,8 +341,8 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
     .join(', ')
 }
 
-function RowFiles({ files: [first, ...more], onFile }: { files: Files; onFile: (message: Summary, name: string) => void }) {
-  const opener = (file: Files[number]) => ({ tabIndex: -1, title: file.name, 'aria-label': file.name, onClick: () => onFile(file.message, file.name) })
+function RowFiles({ files: [first, ...more], onOpenFile }: { files: Files; onOpenFile: (message: Summary, name: string) => void }) {
+  const opener = (file: Files[number]) => ({ tabIndex: -1, title: file.name, 'aria-label': file.name, onClick: () => onOpenFile(file.message, file.name) })
   return (
     <span className="row-files" onClick={(e) => e.stopPropagation()}>
       <button className="row-file" {...opener(first)}>
@@ -358,7 +362,7 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
   if (thread.latest.draft) {
     return (
       <>
-        <span className="draft-tag">{t('Draft')}</span> {thread.latest.to.map(displayName).join(', ')}
+        <span className="draft-tag">{t('Draft')}</span> {draftedTo(thread)}
       </>
     )
   }
@@ -368,7 +372,7 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
   const group = !to && groupOf(thread.latest.to, isOwn, groups)
   return (
     <>
-      {to ? t('To {names}', { names: shown }) : shown}
+      {whoLine(to, shown)}
       {group && <span className="muted to-group">{t('to {group}', { group: group.name || group.address })}</span>}
       {count > 1 && <span className="number">{count}</span>}
     </>

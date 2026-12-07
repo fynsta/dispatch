@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { english, setLanguage, t, tn, tx } from './i18n'
+import { english, roughly, setLanguage, t, tn, tx } from './i18n'
 import { GERMAN, TABLES } from './locales/de'
 
 afterEach(() => setLanguage('en'))
@@ -143,3 +143,12 @@ describe('the German table', () => {
   })
 })
 
+
+describe('roughly', () => {
+  it('rounds counts past a thousand down to two digits', () => {
+    expect(roughly(999)).toBe('999')
+    expect(roughly(1000)).toBe('1,000')
+    expect(roughly(10626)).toBe('10,000+')
+    expect(roughly(254300)).toBe('250,000+')
+  })
+})

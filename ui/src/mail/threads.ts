@@ -1,7 +1,7 @@
 import { itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { conversationsOf } from '../../../server/mail/threading.ts'
-import { locale, t } from '../i18n'
+import { number, t } from '../i18n'
 import type { Person, Summary } from '../../../server/api/mail.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 
@@ -20,14 +20,7 @@ export type Thread = {
 
 export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 
-export const many = (list: Thread[]) => list.length.toLocaleString(locale())
-
-export function roughly(count: number) {
-  if (count < 1000) return count.toLocaleString(locale())
-  const step = 10 ** (String(count).length - 2)
-  const floored = Math.floor(count / step) * step
-  return `${floored.toLocaleString(locale())}${floored < count ? '+' : ''}`
-}
+export const many = (list: Thread[]) => number(list.length)
 
 export const subjectOf = (subject: string | null | undefined) => subject || t('(no subject)')
 

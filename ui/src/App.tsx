@@ -143,7 +143,7 @@ function Main() {
   const { arrived, lone, openLink } = useLinks({ composer, calendar, tasks, nav, writingAccount })
 
   const files = useMailFiles({ reader, images })
-  const { look, importFolder, pickImport, exportFolder } = files
+  const { look, folderShown, pickImport, exportFolder } = files
 
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
@@ -292,7 +292,7 @@ function Main() {
 
   const folderOps = folderActions({
     ...shared, folders, refreshFolders, makeFolder: data.makeFolder, refreshSettings: data.refreshSettings, section, view, search, setView, show, reload, refresh,
-    importFolder, pickImport, exportFolder,
+    folderShown, pickImport, exportFolder,
   })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })

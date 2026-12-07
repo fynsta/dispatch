@@ -26,7 +26,7 @@ export type ActionScope = Pick<
   looking: Pick<AppScope['looking'], 'viewRole' | 'search' | 'searchText'>
   saved: Pick<AppScope['saved'], 'saveSearch' | 'shownSaved'>
   nav: Pick<AppScope['nav'], 'openSearch' | 'goTo'>
-  files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'pickImport' | 'exportFolder'>
+  files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'messageWithFiles' | 'saveAttachments' | 'saveMbox' | 'folderShown' | 'pickImport' | 'exportFolder'>
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere' | 'openHereLabel'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
   tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView' | 'taskData'>
@@ -294,8 +294,8 @@ const ACTION_BY_ID: Record<string, Action> = {
   },
   'save-attachments': {
     group: ACTIONS,
-    label: (s) => tn(s.data.bodies.ready(s.files.withFiles()!)?.attachments.length ?? 0, 'Save the attachment', 'Save all {n} attachments'),
-    available: (s) => s.mailOnly && Boolean(s.list.openThread && s.files.withFiles()),
+    label: (s) => tn(s.data.bodies.ready(s.files.messageWithFiles()!)?.attachments.length ?? 0, 'Save the attachment', 'Save all {n} attachments'),
+    available: (s) => s.mailOnly && Boolean(s.list.openThread && s.files.messageWithFiles()),
     run: (s) => s.files.saveAttachments(),
   },
   'save-mbox': {
@@ -306,16 +306,16 @@ const ACTION_BY_ID: Record<string, Action> = {
   },
   'import-mail': {
     group: phrase('Folders'),
-    label: (s) => named('Import mail into {folder}', { folder: s.files.importFolder()!.name }),
-    available: (s) => Boolean(s.files.importFolder()),
+    label: (s) => named('Import mail into {folder}', { folder: s.files.folderShown()!.name }),
+    available: (s) => Boolean(s.files.folderShown()),
     run: (s) => s.files.pickImport(),
   },
   'export-folder': {
     group: phrase('Folders'),
-    label: (s) => named('Export {folder} as mbox', { folder: s.files.importFolder()!.name }),
-    available: (s) => Boolean(s.files.importFolder()),
+    label: (s) => named('Export {folder} as mbox', { folder: s.files.folderShown()!.name }),
+    available: (s) => Boolean(s.files.folderShown()),
     run: (s) => {
-      const { account, folder } = s.files.importFolder()!
+      const { account, folder } = s.files.folderShown()!
       s.files.exportFolder(account, folder)
     },
   },

@@ -58,10 +58,10 @@ export function folderActions({
   show,
   reload,
   refresh,
-  importFolder,
+  folderShown,
   pickImport,
   exportFolder,
-}: Shared & Pick<ReturnType<typeof useMailFiles>, 'importFolder' | 'pickImport' | 'exportFolder'> & {
+}: Shared & Pick<ReturnType<typeof useMailFiles>, 'folderShown' | 'pickImport' | 'exportFolder'> & {
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
   makeFolder: Data['makeFolder']
@@ -259,7 +259,7 @@ export function folderActions({
 
   function folderFileCommands(account: Account, folder: Folder): Command[] {
     const group = 'file'
-    const shownHere = importFolder()
+    const shownHere = folderShown()
     return [
       ...(shownHere?.account === account.id && shownHere.folder.path === folder.path && mayIn(folder, 'insert')
         ? [{ id: 'menu:import', label: t('Import mail…'), group, keys: k('import-mail'), run: pickImport }]
