@@ -2492,6 +2492,7 @@ describe('the Mac app', () => {
       open: vi.fn(),
       chooseFolder: vi.fn(),
       reading: vi.fn(),
+      zoomBy: vi.fn(),
       browser: vi.fn(async () => 'Google Chrome'),
     }
     let app
@@ -2570,6 +2571,13 @@ describe('the Mac app', () => {
       )
       await call('reading', {})
       await vi.waitFor(() => expect(desktop.reading).toHaveBeenLastCalledWith(null))
+    })
+
+    it('zooms the windows a step, and no further than one', async () => {
+      expect((await call('zoom', { by: -1 })).status).toBe(200)
+      expect(desktop.zoomBy).toHaveBeenCalledWith(-1)
+      expect((await call('zoom', { by: 5 })).status).toBe(400)
+      expect(desktop.zoomBy).toHaveBeenCalledTimes(1)
     })
 
     it('opens at login, or not, as asked', async () => {

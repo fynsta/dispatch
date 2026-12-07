@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
 import * as pdf from './pdf'
+import { mac } from '../platform'
 import type { Summary } from '../../../server/api/mail.js'
 
 const summary = { accountId: 'a1', folder: 'INBOX', uid: 7 } as Summary
@@ -26,6 +27,7 @@ function laidOut(img: HTMLElement) {
 
 vi.mock('./pdf', { spy: true })
 
+const command = (key: string) => ({ key, metaKey: mac, ctrlKey: !mac })
 const drawn: number[] = []
 const watched = new Map<Element, (entries: { isIntersecting: boolean }[]) => void>()
 const scrolled = (page: Element, near: boolean) => act(() => watched.get(page)!([{ isIntersecting: near }]))
@@ -88,6 +90,19 @@ describe('a file shown in the window', () => {
     expect(sheets.style.getPropertyValue('--zoom')).toBe('1')
   })
 
+  it('zooms a PDF with ⌘+ and ⌘−, and fits it again with ⌘0, keeping the keys from the app', async () => {
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const pages = await screen.findByRole('document', { name: 'report.pdf' })
+    const sheets = pages.firstElementChild as HTMLElement
+    expect(fireEvent.keyDown(screen.getByRole('dialog'), command('+'))).toBe(false)
+    expect(fireEvent.keyDown(screen.getByRole('dialog'), command('+'))).toBe(false)
+    expect(Number(sheets.style.getPropertyValue('--zoom'))).toBeCloseTo(1.25 ** 2)
+    fireEvent.keyDown(screen.getByRole('dialog'), command('-'))
+    expect(Number(sheets.style.getPropertyValue('--zoom'))).toBeCloseTo(1.25)
+    fireEvent.keyDown(screen.getByRole('dialog'), command('0'))
+    expect(sheets.style.getPropertyValue('--zoom')).toBe('1')
+  })
+
   it('goes to the other files with ← and →, round', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('a,b\n1,2')))
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
@@ -128,6 +143,16 @@ describe('a file shown in the window', () => {
     fireEvent.wheel(img, { ctrlKey: true, deltaY: -50 })
     expect(parseFloat(img.style.width)).toBeCloseTo(800 * Math.exp(0.5))
     fireEvent.wheel(img, { ctrlKey: true, deltaY: 500 })
+    expect(box).not.toHaveClass('zoomed')
+  })
+
+  it('zooms a picture with ⌘+, and fits it again with ⌘0', () => {
+    render(<FileViewer files={files.slice(2)} at={0} onClose={() => {}} />)
+    const img = screen.getByRole('img', { name: 'beach.jpg' })
+    const box = laidOut(img)
+    fireEvent.keyDown(screen.getByRole('dialog'), command('+'))
+    expect(parseFloat(img.style.width)).toBeCloseTo(800 * 1.25)
+    fireEvent.keyDown(screen.getByRole('dialog'), command('0'))
     expect(box).not.toHaveClass('zoomed')
   })
 

@@ -139,6 +139,13 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     if (turn === handingOff) desktop.reading({ ...activityOf(account, messageId), webpage })
   })
 
+  app.post('/api/zoom', (req, res) => {
+    const { by } = req.body
+    if (by !== -1 && by !== 0 && by !== 1) throw refusal(400, t('Zoom by -1, 0 or 1.'))
+    needsApp(desktop, 'zoomBy', t('Only the app zooms its windows.')).zoomBy(by)
+    res.json({})
+  })
+
   app.post('/api/list-shown', (req, res) => {
     listShown(req.body.view)
     res.json({})

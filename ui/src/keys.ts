@@ -6,7 +6,9 @@ import { mac, system } from './platform'
 
 export const labelOf = (id: string) => t(byId.get(id)!.label)
 
-const ZOOM = ['⌘+', '⌘=', '⌘-', '⌘0']
+const ZOOMS: Record<string, -1 | 0 | 1> = { '⌘+': 1, '⌘=': 1, '⌘-': -1, '⌘0': 0 }
+const ZOOM = Object.keys(ZOOMS)
+export const zoomOf = (e: KeyboardEvent): -1 | 0 | 1 | undefined => ZOOMS[keyOf(e) ?? '']
 const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', ...ZOOM, '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])
 
 export function refused(key: string): string | undefined {

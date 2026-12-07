@@ -296,6 +296,7 @@ app.whenReady().then(async () => {
           open: (url, { behind }) => (behind ? shell.openExternal(url, { activate: false }) : shell.openExternal(url)),
           browser: () => app.getApplicationInfoForProtocol('https://').then(({ name }) => name, () => null),
           windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), front: bringForward, view: (id, link) => openWindow({ id, link, told: true }).focus() },
+          zoomBy,
           microphone: microphoneAccess,
           reading: mac ? reading : undefined,
           frontWindow: () => (BrowserWindow.getFocusedWindow() ?? mainWindows()[0])?.getBounds() ?? null,

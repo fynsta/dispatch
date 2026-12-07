@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import { t } from '../i18n'
 import { openPdf } from './pdf'
-import { resizeAround, usePinch } from './zoom'
+import { resizeAround, useZoom } from './zoom'
 
 const MAX_ZOOM = 4
 const SETTLED_MS = 200
@@ -70,7 +70,7 @@ export function PdfPages({ url, label }: { url: string; label: string }) {
     return () => clearTimeout(settled)
   }, [zoom])
 
-  usePinch(box, (by, x, y) => resizeAround(box.current!, sheets.current!, x, y, () => setZoom((now) => Math.min(Math.max(now * by, 1), MAX_ZOOM))))
+  useZoom(box, (by, x, y) => resizeAround(box.current!, sheets.current!, x, y, () => setZoom((now) => (by === null ? 1 : Math.min(Math.max(now * by, 1), MAX_ZOOM)))))
 
   if (failed) return <div className="error">{t('This file couldn’t be shown.')}</div>
   if (!pdf) return <span className="spinner" />

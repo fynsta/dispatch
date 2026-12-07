@@ -23,6 +23,12 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
       const click: Item['click'] = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded(key ?? ''))) || run()
       return { label, accelerator: accelerator(key), ...(!mac && { registerAccelerator: own }), click }
     }
+    const zooming = (label: string, accelerator: string, by: number): Item => ({
+      label,
+      accelerator,
+      ...(!mac && { registerAccelerator: false }),
+      click: (item, window, event) => event?.triggeredByAccelerator || zoomBy(by),
+    })
     const opening: (label: string, id: string, link?: string) => Item = (label, id, link): Item => command(label, id, false, () => openWindow({ link }).focus())
     const newWindows = [
       opening(t('New Window'), 'window-new'),
@@ -103,10 +109,10 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
             command(t('Refresh'), 'refresh', true),
             separator,
             // Electron throws for an item without a label, even a hidden one.
-            { label: t('Actual Size'), accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
-            { label: t('Zoom In'), accelerator: 'CmdOrCtrl+Plus', click: () => zoomBy(1) },
-            { label: t('Zoom In'), accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoomBy(1) },
-            { label: t('Zoom Out'), accelerator: 'CmdOrCtrl+-', click: () => zoomBy(-1) },
+            zooming(t('Actual Size'), 'CmdOrCtrl+0', 0),
+            zooming(t('Zoom In'), 'CmdOrCtrl+Plus', 1),
+            { ...zooming(t('Zoom In'), 'CmdOrCtrl+=', 1), visible: false, acceleratorWorksWhenHidden: true },
+            zooming(t('Zoom Out'), 'CmdOrCtrl+-', -1),
             separator,
             standard('togglefullscreen', 'Toggle Full Screen'),
           ],

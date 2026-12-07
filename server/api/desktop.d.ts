@@ -37,6 +37,8 @@ export type Abilities = {
   open?: (url: string, options: { behind: boolean }) => unknown
   browser?: () => Promise<string | null>
   windows?: { open(id: string): unknown; close(id: string): unknown; main?(): unknown; front?(): unknown; view?(id: string, link: string): unknown }
+  // Zooms every window: a step in (1) or out (-1), or back to actual size (0).
+  zoomBy?: (by: number) => unknown
   // 'granted', 'denied', 'restricted' or 'not-determined'.
   microphone?: () => Promise<string>
   // Where Dispatch's front window is on the screen, in points from the top left of the main display; null with none open.
@@ -123,6 +125,8 @@ export type Routes = {
   'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
   // The mail list the front window shows, or null while it shows none; new mail in it is marked `onScreen`.
   'POST /api/list-shown':{ body: { view: View | null }; answer: {} }
+  // Zooms the app's windows a step in (1) or out (-1), or back to actual size (0), as ⌘+, ⌘− and ⌘0 do.
+  'POST /api/zoom': { body: { by: -1 | 0 | 1 }; answer: {} }
   'POST /api/desktop/mail-app': { answer: { mailApp: Desktop['mailApp'] } }
   'POST /api/desktop/login': { body: { on: boolean }; answer: { login: boolean } }
   // `installing` is false when nothing was downloaded to install.

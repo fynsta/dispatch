@@ -791,7 +791,7 @@ describe('the menu bar', () => {
     })
   })
 
-  it('zooms every window with ⌘+, ⌘= and ⌘−, back with ⌘0, and the next launch and window as large', async () => {
+  it('zooms every window from the View menu, leaving its keys to the window, and the next launch and window as large', async () => {
     fake.appData = mkdtempSync(join(tmpdir(), 'dispatch-zoom-'))
     await launch()
     const view = fake.menu.template.find((m) => m.label === 'View').submenu
@@ -804,6 +804,8 @@ describe('the menu bar', () => {
     expect(first.webContents.setZoomLevel).toHaveBeenLastCalledWith(1)
     expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(1)
     items()['Zoom Out'].click()
+    expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(0.5)
+    items()['Zoom In'].click(null, first, { triggeredByAccelerator: true })
     expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(0.5)
     await launch()
     fake.windows.at(-1).handlers['did-finish-load']()

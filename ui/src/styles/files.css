@@ -297,8 +297,6 @@
   flex: 1;
   min-height: 0;
   place-items: center;
-  border-radius: var(--radius);
-  background: var(--hover);
   overflow: hidden;
 }
 

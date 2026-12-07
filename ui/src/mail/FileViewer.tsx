@@ -4,7 +4,7 @@ import { attachmentUrl } from '../api'
 import { stepped } from '../listKeys'
 import { LongText } from './LongText'
 import { PdfPages } from './PdfPages'
-import { resizeAround, usePinch } from './zoom'
+import { resizeAround, useZoom } from './zoom'
 import { Dialog } from '../components/Dialog'
 import { FileName } from '../components/FileCard'
 import { VideoPlayer } from '../components/VideoPlayer'
@@ -60,9 +60,9 @@ function Picture({ url, alt }: { url: string; alt: string }) {
   const zoomTo = (next: number | null, x: number, y: number) =>
     resizeAround(box.current!, picture.current!, x, y, () => setWidth(next !== null && next > fitted() + 1 ? next : null))
 
-  usePinch(box, (by, x, y) => {
+  useZoom(box, (by, x, y) => {
     const { naturalWidth } = picture.current!
-    if (naturalWidth) zoomTo(Math.min(picture.current!.getBoundingClientRect().width * by, naturalWidth * MAX_ZOOM), x, y)
+    if (naturalWidth) zoomTo(by === null ? null : Math.min(picture.current!.getBoundingClientRect().width * by, naturalWidth * MAX_ZOOM), x, y)
   })
 
   function click(e: MouseEvent) {
