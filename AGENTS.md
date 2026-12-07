@@ -171,7 +171,9 @@ doesn't name it again: "Block", not "Block Anna".
   data unless it gets a folder of its own: `--user-data-dir=<scratch folder>`. Test mail goes to Dovecot and Mailpit.
 - Don't launch, focus or drive windows on the user's screen (no `open -a`, visible test windows, Quick Look or
   notifications): they work on this Mac while agents run. Verify headlessly.
-- Other agents may work in parallel: use your own git worktree and your own ports.
+- Other agents may work in parallel: use your own git worktree and your own ports. Put the worktree under
+  `.claude/worktrees/` in this checkout, never beside it (`../dispatch-…`): the app's file pane opens only files inside
+  the session's folder, so the user can't see changes made elsewhere.
 - Tests, seeds and demos use made-up people, never real names or addresses, not even ones from the user's own
   screenshots or mail.
 
