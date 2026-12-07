@@ -34,21 +34,14 @@
 }
 
 .reader-find {
+  --reader-find-shadow: 0 calc(-1 * var(--s2)) 0 var(--bg), 0 6px 20px rgb(0 0 0 / 10%);
   position: sticky;
   top: var(--s2);
   z-index: 2;
   margin: 0 0 var(--s4);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 10%);
-}
-
-.reader-find::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--s2)) 0 50%;
-  background: var(--bg);
+  box-shadow: var(--reader-find-shadow);
 }
 
 .reader-find:focus-within {
-  box-shadow: var(--focus-ring), 0 6px 20px rgb(0 0 0 / 10%);
+  box-shadow: var(--focus-ring), var(--reader-find-shadow);
 }
