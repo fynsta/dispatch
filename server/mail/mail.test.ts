@@ -471,7 +471,7 @@ describe('move', () => {
   it('says when the host refuses the move', async () => {
     host.refuseMove = true
     const messages = host.add('INBOX', [{}])
-    await expect(changes.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })).rejects.toThrow('The server would not move the messages.')
+    await expect(changes.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })).rejects.toThrow('The server refused to move the messages.')
   })
 
   it('leaves the new UIDs out where the host does not give them', async () => {
@@ -512,7 +512,7 @@ describe('move', () => {
   it('says when the host refuses to delete in Trash', async () => {
     host.refuseExpunge = true
     const messages = host.add('Trash', [{}])
-    await expect(changes.move(imapAccount(), 'Trash', items(messages), { role: 'trash' })).rejects.toThrow('The server would not delete the messages.')
+    await expect(changes.move(imapAccount(), 'Trash', items(messages), { role: 'trash' })).rejects.toThrow('The server refused to delete the messages.')
     expect(host.messages('Trash')).toHaveLength(1)
   })
 })
@@ -826,7 +826,7 @@ describe('sent mail and drafts', () => {
   it('says when the host refuses to delete a discarded draft', async () => {
     host.refuseExpunge = true
     host.add('Drafts', [{}])
-    await expect(drafts.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })).rejects.toThrow('The server would not delete the messages.')
+    await expect(drafts.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })).rejects.toThrow('The server refused to delete the messages.')
   })
 
   it('discards only the draft without UID EXPUNGE', async () => {
@@ -891,7 +891,7 @@ describe('why a message would not come', () => {
     )
     expect(mailImap.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a temporary problem/)
     expect(mailImap.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
-    expect(mailImap.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
+    expect(mailImap.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com refused to send this message: “Message is too large.”')
   })
 
   it('leaves an error the server said nothing more of as it was', () => {
@@ -1623,7 +1623,7 @@ describe('emptyFolder', () => {
   it('says when the host refuses', async () => {
     host.refuseExpunge = true
     host.add('Trash', [{}])
-    await expect(changes.emptyFolder(imapAccount(), 'Trash')).rejects.toThrow('The server would not delete the messages.')
+    await expect(changes.emptyFolder(imapAccount(), 'Trash')).rejects.toThrow('The server refused to delete the messages.')
   })
 })
 

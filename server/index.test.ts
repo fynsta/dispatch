@@ -1518,14 +1518,14 @@ describe('triage', () => {
 
   it('says so when a server refuses a move it answered already', async () => {
     const stream = await events()
-    mail.move.mockRejectedValue(new Error('The server would not move the messages.'))
+    mail.move.mockRejectedValue(new Error('The server refused to move the messages.'))
     const { status } = await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: 'trash' })
     expect(status).toBe(200)
     await settled()
     let event
     do event = await stream.next()
     while (event.type !== 'notice')
-    expect(event.text).toBe('one@example.com refused: Delete a message (The server would not move the messages.).')
+    expect(event.text).toBe('one@example.com refused: Delete a message (The server refused to move the messages.).')
     stream.close()
   })
 

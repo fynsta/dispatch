@@ -87,7 +87,7 @@ describe('the log', () => {
 
   it('adds the stack to errors and bugs only', () => {
     fresh()
-    log.warn('refused', { error: new Error('The server would not move the messages.') })
+    log.warn('refused', { error: new Error('The server refused to move the messages.') })
     expect(lines()).toHaveLength(2)
     log.warn('bug', { error: new TypeError("Cannot read properties of undefined (reading 'uid')") })
     const [, , bug, ...stack] = lines()

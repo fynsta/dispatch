@@ -113,19 +113,20 @@ export async function toldOf(account: MailAccount, client: ImapFlow, path: strin
 
 // Without MOVE it copies and expunges itself: ImapFlow's EXPUNGE could remove other messages marked \Deleted.
 async function moveOn(client: ImapFlow, uids: string, destination: string): Promise<{ uidMap?: Map<number, number> }> {
+  const refused = () => new Error(t('The server refused to move the messages.'))
   if (has(client, 'MOVE')) {
     const result = answered(client, await client.messageMove(uids, destination, { uid: true }))
-    if (result === false) throw new Error(t('The server would not move the messages.'))
+    if (result === false) throw refused()
     return result ?? {}
   }
   const copied = answered(client, await client.messageCopy(uids, destination, { uid: true }))
-  if (!copied) throw new Error(t('The server would not move the messages.'))
+  if (!copied) throw refused()
   await expunge(client, uids)
   return copied
 }
 
 export async function expunge(client: ImapFlow, uids: string | number[]) {
-  const refused = () => new Error(t('The server would not delete the messages.'))
+  const refused = () => new Error(t('The server refused to delete the messages.'))
   if (has(client, 'UIDPLUS')) {
     if (answered(client, await client.messageDelete(typeof uids === 'string' ? uids : pack(uids), { uid: true })) === false) throw refused()
     return

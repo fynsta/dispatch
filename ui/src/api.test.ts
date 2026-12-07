@@ -99,8 +99,8 @@ describe('call', () => {
   })
 
   it('throws the error the server gives', async () => {
-    vi.stubGlobal('fetch', respond(500, { error: 'The server would not move the messages.' }))
-    await expect(api.call('POST /api/tasks/refresh')).rejects.toThrow('The server would not move the messages.')
+    vi.stubGlobal('fetch', respond(500, { error: 'The server refused to move the messages.' }))
+    await expect(api.call('POST /api/tasks/refresh')).rejects.toThrow('The server refused to move the messages.')
   })
 
   it('throws the status when the answer is not JSON', async () => {

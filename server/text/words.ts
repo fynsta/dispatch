@@ -596,7 +596,7 @@ export const GERMAN = {
     '{host} hat ein vorübergehendes Problem und hat diese E-Mail nicht gesendet. Versuch es in ein paar Minuten noch einmal.',
   '{host} broke off the connection before it sent this message. Try again in a moment.':
     '{host} hat die Verbindung abgebrochen, bevor die E-Mail gesendet war. Versuch es gleich noch einmal.',
-  '{host} wouldn’t send this message: “{said}.”': '{host} wollte diese E-Mail nicht senden: „{said}.“',
+  '{host} refused to send this message: “{said}.”': '{host} hat abgelehnt, diese E-Mail zu senden: „{said}.“',
   Inbox: 'Posteingang',
   Starred: 'Markiert',
   Sent: 'Gesendet',
@@ -634,9 +634,9 @@ export const GERMAN = {
   '{n} messages were imported before {account} could no longer be reached.': '{n} E-Mails wurden importiert, bevor {account} nicht mehr erreichbar war.',
   '{account} has folders, not labels.': '{account} hat Ordner, keine Labels.',
   '{account} has no All Mail.': '{account} hat kein „Alle Nachrichten“.',
-  'The server would not move the messages.': 'Der Server wollte die E-Mails nicht bewegen.',
-  'The server would not delete the messages.': 'Der Server wollte die E-Mails nicht löschen.',
-  'The server would not search the folder.': 'Der Server wollte den Ordner nicht durchsuchen.',
+  'The server refused to move the messages.': 'Der Server hat abgelehnt, die E-Mails zu verschieben.',
+  'The server refused to delete the messages.': 'Der Server hat abgelehnt, die E-Mails zu löschen.',
+  'The server refused to search the folder.': 'Der Server hat abgelehnt, den Ordner zu durchsuchen.',
   '{account}’s mail server doesn’t let apps set an auto-reply. Try its website.':
     'Der Mailserver von {account} lässt Apps keine automatische Antwort einstellen. Versuch es auf seiner Website.',
   'Write what the auto-reply says.': 'Schreib, was die automatische Antwort sagt.',

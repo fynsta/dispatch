@@ -115,7 +115,7 @@ async function uidsThere(client: ImapFlow, state: State | null, box: Box, onServ
 // ImapFlow returns false for a failed search; read as "no such messages" it would delete them from the cache, so it stops the sync.
 async function searched(client: ImapFlow, query: SearchObject) {
   const uids = await client.search(query, { uid: true })
-  if (!Array.isArray(uids)) throw new Error(t('The server would not search the folder.'))
+  if (!Array.isArray(uids)) throw new Error(t('The server refused to search the folder.'))
   return uids
 }
 
