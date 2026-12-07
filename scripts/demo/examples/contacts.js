@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, menu, menuItem }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, menu, menuItem, recipients }) => {
   const seen = []
   const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
@@ -14,8 +14,9 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await until('the list', () => $('.list-row'), 10000).catch(() => null)
   await sleep(1500)
 
-  await say('People, in the sidebar', 1200)
-  await click([...document.querySelectorAll('.sidebar .item')].find((b) => b.textContent === 'People'))
+  await say('People, with G P', 1200)
+  await key('G')
+  await key('P')
   await until('the contacts', () => contacts().length, 10000).catch(() => null)
   await sleep(800)
   seen.push(`contacts: ${contacts().join(', ')}`)
@@ -28,20 +29,18 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await sleep(1200)
   seen.push(`after J J, panel shows: ${shown()}`)
 
-  await say('/ finds someone by name, address or organisation')
+  await say('/ searches mail, events, tasks and people at once')
   await key('/')
-  await typeIn($('.contacts-find input'), 'northwind', 90)
+  await typeIn(await until('the search field', () => $('.search-field input')), 'northwind', 90)
+  const found = () => [...document.querySelectorAll('.search-saved .found')].map((r) => r.textContent)
+  await until('what it finds', () => found().length)
   await sleep(1000)
-  seen.push(`"northwind" finds: ${contacts().join(', ')}`)
-  await say('↵ shows all mail with them')
-  await press('↵', () => keyHere('Enter'))
-  await sleep(1800)
-  seen.push(`search: ${$('.search-field input')?.value}; list: ${list().join(', ')}`)
-
-  await say('G P goes back to People')
-  await key('G')
-  await key('P')
+  seen.push(`"northwind" finds: ${found().join(' | ')}`)
+  await say('Esc closes it, and the list of people is as it was')
+  await press('Esc', () => keydown($('.search-field input'), 'Escape'))
+  await until('People again', () => !$('.search-field'))
   await sleep(1200)
+  seen.push(`people after Esc: ${contacts().join(', ')}`)
   await say('A click on someone’s profile shows what can be done with them')
   await click($('aside.person .profile'))
   seen.push(`menu on ${shown()}: ${menu().join(' | ')}`)
@@ -53,7 +52,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await rightClick([...document.querySelectorAll('.list-row.contact')].find((r) => /Mira/.test(r.textContent)))
   seen.push(`right-click menu: ${menu().join(' | ')}`)
   await sleep(1200)
-  await choose('Files with')
+  await choose('Files')
   await sleep(1800)
   seen.push(`search: ${$('.search-field input')?.value}; list: ${list().join(', ')}`)
 
@@ -66,9 +65,9 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   seen.push(`in the reader: ${menu().join(' | ')}`)
   await sleep(1400)
   await say('Write to them, from any of these')
-  await choose('Write to')
+  await choose('Write a message')
   await sleep(1500)
-  seen.push(`composer to: ${[...document.querySelectorAll('.composer .field input')][0]?.value ?? 'no composer'}`)
+  seen.push(`composer to: ${$('.composer') ? recipients('To') : 'no composer'}`)
   await sleep(1200)
   await say('')
   return seen

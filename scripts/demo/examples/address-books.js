@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
+async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, recipients, servers }) => {
   const seen = []
   const input = (label) => [...document.querySelectorAll('.address-book-form label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
   const button = (text) => [...document.querySelectorAll('.address-books button')].find((b) => b.textContent.trim().startsWith(text))
@@ -52,21 +52,24 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, servers }
   seen.push(`people: ${contacts().join(', ')}`)
   await say('/ finds someone, in the directory too')
   await key('/')
-  await typeIn($('.contacts-find input'), 'kra', 120)
-  await until('the directory’s people', () => contacts().some((c) => c.includes('Directory')))
+  await typeIn(await until('the search field', () => $('.search-field input')), 'kra', 120)
+  const found = () => [...document.querySelectorAll('.search-saved .found')]
+  const leonie = await until('the directory’s people', () => found().find((r) => r.textContent.includes('Leonie Kraft')))
   await sleep(1200)
-  seen.push(`"kra": ${contacts().join(', ')}`)
-  seen.push(`panel: ${$('aside.person')?.innerText.split('\n').slice(0, 4).join(' / ')}`)
-  await say('Who they are, from the directory, in the panel beside', 2200)
+  seen.push(`"kra": ${found().map((r) => r.textContent).join(' | ')}`)
+  await say('Clicking one shows who they are, from the directory, in the panel beside', 2200)
+  await click(leonie)
+  await until('her panel', () => $('aside.person h2')?.textContent === 'Leonie Kraft')
   await sleep(1500)
+  seen.push(`panel: ${$('aside.person')?.innerText.split('\n').slice(0, 5).join(' / ')}`)
   await say('')
-  await press('Esc', () => keyHere('Escape'))
-  await press('Esc', () => keyHere('Escape'))
+  await press('Esc', () => keydown($('.search-field input'), 'Escape'))
+  await until('the search closed', () => !$('.search-field'))
   await sleep(600)
 
   await key('G')
   await key('I')
-  await until('the inbox', () => !$('.contacts'))
+  await until('the inbox', () => $('h1')?.textContent === 'Inbox')
   await sleep(600)
   await say('Writing: the directory suggests colleagues as you type')
   await key('C')
@@ -78,7 +81,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, servers }
   seen.push(`suggested for "leo": ${[...document.querySelectorAll('.suggestion')].map((s) => s.textContent).join(', ')}`)
   await press('↵', () => keyHere('Enter'))
   await sleep(1200)
-  seen.push(`to: ${$('.composer .address input').value}`)
+  seen.push(`to: ${recipients('To')}`)
   await say('', 600)
   return seen
 }
