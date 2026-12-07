@@ -196,6 +196,7 @@ function sourceOf(src: string): string[] | null {
   if (!REMOTE.test(src)) return null
   try {
     const url = new URL(src.trim(), 'https://example.invalid')
+    if (url.port) return null
     const path = url.pathname.replace(/[;,']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
     const hostAndPath = `//${url.host}${path}`
     return /^\s*\/\//.test(src) ? [`http:${hostAndPath}`, `https:${hostAndPath}`] : [`${url.protocol}${hostAndPath}`]

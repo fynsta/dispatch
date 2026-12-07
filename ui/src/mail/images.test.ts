@@ -133,6 +133,12 @@ describe('imagesOff', () => {
     expect(allowed).toEqual(['https://images.shop.example/a.png'])
   })
 
+  it('keeps one on a port of its own blocked, as showing them all does', () => {
+    const { html, allowed } = imagesOff('<img src="http://127.0.0.1:3000/api/settings">', ['http://127.0.0.1:3000/api/settings'])
+    expect(html).toBe('<img data-blocked-src="http://127.0.0.1:3000/api/settings">')
+    expect(allowed).toEqual([])
+  })
+
   it('lets one without a scheme load by either', () => {
     expect(imagesOff('<img src="//cdn.shop.example/a;b,c.png">', ['//cdn.shop.example/a;b,c.png']).allowed).toEqual([
       'http://cdn.shop.example/a%3Bb%2Cc.png',
