@@ -33,9 +33,9 @@ export function dayAt(zero, day, at = '00:00') {
   return date
 }
 
-export function dueOf(seed, day, at) {
+export function dueOf(day, at) {
   if (day == null) return null
-  return at ? dayAt(dayZero(seed), day, at).toISOString() : dayKey(addDays(dayZero(seed), day))
+  return at ? dayAt(new Date(), day, at).toISOString() : dayKey(addDays(new Date(), day))
 }
 
 const crlf = (text = '') => text.replace(/\r?\n/g, '\r\n')

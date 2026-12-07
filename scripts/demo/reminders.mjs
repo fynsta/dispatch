@@ -8,7 +8,7 @@ const seed = whole.reminders
 
 let count = 0
 const reminderOf = (r) => ({
-  ...reminderWith({ title: r.title, notes: r.notes ?? '', due: dueOf(whole, r.day, r.at), important: Boolean(r.important), repeat: r.repeat ?? null }, `DEMO-${++count}`),
+  ...reminderWith({ title: r.title, notes: r.notes ?? '', due: dueOf(r.day, r.at), important: Boolean(r.important), repeat: r.repeat ?? null }, `DEMO-${++count}`),
   done: r.done ? new Date(Date.now() - 3600_000).toISOString() : null,
   created: new Date(Date.now() - 86_400_000).toISOString(),
 })

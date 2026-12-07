@@ -12,7 +12,7 @@ const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
 const sharedMailboxes = seed.shared ?? []
 
-const dated = (t) => ({ ...t, ...(t.day != null && { due: dueOf(seed, t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
+const dated = (t) => ({ ...t, ...(t.day != null && { due: dueOf(t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
 const taskLists = Object.fromEntries(Object.entries(seed.taskLists ?? {}).map(([email, lists]) => [email, lists.map((l) => ({ ...l, tasks: (l.tasks ?? []).map(dated) }))]))
 const threads = Object.fromEntries((seed.messages ?? []).filter((m) => m.thread && m.messageId).map((m) => [m.thread, m.messageId]))
 const staticDir = fileURLToPath(new URL('../../../dist/ui', import.meta.url))

@@ -47,7 +47,7 @@ await seedSettings(seed)
 const zero = dayZero(seed)
 
 const vtodo = (t) =>
-  newTodo({ title: t.summary, notes: t.notes ?? '', due: dueOf(seed, t.day ?? (t.at ? 0 : null), t.at), important: Boolean(t.important), repeat: t.rrule ?? null, done: Boolean(t.done) }).ics
+  newTodo({ title: t.summary, notes: t.notes ?? '', due: dueOf(t.day ?? (t.at ? 0 : null), t.at), important: Boolean(t.important), repeat: t.rrule ?? null, done: Boolean(t.done) }).ics
 
 const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
 const makeCollection = (path, method, body, what) =>
@@ -121,7 +121,7 @@ if (seed.directory?.length) {
 }
 
 for (const task of seed.tasks ?? []) {
-  await api('tasks', { list: 'local', title: task.title, notes: task.notes ?? '', important: Boolean(task.important), due: dueOf(seed, task.day) })
+  await api('tasks', { list: 'local', title: task.title, notes: task.notes ?? '', important: Boolean(task.important), due: dueOf(task.day) })
 }
 
 const clients = {}
