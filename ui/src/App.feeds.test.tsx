@@ -139,12 +139,12 @@ describe('feeds', () => {
     await waitFor(() => expect(title()).toBe('Inbox'))
   })
 
-  function longFeed() {
+  function longFeed(posts = 68, pageSize = 50) {
     const server = inbox()
     server.settings.feeds = true
-    server.pageSize = 50
+    server.pageSize = pageSize
     server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
-    for (let i = 1; i <= 68; i++) {
+    for (let i = 1; i <= posts; i++) {
       const date = new Date(Date.UTC(2026, 0, 1, i)).toISOString()
       server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: `Post ${i}`, from: blog, to: [], feed: 'f1', link: `https://blog.example/${i}`, date }))
     }
@@ -152,16 +152,16 @@ describe('feeds', () => {
   }
 
   it('counts every item of a feed where it opens', async () => {
-    const server = await start(longFeed())
+    const server = await start(longFeed(8, 5))
     openFeed('Unread')
-    await waitFor(() => expect(subjects()[0]).toBe('Post 68'))
-    expect(subjects()).toHaveLength(50)
+    await waitFor(() => expect(subjects()[0]).toBe('Post 8'))
+    expect(subjects()).toHaveLength(5)
     press('o')
     await waitFor(() => expect(reading()).toBeInTheDocument())
-    expect(screen.getByText('1 of 68')).toBeInTheDocument()
-    for (let n = 2; n <= 68; n++) {
+    expect(screen.getByText('1 of 8')).toBeInTheDocument()
+    for (let n = 2; n <= 8; n++) {
       press('j')
-      await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(`${n} of 68`))
+      await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(`${n} of 8`))
     }
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 1' })).toBeInTheDocument())
     expect(server.requests('GET messages').filter((r) => r.params?.get('cursor'))).toHaveLength(1)
@@ -250,22 +250,22 @@ describe('feeds', () => {
   })
 
   it('lists what comes at the end of a feed oldest first', async () => {
-    const server = longFeed()
+    const server = longFeed(8, 5)
     server.settings.feedOrder = 'oldest'
     await start(server)
     openFeed('A Blog')
     await waitFor(() => expect(subjects()[0]).toBe('Post 1'))
     press('o')
-    for (let n = 2; n <= 68; n++) {
+    for (let n = 2; n <= 8; n++) {
       press('j')
-      await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(`${n} of 68`))
+      await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(`${n} of 8`))
     }
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 68' })).toBeInTheDocument())
-    server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 69', from: blog, to: [], feed: 'f1', link: 'https://blog.example/69', date: new Date(Date.UTC(2026, 0, 1, 69)).toISOString() }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 8' })).toBeInTheDocument())
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 9', from: blog, to: [], feed: 'f1', link: 'https://blog.example/9', date: new Date(Date.UTC(2026, 0, 1, 9)).toISOString() }))
     emit({ type: 'mail', accountId: 'feeds' })
-    await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent('68 of 69'))
+    await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent('8 of 9'))
     press('j')
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 69' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 9' })).toBeInTheDocument())
   })
 
   it('lists feeds oldest first as Settings or ⌘K have it', async () => {
