@@ -3,7 +3,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   const tabs = () => [...document.querySelectorAll('.splits [role=tab]')].map((t) => `${t.getAttribute('aria-selected') === 'true' ? '*' : ''}${t.textContent}`).join(' | ')
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const tab = (name) => [...document.querySelectorAll('.splits [role=tab]')].find((t) => t.textContent.startsWith(name))
-  const meta = (n) => () => keydown(document.body, String(n), { metaKey: true, code: `Digit${n}` })
+  const tabKey = (n) => () => keydown(document.body, String(n), { metaKey: true, shiftKey: true, code: `Digit${n}` })
 
   await say('Split inbox', 1800)
   seen.push(`tabs: ${tabs()}`, `inbox: ${subjects()}`)
@@ -19,7 +19,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   await press('/', () => keydown(document.body, '/'))
   await sleep(400)
   await typeIn($('.search-field input'), 'is:bulk', 70)
-  await press('↵', () => $('form.search').requestSubmit())
+  await press('↵', () => $('form.search-field').requestSubmit())
   await sleep(1500)
   await say('It finds the newsletters', 1400)
   seen.push(`search is:bulk: ${subjects()}`)
@@ -34,16 +34,12 @@ async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   seen.push(`after split off: ${tabs()}`, `Newsletters: ${subjects()}`)
   await say('Its own tab, and Inbox is quieter', 2000)
 
-  await say('⌘1 to ⌘9 go between them')
-  await press('⌘1', meta(1))
-  await sleep(1300)
-  seen.push(`⌘1: ${tabs()} — ${subjects()}`)
-  await press('⌘2', meta(2))
-  await sleep(1300)
-  seen.push(`⌘2: ${tabs()} — ${subjects()}`)
-  await press('⌘3', meta(3))
-  await sleep(1300)
-  seen.push(`⌘3: ${tabs()} — ${subjects()}`)
+  await say('⇧⌘1 to ⇧⌘9 go between them')
+  for (const n of [1, 2, 3]) {
+    await press(`⇧⌘${n}`, tabKey(n))
+    await sleep(1300)
+    seen.push(`⇧⌘${n}: ${tabs()} — ${subjects()}`)
+  }
 
   await say('Done with all clears a split at once')
   await click(button(/Done with all/))

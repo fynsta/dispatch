@@ -17,6 +17,8 @@ async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   await sleep(1200)
   await say('Change shortcuts, on the sheet ? shows, or in Settings')
   await click(button('Change shortcuts'))
+  await sleep(600)
+  await click([...document.querySelectorAll('.key-group')].find((g) => /^Act\d/.test(g.textContent)))
   seen.push(`opened: ${$('[role=tab][aria-selected=true]')?.textContent.trim()}, done is ${keysOf('Done (archive)')}`)
   await sleep(1200)
 
@@ -38,7 +40,7 @@ async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   await sleep(2400)
 
   await say('Two keys one after the other make a sequence, also for a command without a key')
-  const find = $('input[type=search]')
+  const find = $('.key-tools input')
   find.focus()
   setValue(find, 'filter')
   await sleep(900)
@@ -71,6 +73,6 @@ async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   seen.push(`sheet: done ${line('Done (archive)')}, snooze ${line('Snooze')}, star ${line('Star')}`)
   await sleep(2600)
   await press('Esc', () => keydown(document.body, 'Escape'))
-  await say('')
+  await say('', 800)
   return seen
 }

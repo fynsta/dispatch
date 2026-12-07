@@ -1,12 +1,15 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue }) => {
   const seen = []
   const input = () => $('.palette-input input')
-  const search = () => $('form.search input')
+  const search = () => $('form.search-field input')
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   const suggestions = () => [...document.querySelectorAll('.search-saved [role=option] .name')].map((o) => o.textContent).join(', ') || 'none'
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const enter = () => press('↵', () => keyHere('Enter'))
-  const labelled = (text) => [...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith(text))?.querySelector('input, select')
+  async function toSaved() {
+    while (!$('.search-saved [aria-selected=true].saved')) await press('↓', () => keydown(search(), 'ArrowDown'))
+  }
+  const labelled =(text) => [...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith(text))?.querySelector('input, select')
   async function command(name) {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
     await typeIn(input(), name, 50)
@@ -44,7 +47,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue }) => {
   await typeIn(search(), 'inv', 120)
   await sleep(700)
   seen.push(`"inv" suggests: ${suggestions()}`)
-  await press('↓', () => keydown(search(), 'ArrowDown'))
+  await toSaved()
   await press('↵', () => search().form.requestSubmit())
   await sleep(1500)
   seen.push(`opened: field ${search()?.value}; ${subjects()}`)
@@ -55,21 +58,21 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue }) => {
   setValue(search(), '')
   await typeIn(search(), 'lena', 100)
   await sleep(600)
-  await press('↓', () => keydown(search(), 'ArrowDown'))
+  await toSaved()
   await press('↵', () => search().form.requestSubmit())
   await sleep(1400)
-  await command('Make a filter')
+  await command('Make a filter from this search')
   await sleep(1500)
-  seen.push(`filter from: ${labelled('From')?.value}; note: ${[...document.querySelectorAll('.sheet p.muted')].map((p) => p.textContent).find((t) => t.startsWith('From the search'))}`)
-  await say('It fills in what a filter can be for, and says what it leaves out', 3000)
+  seen.push(`filter matches: ${labelled('Matches the search')?.value}; note: ${[...document.querySelectorAll('.sheet p.muted')].map((p) => p.textContent).find((t) => t.startsWith('From the search'))}`)
+  await say('The filter is for the mail the search finds', 3000)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(800)
 
   await say('Settings → Searches lists them, to change')
   await command('Saved searches')
   await sleep(1200)
-  seen.push(`settings lists: ${[...document.querySelectorAll('.saved-search-edit input:first-child')].map((i) => i.value).join(', ')}`)
-  const name = document.querySelector('.saved-search-edit input')
+  seen.push(`settings lists: ${[...document.querySelectorAll('.saved-search-edit input[aria-label=Name]')].map((i) => i.value).join(', ')}`)
+  const name = document.querySelector('.saved-search-edit input[aria-label=Name]')
   await click(name)
   name.select()
   await typeIn(name, 'Bills', 90)

@@ -1,6 +1,6 @@
 async ({ sleep, $, say, press, keydown, typeIn, setValue }) => {
   const seen = []
-  const search = () => $('form.search input')
+  const search = () => $('form.search-field input')
   const options = () => [...document.querySelectorAll('.search-saved [role=option]')].map((o) => o.textContent).join(' | ') || 'none'
   const heads = () => [...document.querySelectorAll('.search-saved .search-head')].map((h) => h.textContent).join(', ') || 'none'
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')

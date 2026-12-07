@@ -17,9 +17,9 @@ async ({ sleep, until, $, say, press, keydown, setValue, click, shot }) => {
   seen.push(`back to: ${$('.search-scope').textContent}`)
   setValue(field, 'offsite')
   await say('What the words find shows as they are typed')
-  await until('results under the field', () => document.querySelectorAll('.search-saved .live').length >= 4, 30_000)
+  await until('results under the field', () => document.querySelectorAll('.search-saved .found').length >= 4, 30_000)
   await sleep(800)
-  seen.push(`typed: ${[...document.querySelectorAll('.search-saved .live .name')].map((n) => n.textContent).join(' | ')}`)
+  seen.push(`typed: ${[...document.querySelectorAll('.search-saved .found .name')].map((n) => n.textContent).join(' | ')}`)
   await shot('search-live')
   await press('↵', () => field.form?.requestSubmit())
   await until('an event among the results', () => $('.result-row'), 30_000)
@@ -52,9 +52,9 @@ async ({ sleep, until, $, say, press, keydown, setValue, click, shot }) => {
   await say('…and the menu orders them by time')
   await click(chip(/Best match/))
   await sleep(500)
-  await click([...document.querySelectorAll('[role=menuitemcheckbox]')].find((m) => /Newest/.test(m.textContent)))
+  await click([...document.querySelectorAll('[role=menuitemcheckbox]')].find((m) => /Oldest/.test(m.textContent)))
   await sleep(1200)
-  seen.push(`newest: ${rows().join(' | ')}`)
+  seen.push(`oldest:${rows().join(' | ')}`)
   await say('')
   return seen
 }

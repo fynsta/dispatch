@@ -1,8 +1,9 @@
 async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   const seen = []
-  const search = () => $('form.search input')
-  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ') || 'none'
-  const events = () => [...document.querySelectorAll('section.found[aria-label="Events"] .found-row-what')].map((e) => e.textContent).join(' | ') || 'none'
+  const search = () => $('form.search-field input')
+  const subjects = () => [...document.querySelectorAll('.list-row:not(.result-row) .subject')].map((s) => s.textContent).join(' | ') || 'none'
+  const found = () => [...document.querySelectorAll('.result-row')]
+  const events = () => found().map((e) => e.querySelector('.sender').textContent).join(' | ') || 'none'
   const submit = () => press('↵', () => search().form.requestSubmit())
   await sleep(2500)
 
@@ -25,7 +26,7 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   await ask('? Rechnungen mit Anhang von gestern', 'German')
   await sleep(800)
 
-  await say('A search finds events too, above the mail', 400)
+  await say('A search finds events too, among the mail', 400)
   await ask('? meetings with Lena', 'events')
   await sleep(1200)
 
@@ -33,10 +34,10 @@ async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click }) => {
   await ask('? dentist tomorrow', 'tomorrow')
   await sleep(600)
   await say('A click opens it in the calendar', 600)
-  await click($('section.found[aria-label="Events"] .found-row'))
-  await until('the event', () => document.querySelector('.calendar') && document.querySelector('[aria-label="Event"]'), 8000).catch(() => null)
+  await click(found().find((r) => /Dentist/.test(r.textContent)))
+  await until('the event', () => $('.event-detail'), 8000).catch(() => null)
   await sleep(2200)
-  seen.push(`opened: ${document.querySelector('[aria-label="Event"]')?.textContent.slice(0, 120) ?? 'nothing'}`)
+  seen.push(`opened: ${$('.event-detail')?.textContent.slice(0, 120) ?? 'nothing'}`)
   await say('', 600)
   return seen
 }
