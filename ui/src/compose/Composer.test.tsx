@@ -1404,6 +1404,19 @@ describe('write with AI', () => {
     expect(body().value).toBe('\n\n-- \nFynn')
   })
 
+  it('gives the draft its focus back once it can be typed in again', async () => {
+    const { server } = open({ text: '' }, { ai: true })
+    server.on('POST ai/write', () => new Response('{"text":"Thursday works."}\n'))
+    press(body(), 'j', { metaKey: true })
+    type(line(), 'say Thursday works')
+    // jsdom focuses an editor with contenteditable="false", which Chromium refuses.
+    const editableOnFocus: (string | null)[] = []
+    body().addEventListener('focus', () => editableOnFocus.push(body().getAttribute('contenteditable')))
+    press(line(), 'Enter')
+    await waitFor(() => expect(bar()).toBeNull())
+    expect(editableOnFocus).toEqual(['true'])
+  })
+
   it('rewrites only what is selected, with a quick instruction on ⌘1 to ⌘4', async () => {
     const { server } = open({ text: 'Hello Anna. See you on Thursday at the usual place.' }, { ai: true })
     const answer = streaming()

@@ -28,7 +28,14 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
   const stopper = useRef<AbortController | null>(null)
   const unwrite = useUndoText(draft.text, setDraft)
 
+  const [focusAsked, askFocus] = useState(0)
+  const focusBody = () => askFocus((n) => n + 1)
+
   useEffect(() => () => stopper.current?.abort(), [])
+
+  useEffect(() => {
+    if (focusAsked) body.current?.focus()
+  }, [focusAsked, body])
 
   const quotedBelow = (text: string) => text.slice(ownEnd(text, signature) + signature.length).trim()
 
@@ -75,7 +82,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     const caretAt = start + (mode === 'selection' ? written : written.trim()).length
     caret.current = [caretAt, caretAt]
     setWriting(null)
-    body.current?.focus()
+    focusBody()
   }
 
   function closeWriting() {
@@ -83,7 +90,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     setRunning(false)
     setWriting(null)
     setWriteError(null)
-    body.current?.focus()
+    focusBody()
   }
 
   function tidyUp(given: Writing) {
