@@ -241,6 +241,7 @@ window.demo = (() => {
     const $ = (selector) => doc.querySelector(selector)
     const button = (re) => [...doc.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
     const row = (re) => [...doc.querySelectorAll('.list-row')].find((r) => re.test(r.textContent))
+    const heading = () => doc.querySelector('header h1, header .back-to-list > span')?.firstChild?.textContent ?? ''
     const menu = () => [...doc.querySelectorAll('.context-menu button')].map((b) => b.textContent.trim())
     const menuItem = (label) => [...doc.querySelectorAll('.context-menu button')].find((b) => (label instanceof RegExp ? label.test(b.textContent) : b.textContent.startsWith(label)))
     const paletteItems = () => [...doc.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
@@ -271,9 +272,9 @@ window.demo = (() => {
         input.dispatchEvent(new view.Event('change', { bubbles: true }))
       }
     }
-    return { $, button, row, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles }
+    return { $, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles }
   }
-  const { button, row, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles } = scoped(document)
+  const { button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, keyHere, pickFiles } = scoped(document)
 
   async function compose() {
     await press('C', () => keydown(document.body, 'c'))
@@ -498,7 +499,7 @@ window.demo = (() => {
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {
-    ...{ sleep, until, $, shot, savedContacts, contactChanged, delaySearches, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications },
+    ...{ sleep, until, $, shot, savedContacts, contactChanged, delaySearches, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

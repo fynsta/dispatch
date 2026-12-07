@@ -307,7 +307,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
 
   function close() {
     if (aloneOpen) aloneOpen.back()
-    else setReading(false)
+    else if (!listBeside.current) setReading(false)
   }
 
   const shownNow = useRef({ threads, index, oldestOnTop })

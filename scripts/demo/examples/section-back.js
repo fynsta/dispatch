@@ -1,6 +1,5 @@
-async ({ sleep, $, say, press, keydown, click, until, row }) => {
+async ({ sleep, $, say, press, keydown, click, until, row, heading: title }) => {
   const seen = []
-  const title = () => $('header h1')?.firstChild?.textContent
   const rail = (name) => [...document.querySelectorAll('.section-rail-item')].find((b) => b.querySelector('.section-rail-label')?.textContent === name)
   const shows = (selector) => [...document.querySelectorAll(selector)].some((el) => !el.closest('[hidden]') && el.getClientRects().length)
   const where = () => (shows('.calendar') ? `calendar, ${shows('.month') ? 'month' : 'week'}` : `${title()}${shows('.reader') ? ', reading' : ''}`)

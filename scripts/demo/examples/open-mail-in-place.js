@@ -1,8 +1,8 @@
-async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, row }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, setValue, click, row, heading }) => {
   const seen = []
   const body = document.body
   const line = () => $('.quick-task input')
-  const where = () => `${$('header h1')?.firstChild?.textContent} · search “${$('.search-field input')?.value ?? ''}” · reading “${$('.reader h1')?.textContent ?? ''}”`
+  const where = () => `${heading()} · search “${$('.search-field input')?.value ?? ''}” · reading “${$('.reader h1')?.textContent ?? ''}”`
   const task = (title) => [...document.querySelectorAll('.tasks-list .task')].find((t) => t.querySelector('.task-title')?.textContent.includes(title))
   const makeTask = async (subject, title, key) => {
     await until('the mail', () => row(subject), 45000).catch(() => null)

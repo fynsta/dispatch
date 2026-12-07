@@ -135,7 +135,7 @@ describe('search and the palette', () => {
       await waitFor(() => expect(firstShown('.result-preview')).toBeTruthy())
       press('Escape')
       await waitFor(() => expect(firstShown('.result-preview')).toBeNull())
-      expect(onScreen('aside.person')).toHaveLength(0)
+      expect(await screen.findByRole('heading', { name: 'Lunch on Friday?' })).toBeInTheDocument()
       expect(title()).toBe('Search')
       expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName(/Lunch on Friday\?/)
     })

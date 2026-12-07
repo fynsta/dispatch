@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, row }) => {
+async ({ sleep, until, $, say, press, keydown, row, heading }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const go = (key) => press(`G ${key.toUpperCase()}`, () => (keydown(document.body, 'g'), keydown(document.body, key)))
@@ -10,7 +10,7 @@ async ({ sleep, until, $, say, press, keydown, row }) => {
   await go('s')
   await until('both stars', () => row(/Team offsite/) && row(/Pitch Night/) && !row(/Q3 numbers/))
   await sleep(1500)
-  seen.push(`G S: ${$('header h1')?.textContent}; ${subjects()}`)
+  seen.push(`G S: ${heading()}; ${subjects()}`)
   await say('Gmail’s Starred folder and Outlook’s starred mail, together', 2500)
   await say('')
   return seen

@@ -11,8 +11,15 @@
   display: flex;
 }
 
-.panes > main {
+.pane {
+  flex: 1;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane > main {
   min-height: 0;
 }
 
@@ -147,10 +154,6 @@
   flex: none;
   height: var(--list-height, 320px);
   border-bottom: 1px solid var(--line);
-}
-
-.split.below .panes > main:last-child {
-  flex: 1;
 }
 
 .person-name {

@@ -43,7 +43,6 @@ async ({ sleep, $, say, press, keydown, click, drag }) => {
 
   await say('Mail to the right of the list')
   await appearance('To the right of the list')
-  await press('↵', () => keydown(document.body, 'Enter'))
   await sleep(1200)
   seen.push(`right: ${layout()}`)
   await say('Drag the edge to give the list more room')

@@ -23,6 +23,7 @@ import { namedInReader } from '../mail/folders'
 import { TasksView } from '../tasks/TasksView'
 import { EntryPreview } from '../list/EntryPreview'
 import { listOf } from './sections'
+import { headsSplit, listHead, readerBar } from './toolbars'
 import type { AppLayoutScope } from './layout'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
@@ -31,14 +32,18 @@ export function besidePane(scope: AppLayoutScope) {
   const { besideList, pane, messageList } = scope
   const { sizeOf, measured, cramped, squeezed, measureRoom, sash, hidingSash, listMax } = scope.space
   const listSize = pane === 'below' ? 'listHeight' : 'list'
+  const split = headsSplit(scope)
   return (
     <div ref={measureRoom} className={classes('beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding')}>
       <div className="panes">
         {besideList && (
           <>
-            <main className="listed">
-              <Kept shown={listOf(scope.section)} page={messageList} />
-            </main>
+            <div className="pane listed">
+              {split && listHead(scope)}
+              <main>
+                <Kept shown={listOf(scope.section)} page={messageList} />
+              </main>
+            </div>
             <Sash
               label="list"
               down={pane === 'below'}
@@ -47,9 +52,12 @@ export function besidePane(scope: AppLayoutScope) {
             />
           </>
         )}
-        <main>
-          <Kept shown={scope.section} page={sectionPage(scope)} />
-        </main>
+        <div className="pane">
+          {split && readerBar(scope)}
+          <main>
+            <Kept shown={scope.section} page={sectionPage(scope)} />
+          </main>
+        </div>
       </div>
       {personSide(scope)}
       {daySide(scope)}
@@ -125,20 +133,14 @@ function sectionPage(scope: AppLayoutScope) {
 }
 
 function listPage(scope: AppLayoutScope) {
-  const { calendar, tasks, people, besideList, arrived, lone, kb, messageList, results, accounts } = scope
+  const { calendar, tasks, people, besideList, arrived, lone, messageList, results, accounts } = scope
   const { openThread } = scope.list
   const { shownConversation } = scope.composer
   if (previewsPerson(scope) && people.shownPerson) return <div className="result-preview">{personPanel(scope, people.shownPerson)}</div>
   if (besideList && results.previewed)
     return <EntryPreview entry={results.previewed} calendar={calendar} tasks={tasks} accounts={accounts} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
   if (openThread) return shownConversation ? conversationReader(scope, openThread, shownConversation) : <div className="empty" />
-  if (besideList)
-    return (
-      <div className="empty">
-        <span>{kb('open')} {t('Open the selected conversation here')}</span>
-      </div>
-    )
-  return arrived && !lone ? messageList : <div className="empty" />
+  return arrived && !lone && !besideList ? messageList : <div className="empty" />
 }
 
 function conversationReader(scope: AppLayoutScope, thread: Thread, conversation: NonNullable<AppLayoutScope['composer']['shownConversation']>) {

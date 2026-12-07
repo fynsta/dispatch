@@ -39,7 +39,6 @@ async ({ sleep, $, say, press, keydown, click, drag, pointAt }) => {
   await click([...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === 'To the right of the list'))
   await sleep(400)
   await press('Esc', () => keydown(document.body, 'Escape'))
-  await press('↵', () => keydown(document.body, 'Enter'))
   await sleep(1000)
   await say('…and its edge dragged past its narrowest gives the conversation the list’s place, back while held', 300)
   await drag(edge('list'), [-300, 0, -300])

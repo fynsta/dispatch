@@ -408,7 +408,6 @@ export default {
   'Showing {list}': '{list} wird gezeigt',
   'Hide': 'Ausblenden',
   Close: 'Schließen',
-  'Open the selected conversation here': 'Ausgewählte Konversation hier öffnen',
   Events: 'Termine',
   'Day, week, month, agenda': 'Tag, Woche, Monat, Agenda',
   Shortcuts: 'Kurzbefehle',

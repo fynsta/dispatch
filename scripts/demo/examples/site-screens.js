@@ -98,7 +98,7 @@ async ({ sleep, until, $, keydown, keyHere, typeIn, click, pointAt, row, field, 
     key(k)
     await sleep(300)
   }
-  seen.push(`selected: ${document.querySelector('.toolbar, header')?.textContent.match(/\d+ selected/)?.[0] ?? 'none'}`)
+  seen.push(`selected: ${document.querySelector('header.top')?.textContent.match(/\d+ selected/)?.[0] ?? 'none'}`)
   await shot('selection')
   key('Escape')
   await sleep(500)

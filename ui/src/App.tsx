@@ -212,6 +212,11 @@ function Main() {
   }
   useEffect(fetchAhead, [threads, index, bodies])
 
+  const mailSelected = list.selected?.kind === 'mail'
+  useEffect(() => {
+    if (besideList && mailSelected && !reading) setReading(true)
+  }, [besideList, mailSelected, reading])
+
   function open(i: number, messageId?: string) {
     const thread = threads[i]
     if (!thread) return

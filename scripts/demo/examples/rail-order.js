@@ -1,10 +1,9 @@
-async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, menu, menuItem }) => {
+async ({ sleep, $, say, press, keydown, click, rightClick, pointAt, menu, menuItem, heading: title }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)
   const go = (k) => press(`G ${k.toUpperCase()}`, () => (key('g'), key(k)))
   const rail = (name) => [...document.querySelectorAll('.section-rail-item')].find((b) => b.querySelector('.section-rail-label')?.textContent === name)
   const order = () => [...document.querySelectorAll('.section-rail-item .section-rail-label')].map((n) => n.textContent).join(', ')
-  const title = () => $('header h1')?.firstChild?.textContent
 
   await say('The rail’s sections can be put in any order', 2000)
   seen.push(`at first: ${order()}`)

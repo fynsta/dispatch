@@ -1,8 +1,7 @@
-async ({ sleep, $, say, press, keydown, typeIn, pointAt }) => {
+async ({ sleep, $, say, press, keydown, typeIn, pointAt, heading: title }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)
   const go = (k) => press(`G ${k.toUpperCase()}`, () => (key('g'), key(k)))
-  const title = () => $('header h1')?.firstChild?.textContent
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((n) => n.textContent).join(', ')
   const opened = () => $('.reader h1, .reader h2')?.textContent ?? 'none'
 

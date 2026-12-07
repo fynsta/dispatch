@@ -1,8 +1,8 @@
-async ({ sleep, until, $, say, press, keydown, click, button }) => {
+async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
   const seen = []
   const section = (name) => [...document.querySelectorAll('.nav-group')].find((s) => s.querySelector('.nav-group-head .name')?.textContent === name)
   const folder = (name, label) => [...(section(name)?.querySelectorAll('.item') ?? [])].find((i) => i.querySelector('.name')?.textContent === label)
-  const where = () => `${document.querySelector('header h1')?.textContent}: ${[...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent} (${r.querySelector('.tag')?.textContent ?? 'no tag'})`).join(', ')}`
+  const where = () => `${heading()}:${[...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent} (${r.querySelector('.tag')?.textContent ?? 'no tag'})`).join(', ')}`
   const together = () => [...(section('All accounts')?.querySelectorAll('.item .name') ?? [])].map((n) => n.textContent)
   const go = (k) => (keydown(document.body, 'g'), keydown(document.body, k))
 

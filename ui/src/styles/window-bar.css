@@ -32,6 +32,14 @@
   justify-content: flex-end;
 }
 
+.window-bar .compose {
+  flex: none;
+  height: 28px;
+  margin-left: var(--s2);
+  padding: 0 var(--s3);
+  font-size: var(--text-sm);
+}
+
 .search-scope {
   flex: none;
   display: flex;

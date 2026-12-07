@@ -1,7 +1,7 @@
 import { classes } from '../classes'
-import { ArrowLeft, ArrowRight, Bell,BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Command as CommandIcon, Settings } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { number, roughly, t } from '../i18n'
+import { t } from '../i18n'
 import { blurFocused } from '../focusBack'
 import { SCOPE_PLACEHOLDERS } from '../search/results'
 import { focusedWindow } from '../api'
@@ -11,12 +11,12 @@ import { ZonesProvider } from '../calendar/zones'
 import { SearchButton } from '../components/SearchButton'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
-import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
-import { Keys, titled } from '../keys'
+import { SectionHeads } from '../components/SectionHead'
+import { Keys } from '../keys'
 import { mac } from '../platform'
-import { fitting, HeadMore, PickAll } from '../components/Toolbar'
 import { Action } from '../components/Action'
-import { actionOf, onConversations, type ActionScope, type ConversationActionId } from './actions'
+import { actionOf, type ActionScope } from './actions'
+import { actionButton, composeButton, headerBar, sidebarSwitch } from './toolbars'
 import { sectionBadges } from './badges'
 import { StatusChip } from './StatusChip'
 import { placeOf } from './sections'
@@ -129,12 +129,11 @@ function windowBar(scope: AppLayoutScope) {
           onEvent={scope.calendar.showEvent}
         />
         <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={scope.data.k('palette')} onClick={() => scope.screen.setOverlay({ name: 'palette' })} />
+        {composeButton(scope)}
       </div>
     </header>
   )
 }
-
-const sidebarSwitch = (scope: AppLayoutScope) => actionButton(scope, 'sidebar', scope.side.sidebar.hidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />)
 
 function searchBox(scope: AppLayoutScope) {
   const { k, settings } = scope.data
@@ -167,133 +166,6 @@ function searchBox(scope: AppLayoutScope) {
       onClose={closeSearch}
     />
   )
-}
-
-function headerBar(scope: AppLayoutScope) {
-  const { title, subtitle, section, lone, arrived } = scope
-  const listed = section === 'mail' || section === 'feeds'
-  return (
-    <header ref={fitting} className="top">
-      {focusedWindow && arrived && !lone && sidebarSwitch(scope)}
-      <HeadSlot place="title" />
-      {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
-      {listed ? conversationActions(scope) : <HeadSlot place="actions" />}
-      {headerTools(scope)}
-    </header>
-  )
-}
-
-function actionButton(scope: AppLayoutScope, id: string, icon: React.JSX.Element, className?: string) {
-  const { label, available, run } = actionOf(id, scope)
-  return <Action icon={icon} label={label} keys={scope.data.k(id)} disabled={!available} className={className} onClick={run} />
-}
-
-function conversationActions(scope: AppLayoutScope) {
-  const { openThread } = scope.list
-  const { tasks, mailOnly, labelling } = scope
-  const list = scope.list.targets()
-  const button = (id: ConversationActionId, icon: React.JSX.Element) => {
-    const { label, available, run } = onConversations(id, list, scope.triage.acting)
-    return <Action icon={icon} label={label} keys={scope.data.k(id)} disabled={!available} onClick={run} />
-  }
-  return (
-    <div className="actions">
-      {openThread ? !scope.lone && backToList(scope) : pickedInList(scope)}
-      {mailOnly && button('done', <Check size={18} />)}
-      {button('delete', <Trash2 size={18} />)}
-      {mailOnly && button('snooze', <Clock size={18} />)}
-      {button('star', <Star size={18} className={list.length && list.every((t) => t.starred) ? 'star' : undefined} />)}
-      {openThread && mailOnly && tasks.tasksOn && button('task', <CircleCheck size={18} />)}
-      {button('read', list.some((t) => !t.seen) ? <MailOpen size={18} /> : <Mail size={18} />)}
-      {mailOnly && (
-        <span className="group occasional">
-          <span className="divider" />
-          {button('move', <FolderInput size={18} />)}
-          {labelling && button('label', <Tag size={18} />)}
-          {openThread && button('mute', list.every(scope.triage.isMuted) ? <Bell size={18} /> : <BellOff size={18} />)}
-          {button('spam', <ShieldAlert size={18} />)}
-        </span>
-      )}
-      {openThread && mailOnly && (
-        <span className="group optional">
-          <span className="divider" />
-          {actionButton(scope, 'reply', <Reply size={18} />)}
-          {actionButton(scope, 'reply-all', <ReplyAll size={18} />)}
-          {actionButton(scope, 'forward', <Forward size={18} />)}
-        </span>
-      )}
-    </div>
-  )
-}
-
-function backToList(scope: AppLayoutScope) {
-  const { alone, close } = scope.list
-  return (
-    <>
-      <Action icon={<ArrowLeft size={18} />} label={alone ? t('Back') : t('Back to {folder}', { folder: scope.title })} keys={scope.data.k('back')} onClick={close} />
-      <span className="divider" />
-    </>
-  )
-}
-
-function pickedInList(scope: AppLayoutScope) {
-  const { all, threads, pickAll, setChecked, gathering } = scope.list
-  const { picked } = scope
-  return (
-    <>
-      <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
-      {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
-      <span className="divider" />
-    </>
-  )
-}
-
-function headerTools(scope: AppLayoutScope) {
-  const { k, desktop } = scope.data
-  const { openThread, alone } = scope.list
-  const { elsewhere, lone } = scope
-  const fresh = newAction(scope)
-  return (
-    <>
-      <span className="spacer" />
-      <HeadSlot place="controls" />
-      {openThread && !elsewhere && (
-        <div className="actions dispensable">
-          {!lone && !alone && stepThroughList(scope)}
-          {scope.people.personThread && actionButton(scope, 'person-panel', <PanelRight size={18} />)}
-        </div>
-      )}
-      {desktop.windows && !focusedWindow && scope.windows.linkHere() && actionButton(scope, 'window-open', <SquareArrowOutUpRight size={18} />, 'dispensable')}
-      <HeadMore />
-      <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
-        {fresh.icon}
-        <span className="main-label">{fresh.label}</span>
-      </button>
-    </>
-  )
-}
-
-function stepThroughList(scope: AppLayoutScope) {
-  const { k } = scope.data
-  const { index, threads, unloaded, step, hasMore } = scope.list
-  return (
-    <>
-      <span className="position">{t('{n} of {total}', { n: number(index + 1), total: roughly(threads.length + unloaded) })}</span>
-      <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
-      <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1 && !hasMore} onClick={() => step(1)} />
-    </>
-  )
-}
-
-function newAction(scope: AppLayoutScope) {
-  const { section, inFeeds, people } = scope
-  const { openThread } = scope.list
-  const shortcut = (key: string) => ({ key, run: () => scope.runShortcut(key) })
-  if (section === 'calendar') return { label: t('New event'), icon: <CalendarPlus size={17} />, ...shortcut('calendar-new') }
-  if (section === 'tasks') return { label: t('New task'), icon: <CirclePlus size={17} />, ...shortcut('task-new') }
-  if (section === 'people' && !openThread) return { ...actionOf('people-new', scope), key: 'people-new', icon: people.markedPeople.length || people.shownGroup ? <SquarePen size={17} /> : <UserPlus size={17} /> }
-  if (inFeeds && !openThread) return { label: t('Subscribe'), icon: <Rss size={17} />, ...shortcut('compose') }
-  return { label: t('Compose'), icon: <SquarePen size={17} />, ...shortcut('compose') }
 }
 
 export type AppLayoutScope = SidebarScope &

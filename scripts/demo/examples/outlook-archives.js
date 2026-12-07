@@ -1,7 +1,6 @@
-async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf }) => {
+async ({ sleep, until, $, say, press, keydown, typeIn, click, act, fileOf, heading: title }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
-  const title = () => $('header h1')?.textContent ?? ''
   const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => r.querySelector('.subject')?.textContent)
   const sidebarNames = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent)
   const folderItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)

@@ -1,10 +1,9 @@
-async ({ sleep, $, say, press, keydown, click, wheel, pointAt }) => {
+async ({ sleep, $, say, press, keydown, click, wheel, pointAt, heading: title }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)
   const go = (k) => press(`G ${k.toUpperCase()}`, () => (key('g'), key(k)))
   const page = () => [...document.querySelectorAll('.list-row')].find((r) => !r.closest('[hidden]'))?.closest('.kept-page')
   const scrolled = () => Math.round(page()?.scrollTop ?? -1)
-  const title = () => $('header h1')?.firstChild?.textContent
 
   await say('Scroll down the list', 1600)
   await wheel(page(), 900)

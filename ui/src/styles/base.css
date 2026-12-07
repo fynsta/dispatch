@@ -427,8 +427,7 @@ kbd {
 }
 
 .top .icon,
-.pick-all,
-.compose {
+.pick-all {
   flex: none;
 }
 
@@ -443,23 +442,45 @@ kbd {
   height: 22px;
 }
 
-.top .compose {
+.back-to-list {
+  flex: 0 1 auto;
+  min-width: 0;
   height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--s2) 0 var(--s1);
+  border-radius: var(--radius);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: var(--display-tracking);
+  color: var(--fg);
+}
+
+.back-to-list > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.back-to-list > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.back-to-list:hover,
+.back-to-list:focus-visible {
+  background: var(--hover);
 }
 
 .top[data-crowded='1'] .optional,
 .top[data-crowded='2'] :is(.optional, .dispensable),
-.top[data-crowded='3'] :is(.optional, .dispensable, .occasional),
-.top[data-crowded='4'] :is(.optional, .dispensable, .occasional, .main-label) {
+.top[data-crowded='3'] :is(.optional, .dispensable, .occasional) {
   display: none;
 }
 
 .top:not([data-more]) .top-more {
   display: none;
-}
-
-.top[data-crowded='4'] .compose {
-  padding: var(--s2) 10px;
 }
 
 .top .icon:disabled,

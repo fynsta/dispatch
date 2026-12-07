@@ -471,15 +471,14 @@ describe('moving around', () => {
     server.settings = { appearance: { readingPane: 'right' } }
     await start(server)
     const rows = () => [...document.querySelectorAll('.listed .list-row .subject')].map((r) => r.textContent)
-    expect(screen.getByText(/Open the selected conversation here/)).toBeInTheDocument()
+    await screen.findByText('Text of Quarterly numbers')
     press('j')
-    press('Enter')
     await screen.findByText('Text of Re: Lunch on Friday?')
     expect(rows()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale'])
     fireEvent.click(screen.getByText('Autumn sale', { selector: '.listed .subject' }))
     await screen.findByText('Text of Autumn sale')
     press('Escape')
-    expect(reading()).toBeNull()
+    expect(reading()).toBeInTheDocument()
     expect(rows()).toHaveLength(3)
     expect(selected()).toBe('Autumn sale')
     emit({ type: 'command', id: 'reading-pane-below' })
@@ -488,6 +487,27 @@ describe('moving around', () => {
     emit({ type: 'command', id: 'reading-pane-off' })
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { readingPane: 'off' } }))
     expect(document.querySelector('.listed')).toBeNull()
+  })
+
+  it('heads the list and the conversation beside it each with their own toolbar', async () => {
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    await screen.findByText('Text of Quarterly numbers')
+    expect(document.querySelector('.listed .list-head h1')?.textContent).toBe('Inbox')
+    const bar = within(document.querySelector<HTMLElement>('.reader-bar')!)
+    expect(bar.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(bar.queryByRole('button', { name: /^Back/ })).toBeNull()
+    expect(screen.queryByText('1 of 3')).toBeNull()
+  })
+
+  it('names where back goes in place of the heading over a conversation', async () => {
+    await start()
+    press('o')
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    expect(document.querySelector('header h1')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Inbox' }))
+    expect(reading()).toBeNull()
   })
 
   const ticked = () => document.querySelectorAll('.listed .list-row[data-checked]').length
@@ -542,11 +562,6 @@ describe('moving around', () => {
     await start(server)
     const edge = () => screen.getByRole('separator', { name: 'Resize the list' })
     const hiding = () => document.querySelector('.beside')!.classList.contains('list-hiding')
-    fireEvent.pointerDown(edge(), { button: 0, clientX: 600 })
-    fireEvent.pointerMove(edge(), { clientX: 300 })
-    expect(hiding()).toBe(false)
-    fireEvent.pointerUp(edge())
-    press('Enter')
     await screen.findByText('Text of Quarterly numbers')
     fireEvent.pointerDown(edge(), { button: 0, clientX: 600 })
     fireEvent.pointerMove(edge(), { clientX: 300 })

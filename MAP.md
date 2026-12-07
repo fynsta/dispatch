@@ -38,7 +38,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   forward through the places looked at (`useHistory.ts`), search, what is on soon or can't be sent (`StatusChip.tsx`)
   and commands; `panes.tsx` lays out what is under it: the list, the section's page or the reader, and the person and day panels
   beside them. Under the bar, each section's title, what is done to what is picked in it and its controls go in the section's
-  head through `components/SectionHead.tsx`. Each section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
+  head through `components/SectionHead.tsx`, which `toolbars.tsx` lays out: one toolbar across, or in Mail and Feeds one over the list and one over the conversation when
+  they show side by side. Each section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
   it (`components/Kept.tsx`), so it comes back as it was left.
   A list's entries are conversations, events, tasks and people alike (`list/entries.ts`: the `Entry` type and how they
   rank); `list/useEntries.ts` which one is selected and which are checked, by id, for

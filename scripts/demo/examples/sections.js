@@ -1,4 +1,4 @@
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, shot }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, shot, heading }) => {
   const seen = []
   const key = (k, m) => keydown(document.body, k, m)
   const rail = (name) => [...document.querySelectorAll('.section-rail-item')].find((b) => b.querySelector('.section-rail-label')?.textContent === name)
@@ -35,7 +35,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, shot })
   await say('⌘↵ searches all mail for the same words')
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
   await sleep(2000)
-  seen.push(`after ⌘↵: ${$('header h1')?.textContent}, ${document.querySelectorAll('.list-row').length} conversations`)
+  seen.push(`after ⌘↵: ${heading()}, ${document.querySelectorAll('.list-row').length} conversations`)
   await press('Esc', () => key('Escape'))
   await sleep(800)
 

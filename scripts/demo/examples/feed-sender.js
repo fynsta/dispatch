@@ -1,8 +1,7 @@
-async ({ sleep, until, $, say, press, click, pointAt }) => {
+async ({ sleep, until, $, say, press, click, pointAt, heading }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent.trim())
-  const heading = () => $('header h1')?.firstChild?.textContent
 
   await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   await until('the feed', () => feedRow('All feeds'), 10000).catch(() => null)

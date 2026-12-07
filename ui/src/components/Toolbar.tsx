@@ -21,7 +21,7 @@ export function PickAll({ picked, total, onPick, onClear }: { picked: number; to
   )
 }
 
-const LEAVING = ['optional', 'dispensable', 'occasional', 'main-label']
+const LEAVING = ['optional', 'dispensable', 'occasional']
 const SEARCH_ROOM = 240
 
 export function fitting(top: HTMLElement | null) {

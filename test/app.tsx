@@ -61,7 +61,7 @@ export const subjects = () => onScreen('.list-row .subject').map((s) => s.textCo
 export const selected = () => firstShown('.list-row[data-selected] .subject')?.textContent
 export const picked = () => parseInt(document.querySelector('.picked')?.textContent ?? '0')
 export const toast = () => screen.getByRole('status')
-export const title = () => document.querySelector('header h1')?.firstChild?.textContent
+export const title = () => document.querySelector('header h1, header .back-to-list > span')?.firstChild?.textContent
 export const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 export const go = (key: string) => (press('g'), press(key))
 export const reading = () => firstShown('.reader')
