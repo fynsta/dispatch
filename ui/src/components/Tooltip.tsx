@@ -8,6 +8,19 @@ const WARM = 400
 
 type Tip = { text: string; keys?: string; box: DOMRect }
 
+function cutOff(from: Element | null, upTo: Element) {
+  for (let el = from; el; el = el === upTo ? null : el.parentElement)
+    if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis') return el
+  return null
+}
+
+function leadsOut(el: Element) {
+  const link = el.closest('a[href]')
+  return link instanceof HTMLAnchorElement && link.origin !== location.origin && link.textContent?.trim() !== link.href ? link : null
+}
+
+const fullText = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ').trim()
+
 export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string) => void }) {
   const [tip, setTip] = useState<Tip | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -16,6 +29,7 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
 
   useEffect(() => {
     let current: HTMLElement | null = null
+    let pointed: Element | null = null
     let title = ''
     let shown = false
     let closed = 0
@@ -34,8 +48,11 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
     }
 
     function show() {
-      if (!current?.isConnected || !title.trim() || document.querySelector('[role="menu"]')) return
-      const [text, keys] = untitled(title)
+      if (!current?.isConnected || document.querySelector('[role="menu"]')) return
+      const [said, keys] = untitled(title)
+      const clipped = cutOff(pointed, current)
+      const text = (clipped && fullText(clipped)) || said.trim() || (current instanceof HTMLAnchorElement ? current.href : '')
+      if (!text) return
       setTip({ text, keys, box: current.getBoundingClientRect() })
       shown = true
     }
@@ -58,10 +75,12 @@ export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string
     function onOver(e: PointerEvent) {
       const target = e.target as Element
       if (e.pointerType === 'touch' || current?.contains(target)) return
-      const el = target.closest<HTMLElement>('[title]:not(iframe)')
+      const el = target.closest<HTMLElement>('[title]:not(iframe)') ?? leadsOut(target) ?? cutOff(target, document.body)
       if (!el) return
       leave()
+      if (el.getAttribute('title') === '') return
       current = el
+      pointed = target
       borrow()
       watch.observe(el, { attributes: true, attributeFilter: ['title'] })
       timer = window.setTimeout(show, Date.now() - closed < WARM ? 0 : DELAY)

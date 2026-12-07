@@ -6,7 +6,7 @@ import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { t } from '../i18n'
-import { shortDate } from '../times'
+import { fullDate, shortDate } from '../times'
 import { filesOf, newestFromOthers, newestWith, subjectOf, writtenTo, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
@@ -131,7 +131,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
           <span className="line">
             <span className="subject">{subjectOf(thread.subject)}</span>
             {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
-            {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
+            {tips.length < 2 && <span className="snippet" title="">{thread.latest.snippet}</span>}
             {roomy && marks.files.length > 0 && <RowFiles files={marks.files} onOpenFile={onOpenFile} />}
             <RowAction thread={thread} />
           </span>
@@ -167,9 +167,9 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
 
 function TitledIcon({ icon: Icon, label, className, size }: { icon: LucideIcon; label: string; className: string; size: number }) {
   return (
-    <Icon className={className} size={size} aria-label={label}>
-      <title>{label}</title>
-    </Icon>
+    <span className={classes('row-icon', className)} role="img" aria-label={label} title={label}>
+      <Icon size={size} aria-hidden />
+    </span>
   )
 }
 
@@ -212,7 +212,7 @@ function RowTips({ tips, isOwn }: { tips: Summary[]; isOwn: (person: Person) => 
         <span key={m.id} className="tip">
           <GitBranch size={12} aria-hidden />
           <strong>{isOwn(m.from) ? t('me') : firstNameOf(m.from)}</strong>
-          <span className="snippet">{m.snippet}</span>
+          <span className="snippet" title="">{m.snippet}</span>
         </span>
       ))}
     </span>
@@ -269,8 +269,8 @@ function RowMessages({ thread, messages, isOwn, onOpen }: { thread: Thread; mess
       {messages.toReversed().map((m) => (
         <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => onOpen(m)}>
           <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : recipientName(m.from, isOwn)}</span>
-          <span className="snippet">{m.snippet}</span>
-          <span className="date">{shortDate(m.date)}</span>
+          <span className="snippet" title="">{m.snippet}</span>
+          <span className="date" title={fullDate(m.date)}>{shortDate(m.date)}</span>
         </button>
       ))}
     </div>

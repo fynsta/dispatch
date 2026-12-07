@@ -15,6 +15,15 @@ function Controls() {
         Star
       </button>
       <iframe title="Message" />
+      <span style={{ textOverflow: 'ellipsis' }}>Jan Fabig | Advisory Board</span>
+      <button title="Show in People" style={{ textOverflow: 'ellipsis' }}>
+        Lena Hofmann | Advisory Board
+      </button>
+      <span title="" style={{ textOverflow: 'ellipsis' }}>
+        Thanks for the notes from Tuesday
+      </span>
+      <a href="https://teams.example.com/l/meetup/42">Teams</a>
+      <a href="https://example.com/">https://example.com/</a>
       <p>Plain</p>
       <Tooltip />
     </>
@@ -159,6 +168,44 @@ describe('Tooltip', () => {
     expect(star).not.toHaveAttribute('title')
     out(star, screen.getByText('Plain'))
     expect(star).toHaveAttribute('title', 'Unstar  S')
+  })
+
+  it('shows text that is cut off in full', async () => {
+    const name = screen.getByText('Jan Fabig | Advisory Board')
+    over(name)
+    await wait(300)
+    expect(tip()).toBeNull()
+    out(name, screen.getByText('Plain'))
+    Object.defineProperty(name, 'scrollWidth', { value: 200 })
+    over(name)
+    await wait(300)
+    expect(tip()).toHaveTextContent('Jan Fabig | Advisory Board')
+  })
+
+  it('shows cut-off text in place of the title', async () => {
+    const name = screen.getByText('Lena Hofmann | Advisory Board')
+    Object.defineProperty(name, 'scrollWidth', { value: 200 })
+    over(name)
+    await wait(300)
+    expect(tip()).toHaveTextContent('Lena Hofmann | Advisory Board')
+  })
+
+  it('shows none for cut-off text with an empty title', async () => {
+    const preview = screen.getByText('Thanks for the notes from Tuesday')
+    Object.defineProperty(preview, 'scrollWidth', { value: 200 })
+    over(preview)
+    await wait(300)
+    expect(tip()).toBeNull()
+  })
+
+  it('shows where a link leads unless its text says it', async () => {
+    over(screen.getByText('Teams'))
+    await wait(300)
+    expect(tip()).toHaveTextContent('https://teams.example.com/l/meetup/42')
+    out(screen.getByText('Teams'), screen.getByText('Plain'))
+    over(screen.getByText('https://example.com/'))
+    await wait(300)
+    expect(tip()).toBeNull()
   })
 
   it('gives the title back when the window loses focus', async () => {

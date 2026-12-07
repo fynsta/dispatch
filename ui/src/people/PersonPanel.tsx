@@ -11,11 +11,12 @@ import { theirTime } from '../dates'
 import { placed, useZones, whereTip } from '../calendar/zones'
 import { ZonePicker } from '../calendar/ZonePicker'
 import { groupKind } from './groups'
-import { monthText, shortDate } from '../times'
+import { fullDate, monthText, shortDate } from '../times'
 import { Avatar } from '../components/Avatar'
 import { hueFor } from '../../../server/colors.ts'
 import { labelled } from '../../../server/contacts/address-labels.ts'
 import { AccountMark } from '../components/AccountMark'
+import { accountName } from '../../../server/accounts/names.ts'
 import { t, tn, tx } from '../i18n'
 import { subjectOf } from '../mail/threads'
 import { titled, useKey } from '../keys'
@@ -208,10 +209,10 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <button key={m.id} className={m.seen ? 'entry' : 'entry unread'} onClick={() => onOpen(row)} {...selectedAttrs(row)}>
                 <span className="title">
                   {!m.seen && <span className="dot" />}
-                  {account && <AccountMark account={account} />}
+                  {account && <AccountMark account={account} title={accountName(account)} />}
                   <span>{subjectOf(m.subject)}</span>
                 </span>
-                <span className="when">{shortDate(m.date)}</span>
+                <span className="when" title={fullDate(m.date)}>{shortDate(m.date)}</span>
                 <span className="gist">
                   {isOwn(m.from) && t('You: ')}
                   {m.snippet}

@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { shortDate } from '../times'
+import { fullDate, shortDate } from '../times'
 import { titled } from '../keys'
 import { useFolderNow } from '../mail/useFolderNow'
 import type { TaskMail } from '../../../server/api/tasks.js'
@@ -10,7 +10,7 @@ export function MailCard({ mail, keys, onOpen }: { mail: TaskMail; keys?: string
   return (
     <button className="mail-card" title={titled(t('Open the conversation'), keys)} onClick={() => onOpen(mail)}>
       <strong>{mail.subject || t('The conversation it was made from')}</strong>
-      {mail.date && <time>{shortDate(mail.date)}</time>}
+      {mail.date && <time title={fullDate(mail.date)}>{shortDate(mail.date)}</time>}
       <span className="muted">{folder ? `${from} · ${t('in {folder}', { folder })}` : from}</span>
     </button>
   )

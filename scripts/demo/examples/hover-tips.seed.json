@@ -1,0 +1,64 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Quarterly planning",
+          "day": 0,
+          "at": "10:00",
+          "minutes": 60,
+          "location": "Microsoft Teams Meeting",
+          "organizer": "jonas@test.local",
+          "attendees": [
+            {
+              "address": "jonas@test.local",
+              "name": "Jonas Weber | Northwind Advisory Board",
+              "status": "ACCEPTED"
+            },
+            {
+              "address": "mila@test.local",
+              "name": "Mila Krause",
+              "status": "ACCEPTED"
+            },
+            {
+              "address": "lena@test.local",
+              "name": "Lena Hofmann | Northwind Investment Partners",
+              "status": "NEEDS-ACTION"
+            }
+          ],
+          "description": "Please read the Q1 deck before we meet: https://docs.example.com/q1-deck\n\n________________________________________________________________________________\nMicrosoft Teams Need help?<https://aka.ms/JoinTeamsMeeting>\nJoin the meeting now<https://teams.microsoft.com/l/meetup-join/19%3ameeting_planning>\nMeeting ID: 312 456 789 012\nPasscode: Ab3Cd4\n________________________________\nDial in by phone\n+1 323-555-0100,,123456789# United States, Los Angeles\nFind a local number<https://dialin.teams.microsoft.com/abc>\nPhone conference ID: 123 456 789#\nJoin on a video conferencing device\nTenant key: example@m.webex.com\nVideo ID: 117 555 0199\nMore info<https://www.webex.com/msteams>\nFor organizers: Meeting options<https://teams.microsoft.com/meetingOptions/> | Reset dial-in PIN<https://dialin.teams.microsoft.com/usp/pstnconferencing>\n________________________________________________________________________________"
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you? The first is the week after Easter, the second the one after that.\n\nLena",
+      "minutesAgo": 4000
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nthe numbers are attached.\n\nJonas",
+      "minutesAgo": 60,
+      "answered": true,
+      "seen": true,
+      "attachments": [
+        {
+          "filename": "q3.csv",
+          "type": "text/csv",
+          "text": "a,b\n1,2\n"
+        }
+      ]
+    }
+  ]
+}

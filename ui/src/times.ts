@@ -66,6 +66,8 @@ export const keptDay =(date: Date) => date.toLocaleDateString(locale(), { weekda
 
 export const keptTime = (date: Date) => t('{day}, {time}', { day: keptDay(date), time: clock(date) })
 
+export const fullDate = (iso: string) => keptTime(new Date(iso))
+
 export function shortDate(iso: string, { inSentence = false } = {}) {
   const date = new Date(iso)
   return sameDay(date, new Date()) ? clock(date) : dayText(date, new Date(), { inSentence })

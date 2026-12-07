@@ -790,6 +790,13 @@ button.event-detail-person:hover .event-detail-person-go {
   white-space: nowrap;
 }
 
+.event-detail .attendee-name button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
 .event-detail .attendee-answer {
   flex: none;
   color: var(--muted);

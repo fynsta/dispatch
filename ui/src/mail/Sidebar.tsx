@@ -217,7 +217,7 @@ export function Sidebar({
     if (!f.account) return f.role ? roleItem(f.role, { spot }) : inboxItem({}, total, { spot })
     const a = accounts.find((a) => a.id === f.account)
     if (!a) return null
-    const after = accounts.length > 1 && <AccountMark account={a} />
+    const after = accounts.length > 1 && <AccountMark account={a} title={accountName(a)} />
     if (f.label) {
       const l = labels[a.id]?.find((l) => l.name === f.label)
       return l ? labelItem(a, l, { spot, after }) : null

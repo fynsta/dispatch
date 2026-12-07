@@ -22,7 +22,7 @@ import type { Answering } from '../app/useCompose'
 import { Label } from '../components/Label'
 import { fromOthers, newestFromOthers, subjectOf, type Thread } from './threads'
 import { t, tx } from '../i18n'
-import { describe, shortDate } from '../times'
+import { describe, fullDate, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
 import { titled, useKey } from '../keys'
@@ -359,7 +359,7 @@ export function Reader(props: Props) {
               <button className="in-reply-to" onClick={() => show(repliedTo)}>
                 <CornerDownRight size={13} aria-hidden />
                 <span className="to">{t('to {name}', { name: recipientName(repliedTo.from, own) })}</span>
-                <span className="snippet">{repliedTo.snippet}</span>
+                <span className="snippet" title="">{repliedTo.snippet}</span>
               </button>
             )
             const folder = !m.draft && !isQuoted(m) && folderOf?.(m)
@@ -534,10 +534,10 @@ function FoldedMessage({ m, own, avatar, quoteTag, folderTag, snippet, marks, on
       {avatar}
       <strong>{senderName(m.from, own)}</strong>
       {quoteTag}
-      <span className="snippet">{snippet}</span>
+      <span className="snippet" title="">{snippet}</span>
       {!!m.files?.length && <FileCount n={m.files.length} />}
       {folderTag}
-      <time className="muted small">{sentOn(m, shortDate)}</time>
+      <time className="muted small" title={sentOn(m, fullDate)}>{sentOn(m, shortDate)}</time>
     </button>
   )
 }

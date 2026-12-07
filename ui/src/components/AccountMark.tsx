@@ -42,9 +42,9 @@ export function Pictogram({ id }: { id: PictogramId }) {
   )
 }
 
-export function AccountMark({ account, large }: { account: Pick<Account, 'id' | 'email' | 'color' | 'pictogram'>; large?: boolean }) {
+export function AccountMark({ account, large, title }: { account: Pick<Account, 'id' | 'email' | 'color' | 'pictogram'>; large?: boolean; title?: string }) {
   return (
-    <span className={large ? 'account-mark large' : 'account-mark'} style={{ color: accountColor(account) }} aria-hidden>
+    <span className={large ? 'account-mark large' : 'account-mark'} style={{ color: accountColor(account) }} title={title} aria-hidden>
       <Pictogram id={accountPictogram(account)} />
     </span>
   )

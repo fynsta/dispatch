@@ -292,6 +292,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.list-row .row-icon {
+  display: inline-flex;
+}
+
 .sender > .answered {
   flex: none;
   margin-right: 4px;
