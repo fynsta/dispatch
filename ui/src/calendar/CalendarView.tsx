@@ -31,6 +31,15 @@ const WANTED_FOR = 5000
 
 const selectedShown = () => document.querySelector('.calendar .selected')
 
+function useSelectedInView(selected: string | null, list: Occurrence[]) {
+  const shownFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (selected === shownFor.current) return
+    const shown = selectedShown()
+    if (shown || !selected) (shown?.scrollIntoView({ block: 'nearest' }), (shownFor.current = selected))
+  }, [selected, list])
+}
+
 function useAnchor(mode: Mode) {
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
   const began = useRef(anchor.getDate())
@@ -152,6 +161,7 @@ export const CalendarView = forwardRef<
   const hours = useHourHeight(grid)
   const opensAt = openingHour(days)
   useScrolledTo(grid, opensAt, [mode, opensAt], hours.height)
+  useSelectedInView(selected, list)
 
   const drag = useDayDrag(list, movable, actions.move, tasks)
   const chosen = list.find((o) => o.id === (open ?? selected))
@@ -164,7 +174,6 @@ export const CalendarView = forwardRef<
     if (!next) return
     setSelected(next)
     if (open) setOpen(next)
-    requestAnimationFrame(() => selectedShown()?.scrollIntoView({ block: 'nearest' }))
   }
 
   const done = (run: () => void) => (run(), true)

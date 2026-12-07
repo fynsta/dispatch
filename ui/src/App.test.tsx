@@ -1583,7 +1583,7 @@ describe('AI', () => {
     expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
   })
 
-  it('answers from events too, and opens one the answer names in the calendar', async () => {
+  it('answers from events too, and opens one the answer names in the calendar, scrolled to', async () => {
     const server = ready(inbox())
     const today = new Date()
     const at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, hour).toISOString()
@@ -1600,11 +1600,13 @@ describe('AI', () => {
     expect(await within(sheet).findByText(/Tomorrow at 9/)).toBeInTheDocument()
     expect(within(sheet).getByText('Dentist').closest('button')).toHaveTextContent('2')
 
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
     fireEvent.click(within(sheet).getByRole('button', { name: '2' }))
     expect(screen.queryByRole('dialog', { name: 'Ask your mail' })).toBeNull()
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(detail).toHaveTextContent('Dr. Weber'))
+    expect(scrolled.mock.contexts).toContain(document.querySelector('.calendar .selected'))
   })
 
   it('summarizes the conversation read, then answers questions about it', async () => {
