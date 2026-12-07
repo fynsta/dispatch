@@ -8,6 +8,7 @@ import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
 import { messageLink } from './server/system/dispatchLinks.ts'
 import { within } from './server/scheduler.ts'
+import { markDownloaded } from './server/freshFile.ts'
 import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
@@ -313,6 +314,7 @@ app.whenReady().then(async () => {
   origin = server.url
   hearOnlyHere()
   showPictures()
+  markDownloads()
   tellConnections()
   if (headless) {
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
@@ -340,6 +342,15 @@ function hearOnlyHere() {
     callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || ((details as MediaAccessPermissionRequest).mediaTypes ?? []).every((type) => type === 'audio')))
   })
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
+}
+
+// Electron leaves out the mark Chromium's browsers put on what they download.
+function markDownloads() {
+  session.defaultSession.on('will-download', (event, item) => {
+    item.once('done', (done, state) => {
+      if (state === 'completed') void markDownloaded(item.getSavePath())
+    })
+  })
 }
 
 function showPictures() {

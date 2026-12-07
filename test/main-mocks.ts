@@ -32,7 +32,9 @@ export const fake = (() => {
   fake.session = {
     fromPartition: vi.fn(() => fake.printing),
     printing: null,
+    handlers: {},
     defaultSession: {
+      on: vi.fn((event, handler) => (fake.session.handlers[event] = handler)),
       setPermissionRequestHandler: vi.fn((handler) => (fake.session.asked = handler)),
       setPermissionCheckHandler: vi.fn((handler) => (fake.session.checked = handler)),
       webRequest: { onHeadersReceived: vi.fn((handler) => (fake.session.answered = handler)) },

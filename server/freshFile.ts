@@ -20,16 +20,20 @@ export const writeFresh = (folder: string, name: string, content: string | Uint8
   freshName(name, (fresh) => writeFile(join(folder, fresh), content, { flag: 'wx' }), from)
 
 // macOS and Windows ask before opening a file marked as downloaded.
-async function markDownloaded(path: string) {
-  if (process.platform === 'darwin') await promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Dispatch;`, path])
-  if (process.platform === 'win32') await writeFile(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n')
+export async function markDownloaded(path: string) {
+  try {
+    if (process.platform === 'darwin') await promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Dispatch;`, path])
+    if (process.platform === 'win32') await writeFile(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n')
+  } catch (error) {
+    log.warn('files: could not mark a saved file as downloaded', { error })
+  }
 }
 
 export async function saveFiles(folder: string, files: { filename?: string | null; content: Buffer }[]) {
   const saved = []
   for (const [i, file] of files.entries()) {
     const name = await writeFresh(folder, safeName(file.filename, `attachment-${i + 1}`), file.content)
-    await markDownloaded(join(folder, name)).catch((error) => log.warn('files: could not mark a saved file as downloaded', { error }))
+    await markDownloaded(join(folder, name))
     saved.push(name)
   }
   return saved

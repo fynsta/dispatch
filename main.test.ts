@@ -1,6 +1,7 @@
 import { account, message, item, buttons, launch, platform } from './test/main-app.ts'
 import { installCli } from './desktop/cli.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1132,6 +1133,19 @@ describe('dictation’s microphone', () => {
       expect(await ask(permission, 'http://127.0.0.1:5555/')).toBe(false)
       expect(fake.session.checked(null, permission, 'http://127.0.0.1:5555')).toBe(false)
     }
+  })
+
+  it.runIf(process.platform === 'darwin')('marks a finished download as downloaded', async () => {
+    await launch()
+    const saved = join(mkdtempSync(join(tmpdir(), 'dispatch-download-')), 'run me.command')
+    writeFileSync(saved, '#!/bin/sh')
+    const flag = () => execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', saved], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const download = (state) => fake.session.handlers['will-download']({}, { getSavePath: () => saved, once: (event, done) => done({}, state) })
+    download('cancelled')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(flag).toThrow()
+    download('completed')
+    await vi.waitFor(() => expect(flag()).toMatch(/^0081;[0-9a-f]+;Dispatch;/))
   })
 
   it('shows a picture from a site that keeps its pictures from other sites, in mail and feeds alike', async () => {
