@@ -13,6 +13,7 @@ import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } fr
 import { syncLinks } from '../contacts/links.ts'
 import { keepApart, keepCopy } from '../contacts/copies.ts'
 import { t } from '../text/words.ts'
+import { isAddress } from '../text/addresses.ts'
 import { refusal } from '../refusal.ts'
 import type { App } from '../api/people.js'
 import { inert, type Context } from './shared.ts'
@@ -26,11 +27,11 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     inert(res).set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
   })
 
-  app.get('/api/people/zones', (req, res) => res.json(whereabouts(String(req.query.people ?? '').split(',').filter((address) => address.includes('@')))))
+  app.get('/api/people/zones', (req, res) => res.json(whereabouts(String(req.query.people ?? '').split(',').filter(isAddress))))
 
   app.get('/api/person', async (req, res) => {
     const address = String(req.query.address ?? '')
-    if (!address.includes('@')) throw refusal(400, t('That is no address.'))
+    if (!isAddress(address)) throw refusal(400, t('That is no address.'))
     res.json(await personOf(address))
   })
 

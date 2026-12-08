@@ -14,6 +14,7 @@ import { AccountMark } from '../components/AccountMark'
 import { WelcomeArt } from './Welcome'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
+import { isAddress } from '../../../server/text/addresses.ts'
 import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.js'
 
 export const accountsSection: SectionEntry = {
@@ -195,7 +196,7 @@ function useAddressForm(onSubmit: (email: string) => void) {
   const [email, setEmail] = useState('')
   return {
     field: { type: 'email', value: email, onChange: (e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value) },
-    ready: email.includes('@'),
+    ready: isAddress(email.trim()),
     submit: (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim())),
   }
 }
