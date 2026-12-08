@@ -186,6 +186,17 @@ describe('the copy of mail', () => {
     expect(search('hello')).toEqual([])
   })
 
+  it('leaves out a shared mailbox’s Trash and Spam', () => {
+    cache.saveFolderList('a', [
+      { path: 'INBOX', role: 'inbox' },
+      { path: 'Trash', role: 'trash' },
+      { path: 'Shared/anna/Trash', role: null, shared: { owner: 'anna', inbox: false, role: 'trash' } },
+      { path: 'Shared/anna/Junk', role: null, shared: { owner: 'anna', inbox: false, role: 'spam' } },
+      { path: 'Shared/anna/Work', role: null, shared: { owner: 'anna', inbox: false, role: null } },
+    ])
+    expect(cached.leftOut('a')).toEqual(['Trash', 'Shared/anna/Trash', 'Shared/anna/Junk'])
+  })
+
   it('remembers how far each folder synced', () => {
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '120' })
     expect(cached.folder('a', 'INBOX')).toMatchObject({ uidvalidity: '7', modseq: '120', complete: false })

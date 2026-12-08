@@ -4,6 +4,7 @@ import { anyOf, forGmail, criteria as toCriteria } from './criteria.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { folderFor, knownFolders } from './folders.ts'
+import { deletesForGood } from './foldernames.ts'
 import { fetchUid, imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
@@ -96,8 +97,8 @@ export async function searchFolders(account: MailAccount, path: string, query: s
   const { places, without } = scope(query)
   const named = (place: string) =>
     list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
-  const kept = list.filter((f) => (gmail ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role ?? '')))
-  const binned = list.filter((f) => ['spam', 'trash'].includes(f.role ?? ''))
+  const binned = list.filter(deletesForGood)
+  const kept = list.filter((f) => (gmail ? f.role === 'all' : f.role !== 'starred' && !deletesForGood(f)))
   type Place = { path: string | undefined; also?: string; outOf?: string }
   const where = (places ?? [null]).flatMap((place): Place[] => {
     if (!place) return [{ path }, ...kept.map((f) => ({ path: f.path }))]

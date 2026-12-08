@@ -3,6 +3,7 @@ import { database } from './cacheDb.ts'
 import { summary, type MessageRow } from './cachePages.ts'
 import { oncePerMessage } from './listed.ts'
 import { withWoke } from './woken.ts'
+import { roleIn } from './foldernames.ts'
 import type { Folder, Summary } from '../api/mail.js'
 
 export const isOpen = () => Boolean(database())
@@ -29,7 +30,7 @@ export function folderList(accountId: string): Folder[] | null {
 
 const LEFT_OUT = ['spam', 'trash', 'drafts']
 
-export const leftOut = (accountId: string) => (folderList(accountId) ?? []).filter((f) => LEFT_OUT.includes(f.role ?? '')).map((f) => f.path)
+export const leftOut = (accountId: string) => (folderList(accountId) ?? []).filter((f) => LEFT_OUT.includes(roleIn(f) ?? '')).map((f) => f.path)
 
 export const keptFolderFor = (accountId: string, role: string) => folderList(accountId)?.find((f) => f.role === role)?.path
 
