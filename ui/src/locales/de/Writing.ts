@@ -1,23 +1,16 @@
 export default {
-  Writing: 'Schreiben',
   'Default sending account': 'Standardkonto zum Senden',
   'Check spelling as you type': 'Rechtschreibung beim Tippen prüfen',
   'Check recipients before sending': 'Empfänger vor dem Senden prüfen',
-  'No signature': 'Keine Signatur',
   Snippets: 'Textbausteine',
   'Type {key} and a snippet’s name to insert it. {placeholder} becomes the first recipient’s first name.':
     'Tippe {key} und den Namen eines Textbausteins, um ihn einzufügen. {placeholder} wird zum Vornamen des ersten Empfängers.',
-  name: 'Name',
-  Remove: 'Entfernen',
   'Remove snippet': 'Textbaustein entfernen',
   'Hi {first_name},': 'Hallo {first_name},',
   'Thanks for…': 'danke für …',
   'Add snippet': 'Textbaustein hinzufügen',
-  Templates: 'Vorlagen',
   'No snippets yet.': 'Noch keine Textbausteine.',
-  'Template name': 'Name der Vorlage',
   'Remove template': 'Vorlage entfernen',
   'To {to}': 'An {to}',
-  '(no subject)': '(kein Betreff)',
   'None yet. Save a message as one with Template in the composer, then start from it with {key} and its name.': 'Noch keine. Speichere eine mit „Vorlage“ beim Schreiben und beginne dann mit {key} und ihrem Namen.',
 } satisfies Record<string, string>

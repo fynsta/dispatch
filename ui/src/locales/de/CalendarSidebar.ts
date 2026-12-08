@@ -1,5 +1,4 @@
 export default {
-  'Show {name}': '{name} einblenden',
   'Hide {name}': '{name} ausblenden',
   'Show the tasks of {name}': 'Aufgaben von {name} einblenden',
   'Hide the tasks of {name}': 'Aufgaben von {name} ausblenden',
@@ -10,5 +9,4 @@ export default {
   'Hide from calendar': 'Im Kalender ausblenden',
   'Show in Tasks': 'In Aufgaben zeigen',
   'Subscribe to a calendar…': 'Kalender abonnieren …',
-  'Unsubscribe': 'Abbestellen',
 } satisfies Record<string, string>

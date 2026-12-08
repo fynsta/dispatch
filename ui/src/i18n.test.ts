@@ -91,12 +91,12 @@ describe('the German table', () => {
     expect(Object.keys(GERMAN).filter((text) => !marked.has(text))).toEqual([])
   })
 
-  it('gives a text the same German in every table that has it', () => {
-    const differ = Object.keys(GERMAN).flatMap((text) => {
-      const each = Object.entries(TABLES).filter(([, table]) => text in table)
-      return new Set(each.map(([, table]) => table[text])).size > 1 ? [`${text}: ${each.map(([file, table]) => `${file} ${table[text]}`).join(', ')}`] : []
+  it('translates each text in one table', () => {
+    const twice = Object.keys(GERMAN).flatMap((text) => {
+      const each = Object.keys(TABLES).filter((file) => text in TABLES[file])
+      return each.length > 1 ? [`${text}: ${each.join(', ')}`] : []
     })
-    expect(differ).toEqual([])
+    expect(twice).toEqual([])
   })
 
   it('fills in the same names as the English', () => {

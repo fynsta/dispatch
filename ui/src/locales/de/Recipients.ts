@@ -1,5 +1,4 @@
 export default {
-  'About {name}': 'Über {name}',
   'to {people}': 'an {people}',
   'cc {people}': 'Kopie an {people}',
   'bcc {people}': 'Blindkopie an {people}',

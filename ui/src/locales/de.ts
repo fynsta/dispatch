@@ -1,4 +1,5 @@
 import Access from './de/Access'
+import Common from './de/common'
 import About from './de/About'
 import AddressBooks from './de/AddressBooks'
 import Availability from './de/Availability'
@@ -58,10 +59,8 @@ import PersonPanel from './de/PersonPanel'
 import PgpKey from './de/PgpKey'
 import Reader from './de/Reader'
 import Recipients from './de/Recipients'
-import SaveContact from './de/SaveContact'
 import SearchField from './de/SearchField'
 import SearchSettings from './de/SearchSettings'
-import Rail from './de/Rail'
 import Sash from './de/Sash'
 import Settings from './de/Settings'
 import Shortcuts from './de/Shortcuts'
@@ -73,7 +72,6 @@ import VideoPlayer from './de/VideoPlayer'
 import Splits from './de/Splits'
 import Subscribe from './de/Subscribe'
 import Toolbar from './de/Toolbar'
-import More from './de/More'
 import TaskLists from './de/TaskLists'
 import TasksView from './de/TasksView'
 import Tour from './de/Tour'
@@ -94,6 +92,7 @@ import ServerSettings from './de/ServerSettings'
 import Voice from './de/voice'
 
 export const TABLES: Record<string, Record<string, string>> = {
+  common: Common,
   AddressBooks: AddressBooks,
   Availability: Availability,
   BookingSettings: BookingSettings,
@@ -154,11 +153,9 @@ export const TABLES: Record<string, Record<string, string>> = {
   PgpKey: PgpKey,
   Reader: Reader,
   Recipients: Recipients,
-  SaveContact: SaveContact,
   SearchField: SearchField,
   SearchSettings: SearchSettings,
   ServerSettings: ServerSettings,
-  Rail: Rail,
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,
@@ -170,7 +167,6 @@ export const TABLES: Record<string, Record<string, string>> = {
   Splits: Splits,
   Subscribe: Subscribe,
   Toolbar: Toolbar,
-  More: More,
   TaskLists: TaskLists,
   TasksView: TasksView,
   Tour: Tour,

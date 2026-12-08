@@ -14,7 +14,6 @@ export default {
   'Monday morning': 'Montag früh',
   'In 3 days': 'In 3 Tagen',
   'In 2 weeks': 'In 2 Wochen',
-  Today: 'Heute',
   Yesterday: 'Gestern',
   today: 'heute',
   tomorrow: 'morgen',

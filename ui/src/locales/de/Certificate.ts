@@ -3,13 +3,9 @@ export default {
   'expired {date}': 'abgelaufen am {date}',
   'from {issuer}, until {date}': 'von {issuer}, gültig bis {date}',
   'until {date}': 'gültig bis {date}',
-  'It isn’t for {email}, so only mail from {addresses} can be signed with it.':
-    'Es gilt nicht für {email}, daher kann damit nur E-Mail von {addresses} signiert werden.',
-  'Sign new mail with it': 'Neue E-Mails damit signieren',
   'Remove certificate': 'Zertifikat entfernen',
   'Password for {file}': 'Passwort für {file}',
   'Add certificate': 'Zertifikat hinzufügen',
-  Cancel: 'Abbrechen',
   'Add certificate…': 'Zertifikat hinzufügen …',
   'Certificate file': 'Zertifikatsdatei',
   Use: 'Verwenden',

@@ -11,10 +11,6 @@ export default {
   'Say yes to {event}?': '{event} zusagen?',
   'Say maybe to {event}?': '{event} mit Vielleicht beantworten?',
   'Say no to {event}?': '{event} absagen?',
-  'No calendar to add events to yet. Show an account’s in ⌘K → Manage calendars.':
-    'Noch kein Kalender für Ereignisse. Zeige die eines Kontos unter ⌘K → „Kalender verwalten“.',
-  'Untitled event': 'Ereignis ohne Titel',
-  Cancel: 'Abbrechen',
   'All events': 'Alle Ereignisse',
   'This event': 'Nur dieses',
   'This and following': 'Dieses und folgende',
@@ -28,7 +24,6 @@ export default {
   'The event was not deleted': 'Das Ereignis wurde nicht gelöscht',
   'It goes from the calendar, and its guests are told it is cancelled.': 'Es wird aus dem Kalender entfernt, und die Teilnehmer erfahren, dass es abgesagt ist.',
   'It goes from the calendar.': 'Es wird aus dem Kalender entfernt.',
-  Delete: 'Löschen',
   'The invitation was not answered': 'Die Einladung wurde nicht beantwortet',
   'Moved {event} to {when}': '{event} auf {when} verschoben',
   'Moved the end of {event} to {when}': 'Ende von {event} auf {when} verschoben',

@@ -6,7 +6,6 @@ export default {
   'Access its tasks': 'Auf seine Aufgaben zugreifen',
   '{source}, not shown': '{source}, nicht eingeblendet',
   'Fetch all again': 'Alle neu laden',
-  'Show {name}': '{name} einblenden',
   'Apple’s Reminders': 'Apples Erinnerungen',
   'Apple’s Reminders show only on a Mac.': 'Apples Erinnerungen gibt es nur auf einem Mac.',
   'This copy of Dispatch was built without Reminders.': 'Diese Kopie von Dispatch wurde ohne Erinnerungen gebaut.',

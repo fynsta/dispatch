@@ -1,6 +1,4 @@
 export default {
-  'Dispatch server': 'Dispatch-Server',
-  Address: 'Adresse',
   Token: 'Token',
   'Linking…': 'Wird verbunden …',
   'Link this Mac': 'Diesen Mac verbinden',
@@ -20,7 +18,6 @@ export default {
   'Keeps snooze, send later, filters and booking links working while this Mac sleeps.': 'Hält Zurückstellen, später Senden, Filter und Buchungslinks am Laufen, während dieser Mac schläft.',
   'How to set one up': 'So richtest du einen ein',
   'On the server, cat /var/lib/dispatch/token shows the token; in Docker, docker compose exec dispatch cat /data/token.': 'Auf dem Server zeigt cat /var/lib/dispatch/token das Token; in Docker docker compose exec dispatch cat /data/token.',
-  'Booking links': 'Buchungslinks',
   'People book at {address}.': 'Gebucht wird unter {address}.',
   'Turn off': 'Ausschalten',
   'Only if people outside reach the server at another address than this Mac does.': 'Nur wenn andere den Server unter einer anderen Adresse erreichen als dieser Mac.',

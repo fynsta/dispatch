@@ -7,7 +7,6 @@ export default {
   '{name} has one key less': '„{name}“ hat eine Taste weniger',
   '{name} has no key now, only the palette runs it': '„{name}“ hat jetzt keine Taste mehr, nur die Befehlspalette führt es aus',
   '{name} has its own keys again, no longer {others}’s': '„{name}“ hat wieder seine eigenen Tasten, „{others}“ nicht mehr',
-  Shortcuts: 'Kurzbefehle',
   'Click a key to replace it, or + to add one. Two keys in a row, like {first} {second}, make a sequence.':
     'Klicke auf eine Taste, um sie zu ersetzen, oder auf +, um eine hinzuzufügen. Zwei Tasten nacheinander, etwa {first} {second}, ergeben eine Folge.',
   'Find a shortcut or a key': 'Kurzbefehl oder Taste suchen',

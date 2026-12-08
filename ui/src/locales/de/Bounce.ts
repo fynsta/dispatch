@@ -18,18 +18,15 @@ export default {
   'Not delivered to {n} address': 'Nicht an {n} Adresse zugestellt',
   'Not delivered to {n} addresses': 'Nicht an {n} Adressen zugestellt',
   'Not delivered to {address}': 'Nicht an {address} zugestellt',
-  '(no subject)': '(kein Betreff)',
   'Your message “{subject}”, {when}': 'Deine Nachricht „{subject}“, {when}',
   'Your message “{subject}”': 'Deine Nachricht „{subject}“',
   'What their server said': 'Was ihr Server gesagt hat',
   'Find message': 'Nachricht finden',
-  'Untitled event': 'Ereignis ohne Titel',
   'Someone booked “{summary}”, {when}, with this address. Your calendar sent the invitation, not you.':
     'Jemand hat „{summary}“, {when}, mit dieser Adresse gebucht. Die Einladung kam von deinem Kalender, nicht von dir.',
   'The booking is cancelled, and the meeting gone from your calendar.': 'Die Buchung ist abgesagt und der Termin aus deinem Kalender entfernt.',
   'The invitation to “{summary}”, {when}': 'Die Einladung zu „{summary}“, {when}',
   'Cancel booking': 'Buchung absagen',
-  'Show in calendar': 'Im Kalender zeigen',
   'Not delivered': 'Nicht zugestellt',
   'Not delivered yet': 'Noch nicht zugestellt',
 }

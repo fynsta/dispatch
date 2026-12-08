@@ -1,14 +1,8 @@
 export default {
-  'Flight': 'Flug',
   '{n} flights': '{n} Flüge',
   'Flight {number}, {from} to {to}': 'Flug {number}, {from} nach {to}',
-  'Seat {seat}': 'Sitz {seat}',
   'Departs': 'Abflug',
   'Arrives': 'Ankunft',
-  'Change in {city} · {length}': 'Umsteigen in {city} · {length}',
-  'Booking {codes}': 'Buchung {codes}',
-  'Show in calendar': 'Im Kalender zeigen',
-  'Add to calendar': 'Zum Kalender hinzufügen',
   'Flight cancelled': 'Flug annulliert',
   'Flight to {city} ({number})': 'Flug nach {city} ({number})',
 }

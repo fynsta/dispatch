@@ -11,7 +11,6 @@ export default {
   'This Mac can’t keep up with Whisper’s model. Pick the smaller one in Settings → Writing.':
     'Dieser Mac kommt mit Whispers Modell nicht mit. Wähl das kleinere unter Einstellungen → Schreiben.',
   'Open Settings': 'Einstellungen öffnen',
-  Stop: 'Stopp',
   Downloaded: 'Geladen',
   'How should Dispatch hear you? {whisper} works offline, {size}; {provider} uses your key.': 'Wie soll Dispatch dich hören? {whisper} funktioniert offline, {size}; {provider} nutzt deinen Schlüssel.',
   'A speech provider': 'Ein Sprachdienst',
@@ -19,7 +18,6 @@ export default {
   'Download Whisper': 'Whisper laden',
   'Use a speech provider': 'Einen Sprachdienst nutzen',
   'Whisper needs a one-time download of its speech model, {size}.': 'Whisper muss sein Sprachmodell einmal laden, {size}.',
-  Download: 'Herunterladen',
   '{language} needs a one-time download.': '{language} muss einmal geladen werden.',
   'Open settings': 'Einstellungen öffnen',
   'Then start Dispatch again.': 'Starte Dispatch danach neu.',
@@ -33,7 +31,6 @@ export default {
   'Whisper, also for mixed languages': 'Whisper, auch für gemischte Sprachen',
   'Dictate with {key}': 'Mit {key} diktieren',
   Languages: 'Sprachen',
-  'On this Mac': 'Auf diesem Mac',
   'Download it in System Settings → Keyboard → Dictation.': 'Lade sie in den Systemeinstellungen → Tastatur → Diktat.',
   'macOS can’t hear it': 'macOS kann sie nicht hören',
   'The conversation’s to begin with; {key} switches.': 'Zuerst die der Unterhaltung; {key} wechselt.',

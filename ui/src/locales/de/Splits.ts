@@ -1,5 +1,4 @@
 export default {
-  'Split off a search': 'Suche als Bereich abtrennen',
   'Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.':
     'Was diese Suche findet, wandert aus dem Posteingang in einen eigenen Tab. Die Suche bleibt in {palette} und unter Einstellungen → Suchen.',
   Newsletters: 'Newsletter',
@@ -15,7 +14,6 @@ export default {
   'Tells of new mail, and counts in the launcher': 'Meldet neue E-Mails und zählt im Starter',
   'Quiet: no notifications, and not in the launcher': 'Still: keine Mitteilungen, und nicht im Starter',
   'Split off': 'Abtrennen',
-  'Splits of the inbox': 'Bereiche des Posteingangs',
   'Inbox: what no split finds': 'Posteingang: was kein Bereich findet',
   'Done with all': 'Alles erledigt',
 } satisfies Record<string, string>

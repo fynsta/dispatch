@@ -1,11 +1,7 @@
 export default {
   Inbox: 'Posteingang',
-  Starred: 'Markiert',
-  Sent: 'Gesendet',
   Drafts: 'Entwürfe',
   Snoozed: 'Zurückgestellt',
-  Important: 'Wichtig',
-  Done: 'Erledigt',
   'All Mail': 'Alle Nachrichten',
   Spam: 'Spam',
   Trash: 'Papierkorb',
@@ -16,9 +12,6 @@ export default {
   'Local Failures': 'Lokale Fehler',
   'Server Failures': 'Serverfehler',
   'RSS Feeds': 'RSS-Feeds',
-  Calendar: 'Kalender',
   Contacts: 'Kontakte',
-  Tasks: 'Aufgaben',
-  Notes: 'Notizen',
   Journal: 'Journal',
 } satisfies Record<string, string>

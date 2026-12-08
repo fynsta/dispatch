@@ -1,7 +1,5 @@
 export default {
   'The sign-in did not finish.': 'Die Anmeldung wurde nicht abgeschlossen.',
-  Accounts: 'Konten',
-  'Add account': 'Konto hinzufügen',
   'Finish signing in with {provider} in your browser, then come back here.': 'Schließ die Anmeldung bei {provider} in deinem Browser ab und komm dann hierher zurück.',
   'Signs in with {provider} in your browser; Dispatch never sees your password.':
     'Meldet sich im Browser bei {provider} an; Dispatch sieht dein Passwort nie.',
@@ -9,14 +7,12 @@ export default {
   'Your email address': 'Deine E-Mail-Adresse',
   'you@example.com': 'du@beispiel.de',
   'Looking it up…': 'Wird gesucht …',
-  Continue: 'Weiter',
   'Continue  ↵': 'Weiter  ↵',
   'Add an account': 'Konto hinzufügen',
   'Enter your email address.': 'Gib deine E-Mail-Adresse ein.',
   '{protocol} server': '{protocol}-Server',
   Port: 'Port',
   'Your name, as recipients see it': 'Dein Name, wie Empfänger ihn sehen',
-  Password: 'Passwort',
   'App-specific password': 'App-spezifisches Passwort',
   'App password': 'App-Passwort',
   'iCloud needs an app-specific password, not your Apple Account password': 'iCloud braucht ein app-spezifisches Passwort, nicht das Passwort deines Apple Accounts',
@@ -32,12 +28,10 @@ export default {
   'Which password': 'Welches Passwort',
   'That isn’t an app-specific password: four groups of four letters, like {example}.':
     'Das ist kein app-spezifisches Passwort: vier Gruppen aus je vier Buchstaben, wie {example}.',
-  'Open {site}': '{site} öffnen',
   'Server settings (found automatically)': 'Servereinstellungen (automatisch gefunden)',
   'Server settings — check them against your provider’s help page': 'Servereinstellungen – prüfe sie anhand der Hilfeseite deines Anbieters',
   'Username, if not the address': 'Benutzername, falls nicht die Adresse',
   'Checking…': 'Wird geprüft …',
   'Mail over IMAP': 'E-Mail über IMAP',
-  Back: 'Zurück',
   'Shared mailbox': 'Geteiltes Postfach',
 } satisfies Record<string, string>
