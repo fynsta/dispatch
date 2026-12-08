@@ -3,7 +3,7 @@ import { XMLParser } from 'fast-xml-parser'
 import { fetchFrom, unreachable } from '../net/reach.ts'
 import { siteOf } from '../net/hosts.ts'
 import { computer } from '../text/system.ts'
-import { domainOf, GMAIL_DOMAINS, PERSONAL_MICROSOFT_DOMAINS } from '../text/addresses.ts'
+import { domainOf, GMAIL_DOMAINS, isAddress, PERSONAL_MICROSOFT_DOMAINS } from '../text/addresses.ts'
 import { t } from '../text/words.ts'
 import { loginOf } from './names.ts'
 import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.js'
@@ -19,7 +19,7 @@ export const microsoftServers = (email: string) => (isPersonalMicrosoft(email) ?
 export const googleServers = () => GOOGLE
 
 export async function discover(email: string): Promise<Discovery> {
-  const domain = email.includes('@') && domainOf(email.trim())
+  const domain = isAddress(email.trim()) && domainOf(email.trim())
   if (!domain) throw new Error(t('Enter your full email address.'))
   if (GMAIL_DOMAINS.includes(domain)) return GOOGLE
   if (PERSONAL_MICROSOFT_DOMAINS.includes(domain)) return MICROSOFT_PERSONAL
