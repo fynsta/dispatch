@@ -76,7 +76,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
               onClick={() => edit(s.id, { notify: !s.notify })}
             />
           )}
-          <Action icon={<Filter size={15} />} label={t('Make a filter from {name}', { name: s.name || s.query })} tip={t('Make a filter from this search')} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })} />
+          <Action icon={<Filter size={15} />} label={t('Make a filter from {name}…', { name: s.name || s.query })} tip={t('Make a filter from this search…')} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })} />
           <Action icon={<Trash2 size={15} />} label={t('Remove {name}', { name: s.name || s.query })} tip={t('Remove')} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))} />
         </div>
         <div className="saved-where">

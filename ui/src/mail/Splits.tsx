@@ -128,7 +128,7 @@ export function SplitTabs({ splits, current, unread, keyOf, onPick, onMove, onAd
     <nav className="splits" role="tablist" aria-label={t('Splits of the inbox')} {...reorder.nowhere}>
       {tab(undefined, 1)}
       {splits.map((s, i) => tab(s, i + 2))}
-      <button className="add" title={t('Split off a search')} aria-label={t('Split off a search')} onClick={onAdd}>
+      <button className="add" title={t('Split off a search…')} aria-label={t('Split off a search…')} onClick={onAdd}>
         <Plus size={15} />
       </button>
     </nav>

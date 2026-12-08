@@ -190,7 +190,7 @@ describe('contacts', () => {
     await start()
     await openContacts()
     const button = document.querySelector('header button.compose') as HTMLElement
-    expect(button).toHaveAccessibleName('New contact')
+    expect(button).toHaveAccessibleName('New contact…')
     fireEvent.click(button)
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
@@ -587,7 +587,7 @@ describe('a new contact', () => {
     await start()
     press('k', { metaKey: true })
     fireEvent.change(screen.getByPlaceholderText(/Type a command/), { target: { value: 'new contact' } })
-    fireEvent.click(screen.getByText('New contact'))
+    fireEvent.click(screen.getByText('New contact…'))
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 })

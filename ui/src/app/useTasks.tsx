@@ -212,10 +212,10 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const taskCommands = (suggest?: () => void): Command[] => [
     ...(suggest ? [{ id: 'ai-tasks', label: t('Suggest tasks from this conversation'), group: t('Tasks'), run: suggest }] : []),
     { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => openSettings('tasks') },
-    { id: 'new-task-list', label: t('New task list'), group: t('Tasks'), run: newTaskList },
-    { id: 'rename-task-list', label: t('Rename task list'), group: t('Tasks'), run: () => renameTaskList() },
-    { id: 'task-list-color', label: t('Task list color'), group: t('Tasks'), run: () => colorTaskList() },
-    ...(ownLists().length > 1 ? [{ id: 'delete-task-list', label: t('Delete task list'), group: t('Tasks'), run: () => deleteTaskList() }] : []),
+    { id: 'new-task-list', label: t('New task list…'), group: t('Tasks'), run: newTaskList },
+    { id: 'rename-task-list', label: t('Rename task list…'), group: t('Tasks'), run: () => renameTaskList() },
+    { id: 'task-list-color', label: t('Task list color…'), group: t('Tasks'), run: () => colorTaskList() },
+    ...(ownLists().length > 1 ? [{ id: 'delete-task-list', label: t('Delete task list…'), group: t('Tasks'), run: () => deleteTaskList() }] : []),
     { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void refreshAfter(call('POST /api/tasks/refresh')) },
   ]
 

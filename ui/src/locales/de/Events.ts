@@ -49,6 +49,6 @@ export default {
   'The events were not made': 'Die Ereignisse wurden nicht erstellt',
   'its organizer': 'der Organisator',
   'The event Gmail made was not deleted': 'Das von Gmail angelegte Ereignis wurde nicht gelöscht',
-  'New event at {time}': 'Neues Ereignis um {time}',
-  'New all-day event': 'Neues ganztägiges Ereignis',
+  'New event at {time}…': 'Neues Ereignis um {time} …',
+  'New all-day event…': 'Neues ganztägiges Ereignis …',
 } satisfies Record<string, string>

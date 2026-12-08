@@ -1,5 +1,6 @@
 export default {
   'New contact': 'Neuer Kontakt',
+  'New contact…': 'Neuer Kontakt …',
   Organisation: 'Organisation',
   'Save to': 'Speichern in',
   'Contacts are saved to a Google or Microsoft account, or to a CardDAV address book.': 'Kontakte werden in einem Google- oder Microsoft-Konto oder in einem CardDAV-Adressbuch gespeichert.',

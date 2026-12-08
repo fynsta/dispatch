@@ -270,7 +270,7 @@ export function Sidebar({
       label={t('Accounts')}
       foot={
         <>
-          <NavItem icon={Plus} label={t('Add account')} onClick={onAdd} />
+          <NavItem icon={Plus} label={t('Add account…')} onClick={onAdd} />
           <NavItem icon={Settings2} label={t('Manage accounts')} onClick={onManage} />
         </>
       }

@@ -84,7 +84,7 @@ export function FeedSettings({
 
 function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
   const { busy, error, imported, button } = useImport(
-    { label: t('Import OPML'), kind: t('OPML file'), accept: '.opml,.xml,text/x-opml,text/xml,application/xml' },
+    { label: t('Import OPML…'), kind: t('OPML file'), accept: '.opml,.xml,text/x-opml,text/xml,application/xml' },
     (text) => call('POST /api/feeds/opml', { text }),
     onChanged,
   )
@@ -118,7 +118,7 @@ function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChan
 
       <div className="feed-actions">
         <button className="ghost" onClick={onSubscribe}>
-          <Plus size={15} /> {t('Subscribe')}
+          <Plus size={15} /> {t('Subscribe…')}
         </button>
         {button}
         <a className="ghost" href={opmlUrl()} download={t('Dispatch feeds.opml')}>

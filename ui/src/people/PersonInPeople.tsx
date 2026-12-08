@@ -98,7 +98,7 @@ export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing 
             ))}
             {onAddToGroup && (
               <button className="person-chip person-chip-add" onClick={onAddToGroup}>
-                <Plus size={13} /> {t('Add to group')}
+                <Plus size={13} /> {t('Add to group…')}
               </button>
             )}
           </div>

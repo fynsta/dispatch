@@ -2,8 +2,8 @@ export default {
   'Saved searches': 'Gespeicherte Suchen',
   'Save a search with {key} while searching. Saved searches show below the field as you type, and in {palette}.':
     'Speichere eine Suche beim Suchen mit {key}. Gespeicherte Suchen erscheinen beim Tippen unter dem Feld und in {palette}.',
-  'Make a filter from this search': 'Filter aus dieser Suche erstellen',
-  'Make a filter from {name}': 'Filter aus {name} erstellen',
+  'Make a filter from this search…': 'Filter aus dieser Suche erstellen …',
+  'Make a filter from {name}…': 'Filter aus {name} erstellen …',
   'In {place}': 'In {place}',
   'Add search': 'Suche hinzufügen',
   'No saved searches yet.': 'Noch keine gespeicherten Suchen.',

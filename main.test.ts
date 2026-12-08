@@ -546,7 +546,7 @@ describe('Shortcuts, Spotlight and Handoff', () => {
   it('puts the command on the PATH from Help, run by Node or the app, and says where it went and what is left to do', async () => {
     vi.mocked(installCli).mockReturnValue({ file: '/home/me/.local/bin/dispatch', dir: '/home/me/.local/bin', onPath: false })
     await launch()
-    fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool…').click()
+    fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool').click()
     await vi.waitFor(() => expect(fake.dialog.showMessageBox).toHaveBeenCalled())
     expect(vi.mocked(installCli).mock.calls[0][0]).toEqual({ script: join('/Applications/Dispatch.app/Contents/Resources/app', 'dist', 'cli', 'cli.js'), app: [process.execPath] })
     expect(fake.dialog.showMessageBox.mock.calls[0][0]).toMatchObject({ message: 'The dispatch command is installed in /home/me/.local/bin.', detail: '/home/me/.local/bin is not on your PATH. Add it to run dispatch in a terminal.' })
@@ -555,7 +555,7 @@ describe('Shortcuts, Spotlight and Handoff', () => {
   it('runs the script from outside the asar, and an AppImage itself, which moves each time it starts', async () => {
     vi.mocked(installCli).mockReturnValue({ file: '/home/me/.local/bin/dispatch', dir: '/home/me/.local/bin', onPath: true })
     fake.app.getAppPath.mockReturnValue('/opt/Dispatch/resources/app.asar')
-    const install = () => fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool…').click()
+    const install = () => fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool').click()
     await launch({ system: 'linux' })
     install()
     await vi.waitFor(() => expect(installCli).toHaveBeenCalledTimes(1))
@@ -749,14 +749,14 @@ describe('the menu bar', () => {
     await launch()
     expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['appMenu', 'File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(
-      ['About Dispatch', 'separator', 'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
+      ['About Dispatch', 'separator', 'Settings', 'Appearance', 'Signatures, Snippets and Templates', 'Send-as Addresses', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
     )
     expect(Object.fromEntries(Object.entries(items()).map(([label, i]) => [label, i.accelerator]))).toEqual({
       'About Dispatch': undefined,
-      'Settings…': 'Cmd+,',
-      'Appearance…': undefined,
-      'Signatures, Snippets and Templates…': undefined,
-      'Send-as Addresses…': undefined,
+      Settings: 'Cmd+,',
+      Appearance: undefined,
+      'Signatures, Snippets and Templates': undefined,
+      'Send-as Addresses': undefined,
       'New Window': 'Cmd+N',
       Compose: 'C',
       Search: '/',
@@ -787,7 +787,7 @@ describe('the menu bar', () => {
       'Tasks in New Window': undefined,
       'People in New Window': undefined,
       'Keyboard Shortcuts': '?',
-      'Report a Bug…': undefined,
+      'Report a Bug': undefined,
     })
   })
 
@@ -853,7 +853,7 @@ describe('the menu bar', () => {
 
   it('opens Settings from the app menu, as the palette’s Settings does', async () => {
     await launch()
-    items()['Settings…'].click(null, fake.windows[0], { triggeredByAccelerator: false })
+    items().Settings.click(null, fake.windows[0], { triggeredByAccelerator: false })
     expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'settings' })
   })
 
@@ -868,7 +868,7 @@ describe('the menu bar', () => {
 
   it('leaves its keys to the window, which saw them first: C typed in the composer stays a letter', async () => {
     await launch()
-    for (const [label, item] of Object.entries(items())) if (label !== 'Refresh' && label !== 'Install Command Line Tool…') item.click(null, fake.windows[0], { triggeredByAccelerator: true })
+    for (const [label, item] of Object.entries(items())) if (label !== 'Refresh' && label !== 'Install Command Line Tool') item.click(null, fake.windows[0], { triggeredByAccelerator: true })
     expect(fake.tell).not.toHaveBeenCalled()
   })
 
@@ -908,7 +908,7 @@ describe('the menu bar', () => {
     expect(fake.menu.template.map((m) => m.label)).toEqual([undefined, 'Ablage', 'Bearbeiten', 'Darstellung', 'Nachricht', 'Fenster', 'Hilfe'])
     expect(fake.menu.template.map((m) => m.role)).toEqual(['appMenu', undefined, 'editMenu', undefined, undefined, 'windowMenu', 'help'])
     expect(fake.menu.template[0].submenu.map((i) => i.label ?? i.type)).toEqual(
-      ['Über Dispatch', 'separator', 'Einstellungen…', 'Erscheinungsbild…', 'Signaturen, Textbausteine und Vorlagen…', 'Absenderadressen…', 'separator', 'Dienste', 'separator', 'Dispatch ausblenden', 'Andere ausblenden', 'Alle einblenden', 'separator', 'Dispatch beenden'],
+      ['Über Dispatch', 'separator', 'Einstellungen', 'Erscheinungsbild', 'Signaturen, Textbausteine und Vorlagen', 'Absenderadressen', 'separator', 'Dienste', 'separator', 'Dispatch ausblenden', 'Andere ausblenden', 'Alle einblenden', 'separator', 'Dispatch beenden'],
     )
     expect(fake.menu.template[2].submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(
       ['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll', 'separator', 'Sprachausgabe'],
@@ -1333,9 +1333,9 @@ describe('on Windows and Linux', () => {
     await launch({ system: 'win32' })
     expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type).slice(-7)).toEqual([
-      'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'close', 'quit',
+      'Settings', 'Appearance', 'Signatures, Snippets and Templates', 'Send-as Addresses', 'separator', 'close', 'quit',
     ])
-    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Install Command Line Tool…', 'Check for Updates…', 'separator', 'About Dispatch'])
+    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Report a Bug', 'Install Command Line Tool', 'Check for Updates', 'separator', 'About Dispatch'])
     const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
     expect(registered).toEqual(['Refresh'])
     expect([items()['Show or Hide Sidebar'].accelerator, items()['Save All Attachments…'].accelerator]).toEqual(['Shift+Ctrl+S', undefined])

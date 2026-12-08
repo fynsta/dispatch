@@ -107,7 +107,7 @@ export function useCalendar() {
   const showCalendar = (calendar: CalendarInfo, shown: boolean) => showCalendars([calendar], shown)
 
   const calendarCommands = (): Command[] => [
-    { id: 'new-event-editor', label: t('New event in the editor'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
+    { id: 'new-event-editor', label: t('New event in the editor…'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
     { id: 'calendar-declined', label: declinedHidden ? t('Show declined events') : t('Hide declined events'), group: t('Calendar'), run: () => saveSettings({ calendarDeclinedHidden: !declinedHidden }) },
     ...(showsTasks ? [{ id: 'calendar-done', label: doneHidden ? t('Show done tasks') : t('Hide done tasks'), group: t('Calendar'), run: () => saveSettings({ calendarDoneHidden: !doneHidden }) }] : []),
     { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => openSettings('calendars') },

@@ -165,7 +165,7 @@ function AccountList({ accounts, onOpen, onAdd }: { accounts: Account[]; onOpen:
           <AccountRow key={a.id} account={a} onOpen={() => onOpen(a.id)} />
         ))}
         <button className="settings-card-add" onClick={onAdd}>
-          <Plus size={15} /> {t('Add account')}
+          <Plus size={15} /> {t('Add account…')}
         </button>
       </Group>
     </>

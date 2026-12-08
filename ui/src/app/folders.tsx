@@ -264,7 +264,7 @@ export function folderActions({
       ...(shownHere?.account === account.id && shownHere.folder.path === folder.path && mayIn(folder, 'insert')
         ? [{ id: 'menu:import', label: t('Import mail…'), group, keys: k('import-mail'), run: pickImport }]
         : []),
-      { id: 'menu:export', label: t('Export as mbox'), group, keys: shownHere?.account === account.id && shownHere.folder.path === folder.path ? k('export-folder') : undefined, run: () => exportFolder(account.id, folder) },
+      { id: 'menu:export', label: t('Export as mbox…'), group, keys: shownHere?.account === account.id && shownHere.folder.path === folder.path ? k('export-folder') : undefined, run: () => exportFolder(account.id, folder) },
       ...(folder.role === 'trash' ? [{ id: 'menu:clear', label: t('Clear Trash…'), group, danger: true, run: () => clearTrash([{ account, folder }]) }] : []),
     ]
   }
@@ -289,10 +289,10 @@ export function folderActions({
 
   const folderCommands = (): Command[] => [
     ...readCommand(),
-    { id: 'folder-color', label: t('Folder color'), group: t('Folders'), run: () => colorFolder() },
-    { id: 'rename-folder', label: t('Rename folder'), group: t('Folders'), run: () => renameFolder() },
-    { id: 'move-folder', label: t('Move folder'), group: t('Folders'), run: () => moveFolder() },
-    { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },
+    { id: 'folder-color', label: t('Folder color…'), group: t('Folders'), run: () => colorFolder() },
+    { id: 'rename-folder', label: t('Rename folder…'), group: t('Folders'), run: () => renameFolder() },
+    { id: 'move-folder', label: t('Move folder…'), group: t('Folders'), run: () => moveFolder() },
+    { id: 'delete-folder', label: t('Delete folder…'), group: t('Folders'), run: () => deleteFolder() },
   ]
 
   return { newFolder, confirmDeleteFolder, clearTrash, confirmClearTrash, folderMenu, markInboxRead, chooseAccounts, commands: folderCommands }

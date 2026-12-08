@@ -10,7 +10,7 @@ export default {
   'Keep whole messages, with attachments, for': 'Ganze E-Mails mit Anhängen behalten für',
   '1 month': '1 Monat',
   'Settings file': 'Einstellungsdatei',
-  Import: 'Importieren',
+  'Import…': 'Importieren …',
   Export: 'Exportieren',
   'Dispatch settings.json': 'Dispatch-Einstellungen.json',
   'Importing the settings…': 'Einstellungen werden importiert …',

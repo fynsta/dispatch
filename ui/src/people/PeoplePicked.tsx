@@ -41,7 +41,7 @@ export function PeoplePicked({ people, onWrite, onAddToGroup, onNewGroup, onSear
           {kbd('people-group')}
         </button>
         <button onClick={onNewGroup}>
-          <Plus size={15} /> {t('New group of them')}
+          <Plus size={15} /> {t('New group of them…')}
         </button>
         <button onClick={onSearch}>
           <Mails size={15} /> {t('All mail with them')}

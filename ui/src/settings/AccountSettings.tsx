@@ -166,7 +166,7 @@ export function AccountSettings({
               </button>
             )}
             <button type="button" className="ghost" onClick={() => onMailbox('filters')}>
-              {t('Filters…')}
+              {t('Filters')}
             </button>
           </div>
           {account.via && (

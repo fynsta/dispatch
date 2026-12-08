@@ -62,7 +62,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     await until('the composer', () => $('.composer .rich-text'))
     await sleep(600)
     await say('Share availability, from the composer')
-    await click($('.composer button[aria-label="Share availability"]'))
+    await click($('.composer button[aria-label="Share availability…"]'))
     await until('the free days', () => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
     await click($('.availability .choice [role="radio"]:nth-child(2)'))
     const into = $('.availability-calendar select')
@@ -151,7 +151,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     await say('…and Dispatch tells you, as the meeting leaves your calendar', 3000)
 
     await say('A booking link from the calendar, for anyone')
-    await click($('.calendar-head button[aria-label="Get a booking link"]'))
+    await click($('.calendar-head button[aria-label="Get a booking link…"]'))
     await until('the free days', () => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
     seen.push(`calendar picker: ${text('.availability h2')}, ${text('.sheet-buttons')}`)
     await sleep(1600)

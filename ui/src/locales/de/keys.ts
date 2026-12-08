@@ -62,6 +62,7 @@ export default {
   '{key} is the system’s': '{key} ist für das System reserviert',
   '{first} then {second}': '{first}, dann {second}',
   'New task': 'Neue Aufgabe',
+  'New task…': 'Neue Aufgabe …',
   'Next task': 'Nächste Aufgabe',
   'Previous task': 'Vorherige Aufgabe',
   'Edit a task': 'Aufgabe bearbeiten',

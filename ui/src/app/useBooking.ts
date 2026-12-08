@@ -55,10 +55,10 @@ export function useBooking() {
     bookable
       ? [
           { id: 'copy-booking-link', label: t('Copy booking link'), group: t('Booking'), run: () => copyBookingLink() },
-          { id: 'booking-link-new', label: t('Get a booking link'), group: t('Booking'), run: () => setOverlay({ name: 'booking-link' }) },
-          { id: 'booking-links', label: t('Booking links'), group: t('Booking'), run: showBookingLinks },
+          { id: 'booking-link-new', label: t('Get a booking link…'), group: t('Booking'), run: () => setOverlay({ name: 'booking-link' }) },
+          { id: 'booking-links', label: t('Booking links…'), group: t('Booking'), run: showBookingLinks },
           { id: 'booking-settings', label: t('Booking settings'), group: t('Settings'), run: () => openSettings('booking') },
-          ...(composing && bookable.personal.open ? [{ id: 'share-availability', label: t('Share availability'), group: t('Booking'), run: () => setShareRequest((n) => n + 1) }] : []),
+          ...(composing && bookable.personal.open ? [{ id: 'share-availability', label: t('Share availability…'), group: t('Booking'), run: () => setShareRequest((n) => n + 1) }] : []),
         ]
       : []
 

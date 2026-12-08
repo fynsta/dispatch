@@ -80,7 +80,7 @@ export function AdvancedSettings({
 }
 
 function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
-  const { busy, error, imported, button } = useImport({ label: t('Import'), kind: t('Settings file'), accept: '.json,application/json' }, async (text) => {
+  const { busy, error, imported, button } = useImport({ label: t('Import…'), kind: t('Settings file'), accept: '.json,application/json' }, async (text) => {
     const result = await call('POST /api/settings/file', { text })
     onImported?.(result.shown)
     return result

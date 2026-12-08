@@ -66,7 +66,7 @@ export function feedActions({
   const allFeedsMenu = (): Command[] => [
     { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
     { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
-    { id: 'menu:manage', label: t('Feed settings…'), group: '', run: () => openSettings('feeds') },
+    { id: 'menu:manage', label: t('Feed settings'), group: '', run: () => openSettings('feeds') },
   ]
 
   function menuOf(item: Folder): Command[] {
@@ -115,15 +115,15 @@ export function feedActions({
       ...(feed
         ? [
             articlesToggle(feed, 'feeds-articles', group, named('Show whole articles in {feed}', { feed: feed.name }), named('Show only what {feed} sends', { feed: feed.name })),
-            { id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feed.name }), group, run: () => confirmUnfollow([feed.path]) },
+            { id: 'unfollow', ...named('Unsubscribe from {feed}…', { feed: feed.name }), group, run: () => confirmUnfollow([feed.path]) },
           ]
         : []),
     ]
   }
 
   const commands = (): Command[] => [
-    { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
-    { id: 'new-feed-folder', label: t('New folder of feeds'), group: t('Feeds'), run: newFeedFolder },
+    { id: 'subscribe', label: t('Subscribe to a feed…'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
+    { id: 'new-feed-folder', label: t('New folder of feeds…'), group: t('Feeds'), run: newFeedFolder },
     { id: 'manage-feeds', label: t('Feed settings'), group: t('Feeds'), run: () => openSettings('feeds') },
     ...shownCommands(),
   ]

@@ -667,14 +667,14 @@ describe('managing calendars', () => {
   it('goes back from subscribing to where it was asked for', async () => {
     await start()
     press('k', { metaKey: true })
-    fireEvent.click(await screen.findByText('Subscribe to a calendar', { selector: '.palette *' }))
+    fireEvent.click(await screen.findByText('Subscribe to a calendar…', { selector: '.palette *' }))
     fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Calendar address' }), { key: 'Escape' })
     expect(screen.queryByRole('textbox', { name: 'Calendar address' })).toBeNull()
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
 
     press('k', { metaKey: true })
     fireEvent.click(await screen.findByText('Manage calendars'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Subscribe to a calendar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Subscribe to a calendar…' }))
     fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Calendar address' }), { key: 'Escape' })
     expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
   })
@@ -984,7 +984,7 @@ describe('making and changing events', () => {
     await start(withHome())
     await openAgenda()
     const button = document.querySelector('header button.compose') as HTMLElement
-    expect(button).toHaveAccessibleName('New event')
+    expect(button).toHaveAccessibleName('New event…')
     fireEvent.click(button)
     expect(await screen.findByRole('textbox', { name: 'New event' })).toBeInTheDocument()
     expect(screen.queryByText('New message')).toBeNull()
@@ -1150,16 +1150,16 @@ describe('making and changing events', () => {
     const party = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Party'))!
     fireEvent.contextMenu(party, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Color…L', 'Duplicate⌘D', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Color…L', 'Duplicate…⌘D', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: /Going: Maybe/ }))
     await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'tentative' }]))
     pick('Party')
     await waitFor(() => expect(document.querySelector('.event-detail-tools')).toBeTruthy())
-    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit', 'Color…', 'Duplicate', 'Close'])
+    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit…', 'Color…', 'Duplicate…', 'Close'])
     const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
-    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'EditE', 'Move to calendar…V', 'Color…L', 'Duplicate⌘D', 'Delete#'])
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Move to calendar…V', 'Color…L', 'Duplicate…⌘D', 'Delete#'])
   })
 
   it('moves an event to another calendar with V, and opens its menu with .', async () => {
@@ -1272,7 +1272,7 @@ describe('making and changing events', () => {
     const right = createEvent.contextMenu(today, { clientX: 300, clientY: 200 })
     Object.defineProperty(right, 'offsetY', { value: 14.5 * STANDARD_HOUR })
     fireEvent(today, right)
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual([expect.stringMatching(/^New event at 2:30\sPM$/), 'New all-day event'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual([expect.stringMatching(/^New event at 2:30\sPM…$/), 'New all-day event…'])
     fireEvent.click(screen.getByRole('menuitem', { name: /New event at/ }))
     const editor = await screen.findByRole('dialog', { name: 'New event' })
     expect(within(editor).getByRole('combobox', { name: 'Start time' })).toHaveAttribute('data-value', '14:30')
@@ -1285,7 +1285,7 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit', 'Move to calendar…', 'Color…', 'Duplicate', 'Delete'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Color…', 'Duplicate…', 'Delete'])
   })
 
   it('closes an event in the day beside the mail once it leaves that day', async () => {

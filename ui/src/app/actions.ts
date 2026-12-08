@@ -227,12 +227,12 @@ const ACTION_BY_ID: Record<string, Action> = {
     pressable: always,
     run: (s) => s.calendar.toggleDay(s.list.openThread?.id),
   },
-  'new-event': { group: CALENDAR, label: () => t('New event'), available: (s) => s.calendar.calendarOn, run: (s) => s.calendar.dialogs.actions.create() },
-  'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
-  'new-task': { group: TASKS, label: () => t('New task'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
+  'new-event': { group: CALENDAR, label: () => t('New event…'), available: (s) => s.calendar.calendarOn, run: (s) => s.calendar.dialogs.actions.create() },
+  'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar…'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
+  'new-task': { group: TASKS, label: () => t('New task…'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
   task: onTargets('task', TASKS),
   ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id)])),
-  'new-contact': { group: phrase('People'), label: () => t('New contact'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
+  'new-contact': { group: phrase('People'), label: () => t('New contact…'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
   'people-new': {
     group: phrase('People'),
     label: (s) =>
@@ -242,7 +242,7 @@ const ACTION_BY_ID: Record<string, Action> = {
           ? named('Write to {name}', { name: displayName(s.people.markedPeople[0]) })
           : s.people.shownGroup
           ? named('Write to {group}', { group: s.people.shownGroup.name })
-          : t('New contact'),
+          : t('New contact…'),
     available: (s) => s.section === 'people',
     run: (s) => actInSection('people-new', s),
   },
@@ -250,7 +250,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   search: { group: ACTIONS, label: () => t('Search'), available: always, pressable: (s) => !s.lone, run: (s) => s.nav.openSearch() },
   'save-search': {
     group: phrase('Searches'),
-    label: () => t('Save this search'),
+    label: () => t('Save this search…'),
     available: (s) => Boolean(s.looking.search) && !s.inFeeds && !s.inContacts && !s.saved.shownSaved,
     pressable: always,
     run: (s) => s.saved.saveSearch(),
@@ -284,35 +284,35 @@ const ACTION_BY_ID: Record<string, Action> = {
   browser: onTargets('browser'),
 
   'find-in': { group: ACTIONS, label: () => t('Find in the conversation'), available: (s) => Boolean(s.list.openThread), run: (s) => Boolean(s.reader.current?.act('find')) },
-  print: { group: ACTIONS, label: () => t('Print'), available: (s) => Boolean(s.list.openThread && s.data.desktop.print), run: (s) => s.files.print() },
-  'save-pdf': { group: ACTIONS, label: () => t('Save as PDF'), available: (s) => Boolean(s.list.openThread && s.data.desktop.pdf), run: (s) => s.files.savePdf() },
+  print: { group: ACTIONS, label: () => t('Print…'), available: (s) => Boolean(s.list.openThread && s.data.desktop.print), run: (s) => s.files.print() },
+  'save-pdf': { group: ACTIONS, label: () => t('Save as PDF…'), available: (s) => Boolean(s.list.openThread && s.data.desktop.pdf), run: (s) => s.files.savePdf() },
   'save-eml': {
     group: ACTIONS,
-    label: (s) => (s.openConversationLength > 1 ? t('Save this message as .eml') : t('Save as .eml')),
+    label: (s) => (s.openConversationLength > 1 ? t('Save this message as .eml…') : t('Save as .eml…')),
     available: (s) => s.mailOnly && Boolean(s.list.openThread),
     run: (s) => s.files.saveEml(),
   },
   'save-attachments': {
     group: ACTIONS,
-    label: (s) => tn(s.data.bodies.ready(s.files.messageWithFiles()!)?.attachments.length ?? 0, 'Save the attachment', 'Save all {n} attachments'),
+    label: (s) => tn(s.data.bodies.ready(s.files.messageWithFiles()!)?.attachments.length ?? 0, 'Save the attachment…', 'Save all {n} attachments…'),
     available: (s) => s.mailOnly && Boolean(s.list.openThread && s.files.messageWithFiles()),
     run: (s) => s.files.saveAttachments(),
   },
   'save-mbox': {
     group: ACTIONS,
-    label: (s) => (targets(s).length > 1 ? t('Save {n} conversations as mbox', { n: targets(s).length }) : t('Save conversation as mbox')),
+    label: (s) => (targets(s).length > 1 ? t('Save {n} conversations as mbox…', { n: targets(s).length }) : t('Save conversation as mbox…')),
     available: (s) => s.mailOnly && targets(s).length > 0,
     run: (s) => s.files.saveMbox(targets(s)),
   },
   'import-mail': {
     group: phrase('Folders'),
-    label: (s) => named('Import mail into {folder}', { folder: s.files.folderShown()!.name }),
+    label: (s) => named('Import mail into {folder}…', { folder: s.files.folderShown()!.name }),
     available: (s) => Boolean(s.files.folderShown()),
     run: (s) => s.files.pickImport(),
   },
   'export-folder': {
     group: phrase('Folders'),
-    label: (s) => named('Export {folder} as mbox', { folder: s.files.folderShown()!.name }),
+    label: (s) => named('Export {folder} as mbox…', { folder: s.files.folderShown()!.name }),
     available: (s) => Boolean(s.files.folderShown()),
     run: (s) => {
       const { account, folder } = s.files.folderShown()!
@@ -351,12 +351,12 @@ const ACTION_BY_ID: Record<string, Action> = {
   },
   autoreply: {
     group: phrase('Settings'),
-    label: () => t('Auto-reply'),
+    label: () => t('Auto-reply…'),
     available: always,
     run: (s) => s.folderOps.chooseAccounts(t('Auto-reply for…'), (list) => s.screen.setOverlay({ name: 'autoreply', accountIds: list.map((a) => a.id) }), { all: true }),
   },
   filters: { group: phrase('Settings'), label: () => t('Filters'), available: always, run: (s) => s.screen.setOverlay({ name: 'filters' }) },
-  'new-folder': { group: phrase('Folders'), label: () => t('New folder'), available: always, run: (s) => s.folderOps.newFolder() },
+  'new-folder': { group: phrase('Folders'), label: () => t('New folder…'), available: always, run: (s) => s.folderOps.newFolder() },
   shortcuts: { group: phrase('Help'), label: () => t('Keyboard shortcuts'), available: always, run: (s) => s.screen.setOverlay({ name: 'shortcuts' }) },
 
   mail: goToSection('mail'),

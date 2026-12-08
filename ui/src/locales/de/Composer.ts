@@ -108,6 +108,7 @@ export default {
   'Remove attachment': 'Anhang entfernen',
   '{key} dictates.': '{key} diktiert.',
   'Share availability': 'Verfügbarkeit teilen',
+  'Share availability…': 'Verfügbarkeit teilen …',
   'Share availability: a link to book a time with you': 'Verfügbarkeit teilen: ein Link, um eine Zeit mit dir zu buchen',
   'Receipt': 'Lesebestätigung',
   'Send it without asking for a read receipt': 'Ohne Bitte um Lesebestätigung senden',

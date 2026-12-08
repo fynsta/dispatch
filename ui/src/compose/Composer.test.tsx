@@ -1547,11 +1547,11 @@ describe('booking', () => {
   it('puts the booking link in for {booking_link}, and offers Share availability only with one', () => {
     open({ text: 'Book a call: {booking_link}\n' }, { bookingLink: 'https://book.example.com/book/me-abc234' })
     expect(body().value).toBe('Book a call: https://book.example.com/book/me-abc234\n')
-    expect(screen.getByRole('button', { name: 'Share availability' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Share availability…' })).toBeTruthy()
     cleanup()
     open({ text: '{booking_link}' })
     expect(body().value).toBe('{booking_link}')
-    expect(screen.queryByRole('button', { name: 'Share availability' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Share availability…' })).toBeNull()
   })
 })
 

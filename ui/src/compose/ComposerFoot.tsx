@@ -61,7 +61,7 @@ export function ComposerFoot({ draft, setDraft, files, security, d, onSend, send
       />
       <Spills icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={files.picker.open} />
       {files.picker.input}
-      {onShare && <Spills icon={<CalendarClock size={15} />} label={t('Share availability')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={onShare} />}
+      {onShare && <Spills icon={<CalendarClock size={15} />} label={t('Share availability…')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={onShare} />}
       {keyHere && (
         <Spills
           icon={<KeyRound size={15} />}

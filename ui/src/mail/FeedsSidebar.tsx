@@ -94,7 +94,7 @@ export function FeedsSidebar({
       {...reorder.nowhere}
       foot={
         <>
-          <NavItem icon={Plus} label={t('Subscribe to a feed')} onClick={onSubscribe} />
+          <NavItem icon={Plus} label={t('Subscribe to a feed…')} onClick={onSubscribe} />
           <NavItem icon={Settings2} label={t('Feed settings')} onClick={onManage} />
         </>
       }

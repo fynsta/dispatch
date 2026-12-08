@@ -122,8 +122,8 @@ export function useSearches({
     askRename(setOverlay, saved.name, t('Searches'), (name, done) => (saveSearches(searches.map((s) => (s.id === saved.id ? { ...s, name } : s))), notify(done)))
 
   const madeFrom = (query: string, where: View): Command[] => [
-    { id: 'menu:filter', label: t('Make a filter from this search'), group: 'make', run: () => filterIn({ ...where, query }) },
-    ...(splittable(inboxView) ? [{ id: 'menu:split', label: t('Split the inbox by this search'), group: 'make', run: () => splitOff(query) }] : []),
+    { id: 'menu:filter', label: t('Make a filter from this search…'), group: 'make', run: () => filterIn({ ...where, query }) },
+    ...(splittable(inboxView) ? [{ id: 'menu:split', label: t('Split the inbox by this search…'), group: 'make', run: () => splitOff(query) }] : []),
     { id: 'menu:copy', label: t('Copy'), group: 'make', run: () => void toClipboard(query) },
   ]
 
@@ -149,11 +149,11 @@ export function useSearches({
   const searchCommands = (): Command[] => [
     ...(search && !inFeeds && !inContacts
       ? [
-          { id: 'filter-from-search', label: t('Make a filter from this search'), group: t('Searches'), run: () => filterIn({ ...view, query: search }) },
-          ...(splittable(view) ? [{ id: 'split-search', label: t('Split the inbox by this search'), group: t('Searches'), run: () => splitOff(search) }] : []),
+          { id: 'filter-from-search', label: t('Make a filter from this search…'), group: t('Searches'), run: () => filterIn({ ...view, query: search }) },
+          ...(splittable(view) ? [{ id: 'split-search', label: t('Split the inbox by this search…'), group: t('Searches'), run: () => splitOff(search) }] : []),
         ]
       : []),
-    ...(splittable(view) && !inContacts ? [{ id: 'split-off', label: t('Split off a search'), group: t('Searches'), run: () => splitOff(search) }] : []),
+    ...(splittable(view) && !inContacts ? [{ id: 'split-off', label: t('Split off a search…'), group: t('Searches'), run: () => splitOff(search) }] : []),
     ...(view.split && splitShown && !search
       ? [{ id: 'split-done', ...named('Done with all of {name}', { name: splitShown.name }), group: t('Searches'), run: () => doneWithAll().catch((e) => notify(e.message)) }]
       : []),

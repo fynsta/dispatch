@@ -112,7 +112,7 @@ export function CalendarSidebar({
       onContextMenu={(e) => openMenu(e, {})}
       foot={
         <>
-          {onBookingLink && <NavItem icon={CalendarClock} label={t('Get a booking link')} onClick={onBookingLink} />}
+          {onBookingLink && <NavItem icon={CalendarClock} label={t('Get a booking link…')} onClick={onBookingLink} />}
           <NavItem icon={Settings2} label={t('Manage calendars')} onClick={onManage} />
         </>
       }

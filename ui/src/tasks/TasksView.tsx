@@ -286,7 +286,7 @@ export const TasksView = forwardRef<
                 emptied={cleared}
                 action={
                   <button className="ghost" onClick={() => actions.create()}>
-                    <Plus size={14} /> {t('New task')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
+                    <Plus size={14} /> {t('New task…')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
                   </button>
                 }
               >

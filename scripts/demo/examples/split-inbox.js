@@ -23,7 +23,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   await sleep(1500)
   await say('It finds the newsletters', 1400)
   seen.push(`search is:bulk: ${subjects()}`)
-  await click($('[aria-label="Split the inbox by this search"]'))
+  await click($('[aria-label="Split the inbox by this search…"]'))
   await sleep(1600)
   seen.push(`sheet: ${$('.finds-head')?.textContent ?? 'no preview'}`)
   await say('It shows what it would take first', 2000)

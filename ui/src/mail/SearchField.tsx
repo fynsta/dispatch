@@ -138,8 +138,8 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         }}
         placeholder={placeholder}
       />
-      {savable && <Action className="small" icon={<BookmarkPlus size={14} />} label={t('Save this search')} keys={saveKey} onClick={onSave} />}
-      {onSplit && <Action className="small" icon={<Columns2 size={14} />} label={t('Split the inbox by this search')} onClick={onSplit} />}
+      {savable && <Action className="small" icon={<BookmarkPlus size={14} />} label={t('Save this search…')} keys={saveKey} onClick={onSave} />}
+      {onSplit && <Action className="small" icon={<Columns2 size={14} />} label={t('Split the inbox by this search…')} onClick={onSplit} />}
       <Action className="small" icon={<X size={14} />} label={t('Close')} keys="Esc" onClick={onClose} />
       {items.length > 0 && (
         <div ref={fadesOut} className="search-saved popover" role="listbox" id={`${id}-list`} aria-label={t('Suggestions')}>

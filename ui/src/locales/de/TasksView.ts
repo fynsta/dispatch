@@ -73,7 +73,7 @@ export default {
   'Remind…': 'Erinnern…',
   'Repeat…': 'Wiederholen…',
   'Move to another list…': 'In eine andere Liste verschieben…',
-  'Add a file': 'Datei hinzufügen',
+  'Add a file…': 'Datei hinzufügen …',
   '{size}, being added': '{size}, wird hinzugefügt',
   '{list} keeps no files.': '{list} speichert keine Dateien.',
   'Added {n} file to {title}': '{n} Datei zu {title} hinzugefügt',

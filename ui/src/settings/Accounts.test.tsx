@@ -365,7 +365,7 @@ describe('the account list', () => {
   it('adds another account, with a way back to the list', async () => {
     const user = userEvent.setup()
     render(<Accounts accounts={accounts} onChanged={() => {}} />)
-    await user.click(screen.getByRole('button', { name: 'Add account' }))
+    await user.click(screen.getByRole('button', { name: 'Add account…' }))
     expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Back/ }))
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()

@@ -26,10 +26,10 @@ export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
 
 export function actionsOn(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
   return {
-    'calendar-edit': { label: t('Edit'), available: event.writable, run: () => actions.edit(event.id) },
+    'calendar-edit': { label: t('Edit…'), available: event.writable, run: () => actions.edit(event.id) },
     'calendar-move': { label: t('Move to calendar…'), available: event.writable && event.movable(), run: () => actions.moveTo(event.id) },
     'calendar-color': { label: t('Color…'), available: event.writable, run: () => actions.colorTo(event.id) },
-    'calendar-duplicate': { label: t('Duplicate'), available: !event.birthday, run: () => actions.duplicate(event.id) },
+    'calendar-duplicate': { label: t('Duplicate…'), available: !event.birthday, run: () => actions.duplicate(event.id) },
     'calendar-delete': { label: t('Delete'), available: event.writable && (event.mine || event.cancelled), run: () => actions.remove(event) },
   }
 }
@@ -91,8 +91,8 @@ export function useEventMenus({ writable, keyed, actions, onOpen, onPick }: { wr
           x,
           y,
           items: [
-            ...(at ? [{ id: 'empty-event', label: t('New event at {time}', { time: clock(at) }), group: '', run: () => actions.create(slotDraft(at), true) }] : []),
-            { id: 'empty-all-day', label: t('New all-day event'), group: '', run: () => actions.create(dayDraft(day), true) },
+            ...(at ? [{ id: 'empty-event', label: t('New event at {time}…', { time: clock(at) }), group: '', run: () => actions.create(slotDraft(at), true) }] : []),
+            { id: 'empty-all-day', label: t('New all-day event…'), group: '', run: () => actions.create(dayDraft(day), true) },
           ],
         })
     : undefined

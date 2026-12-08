@@ -83,7 +83,7 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
       {can && (
         <>
           <button type="button" className="link event-file-add" onClick={picker.open}>
-            <Plus size={13} /> {t('Add a file')}
+            <Plus size={13} /> {t('Add a file…')}
           </button>
           {picker.input}
         </>

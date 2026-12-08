@@ -314,7 +314,7 @@ function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { k
             },
           },
           {
-            target: `header button[aria-label="${t('New event')}"]`,
+            target: `header button[aria-label="${t('New event…')}"]`,
             title: t('An event from a line'),
             text: keyed(tx('{key}, from anywhere, makes an event from one line. Press it now.', { key: kb('new-event') })),
             optional: true,
@@ -507,7 +507,7 @@ function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; 
       text: keyed(tx('Folders of your own can have a color. Make one now: {key} → New folder, or right-click your account.', { key: kb('palette') })),
       optional: true,
       watch: () => () => Boolean(document.querySelector('nav .item.own')),
-      action: { label: t('New folder'), run: newFolder },
+      action: { label: t('New folder…'), run: newFolder },
     },
     {
       target: 'nav .item.own',

@@ -144,7 +144,7 @@ function TrashBanner({ everyAccount, onClear }: { everyAccount: boolean; onClear
     <div className="list-banner">
       <span>{everyAccount ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
       <button className="link" onClick={onClear}>
-        {everyAccount ? t('Clear Trash of all accounts') : t('Clear Trash')}
+        {everyAccount ? t('Clear Trash of all accounts…') : t('Clear Trash…')}
       </button>
     </div>
   )

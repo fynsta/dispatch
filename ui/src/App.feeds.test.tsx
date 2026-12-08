@@ -308,7 +308,7 @@ describe('feeds', () => {
   it('subscribes to a feed from the sidebar, and shows it', async () => {
     const server = await start(feedsOn())
     expect(feedItems()).toEqual([])
-    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed' }))
+    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed…' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Feed or site address' }), 'https://news.example/{Enter}')
     await toasted('Subscribed to news.example')
     expect(server.requests('POST feeds')[0].body).toEqual({ url: 'https://news.example/' })
@@ -324,7 +324,7 @@ describe('feeds', () => {
       { url: 'https://news.example/podcast.xml', title: 'The News Podcast', following: false },
     ]
     await start(server)
-    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed' }))
+    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed…' }))
     await userEvent.paste('news.example')
     const offered = await screen.findAllByRole('option')
     expect(offered.map((o) => o.textContent)).toEqual([
@@ -339,7 +339,7 @@ describe('feeds', () => {
 
   it('follows a pasted site’s only feed without waiting for ↵', async () => {
     const server = await start(feedsOn())
-    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed' }))
+    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed…' }))
     await userEvent.paste('https://news.example/')
     await toasted('Subscribed to news.example')
     expect(server.requests('POST feeds').map((r) => r.body)).toEqual([{ url: 'https://news.example/' }])
@@ -349,7 +349,7 @@ describe('feeds', () => {
     await start(feedsOn())
     toFeeds()
     const button = document.querySelector('header button.compose') as HTMLElement
-    expect(button).toHaveAccessibleName('Subscribe')
+    expect(button).toHaveAccessibleName('Subscribe…')
     fireEvent.click(button)
     expect(screen.getByRole('textbox', { name: 'Feed or site address' })).toBeInTheDocument()
     press('Escape')
@@ -625,7 +625,7 @@ describe('feeds', () => {
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent === name)!
 
     fireEvent.contextMenu(document.querySelector('.feed-tree')!)
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Fetch now', 'New folder…', 'Subscribe to a feed…', 'Feed settings…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Fetch now', 'New folder…', 'Subscribe to a feed…', 'Feed settings'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
     typeInPalette('Name of the new folder of feeds…', 'Reading')
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder of feeds…'), { key: 'Enter' })

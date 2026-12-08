@@ -311,7 +311,7 @@ describe('starting', () => {
     expect(await card('Sizes')).toBeInTheDocument()
     tap('Continue')
     expect(await card('A folder of your own')).toHaveTextContent('Folders of your own can have a color.')
-    tap('New folder')
+    tap('New folder…')
     typeInPalette('Name of the new folder in me@example.com…', 'Receipts')
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder in me@example.com…'), { key: 'Enter' })
     expect(await card('Folder colors')).toBeInTheDocument()
@@ -1222,7 +1222,7 @@ describe('account settings', () => {
 
   it('adds an account from the sidebar', async () => {
     await start(twoAccounts())
-    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Add account' }))
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Add account…' }))
     expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
   })
 })

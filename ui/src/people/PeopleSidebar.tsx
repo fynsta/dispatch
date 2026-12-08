@@ -58,7 +58,7 @@ export function PeopleSidebar({
       }
       foot={
         <>
-          <NavItem icon={Plus} label={t('New group')} onClick={onNewGroup} />
+          <NavItem icon={Plus} label={t('New group…')} onClick={onNewGroup} />
           <NavItem icon={Settings2} label={t('Manage address books')} onClick={onManage} />
         </>
       }

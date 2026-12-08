@@ -258,7 +258,7 @@ describe('the Tasks view', () => {
       return [...document.querySelectorAll('.palette [role=option]')].find((o) => o.firstElementChild?.textContent === name)
     }
     expect(option('Compose')?.querySelector('kbd')).toBeNull()
-    expect(option('New contact')?.querySelector('kbd')).toHaveTextContent('⇧P')
+    expect(option('New contact…')?.querySelector('kbd')).toHaveTextContent('⇧P')
     expect(option('Reply')).toBeUndefined()
     expect(option('Select all')?.querySelector('kbd')).toHaveTextContent('⌘A')
     fireEvent.click(option('Select all')!)
@@ -503,7 +503,7 @@ describe('making tasks', () => {
   it('makes one with the button at the header’s end, which C makes in Tasks, in place of Compose', async () => {
     await openTasks()
     const button = document.querySelector('header button.compose') as HTMLElement
-    expect(button).toHaveAccessibleName('New task')
+    expect(button).toHaveAccessibleName('New task…')
     fireEvent.click(button)
     expect(await screen.findByRole('textbox', { name: 'New task' })).toBeInTheDocument()
     expect(screen.queryByText('New message')).toBeNull()
@@ -640,7 +640,7 @@ describe('managing task lists', () => {
     const server = await openTasks()
     press('k', { metaKey: true })
     fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'New task list' } })
-    fireEvent.click(screen.getByText('New task list'))
+    fireEvent.click(screen.getByText('New task list…'))
     fireEvent.change(screen.getByPlaceholderText('Name of the new list on this Mac…'), { target: { value: 'Errands' } })
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new list on this Mac…'), { key: 'Enter' })
     await waitFor(() => expect(groups()).toEqual(['On this Mac · Tasks 4', 'On this Mac · Errands']))
@@ -1119,7 +1119,7 @@ describe('Lists’ column', () => {
     await openTasks(server)
     press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     fireEvent.click(await waitFor(() => item('Errands')))
-    await screen.findByText('New task', { selector: '.tasks-list button' })
+    await screen.findByText('New task…', { selector: '.tasks-list button' })
     expect(screen.queryByText('Nothing to do here.')).toBeNull()
   })
 })

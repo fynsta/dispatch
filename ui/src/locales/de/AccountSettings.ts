@@ -8,7 +8,6 @@ export default {
   Signature: 'Signatur',
   'With the mail on the server': 'Bei den E-Mails auf dem Server',
   'Auto-reply…': 'Automatische Antwort …',
-  'Filters…': 'Filter …',
   'Certificate (S/MIME)': 'Zertifikat (S/MIME)',
   Profile: 'Profil',
   'Signing and encryption': 'Signieren und Verschlüsseln',

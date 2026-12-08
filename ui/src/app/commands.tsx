@@ -105,8 +105,8 @@ function planningCommands(scope: CommandsScope): Command[] {
     ...offer(scope, 'new-contact'),
     ...(peopleOn
       ? [
-          { id: 'new-group', label: t('New group'), group: t('People'), run: people.newGroup },
-          { id: 'duplicates', label: t('Merge duplicate contacts'), group: t('People'), run: people.findDuplicates },
+          { id: 'new-group', label: t('New group…'), group: t('People'), run: people.newGroup },
+          { id: 'duplicates', label: t('Merge duplicate contacts…'), group: t('People'), run: people.findDuplicates },
         ]
       : []),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
@@ -137,9 +137,9 @@ function readingCommands(scope: CommandsScope): Command[] {
   }
   return [
     ...offer(scope, 'find-in', 'print'),
-    ...(openThread && desktop.print && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message'), group: t('Actions'), run: () => print(true) }] : []),
+    ...(openThread && desktop.print && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message…'), group: t('Actions'), run: () => print(true) }] : []),
     ...offer(scope, 'save-pdf'),
-    ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => savePdf(true) }] : []),
+    ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF…'), group: t('Actions'), run: () => savePdf(true) }] : []),
     ...offer(scope, 'save-eml'),
     ...(mailOnly && openThread && code()
       ? [{ id: 'copy-code', label: t('Copy code'), group: t('Actions'), run: () => void toClipboard(code()!, t('Copied the code')) }]
@@ -239,13 +239,13 @@ function settingsCommands(scope: CommandsScope): Command[] {
       run: () => folderOps.chooseAccounts(t('Settings for…'), ([a]) => openSettings('accounts', { name: 'settings', id: a.id })),
     },
     settingsPage(scope, 'accounts', t('Accounts'), 'accounts'),
-    settingsPage(scope, 'add-account', t('Add account'), 'accounts', { name: 'email' }),
+    settingsPage(scope, 'add-account', t('Add account…'), 'accounts', { name: 'email' }),
     settingsPage(scope, 'writing', t('Signatures, snippets and templates'), 'writing'),
     settingsPage(scope, 'identities', t('Send-as addresses'), 'identities'),
     ...offer(scope, 'autoreply', 'filters'),
     {
       id: 'new-filter',
-      label: t('New filter'),
+      label: t('New filter…'),
       group: t('Settings'),
       run: () => folderOps.chooseAccounts(t('New filter for…'), (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
     },

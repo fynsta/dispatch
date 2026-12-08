@@ -166,9 +166,9 @@ function newAction(scope: AppLayoutScope) {
   const { section, inFeeds, people } = scope
   const { openThread } = scope.list
   const shortcut = (key: string) => ({ key, run: () => scope.runShortcut(key) })
-  if (section === 'calendar') return { label: t('New event'), icon: <CalendarPlus size={17} />, ...shortcut('calendar-new') }
-  if (section === 'tasks') return { label: t('New task'), icon: <CirclePlus size={17} />, ...shortcut('task-new') }
+  if (section === 'calendar') return { label: t('New event…'), icon: <CalendarPlus size={17} />, ...shortcut('calendar-new') }
+  if (section === 'tasks') return { label: t('New task…'), icon: <CirclePlus size={17} />, ...shortcut('task-new') }
   if (section === 'people' && !openThread) return { ...actionOf('people-new', scope), key: 'people-new', icon: people.markedPeople.length || people.shownGroup ? <SquarePen size={17} /> : <UserPlus size={17} /> }
-  if (inFeeds && !openThread) return { label: t('Subscribe'), icon: <Rss size={17} />, ...shortcut('compose') }
+  if (inFeeds && !openThread) return { label: t('Subscribe…'), icon: <Rss size={17} />, ...shortcut('compose') }
   return { label: t('Compose'), icon: <SquarePen size={17} />, ...shortcut('compose') }
 }

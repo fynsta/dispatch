@@ -30,7 +30,7 @@ async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
   await sleep(700)
   seen.push(where())
   await say('Trash of every account, which can be cleared at once')
-  await click(button(/^Clear Trash of all accounts$/))
+  await click(button(/^Clear Trash of all accounts…$/))
   await until('the question', () => /2 messages for good/.test($('[role=alertdialog]')?.textContent ?? ''), 8000).catch(() => null)
   seen.push(`asked: ${$('[role=alertdialog] h2')?.textContent} ${$('[role=alertdialog] .warning')?.textContent} focus on ${document.activeElement?.textContent}`)
   await say('It asks first, in red', 2400)
@@ -52,7 +52,7 @@ async ({ sleep, until, $, say, press, keydown, click, button, heading }) => {
 
   await say('Add account sits at the foot of the sidebar')
   seen.push(`foot: ${[...document.querySelectorAll('.sidebar-foot .item .name')].map((n) => n.textContent).join(', ')}`)
-  await click([...document.querySelectorAll('.sidebar-foot .item')].find((i) => i.textContent === 'Add account'))
+  await click([...document.querySelectorAll('.sidebar-foot .item')].find((i) => i.textContent === 'Add account…'))
   await sleep(1400)
   seen.push(`Add account opened: ${document.querySelector('.settings [role=tab][aria-selected=true]')?.textContent.trim() ?? 'nothing'}`)
   await press('Esc', () => keydown(document.activeElement ?? document.body, 'Escape'))

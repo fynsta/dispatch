@@ -309,7 +309,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
           />
         ))}
         <button className="task-field" onClick={picker.open}>
-          <Plus size={13} /> {t('Add a file')}
+          <Plus size={13} /> {t('Add a file…')}
         </button>
         {picker.input}
       </div>

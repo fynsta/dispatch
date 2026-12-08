@@ -187,7 +187,7 @@ export function CalendarSettings({
         {subscriptions.map(row)}
         {calendars && !subscriptions.length && <CardEmpty>{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</CardEmpty>}
         <button className="settings-card-add" onClick={onSubscribe}>
-          <Plus size={15} /> {t('Subscribe to a calendar')}
+          <Plus size={15} /> {t('Subscribe to a calendar…')}
         </button>
       </Group>
 

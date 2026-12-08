@@ -8,6 +8,7 @@ export default {
   '{n} you follow already.': '{n} folgst du schon.',
   '{n} could not be fetched:': '{n} konnten nicht geladen werden:',
   'Import OPML': 'OPML importieren',
+  'Import OPML…': 'OPML importieren …',
   'OPML file': 'OPML-Datei',
   'Dispatch feeds.opml': 'Dispatch-Feeds.opml',
   'Export OPML': 'OPML exportieren',

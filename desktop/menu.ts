@@ -42,7 +42,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
     // Electron labels the standard items in English regardless of language.
     const english = language() === 'en'
     const standard: (role: Item['role'], label: string, submenu?: Item[]) => Item = (role, label, submenu): Item => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
-    const settings = [command(t('Settings…'), 'settings'), command(t('Appearance…'), 'appearance'), command(t('Signatures, Snippets and Templates…'), 'writing'), command(t('Send-as Addresses…'), 'identities')]
+    const settings = [command(t('Settings'), 'settings'), command(t('Appearance'), 'appearance'), command(t('Signatures, Snippets and Templates'), 'writing'), command(t('Send-as Addresses'), 'identities')]
     const file = [
       newWindows[0],
       command(t('Compose'), 'compose'),
@@ -140,9 +140,9 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
           ...standard('help', 'Help'),
           submenu: [
             command(t('Keyboard Shortcuts'), 'shortcuts'),
-            command(t('Report a Bug…'), 'report-bug'),
-            { label: t('Install Command Line Tool…'), click: () => installCommand() },
-            ...(updates() ? [{ label: t('Check for Updates…'), click: () => updates()?.check({ manual: true }) }] : []),
+            command(t('Report a Bug'), 'report-bug'),
+            { label: t('Install Command Line Tool'), click: () => installCommand() },
+            ...(updates() ? [{ label: t('Check for Updates'), click: () => updates()?.check({ manual: true }) }] : []),
             ...(mac ? [] : [separator, command(t('About {name}', { name: app.name }), 'about')]),
           ],
         },
