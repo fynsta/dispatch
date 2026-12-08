@@ -630,6 +630,7 @@ export const GERMAN = {
   '{account}’s server won’t delete {folder}: it holds folders the server doesn’t show.':
     'Der Server von {account} löscht {folder} nicht: Darin liegen Ordner, die der Server nicht zeigt.',
   'The server refused it.': 'Der Server hat sie abgelehnt.',
+  '{n} message was imported before {account} could no longer be reached.': '{n} E-Mail wurde importiert, bevor {account} nicht mehr erreichbar war.',
   '{n} messages were imported before {account} could no longer be reached.': '{n} E-Mails wurden importiert, bevor {account} nicht mehr erreichbar war.',
   '{account} has folders, not labels.': '{account} hat Ordner, keine Labels.',
   '{account} has no All Mail.': '{account} hat kein „Alle Nachrichten“.',

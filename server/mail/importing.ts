@@ -1,5 +1,5 @@
 import * as log from '../log.ts'
-import { t } from '../text/words.ts'
+import { t, tn } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { knownFolders, listFolders } from './folders.ts'
 import { nameParts } from '../text/filenames.ts'
@@ -66,7 +66,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
         counts.imported++
         onProgress?.(counts.imported)
       } catch (error) {
-        if (!client.usable) throw Object.assign(new Error(t('{n} messages were imported before {account} could no longer be reached.', { n: counts.imported, account: accountName(account) })), counts)
+        if (!client.usable) throw Object.assign(new Error(tn(counts.imported, '{n} message was imported before {account} could no longer be reached.', '{n} messages were imported before {account} could no longer be reached.', { account: accountName(account) })), counts)
         counts.failed++
         log.warn('import: a message was refused', { ...about(account), error })
       }
