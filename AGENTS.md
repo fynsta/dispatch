@@ -126,6 +126,10 @@ Say it plainly, as you would tell someone at your desk:
 - Nothing the screen already says: not "Edit contact adds one" under an Edit contact button, nor "macOS asks once"
   before macOS asks.
 
+A German text in `ui/src/locales/de/common.ts` shows on every screen that says it: change it only for all of them. To
+word one screen differently, give its text a context (`t('Open', undefined, 'conversation')`) and translate
+`'conversation|Open'` in that screen's table.
+
 ## Commands
 
 A command's label that names something, in ⌘K or a right-click menu (a list, a feed, a folder, a person, a subject, a
