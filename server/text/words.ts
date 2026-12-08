@@ -1,4 +1,4 @@
-import { isLanguage, pickedLocale, say, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
+import { isLanguage, joined, pickedLocale, say, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
 
 export const GERMAN = {
   'New message': 'Neue E-Mail',
@@ -937,5 +937,7 @@ export const language = () => current
 export const locale = () => pickedLocale(picked)
 
 export const t = (text: string, vars?: Vars, context?: string) => say(TABLES[current], text, vars, context)
+
+export const listed = (items: string[]) => joined(items, locale())
 
 export const tn = (n: number, one: string, other: string, vars?: Vars, context?: string) => t(n === 1 ? one : other, { n, ...vars }, context)

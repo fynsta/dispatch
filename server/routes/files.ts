@@ -9,7 +9,7 @@ import { messageFileName } from '../text/filenames.ts'
 import { accountName } from '../accounts/names.ts'
 import { saveDownloads } from '../system/downloaded.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
-import { language, t } from '../text/words.ts'
+import { locale, t } from '../text/words.ts'
 import { dayKey } from '../text/dates.ts'
 import { refusal } from '../refusal.ts'
 import { attachmentAt, inert, misfit, needsApp, streamed, type Context } from './shared.ts'
@@ -88,7 +88,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     try {
       const counts = await importInto(account, folder, messagesIn(req as unknown as AsyncIterable<Uint8Array>), {
         name,
-        onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: t('Importing… {n} messages so far', { n: imported.toLocaleString(language()) }) }),
+        onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: t('Importing… {n} messages so far', { n: imported.toLocaleString(locale()) }) }),
       })
       res.json(counts)
     } finally {

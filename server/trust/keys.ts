@@ -7,8 +7,7 @@ import { followed } from '../net/http.ts'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.ts'
 import { addressesOf, unusable } from './smime.ts'
 import * as keychain from './keychain.ts'
-import { locale, t } from '../text/words.ts'
-import { joined } from '../text/i18n.ts'
+import { listed, t } from '../text/words.ts'
 import { domainOf, localOf } from '../text/addresses.ts'
 import type { Attachment } from 'mailparser'
 
@@ -98,8 +97,6 @@ async function keyFor(address: string): Promise<Reach> {
   const problem = await unusableKey(known.key)
   return problem ? { problem } : { key: known.key }
 }
-
-const listed = (items: string[]) => joined(items, locale())
 
 export async function encryptionTo(addresses: string[], { smime = true, pgp = false } = {}) {
   const unique = [...new Set(addresses.map((a) => a.toLowerCase()))]

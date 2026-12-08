@@ -33,6 +33,7 @@ describe('sending', () => {
   it('says the same of a message sent now as of a scheduled one', () => {
     expect(sentNotice({ subject: 'Hi' })).toBe('Sent “Hi”')
     expect(sentNotice({ subject: 'Hi' }, Object.assign(new Error('550 No such mailbox'), { refused: ['bad@example.com'] }))).toBe('Sent “Hi”, but not to bad@example.com: the server refused them (550 No such mailbox).')
+    expect(sentNotice({ subject: 'Hi' }, Object.assign(new Error('550'), { refused: ['a@example.com', 'b@example.com'] }))).toBe('Sent “Hi”, but not to a@example.com and b@example.com: the server refused them (550).')
     expect(sentNotice({ subject: 'Hi' }, new Error('Sent is full'))).toBe('Sent “Hi”, but its copy could not be saved to Sent (Sent is full).')
   })
 })

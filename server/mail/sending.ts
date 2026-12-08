@@ -2,7 +2,7 @@ import * as outbox from './outbox.ts'
 import { providerOf } from './providers.ts'
 import * as reach from '../net/reach.ts'
 import * as sync from './sync.ts'
-import { t } from '../text/words.ts'
+import { listed, t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Draft } from '../api/compose.js'
 import type { Refused } from './send.ts'
@@ -34,7 +34,7 @@ export const draftName = (draft: Pick<Draft, 'subject'>) => (draft.subject ? t('
 
 export function sentNotice(draft: Pick<Draft, 'subject'>, unsaved: Refused | void) {
   const name = draftName(draft)
-  if (unsaved?.refused) return t('Sent {name}, but not to {addresses}: the server refused them ({error}).', { name, addresses: unsaved.refused.join(', '), error: reason(unsaved) })
+  if (unsaved?.refused) return t('Sent {name}, but not to {addresses}: the server refused them ({error}).', { name, addresses: listed(unsaved.refused), error: reason(unsaved) })
   if (unsaved) return t('Sent {name}, but its copy could not be saved to Sent ({error}).', { name, error: reason(unsaved) })
   return t('Sent {name}', { name })
 }

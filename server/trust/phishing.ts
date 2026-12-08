@@ -10,7 +10,7 @@ import { linksIn } from '../text/html.ts'
 import { patternsFor } from '../text/languages.ts'
 import { headerIn, headOf } from '../text/mime.ts'
 import { phrase } from '../text/i18n.ts'
-import { language, t } from '../text/words.ts'
+import { listed, t } from '../text/words.ts'
 import { fromUser, senderCheck, senderOf } from './authentication.ts'
 import type { Receiver } from './authentication.ts'
 import { givesPassword, isLocked } from './protect.ts'
@@ -78,7 +78,7 @@ export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: 
   const domain = asciiDomainOf(address)
   const hints: string[] = []
   const elsewhere = addressesNamed(from.name ?? '', names)
-  if (elsewhere.length) hints.push(t('You write to {name} at {addresses}, not at {address}.', { name: from.name, addresses: new Intl.ListFormat(language()).format(elsewhere), address }))
+  if (elsewhere.length) hints.push(t('You write to {name} at {addresses}, not at {address}.', { name: from.name, addresses: listed(elsewhere), address }))
   if (senderCheck(parsed, account, domain) === 'unconfirmed') hints.push(t('Nothing confirms that this came from {domain}.', { domain: shown(home(domain)) }))
   return hints
 }
