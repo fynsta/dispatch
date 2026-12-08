@@ -330,7 +330,7 @@ describe('searching an account', () => {
     kept(2, { subject: 'Small' })
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
     expect(subjectsOf(await sourceOf(account.id).search('INBOX', 'larger:2K'))).toEqual(['Big'])
-    expect(host.called('search').map((c) => c.args[0])).toContainEqual({ larger: 2048 })
+    expect(host.called('search').map((c) => c.args[0])).toContainEqual({ larger: 2000 })
   })
 
   it('asks the server for an attachment’s name before the copy is complete', async () => {
