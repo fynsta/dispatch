@@ -1,6 +1,7 @@
 import { franc, francAll } from 'franc-min'
 import { VOCABULARY, SHARED } from './vocabulary.ts'
 import { monthKey, monthsFor } from './maildates.ts'
+import { IGNORABLE } from './patterns.ts'
 
 const ISO: Record<string, string> = {
   eng: 'en',
@@ -93,7 +94,7 @@ export function writtenIn(text: string): string | undefined {
   return Intl.getCanonicalLocales(code)[0]
 }
 
-const proseOf = (text: string) => text.replace(/https?:\/\/\S+|\S+@\S+\.\S+|\p{Default_Ignorable_Code_Point}/gu, ' ')
+const proseOf = (text: string) => text.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, ' ').replace(IGNORABLE, ' ')
 
 const CLOSE = 0.95
 

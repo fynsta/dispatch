@@ -2,6 +2,7 @@ import type { ParsedMail } from 'mailparser'
 import { parse } from 'tldts'
 import { asciiHost } from '../net/hosts.ts'
 import { linksIn } from '../text/html.ts'
+import { IGNORABLE } from '../text/patterns.ts'
 import { confirmedSite, fromUser } from './authentication.ts'
 import type { Receiver } from './authentication.ts'
 import { home } from './domains.ts'
@@ -31,7 +32,7 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
-    const text = shownText(anchor).replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
+    const text = shownText(anchor).replace(IGNORABLE, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
     const textHost = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
     if (!textHost) continue
     const parts = parse(textHost)

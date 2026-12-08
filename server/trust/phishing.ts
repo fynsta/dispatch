@@ -18,7 +18,7 @@ import { popularDomains, topCount } from './data/domain-data.js'
 import { home, labelOf, related } from './domains.ts'
 import { destinationOf } from './links.ts'
 import { asciiDomainOf, asciiHost, siteOf } from '../net/hosts.ts'
-import { escapeRegExp } from '../text/patterns.ts'
+import { escapeRegExp, IGNORABLE } from '../text/patterns.ts'
 import { catalogue, catalogueCurrent, represents } from './identity.ts'
 import type { Entity } from './identity.ts'
 import { nameKey, skeleton as unicodeSkeleton } from './confusables.ts'
@@ -168,7 +168,7 @@ export function claimedSender(fullName: string, domain: string) {
     const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
     if (left.length) continue
     if (represents(entity, domain)) return null
-    const written = rest.replace(/\p{Cf}/gu, '').trim()
+    const written = rest.replace(IGNORABLE, '').trim()
     claims.push({ said: found.said, written, length: wordsOf(found.said).join('').length })
   }
   const longest = claims.toSorted((a, b) => b.length - a.length)[0]
@@ -236,7 +236,7 @@ function brandIn(words: string[], runs: Run[][], names: BrandName[], looks: (tex
   return null
 }
 
-const bare = (text: string) => text.replace(/\p{Cf}/gu, '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+const bare = (text: string) => text.replace(IGNORABLE, '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 const displayed = (name: string, said: string) =>
   name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(escapeRegExp).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null

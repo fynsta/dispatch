@@ -625,6 +625,7 @@ describe('a link whose text hides what it says', () => {
     ['a zero-width space inside', 'www.pay​pal.com'],
     ['a word joiner', 'www.paypal.com⁠'],
     ['a soft hyphen', 'www.pay­pal.com'],
+    ['a combining grapheme joiner', 'www.pay͏pal.com'],
     ['a trailing dot', 'www.paypal.com.'],
     ['space and line breaks around it', '\n  www.paypal.com \n'],
     ['text nobody sees', 'www.paypal.com<span style="display:none">x</span>'],

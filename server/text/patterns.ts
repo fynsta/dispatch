@@ -1,3 +1,5 @@
+export const IGNORABLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+
 export const INVISIBLE = /[͏­​-‏⁠﻿]/g
 
 export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
