@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { isAllDay, openingHour } from './calendar'
 import { addDays, onDay, startOfDay } from '../../../server/text/dates.ts'
-import type { Pending } from './eventDrafts'
+import { NO_CALENDAR, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
 import { t } from '../i18n'
@@ -79,7 +79,7 @@ export function DayPanel({
         <EventDetail id={open.id} occurrence={open} renamed={renamed} {...cardOf(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
-          {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet. Set them up in ⌘K → Manage calendars.'))}</p>}
+          {!calendars.length && <p className="muted small day-panel-note">{shown(t(NO_CALENDAR))}</p>}
           {(allDay.length > 0 || tasksOn(tasks, day).length > 0) && (
             <AllDay
               day={day}
