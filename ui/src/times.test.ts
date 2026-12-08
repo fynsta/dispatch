@@ -595,10 +595,10 @@ describe('spanText', () => {
     expect(spanWithinDay({ start: nine.toISOString(), end: new Date(2026, 9, 23).toISOString() })).toBe(`${clock(nine)} – ${clock(new Date(2026, 9, 23))}`)
   })
 
-  it('names both days of a span over several', () => {
+  it('names only the last day of a span over several', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
     const later = new Date(2026, 9, 23, 10)
-    expect(spanWithinDay({ start: nine.toISOString(), end: later.toISOString() })).toBe(`Tomorrow, ${clock(nine)} – Friday, ${clock(later)}`)
+    expect(spanWithinDay({ start: nine.toISOString(), end: later.toISOString() })).toBe(`${clock(nine)} – Friday, ${clock(later)}`)
   })
 
   it('counts an all-day event to the day before its end', () => {

@@ -120,5 +120,6 @@ export function spanWithinDay(span: Span) {
     const [first, last] = allDays(span)
     return last > first ? t('All day, until {date}', { date: dayText(last, now, { inSentence: true }) }) : t('All day')
   }
-  return dayWithin(span) ? hoursOf(...instantsOf(span)) : acrossDays(span, now, false)
+  const [from, to] = instantsOf(span)
+  return dayWithin(span) ? hoursOf(from, to) : `${clock(from)} – ${describe(to, now, { inSentence: true })}`
 }
