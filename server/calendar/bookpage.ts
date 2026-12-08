@@ -5,16 +5,29 @@ import { phrase, say, systemLanguage, type Vars } from '../text/i18n.ts'
 import { GERMAN } from '../text/words.ts'
 import { allZones, dayIn, zoneText } from '../text/zones.ts'
 import { daysIn } from '../text/dates.ts'
+import { clockIn } from '../text/days.ts'
 import { MOST_GUESTS } from './availability.ts'
 
-export const languageOf = (accept = '') => systemLanguage(String(accept).split(',').map((part) => part.split(';')[0].trim()))
+function knownLocale(tag: string) {
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf(tag)[0]
+  } catch {
+    return undefined
+  }
+}
+
+export function languageOf(accept = '') {
+  const tags = String(accept).split(',').map((part) => part.split(';')[0].trim())
+  const language = systemLanguage(tags)
+  return tags.map(knownLocale).find((tag) => tag?.toLowerCase().split('-')[0] === language) ?? language
+}
 
 export type Words = (key: string, vars?: Vars) => string
 
 export const words =
   (lang: string): Words =>
   (key, vars) =>
-    say(lang === 'de' ? GERMAN : {}, key, vars)
+    say(systemLanguage([lang]) === 'de' ? GERMAN : {}, key, vars)
 const query = (fields: Record<string, string | number | null | undefined>) => {
   const q = new URLSearchParams((Object.entries(fields).filter(([, v]) => v != null && v !== '') as [string, string][]))
   return q.size ? `?${q}` : ''
@@ -164,8 +177,9 @@ const shell = (lang: string, title: string, body: string, { kind = 'split', zone
 const head = (title: string, line: string, badge: { kind: string; icon: string } | null = null) =>
   `${badge ? `<div class="badge ${badge.kind}">${badge.icon}</div>` : `<div class="stamp">${STAMP}</div>`}<h1>${escape(title)}</h1>${line ? `<p>${escape(line)}</p>` : ''}`
 
-const fmt = (lang: string, zone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang === 'de' ? 'de' : 'en-GB', { timeZone: zone, ...options })
-const timeText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+const formatLocale = (lang: string) => (lang === 'en' ? 'en-GB' : lang)
+const fmt = (lang: string, zone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(formatLocale(lang), { timeZone: zone, ...options })
+const timeText = (lang: string, zone: string, iso: string) => fmt(lang, zone, clockIn(formatLocale(lang))).format(new Date(iso))
 const lengthText = (t: Words, n: number) => (n % 60 ? t('{n} minutes', { n }) : n === 60 ? t('1 hour') : t('{n} hours', { n: n / 60 }))
 const dateText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
 const noon = (day: string) => new Date(`${day}T12:00:00Z`)
