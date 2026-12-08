@@ -1,0 +1,7 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Flat viewing on Friday", "text": "Hi Mila,\n\nthe viewing is on Friday at 5.\n\nLena", "minutesAgo": 90 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the numbers.\n\nJonas", "minutesAgo": 30 }
+  ]
+}

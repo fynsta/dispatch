@@ -27,7 +27,7 @@ function mailFolders(rest, prefix = '') {
 }
 const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' })).toString('base64url'), 'demo'].join('.')
 
-export function providers({ groups = {}, shared = [], outlookMail, accounts, categories = {}, tagged = [], contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, forwarding = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, delaySearches, realFetch }) {
+export function providers({ groups = {}, shared = [], outlookMail, accounts, categories = {}, tagged = [], contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, forwarding = {}, signatures = {}, files = {}, meetings = {}, welcome = false, zero, gmailMail, slowDown, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -610,8 +610,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
         console.log(`demo-contacts: ${q.get('account')} changed ${contact.name} on the phone: ${q}`)
         return send({ changed: contact.name })
       }
-      if (url.pathname === '/delay-searches' && req.method === 'POST') {
-        delaySearches(Number(url.searchParams.get('ms')))
+      if (url.pathname === '/slow-down' && req.method === 'POST') {
+        slowDown(Object.fromEntries([...url.searchParams].map(([kind, ms]) => [kind, Number(ms)])))
         return send({})
       }
       if (url.pathname === '/allow' && req.method === 'POST') {

@@ -32,7 +32,7 @@ function refreshed(list: Summary[], page: Page, { loadedTo, byOrder, below, keep
   const fresh = page.messages.filter((m) => !pastLoaded(m))
   const end = fresh.at(-1)
   const unpaged = (m: Summary) => Boolean(end && below(end, m) < 0 && page.cursor?.[m.accountId] != null)
-  return [...fresh, ...list.filter((m) => (unpaged(m) || keeps(m)) && !fresh.some((p) => p.id === m.id))].sort(byOrder)
+  return [...fresh, ...list.filter((m) => (unpaged(m) || keeps(m)) && !fresh.some((p) => sameMessage(p, m)))].sort(byOrder)
 }
 
 export function useMailList(view: View, search: string, shown: boolean) {

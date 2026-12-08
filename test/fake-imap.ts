@@ -133,12 +133,16 @@ export class FakeHost {
     this.lateExists = 0
     // Gmail takes a while to index a stored message: a header search misses it, a search by X-GM-MSGID finds it.
     this.slowIndex = false
-    this.searchDelay = 0
+    this.delays = { searches: 0, moves: 0 }
     this.checkLogin = null
     this.rights = null
     this.namespaces = undefined
     for (const folder of folders) this.addFolder(folder)
     hosts.set(user ? `${name} ${user}` : name, this)
+  }
+
+  async slow(kind) {
+    if (this.delays[kind]) await delay(this.delays[kind])
   }
 
   addFolder({ path, specialUse, flags = [] }) {
@@ -418,7 +422,7 @@ export class FakeImapFlow extends EventEmitter {
 
   async search(query, options = {}) {
     this.record('search', query, options)
-    if (this.host.searchDelay) await delay(this.host.searchDelay)
+    await this.host.slow('searches')
     return this.host
       .messages(this.mailbox.path)
       .map((m, i) => ({ m, seq: i + 1 }))
@@ -462,6 +466,7 @@ export class FakeImapFlow extends EventEmitter {
 
   async messageMove(range, destination, options = {}) {
     this.record('messageMove', range, destination, options)
+    await this.host.slow('moves')
     if (this.host.refuseMove) return false
     this.host.box(destination)
     const messages = this.host.messages(this.mailbox.path)

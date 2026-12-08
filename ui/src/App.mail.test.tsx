@@ -6,6 +6,7 @@ import { describe as describeTime } from './times'
 import { parse } from './typedTimes'
 import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, paletteLabel, pickCommand, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
+import { listedId } from '../../server/mail/listed.ts'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -311,6 +312,19 @@ describe('not losing mail by accident', () => {
     press('e')
     await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
     expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<numbers@test>'])
+  })
+
+  it('counts a message once when the one being read comes back with a new uid', async () => {
+    const server = await start()
+    press('Enter')
+    await waitFor(() => expect(reading()).toBeTruthy())
+    const asked = server.requests('GET messages').length
+    server.mail = server.mail.map((m) => (m.messageId === '<numbers@test>' ? { ...m, uid: 900, id: listedId({ ...m, uid: 900 }) } : m))
+    emit({ type: 'mail', accountId: 'a1' })
+    await waitFor(() => expect(server.requests('GET messages').length).toBeGreaterThan(asked))
+    press('Escape')
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
+    expect(rows()[0].querySelector('.number')).toBeNull()
   })
 
   it('lets a moment pass before a key acts on a moved selection', async () => {
