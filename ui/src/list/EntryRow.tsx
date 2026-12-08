@@ -5,7 +5,7 @@ import { SenderAvatar } from '../components/Avatar'
 import { useNow } from '../useNow'
 import { msOf } from '../../../server/text/dates.ts'
 import { t } from '../i18n'
-import { shortDate, spanWithinDay } from '../times'
+import { shortDate, shortWeekday, spanWithinDay } from '../times'
 import { senderName } from '../mail/Recipients'
 import { subjectOf } from '../mail/threads'
 import { dueText, listName } from '../tasks/tasks'
@@ -88,7 +88,7 @@ function RowPicture({ entry }: { entry: Entry }) {
   const day = new Date(msOf(entry.event.start))
   return (
     <span className="avatar result-lead result-day">
-      <small>{day.toLocaleDateString(undefined, { weekday: 'short' })}</small>
+      <small>{shortWeekday(day)}</small>
       {day.getDate()}
     </span>
   )
