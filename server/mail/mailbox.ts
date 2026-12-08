@@ -21,6 +21,7 @@ import { tokens } from '../query.ts'
 import { forGmail } from './criteria.ts'
 import * as mailFolders from './folders.ts'
 import { ATTACHED } from './messages.ts'
+import { filtersMoveInto } from './foldernames.ts'
 
 export type Rule = Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
 
@@ -187,7 +188,7 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
   if (then.folder || then.trash) delete then.label
   if (then.folder) {
     delete then.archive
-    await ownFolder(account, then.folder, t('A filter moves mail to a folder of your own, Archive or Trash.'))
+    await ownFolder(account, then.folder, t('A filter moves mail to a folder of your own.'))
   }
   if (then.label) await ownFolder(account, then.label, t('A filter labels mail with a label of your own.'))
   return { when, then }
@@ -196,7 +197,7 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
 async function ownFolder(account: Account, path: string, refusal: string) {
   const folder = (await mailFolders.listFolders(account)).find((f) => f.path === path)
   if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: path }))
-  if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role ?? '')) throw new Error(refusal)
+  if (!filtersMoveInto(folder)) throw new Error(refusal)
 }
 
 const ruleOf = (id: string, when: Rule['when'], then: Rule['then']) => ({ id, when, then })

@@ -43,6 +43,8 @@ export function mayIn(f: Righted | undefined, what: 'seen' | 'flag' | 'move' | '
 
 export const takesMail = (f: Righted) => !['drafts', 'starred', 'snoozed'].includes(f.role ?? '') && mayIn(f, 'insert')
 
+export const filtersMoveInto = (f: Righted & Roled): boolean => !roleIn(f) && takesMail(f)
+
 export const holdsFolders = (account: Account, folder: { role?: string | null }): boolean => !folder.role || (folder.role === 'inbox' && !labelsAreFolders(account))
 
 export const roleSearch = (account: Account | undefined, role: string): string | null => (account && labelsAreFolders(account) && role === 'archive' ? 'in:done' : null)

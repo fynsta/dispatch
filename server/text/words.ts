@@ -644,7 +644,7 @@ export const GERMAN = {
   '“{address}” is no address.': '„{address}“ ist keine Adresse.',
   'Say which mail the filter is for.': 'Sag, für welche E-Mails der Filter ist.',
   'Say what the filter does with that mail.': 'Sag, was der Filter mit diesen E-Mails macht.',
-  'A filter moves mail to a folder of your own, Archive or Trash.': 'Ein Filter bewegt E-Mails in einen eigenen Ordner, ins Archiv oder in den Papierkorb.',
+  'A filter moves mail to a folder of your own.': 'Ein Filter bewegt E-Mails nur in eigene Ordner.',
   'A filter labels mail with a label of your own.': 'Ein Filter versieht E-Mails nur mit eigenen Labels.',
   'Gmail forwards only to addresses confirmed under Forwarding in its settings.': 'Gmail leitet nur an Adressen weiter, die unter „Weiterleitung“ in seinen Einstellungen bestätigt sind.',
   'Forwarded by a filter.': 'Von einem Filter weitergeleitet.',

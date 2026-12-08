@@ -46,6 +46,7 @@ beforeEach(() => {
       { path: 'Trash', role: 'trash' },
       { path: 'Sent', role: 'sent' },
       { path: 'Receipts', role: null },
+      { path: 'Snoozed', role: 'snoozed' },
       { path: 'Work/Projects', role: null },
     ],
     folderFor: async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role],
@@ -369,6 +370,8 @@ describe('filters', () => {
     await expect(mailbox.saveFilter(a, { when: {}, then: { read: true } })).rejects.toThrow('Say which mail')
     await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: {} })).rejects.toThrow('Say what the filter does')
     await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { folder: 'Sent' } })).rejects.toThrow('A filter moves mail to a folder of your own')
+    await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { folder: 'Snoozed' } })).rejects.toThrow('A filter moves mail to a folder of your own')
+    await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { folder: 'Archive' } })).rejects.toThrow('A filter moves mail to a folder of your own')
     await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { folder: 'Nowhere' } })).rejects.toThrow('has no folder “Nowhere”')
   })
 

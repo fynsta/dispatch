@@ -19,6 +19,7 @@ import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Fold
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { describeFilter, filterOf, termOf } from '../../../server/mail/filterwords.ts'
+import { filtersMoveInto } from '../../../server/mail/foldernames.ts'
 
 const madeIn = (account: Account) => {
   const { host } = providerOf(account)
@@ -204,7 +205,7 @@ type Draft = Pick<Filter, 'when' | 'then'> & { id?: string }
 
 const onlyOf = (when: FilterWhen, can: (keyof FilterWhen)[]): FilterWhen => Object.fromEntries(Object.entries(when).filter(([key]) => can.includes(key as keyof FilterWhen)))
 
-const targetsOf = (folders: Folder[]) => folders.filter((f) => !f.role || f.role === 'snoozed').map((f) => f.path)
+const targetsOf = (folders: Folder[]) => folders.filter(filtersMoveInto).map((f) => f.path)
 
 type Can = Pick<Filters, 'where' | 'when' | 'then' | 'forwardsTo'>
 type Together = Omit<Can, 'where'> & { note: string | null }
