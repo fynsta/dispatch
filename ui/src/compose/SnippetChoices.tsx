@@ -1,5 +1,5 @@
 import { LayoutTemplate, Paperclip } from 'lucide-react'
-import { fadesOut } from '../fadesOut'
+import { Suggestions } from '../components/Suggestions'
 import { t, tx } from '../i18n'
 import { filesOf } from './largest'
 import type { Offer, useSnippets } from './snippets'
@@ -9,19 +9,10 @@ const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offe
 type Offers = ReturnType<typeof useSnippets>
 
 export function SnippetChoices({ offers: { offered, choice, setChoice, insert } }: { offers: Offers }) {
-  if (!offered.length) return null
   return (
-    <div ref={fadesOut} className="snippets popover" role="listbox">
-      {offered.map((offer, i) => (
-        <div
-          key={`${'template' in offer ? 'template' : 'snippet'} ${nameOf(offer)}`}
-          role="option"
-          aria-selected={i === choice}
-          className="snippet-choice"
-          data-selected={i === choice || undefined}
-          onMouseDown={(e) => (e.preventDefault(), insert(offer))}
-          onMouseEnter={() => setChoice(i)}
-        >
+    <Suggestions className="snippets" items={offered} index={choice} keyOf={(offer) => `${'template' in offer ? 'template' : 'snippet'} ${nameOf(offer)}`} onIndex={setChoice} onPick={insert}>
+      {(offer) => (
+        <>
           <strong>;{nameOf(offer)}</strong>
           {'template' in offer ? (
             <>
@@ -38,9 +29,9 @@ export function SnippetChoices({ offers: { offered, choice, setChoice, insert } 
           ) : (
             <span className="muted">{offer.snippet.text.replace(/\s+/g, ' ')}</span>
           )}
-        </div>
-      ))}
-    </div>
+        </>
+      )}
+    </Suggestions>
   )
 }
 
