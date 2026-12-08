@@ -69,17 +69,17 @@ describe('AutoReplySheet', () => {
     fetch.mockImplementationOnce(async () => new Response(JSON.stringify(replyState({ text: 'Gina is away.' })))).mockImplementationOnce(async () => new Response('null'))
     render(<AutoReplySheet accounts={[gmail, imap]} onSaved={onSaved} onClose={() => {}} />)
     const user = userEvent.setup()
-    expect(await screen.findByText(/Not for pat@example.com/)).toBeInTheDocument()
+    expect(await screen.findByText('Set the auto-reply for pat@example.com on your mail provider’s website.')).toBeInTheDocument()
     expect(screen.getByLabelText('Message')).toHaveValue('Gina is away.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ text: 'Gina is away.' }), 1))
     expect(sent.filter((s) => s.key === 'PUT autoreply').map((s) => (s.body as { accountId: string }).accountId)).toEqual(['g'])
   })
 
-  it('says a host without one has none', async () => {
+  it('says where to set one a host has none for', async () => {
     answers['GET autoreply'] = null
-    render(<AutoReplySheet accounts={[imap]} onSaved={() => {}} onClose={() => {}} />)
-    expect(await screen.findByText(/doesn’t let apps set an auto-reply/)).toBeInTheDocument()
+    render(<AutoReplySheet accounts={[gmail, imap]} onSaved={() => {}} onClose={() => {}} />)
+    expect(await screen.findByText('Set the auto-reply for gina@gmail.com and pat@example.com on your mail provider’s website.')).toBeInTheDocument()
   })
 
   it('offers to sign in again where Google has not allowed it', async () => {

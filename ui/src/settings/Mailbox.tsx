@@ -14,7 +14,7 @@ import { TextArea, TextBox } from '../components/TextBox'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { folderName } from '../mail/folders'
-import { t } from '../i18n'
+import { listed, t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -39,7 +39,9 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-const EMPTY: AutoReply = { enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
+const setElsewhere = (accounts: Account[]) => t('Set the auto-reply for {accounts} on your mail provider’s website.', { accounts: listed(accounts.map(accountName)) })
+
+const EMPTY: AutoReply ={ enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
 
 type Each<T> = { account: Account } & ({ value: T } | { error: ServerError })
 type Problem = { account: Account; error: ServerError }
@@ -112,11 +114,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     return (
       <Sheet title={title} onClose={onClose}>
         {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
-        {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && accounts.length === 1 && unsupported[0].via
-              ? t('A shared mailbox’s auto-reply is set in Outlook on the web.')
-              : unsupported.length === 1 && accounts.length === 1
-              ? t('This mail server doesn’t let apps set an auto-reply. Try its website.')
-              : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
+        {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && unsupported[0].via ? t('A shared mailbox’s auto-reply is set in Outlook on the web.') : setElsewhere(unsupported)}</p>}
       </Sheet>
     )
   }
@@ -126,7 +124,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   return (
     <Sheet title={title} onClose={onClose}>
       <p className="muted small">{t('Each sender gets it once in a few days.')}</p>
-      {unsupported.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
+      {unsupported.length > 0 && <p className="muted small">{setElsewhere(unsupported)}</p>}
       {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
       <form onSubmit={save}>
         <Checkbox label={t('Send an auto-reply')} checked={reply.enabled} onChange={(enabled) => set({ enabled })} />

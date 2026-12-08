@@ -637,8 +637,7 @@ export const GERMAN = {
   'The server refused to move the messages.': 'Der Server hat abgelehnt, die E-Mails zu verschieben.',
   'The server refused to delete the messages.': 'Der Server hat abgelehnt, die E-Mails zu löschen.',
   'The server refused to search the folder.': 'Der Server hat abgelehnt, den Ordner zu durchsuchen.',
-  '{account}’s mail server doesn’t let apps set an auto-reply. Try its website.':
-    'Der Mailserver von {account} lässt Apps keine automatische Antwort einstellen. Versuch es auf seiner Website.',
+  'Set the auto-reply for {account} on your mail provider’s website.': 'Richte die automatische Antwort für {account} auf der Website deines Mailanbieters ein.',
   'Write what the auto-reply says.': 'Schreib, was die automatische Antwort sagt.',
   'The auto-reply ends before it starts.': 'Die automatische Antwort endet, bevor sie beginnt.',
   '“{address}” is no address.': '„{address}“ ist keine Adresse.',

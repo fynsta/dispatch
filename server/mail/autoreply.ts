@@ -20,7 +20,7 @@ export async function autoReply(account: Account): Promise<AutoReplyState> {
 
 export async function setAutoReply(account: Account, value: Partial<AutoReply> | null | undefined) {
   const can = (await capabilities(account)).autoReply
-  if (!can) throw new Error(t('{account}’s mail server doesn’t let apps set an auto-reply. Try its website.', { account: accountName(account) }))
+  if (!can) throw new Error(t('Set the auto-reply for {account} on your mail provider’s website.', { account: accountName(account) }))
   const reply = cleanReply(value, can)
   await { google: setGmailVacation, microsoft: setGraphReplies, sieve: setSieveVacation }[can.where](account, reply)
   log.info('mailbox: set the auto-reply', { account: account.id, where: can.where, enabled: reply.enabled })
