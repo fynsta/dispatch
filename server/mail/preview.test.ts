@@ -17,6 +17,12 @@ describe('previewOf', () => {
     expect(previewOf('', html)).toBe('Buchungsnr. 1688902 Bitte antworten Sie nicht.')
   })
 
+  it('reads mail nested very deep', () => {
+    const deep = `${'<blockquote>'.repeat(5000)}<p>Hello &amp; welcome</p>${'</blockquote>'.repeat(5000)}`
+    expect(previewOf('', deep)).toBe('Hello & welcome')
+    expect(previewOf('', `<div style="display:none">${deep}</div>`)).toBe('Hello & welcome')
+  })
+
   it('keeps the plain text for HTML without any', () => {
     expect(previewOf('Plain words.', '<img src="x.gif">')).toBe('Plain words.')
   })

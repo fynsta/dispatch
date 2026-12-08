@@ -19,10 +19,21 @@ export const linksIn = (html: string) => [...parseHtmlFragment(html).querySelect
 
 const DEEPEST_CONVERTED = 1000
 
-export function htmlToText(html: string | null | undefined): string {
-  const given = String(html ?? '')
-  return deepestNesting(given) > DEEPEST_CONVERTED ? stripTags(given) : convertToText(preWrapLinesAsBreaks(given))
-}
+const converted = (html: string, convert: (html: string) => string) => (deepestNesting(html) > DEEPEST_CONVERTED ? stripTags(html) : convert(html))
+
+export const htmlToText = (html: string | null | undefined): string => converted(String(html ?? ''), (html) => convertToText(preWrapLinesAsBreaks(html)))
+
+export const wordsOfHtml = (html: string): string =>
+  converted(html, (html) =>
+    convert(html, {
+      wordwrap: false,
+      selectors: [
+        { selector: 'a', options: { ignoreHref: true } },
+        { selector: 'img', format: 'skip' },
+        { selector: 'style', format: 'skip' },
+      ],
+    }),
+  )
 
 function deepestNesting(html: string) {
   let depth = 0
