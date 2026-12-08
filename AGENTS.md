@@ -126,6 +126,8 @@ Say it plainly, as you would tell someone at your desk:
 - Nothing the screen already says: not "Edit contact adds one" under an Edit contact button, nor "macOS asks once"
   before macOS asks.
 
+The app's English is American: organization, canceled, labeled, color.
+
 A German text in `ui/src/locales/de/common.ts` shows on every screen that says it: change it only for all of them. To
 word one screen differently, give its text a context (`t('Open', undefined, 'conversation')`) and translate
 `'conversation|Open'` in that screen's table.
@@ -136,6 +138,10 @@ A command's label that names something, in ⌘K or a right-click menu (a list, a
 name typed for something new), is made with `named` (`ui/src/components/Palette.tsx`): the name shows in italics, without quotes,
 and stays plain text for finding the command. A menu opened on the thing itself (someone's, from their name or picture)
 doesn't name it again: "Block", not "Block Anna".
+
+A label ends in "…" when choosing it asks for more before anything happens (a form, a picker, a file panel, a
+confirmation), wherever it shows: ⌘K, the menu bar, a right-click menu or a button. One that acts at once, starts a
+draft or opens a page to look at has none. A command says the same label everywhere.
 
 ## Git
 
