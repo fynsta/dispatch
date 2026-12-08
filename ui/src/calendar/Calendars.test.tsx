@@ -19,7 +19,7 @@ describe('a calendar’s color in Settings', () => {
   })
 
   it('is picked from the named colors', async () => {
-    const server = new FakeServer({}).install()
+    const server = new FakeServer({ accounts: [] }).install()
     const home = { id: 'home', source: 'subscription', name: 'Home', color: null, writable: false, hidden: false } as CalendarInfo
     render(<CalendarSettings accounts={[]} calendars={[home]} onZone={() => {}} onWeekStart={() => {}} onSubscribe={() => {}} onChanged={async () => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Color of Home' }))
