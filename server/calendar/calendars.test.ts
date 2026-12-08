@@ -179,7 +179,7 @@ describe('subscriptions', () => {
     const { id } = await calendars.subscribe(`${base}/team.ics`)
     pages['/team.ics'] = { status: 410 }
     expect(await calendars.refresh(id)).toBe(false)
-    expect(sources.list()[0].error).toBe('127.0.0.1 says the calendar is gone. Fetch it by hand to try again.')
+    expect(sources.list()[0].error).toBe('The calendar is gone from 127.0.0.1. Fetch it by hand to try again.')
     expect(copy.data().prepare('SELECT gone FROM calendars WHERE id = ?').get(id)).toEqual({ gone: 1 })
     pages['/team.ics'] = { body: ics([lunch]) }
     await calendars.refresh(id)

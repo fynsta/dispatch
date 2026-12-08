@@ -180,7 +180,7 @@ export async function refresh(id: string, { queue = false } = {}) {
     held: () => (queue ? waitsIn(id) : held(id)),
     apply: (changes) => apply(calendar, changes, queue ? standsIn : undefined),
     ...(calendar.source === SUBSCRIPTION
-      ? { site: { goneMessage: t('{host} says the calendar is gone. Fetch it by hand to try again.', { host: shownHost(calendar.remote) }), longestWait: LONGEST } }
+      ? { site: { goneMessage: t('The calendar is gone from {host}. Fetch it by hand to try again.', { host: shownHost(calendar.remote) }), longestWait: LONGEST } }
       : { removed: async () => (await discover(calendar.source)) && !calendarRow(id) }),
   })
 }

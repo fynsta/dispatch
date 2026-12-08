@@ -202,11 +202,11 @@ describe('when dictation can’t listen', () => {
   it('says the microphone was refused', async () => {
     const { VoiceError } = await import('./voice')
     ear.refuse = () => {
-      throw new VoiceError('Dispatch may not use the microphone.', 'microphone')
+      throw new VoiceError('Allow Dispatch to use the microphone.', 'microphone')
     }
     const { server } = open()
     dictate()
-    await waitFor(() => expect(strip()).toHaveTextContent('Dispatch may not use the microphone.'))
+    await waitFor(() => expect(strip()).toHaveTextContent('Allow Dispatch to use the microphone.'))
     fireEvent.click(screen.getByRole('button', { name: 'Open settings' }))
     await waitFor(() => expect(server.requests('POST voice/system-settings')).toHaveLength(1))
   })

@@ -1,5 +1,5 @@
 export default {
-  'Dispatch may not see when guests are free yet.': 'Dispatch darf noch nicht sehen, wann Teilnehmer Zeit haben.',
+  'Sign in again to let Dispatch see when guests are free.': 'Melde dich noch einmal an, damit Dispatch sehen darf, wann Teilnehmer Zeit haben.',
   You: 'Du',
   'Calendar not shared': 'Kalender nicht freigegeben',
   'Busy then: {names}': 'Dann beschäftigt: {names}',

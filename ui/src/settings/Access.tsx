@@ -36,15 +36,14 @@ function useSignInAgain(account: Account, onDone: () => void) {
   return { ...state, ask }
 }
 
-export function AllowAccess({ account, permission, onAllowed }: { account: Account; permission: string | undefined; onAllowed: () => void }) {
+export function AllowAccess({ account, permission, hint, onAllowed }: { account: Account; permission: string | undefined; hint?: string; onAllowed: () => void }) {
   const { waiting, error, ask } = useSignInAgain(account, onAllowed)
   const provider = ACCOUNT_KINDS[account.kind]
   return (
     <div className="allow-access">
       <p className="muted small">
-        {account.kind === 'microsoft'
-          ? t('Sign in to {provider} again to allow it. At work or school, an admin may need to approve it.', { provider })
-          : t('Sign in to {provider} again to allow it.', { provider })}
+        {hint ?? t('Sign in to {provider} again to allow it.', { provider })}
+        {account.kind === 'microsoft' && ` ${t('At work or school, an admin may need to approve it.')}`}
       </p>
       <button type="button" className="primary" onClick={() => ask(permission ? [permission] : [])} disabled={Boolean(waiting)}>
         {waiting ? t('Waiting for {provider}…', { provider }) : t('Sign in to {provider} again', { provider })}

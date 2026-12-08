@@ -7,5 +7,5 @@ export default {
   'Page {n}': 'Seite {n}',
   'Find in the PDF': 'Im PDF finden',
   'Save…': 'Speichern …',
-  '… {size} KB more, which Save has': '… {size} KB mehr, die „Speichern“ sichert',
+  '… {size} KB more, which Save includes': '… {size} KB mehr, die „Speichern“ mitnimmt',
 } satisfies Record<string, string>

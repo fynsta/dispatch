@@ -88,7 +88,7 @@ describe('encrypt', () => {
       expect(await textOf(source)).toBe('Hi Bob,\nthis is private.\n')
     }
     expect((await open(raw, { keys: [carol.key] })).security.encrypted).toEqual({ ok: false, problem: 'It was encrypted for a PGP key that isn’t in Dispatch.' })
-    expect((await open(raw)).security.encrypted.problem).toBe('It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Accounts.')
+    expect((await open(raw)).security.encrypted.problem).toBe('Add your PGP key in Settings → Accounts.')
   })
 
   it('signs inside what it encrypts', async () => {

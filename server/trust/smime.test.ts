@@ -88,7 +88,7 @@ describe('open', () => {
 
   it('says why it can’t decrypt mail', async () => {
     const message = encrypted(headers, content, alice.cert)
-    expect((await open(message)).security.encrypted).toEqual({ ok: false, problem: 'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Accounts.' })
+    expect((await open(message)).security.encrypted).toEqual({ ok: false, problem: 'Add your certificate in Settings → Accounts.' })
     const other = readIdentity(ca.person('Carol', 'carol@example.test').p12(''), '')
     const { source, security } = await open(message, { keys: [other] })
     expect(security.encrypted).toEqual({ ok: false, problem: 'It was encrypted for a certificate that isn’t in Dispatch.' })

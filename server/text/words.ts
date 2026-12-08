@@ -340,7 +340,7 @@ export const GERMAN = {
   'Enter the contacts server’s username and password.': 'Gib Benutzernamen und Passwort des Kontakteservers ein.',
   'That address book is no longer there.': 'Dieses Adressbuch ist nicht mehr da.',
   'The picture could not be downloaded.': 'Das Bild konnte nicht geladen werden.',
-  '{name} has no address book Dispatch may add to.': '{name} hat kein Adressbuch, zu dem Dispatch hinzufügen darf.',
+  '{name} has no address book that accepts new contacts.': '{name} hat kein Adressbuch, das neue Kontakte annimmt.',
   '{host} keeps no calendars for this account.': '{host} führt keine Kalender für dieses Konto.',
   '{host} has no calendars for this account.': '{host} hat keine Kalender für dieses Konto.',
   'There is no calendar server for this account.': 'Für dieses Konto gibt es keinen Kalenderserver.',
@@ -416,7 +416,7 @@ export const GERMAN = {
   'There is no place to show.': 'Es gibt keinen Ort, der sich zeigen ließe.',
   'There is no calendar at {host}.':'Unter {host} gibt es keinen Kalender.',
   '{host} no longer sends a calendar.': '{host} sendet keinen Kalender mehr.',
-  '{host} says the calendar is gone. Fetch it by hand to try again.': '{host} sagt, dass es den Kalender nicht mehr gibt. Lade ihn von Hand, um es erneut zu versuchen.',
+  'The calendar is gone from {host}. Fetch it by hand to try again.': 'Den Kalender gibt es auf {host} nicht mehr. Lade ihn von Hand, um es erneut zu versuchen.',
   'Only its organizer can move this event.': 'Nur sein Organisator kann dieses Ereignis verschieben.',
   'An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.':
     'Ein Ereignis mit Gästen oder Wiederholungen lässt sich nur zwischen Kalendern eines Google-Kontos verschieben. Verschiebe es in seiner eigenen Kalender-App.',
@@ -441,7 +441,7 @@ export const GERMAN = {
   'There is no feed at {host}.': 'Unter {host} gibt es keinen Feed.',
   'What {host} sends is too large.': 'Was {host} sendet, ist zu groß.',
   '{host} no longer sends a feed.': '{host} sendet keinen Feed mehr.',
-  '{host} says the feed is gone. Fetch it by hand to try again.': '{host} sagt, dass es den Feed nicht mehr gibt. Lade ihn von Hand, um es erneut zu versuchen.',
+  'The feed is gone from {host}. Fetch it by hand to try again.': 'Den Feed gibt es auf {host} nicht mehr. Lade ihn von Hand, um es erneut zu versuchen.',
   '{host} sends it on too many times.': '{host} leitet zu oft weiter.',
   'The server needs a token that is not empty.': 'Der Server braucht ein Token, das nicht leer ist.',
   '{host} is inside your own network, which another site may not send Dispatch to.': '{host} liegt in deinem eigenen Netzwerk, wohin eine andere Seite Dispatch nicht schicken darf.',
@@ -484,8 +484,7 @@ export const GERMAN = {
   'It was signed with a PGP key Dispatch doesn’t have.': 'Sie wurde mit einem PGP-Schlüssel signiert, den Dispatch nicht hat.',
   'Its key had expired when it was signed.': 'Ihr Schlüssel war beim Signieren schon abgelaufen.',
   'Its key has been revoked.': 'Ihr Schlüssel wurde widerrufen.',
-  'It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Accounts.':
-    'Sie wurde mit PGP verschlüsselt, für einen Schlüssel, den Dispatch nicht hat: Füg deinen unter Einstellungen → Konten hinzu.',
+  'Add your PGP key in Settings → Accounts.': 'Füge deinen PGP-Schlüssel unter Einstellungen → Konten hinzu.',
   'It was encrypted for a PGP key that isn’t in Dispatch.': 'Sie wurde für einen PGP-Schlüssel verschlüsselt, der nicht in Dispatch ist.',
   'It was signed with a certificate that isn’t in the message.': 'Sie wurde mit einem Zertifikat signiert, das nicht in der E-Mail ist.',
   'Its certificate had expired, on {day}.': 'Ihr Zertifikat war abgelaufen, am {day}.',
@@ -495,8 +494,7 @@ export const GERMAN = {
   'Its certificate isn’t from an authority this Mac trusts.': 'Ihr Zertifikat stammt von keiner Stelle, der dieser Mac vertraut.',
   'It is encrypted in a way Dispatch can’t open yet.': 'Sie ist auf eine Art verschlüsselt, die Dispatch noch nicht öffnen kann.',
   'It was encrypted for a certificate that isn’t in Dispatch.': 'Sie wurde für ein Zertifikat verschlüsselt, das nicht in Dispatch ist.',
-  'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Accounts.':
-    'Sie wurde für ein Zertifikat verschlüsselt, das Dispatch nicht hat: Füg deines unter Einstellungen → Konten hinzu.',
+  'Add your certificate in Settings → Accounts.': 'Füge dein Zertifikat unter Einstellungen → Konten hinzu.',
   'That password doesn’t open this file.': 'Dieses Passwort öffnet diese Datei nicht.',
   'This isn’t a certificate file Dispatch can read.': 'Das ist keine Zertifikatsdatei, die Dispatch lesen kann.',
   'This file has a certificate but not its private key.': 'Diese Datei hat ein Zertifikat, aber nicht seinen privaten Schlüssel.',
@@ -555,8 +553,8 @@ export const GERMAN = {
   'That isn’t a message ID.': 'Das ist keine Nachrichten-ID.',
   'Say what to search for.': 'Sag, wonach gesucht werden soll.',
   'Apple’s Reminders show only on a Mac.': 'Apples Erinnerungen gibt es nur auf einem Mac.',
-  'Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.':
-    'Dispatch darf deine Erinnerungen nicht sehen. Erlaube es in den Systemeinstellungen → Datenschutz & Sicherheit → Erinnerungen.',
+  'Allow Dispatch to see your Reminders in System Settings → Privacy & Security → Reminders.':
+    'Erlaube Dispatch in den Systemeinstellungen → Datenschutz & Sicherheit → Erinnerungen, deine Erinnerungen zu sehen.',
   'There is nothing to make again.': 'Es gibt nichts, was neu angelegt werden kann.',
   'That isn’t something Dispatch can use.': 'Damit kann Dispatch nichts anfangen.',
   'That is not a span of time.': 'Das ist keine Zeitspanne.',

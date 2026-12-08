@@ -36,7 +36,7 @@ function Text({ url }: { url: string }) {
   }, [url])
   if (failed) return <div className="error">{t('This file couldn’t be shown.')}</div>
   if (text === null) return <span className="spinner" />
-  return <LongText className="file-viewer-text" text={text} more={(size) => t('… {size} KB more, which Save has', { size })} />
+  return <LongText className="file-viewer-text" text={text} more={(size) => t('… {size} KB more, which Save includes', { size })} />
 }
 
 export type Shown = { filename: string; url: string; look: Look; saves: boolean }

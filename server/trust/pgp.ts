@@ -150,7 +150,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
   let gossip: Carried[] = []
 
   async function decrypt(armored: string, format: 'binary' | 'utf8'): Promise<{ content?: string | Uint8Array; problem?: string }> {
-    if (!own.length) return { problem: t('It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Accounts.') }
+    if (!own.length) return { problem: t('Add your PGP key in Settings → Accounts.') }
     let message
     try {
       message = await openpgp.readMessage({ armoredMessage: armored })

@@ -227,7 +227,7 @@ async function writeTo<T>(id: string, work: (book: Book) => Promise<T>) {
 
 async function writableIn(book: Book) {
   const into = (await contactsOf(book)).books.find((b) => b.writable)
-  if (!into) throw new Error(t('{name} has no address book Dispatch may add to.', { name: book.name }))
+  if (!into) throw new Error(t('{name} has no address book that accepts new contacts.', { name: book.name }))
   return into
 }
 

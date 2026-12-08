@@ -128,7 +128,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         )}
         {refused && (
           <div className="allow-access">
-            <p className="muted small">{t('Dispatch can’t see your Reminders. Allow it under Privacy & Security → Reminders, then show them again.')}</p>
+            <p className="muted small">{t('Allow Dispatch under Privacy & Security → Reminders, then show your Reminders again.')}</p>
             <button type="button" className="primary" onClick={() => call('POST /api/tasks/reminders/privacy')}>
               {t('Open Privacy & Security')}
             </button>

@@ -27,11 +27,13 @@ declare global {
   }
 }
 
+const microphoneRefused = () => new VoiceError(t('Allow Dispatch to use the microphone.'), 'microphone')
+
 async function allowed() {
   const { microphone, recognition } = await call('POST /api/voice/microphone')
   if (microphone === 'restricted') throw new VoiceError(t('Your organisation doesn’t let Dispatch use the microphone.'), 'restricted')
-  if (microphone !== 'granted') throw new VoiceError(t('Dispatch may not use the microphone.'), 'microphone')
-  if (recognition === 'denied' || recognition === 'restricted') throw new VoiceError(t('Dispatch may not recognise speech.'), 'recognition')
+  if (microphone !== 'granted') throw microphoneRefused()
+  if (recognition === 'denied' || recognition === 'restricted') throw new VoiceError(t('Allow Dispatch to recognise speech.'), 'recognition')
 }
 
 async function source(context: AudioContext): Promise<{ node: AudioNode; release: () => void }> {
@@ -42,7 +44,7 @@ async function source(context: AudioContext): Promise<{ node: AudioNode; release
   } catch (e) {
     const name = (e as DOMException).name
     if (name === 'NotFoundError' || name === 'OverconstrainedError') throw new VoiceError(t('No microphone. Connect one, or pick it in the system’s sound settings.'), 'no-microphone')
-    throw new VoiceError(t('Dispatch may not use the microphone.'), 'microphone')
+    throw microphoneRefused()
   }
   return { node: context.createMediaStreamSource(stream), release: () => stream.getTracks().forEach((t) => t.stop()) }
 }

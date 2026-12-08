@@ -29,7 +29,7 @@ function main() {
   const read = () => JSON.parse(readFileSync(file, 'utf8'))
   const write = (state) => writeFileSync(file, JSON.stringify(state, null, 2))
   const state = read()
-  const needAccess = () => state.access !== 'full' && refuse('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.', 'access')
+  const needAccess = () => state.access !== 'full' && refuse('Allow Dispatch to see your Reminders in System Settings → Privacy & Security → Reminders.', 'access')
   const listOf = (remote) => state.lists.find((l) => l.remote === remote) ?? refuse('That list is no longer in Reminders.', 'missing')
   const find = (remote) => {
     for (const list of state.lists) {

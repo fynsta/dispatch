@@ -63,8 +63,12 @@ export function GuestTimes({
   if (refused)
     return (
       <div className="guest-times">
-        <p className="muted small">{t('Dispatch may not see when guests are free yet.')}</p>
-        <AllowAccess account={account} permission={refused} onAllowed={() => setAsked((n) => n + 1)} />
+        <AllowAccess
+          account={account}
+          permission={refused}
+          hint={t('Sign in again to let Dispatch see when guests are free.')}
+          onAllowed={() => setAsked((n) => n + 1)}
+        />
       </div>
     )
   if (!found || guests.every((g) => !found.guests[g.address])) return null

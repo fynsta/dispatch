@@ -26,10 +26,10 @@ type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>
 const hintFor = (account: Account) => {
   const { sendAs, exchange } = providerOf(account)
   return sendAs
-    ? t('Gmail’s “Send mail as” addresses appear here. Add others only if Gmail lets you send from them.')
+    ? t('Gmail’s “Send mail as” addresses appear here. Add others in Gmail’s settings first.')
     : exchange
       ? t('A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.')
-      : t('An alias or another address your mail server lets you send from.')
+      : t('An alias or another address your mail server accepts as the sender.')
 }
 
 const cleaned = (typed: Record<string, Typed[]>) =>

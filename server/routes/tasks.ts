@@ -22,7 +22,7 @@ export function tasksRoutes(app: App, { openExternal }: Context) {
   app.post('/api/tasks/reminders', async (req, res) => {
     if (!appleReminders.available()) throw refusal(400, t('Apple’s Reminders show only on a Mac.'))
     // macOS asks only once; after a refusal only System Settings can allow it.
-    if ((await appleReminders.ask()) !== 'full') throw refusal(403, t('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.'), { privacy: true })
+    if ((await appleReminders.ask()) !== 'full') throw refusal(403, t('Allow Dispatch to see your Reminders in System Settings → Privacy & Security → Reminders.'), { privacy: true })
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
     await syncing.showReminders(isOn('tasks'))

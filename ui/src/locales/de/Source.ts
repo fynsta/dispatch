@@ -3,5 +3,5 @@ export default {
   '(no subject)': '(kein Betreff)',
   Copied: 'Kopiert',
   Copy: 'Kopieren',
-  '… {size} KB more, which Copy takes too': '… {size} KB mehr, die „Kopieren“ auch übernimmt',
+  '… {size} KB more, which Copy includes': '… {size} KB mehr, die „Kopieren“ mitnimmt',
 } satisfies Record<string, string>

@@ -1,6 +1,5 @@
 export default {
-  'Sign in to {provider} again to allow it. At work or school, an admin may need to approve it.':
-    'Melde dich noch einmal bei {provider} an, um es zu erlauben. In Arbeit oder Schule muss vielleicht ein Admin es genehmigen.',
+  'At work or school, an admin may need to approve it.': 'In Arbeit oder Schule muss vielleicht ein Admin es genehmigen.',
   'Sign in to {provider} again to allow it.': 'Melde dich noch einmal bei {provider} an, um es zu erlauben.',
   'Waiting for {provider}…': 'Warten auf {provider} …',
   'Sign in to {provider} again': 'Erneut bei {provider} anmelden',

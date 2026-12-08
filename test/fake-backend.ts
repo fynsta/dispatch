@@ -588,7 +588,7 @@ export class FakeServer {
     },
     'GET tasks': () => ({ lists: this.taskLists, tasks: this.tasks, reminders: { here: this.appleReminders.here, shown: this.appleReminders.shown } }),
     'POST tasks/reminders': () => {
-      if (!this.appleReminders.allowed) throw Object.assign(new Refusal('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.', 403), { privacy: true })
+      if (!this.appleReminders.allowed) throw Object.assign(new Refusal('Allow Dispatch to see your Reminders in System Settings → Privacy & Security → Reminders.', 403), { privacy: true })
       this.appleReminders.shown = true
       const keeps = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
       const lists = this.appleReminders.lists.map((name) => ({ id: `reminders:${name}`, source: 'reminders', kind: 'reminders' as const, name, color: '#ff9500', writable: true, hidden: false, keeps, error: null }))
