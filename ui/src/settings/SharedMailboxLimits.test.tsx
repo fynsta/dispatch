@@ -31,14 +31,14 @@ describe('a shared mailbox', () => {
 
   it('says where its auto-reply is set', async () => {
     render(<AutoReplySheet accounts={[info]} onSaved={() => {}} onClose={() => {}} />)
-    expect(await screen.findByText('A shared mailbox’s auto-reply is set in Outlook on the web.')).toBeInTheDocument()
+    expect(await screen.findByText('Set a shared mailbox’s auto-reply in Outlook on the web.')).toBeInTheDocument()
   })
 
   it('offers its filters but no auto-reply in its settings, and says why', () => {
     render(<AccountSettings account={info} accounts={[work, info]} signature="" onSave={() => {}} onRemove={() => {}} onMailbox={() => {}} />)
     expect(screen.getByRole('button', { name: 'Filters…' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Auto-reply…' })).toBeNull()
-    expect(screen.getByText('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')).toBeInTheDocument()
+    expect(screen.getByText('Set its auto-reply, Outlook rules and tasks in Outlook on the web.')).toBeInTheDocument()
   })
 
   it('says when its messages go on its behalf, and not before', () => {

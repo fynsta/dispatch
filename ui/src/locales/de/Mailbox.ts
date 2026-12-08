@@ -79,5 +79,5 @@ export default {
   'From the search “{query}”. A filter can’t be for {terms}, so it leaves that out.':
     'Aus der Suche „{query}“. Ein Filter kann nicht nach {terms} gehen, also lässt er das weg.',
   'From the search “{query}”.': 'Aus der Suche „{query}“.',
-  'A shared mailbox’s auto-reply is set in Outlook on the web.': 'Die automatische Antwort eines geteilten Postfachs richtest du in Outlook im Web ein.',
+  'Set a shared mailbox’s auto-reply in Outlook on the web.': 'Richte die automatische Antwort eines geteilten Postfachs in Outlook im Web ein.',
 } satisfies Record<string, string>

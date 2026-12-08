@@ -171,7 +171,7 @@ export function AccountSettings({
           </div>
           {account.via && (
             <>
-              <Hint>{t('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')}</Hint>
+              <Hint>{t('Set its auto-reply, Outlook rules and tasks in Outlook on the web.')}</Hint>
               {account.sendsOnBehalf && <Hint>{t('Its messages go on its behalf, and their copies to your own Sent.')}</Hint>}
             </>
           )}

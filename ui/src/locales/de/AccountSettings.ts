@@ -23,5 +23,5 @@ export default {
   'A mailbox your team shares, such as info@, opened through this account. Its notifications start off.': 'Ein Postfach, das dein Team teilt, wie info@, geöffnet über diesen Account. Seine Mitteilungen sind anfangs aus.',
   'Shared mailbox, through {address}': 'Geteiltes Postfach, über {address}',
   'Its mail stays on the server. Its shared mailboxes go with it.': 'Die E-Mails bleiben auf dem Server. Seine geteilten Postfächer werden mit entfernt.',
-  'Its auto-reply, Outlook rules and tasks are set in Outlook on the web.': 'Seine automatische Antwort, Outlook-Regeln und Aufgaben richtest du in Outlook im Web ein.',
+  'Set its auto-reply, Outlook rules and tasks in Outlook on the web.': 'Richte seine automatische Antwort, Outlook-Regeln und Aufgaben in Outlook im Web ein.',
 } satisfies Record<string, string>
