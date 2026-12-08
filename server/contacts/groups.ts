@@ -1,6 +1,7 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { addressKey, isAddress } from '../text/addresses.ts'
+import { inNameOrder } from '../text/fold.ts'
 import { t } from '../text/words.ts'
 import { forget, googleGroups, labelDeleted } from './saved.ts'
 import type { Where } from './duplicates.ts'
@@ -38,7 +39,7 @@ export async function contactGroups() {
     if (changed && rename) changed.name = rename
     else if (changed) found.splice(found.indexOf(changed), 1)
   }
-  return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => a.name.localeCompare(b.name))
+  return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => inNameOrder(a.name, b.name))
 }
 
 export function newGroup(given: PlaceInput, name: string) {

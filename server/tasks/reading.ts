@@ -4,6 +4,7 @@ import { REMINDERS, SOURCES, kindOf } from './sources.ts'
 import { current, waitsUnreached } from './waiting.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { displayName } from '../text/addresses.ts'
+import { inNameOrder } from '../text/fold.ts'
 import { matchesTask } from '../query.ts'
 import type { Task, TaskFile, TaskList, TaskMail } from '../api/tasks.js'
 import { DONE_SHOWN } from './due.ts'
@@ -33,7 +34,7 @@ export function lists(): TaskList[] {
         },
       ]
     })
-    .sort((a, b) => order(a.source) - order(b.source) || Number(b.id === LOCAL) - Number(a.id === LOCAL) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .sort((a, b) => order(a.source) - order(b.source) || Number(b.id === LOCAL) - Number(a.id === LOCAL) || inNameOrder(a.name, b.name))
 }
 
 export const firstList = () => lists().find((l) => l.source === LOCAL)?.id ?? null

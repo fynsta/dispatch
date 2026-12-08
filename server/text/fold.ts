@@ -33,6 +33,8 @@ export function variants(query: string): string[] {
 
 export const sameName = (a: string, b: string) => fold(a.trim()) === fold(b.trim())
 
+export const inNameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
 export function has(text: string | null | undefined, query: string): boolean {
   const haystack = fold(text)
   const needle = fold(query)

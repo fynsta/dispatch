@@ -1,4 +1,4 @@
-import { fold, foldedWords } from '../text/fold.ts'
+import { fold, foldedWords, inNameOrder } from '../text/fold.ts'
 import { addressKey } from '../text/addresses.ts'
 import { shownAddress } from '../net/hosts.ts'
 import { cleanLabels } from './address-labels.ts'
@@ -81,7 +81,7 @@ export function duplicateGroups(records: ContactRecord[], ignored: (address: str
   return [...groups.values()]
     .filter((g) => g.length > 1)
     .map((g) => g.toSorted((a, b) => completeness(b) - completeness(a)))
-    .toSorted((a, b) => (a[0].name || a[0].addresses[0] || '').localeCompare(b[0].name || b[0].addresses[0] || ''))
+    .toSorted((a, b) => inNameOrder(a[0].name || a[0].addresses[0] || '', b[0].name || b[0].addresses[0] || ''))
 }
 
 function fullestName(names: string[]): string {

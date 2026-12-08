@@ -5,6 +5,7 @@ import { spansAll } from '../../../server/feeds/spanning.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, Label, View } from '../../../server/api/mail.js'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
+import { inNameOrder } from '../../../server/text/fold.ts'
 
 export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
@@ -29,8 +30,6 @@ export const namedInReader = (message: { folder: string; role: string | null }, 
   message.folder !== shown.folder &&
   !shown.labels.includes(message.folder) &&
   (message.role ? ['trash', 'spam'].includes(message.role) && message.role !== shown.role : true)
-
-export const inNameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
 
 export const isLabelFolder = (f: Folder) => !f.role && !f.shared && !GMAIL_OWN.test(f.path)
 

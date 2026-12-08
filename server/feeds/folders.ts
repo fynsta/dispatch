@@ -1,5 +1,5 @@
 import { t } from '../text/words.ts'
-import { sameName } from '../text/fold.ts'
+import { inNameOrder, sameName } from '../text/fold.ts'
 import { data, feedOf, inTransaction, list } from './store.ts'
 import { folderPath, SPANNING } from './spanning.ts'
 import { orderAfter, pathAfter, placesAfter } from '../mail/folderpaths.ts'
@@ -9,7 +9,7 @@ import { settings, updateSettings } from '../settings.ts'
 export const folderNames = () => (data().prepare('SELECT name FROM folders').all() as { name: string }[]).map((f) => f.name)
 
 export function sidebarFolders() {
-  const named = folderNames().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  const named = folderNames().sort(inNameOrder)
   return [
     ...SPANNING,
     ...named.map((name) => ({ path: folderPath(name), name, role: 'folder' })),

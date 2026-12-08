@@ -4,9 +4,7 @@ import { createPortal } from 'react-dom'
 import { Back } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
-import { hasWords } from '../../../server/text/fold.ts'
-
-const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+import { hasWords, inNameOrder } from '../../../server/text/fold.ts'
 
 export const SubpageSlot = createContext<{ slot: HTMLElement | null; setCovered: (covered: boolean) => void }>({ slot: null, setCovered: () => {} })
 
@@ -32,7 +30,7 @@ export function SetAside({ label, items, undo, onUndo }: { label: string; items:
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   if (!items.length) return null
-  const shown = items.filter(([, name]) => hasWords(name, filter)).sort(([, a], [, b]) => byName.compare(a, b))
+  const shown = items.filter(([, name]) => hasWords(name, filter)).sort(([, a], [, b]) => inNameOrder(a, b))
   return (
     <>
       <button type="button" className="setting-link" onClick={() => setOpen(true)}>

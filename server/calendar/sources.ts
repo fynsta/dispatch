@@ -9,6 +9,7 @@ import { davColors, davCreate, davRemove, davRespond, davUpdate, type Mail } fro
 import { BIRTHDAYS, data, isBirthdays, type CalendarRow, type Resource } from './copy.ts'
 import type { Answering, CalendarInfo, EventColor, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { CalendarAccount, Synced, Target } from './caldav.ts'
+import { inNameOrder } from '../text/fold.ts'
 
 type Account = CalendarAccount
 
@@ -91,7 +92,7 @@ export function list(): CalendarInfo[] {
         ...(isBirthdays(c.id) && { birthdays: true as const }),
       }
     })
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .sort((a, b) => inNameOrder(a.name, b.name))
 }
 
 export const writableCalendars = () => list().filter((c) => c.writable)

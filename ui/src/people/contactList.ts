@@ -1,6 +1,6 @@
 import { matchesPerson } from '../../../server/query.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
-import { locale } from '../i18n'
+import { inNameOrder } from '../../../server/text/fold.ts'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
 
 export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'groups'
@@ -15,7 +15,7 @@ export const hasAddress = (person: { address: string; addresses?: string[] }, ad
 
 export const withAll = (person: { address: string; addresses?: string[] }) => addressesOf(person).map((a) => `with:${a}`).join(' OR ')
 
-export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => (a.name || a.address).localeCompare(b.name || b.address, locale(), { sensitivity: 'base' }))
+export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => inNameOrder(a.name || a.address, b.name || b.address))
 
 export const correspondent = (fields: Pick<Correspondent, 'address' | 'name' | 'saved'> & Partial<Correspondent>): Correspondent => ({
   organization: null,
