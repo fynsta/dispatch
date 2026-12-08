@@ -27,7 +27,7 @@ export async function addShared(parentId: string, email: string, name = '') {
     await client.logout()
   } catch (error) {
     log.warn('shared: could not open a shared mailbox', { account: parent.id, error })
-    if ((error as { authenticationFailed?: boolean }).authenticationFailed) throw new Error(t('Your organisation hasn’t given you access to {address}, or there is no such mailbox. An Exchange admin can give you Full Access to it.', { address: email }))
+    if ((error as { authenticationFailed?: boolean }).authenticationFailed) throw new Error(t('Your organization hasn’t given you access to {address}, or there is no such mailbox. An Exchange admin can give you Full Access to it.', { address: email }))
     throw error
   }
   const saved = saveAccount(account)

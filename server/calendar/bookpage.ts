@@ -314,7 +314,7 @@ export function homePage({ lang }: { lang: string }) {
 export function cancelPage({ lang, token, booking }: { lang: string; token?: string; booking: ReturnType<typeof cancelling> }) {
   const t = words(lang)
   if (!booking || booking.gone)
-    return shell(lang, t('This meeting can’t be cancelled here any more.'), head(t('This meeting can’t be cancelled here any more.'), t('It was cancelled or moved already, or is over.')), { kind: 'small' })
+    return shell(lang, t('This meeting can’t be canceled here any more.'), head(t('This meeting can’t be canceled here any more.'), t('It was canceled or moved already, or is over.')), { kind: 'small' })
   return shell(
     lang,
     t('Cancel this meeting?'),
@@ -331,8 +331,8 @@ export function cancelledPage({ lang, booking }: { lang: string; booking: NonNul
   const told = booking.name ? t('{name} has been told.', { name: booking.name }) : t('The guests have been told.')
   return shell(
     lang,
-    t('Cancelled.'),
-    `${head(t('Cancelled.'), told, { kind: 'ok', icon: CHECK })}${booking.link ? `<p><a href="${escape(new URL(booking.link).pathname)}">${t('Book another time')}</a></p>` : ''}`,
+    t('Canceled.'),
+    `${head(t('Canceled.'), told, { kind: 'ok', icon: CHECK })}${booking.link ? `<p><a href="${escape(new URL(booking.link).pathname)}">${t('Book another time')}</a></p>` : ''}`,
     { kind: 'small' },
   )
 }

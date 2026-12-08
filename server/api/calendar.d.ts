@@ -170,7 +170,7 @@ export type Invite = {
    * mail inviting to a meeting, the event Exchange put there (see `meeting`).
    */
   event?: string
-  /** While `event` is in a calendar: that calendar's colour; for a guest's answer, the event's guests with this answer. */
+  /** While `event` is in a calendar: that calendar's color; for a guest's answer, the event's guests with this answer. */
   color?: string
   guests?: (Person & { status: string; me?: boolean })[]
 }

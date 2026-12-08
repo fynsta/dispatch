@@ -37,7 +37,7 @@ describe('sendMime', () => {
     expect(fetch.mock.calls[0][0]).toBe('https://graph.microsoft.com/v1.0/users/info@company.com/sendMail')
     vi.stubGlobal('fetch', respond(403, { error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }))
     await expect(sendMime('tok', Buffer.from('x'), 'info@company.com')).rejects.toMatchObject({
-      message: expect.stringContaining('Your organisation hasn’t let you send from info@company.com.'),
+      message: expect.stringContaining('Your organization hasn’t let you send from info@company.com.'),
       code: 'ErrorSendAsDenied',
     })
   })

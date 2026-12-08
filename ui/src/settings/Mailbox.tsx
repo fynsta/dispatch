@@ -27,7 +27,7 @@ const madeIn = (account: Account) => {
   return host ? t('made in {app}', { app: host }) : t('made on your mail server')
 }
 
-const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: phrase('Only my contacts'), organisation: phrase('Only my organisation') }
+const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: phrase('Only my contacts'), organisation: phrase('Only my organization') }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
@@ -190,7 +190,7 @@ const WHEN_FIELDS = [
   { key: 'subject', label: phrase('Subject has'), placeholder: phrase('Invoice') },
   { key: 'words', label: phrase('Has the words'), placeholder: phrase('unsubscribe') },
   { key: 'search', label: phrase('Matches the search'), placeholder: phrase('from:shop.com OR has:attachment') },
-  { key: 'unless', label: phrase('Doesn’t have any of'), placeholder: phrase('refund “order cancelled”') },
+  { key: 'unless', label: phrase('Doesn’t have any of'), placeholder: phrase('refund “order canceled”') },
 ] as const
 
 const THEN_CHECKS = [

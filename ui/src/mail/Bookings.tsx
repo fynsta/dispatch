@@ -44,7 +44,7 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
       label={to}
       title={journey.line ?? t(JOURNEYS[kind].one)}
       sub={detailLine(dayIn(journey.departs), journey.operator)}
-      cancelled={journey.cancelled && t('Booking cancelled')}
+      cancelled={journey.cancelled && t('Booking canceled')}
       details={detailLine(journey.coach && t('Coach {coach}', { coach: journey.coach }), journey.seat && t('Seat {seat}', { seat: journey.seat }), bookingCode(journey.reference))}
       ends={journey.arrives ?? journey.departs}
       event={journey.event}

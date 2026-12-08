@@ -222,7 +222,7 @@ describe('finishSignIn', () => {
   it('says what a refused sign-in for more meant', async () => {
     const { state } = startSignIn('microsoft', 'me@work.org', 4517, ['settings'])
     await expect(finishSignIn({ state, error: 'access_denied' })).rejects.toThrow(
-      'Microsoft hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.',
+      'Microsoft hasn’t allowed it. At work or school, your organization’s admin may have to approve it first.',
     )
   })
 
@@ -450,10 +450,10 @@ describe('permissions', () => {
         granted: false,
       },
       { id: 'shared-calendars', what: 'Show shared mailboxes’ calendars', scopes: ['https://graph.microsoft.com/Calendars.ReadWrite.Shared'], admin: false, granted: false },
-      { id: 'groups', what: 'Suggest your organisation’s groups', scopes: ['https://graph.microsoft.com/People.Read'], admin: false, granted: false },
+      { id: 'groups', what: 'Suggest your organization’s groups', scopes: ['https://graph.microsoft.com/People.Read'], admin: false, granted: false },
       {
         id: 'group-members',
-        what: 'Show who is in your organisation’s groups',
+        what: 'Show who is in your organization’s groups',
         scopes: ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All'],
         admin: true,
         granted: false,

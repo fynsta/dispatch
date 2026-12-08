@@ -118,7 +118,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     [/^Mute$/, 'Silences the thread: new replies skip the inbox.'],
     [/^Previous$/, 'The conversation above in the list.'],
     [/^Next$/, 'The conversation below in the list.'],
-    [/^(Hide|Show) person$/, 'The panel about the sender: picture, organisation, past mail.'],
+    [/^(Hide|Show) person$/, 'The panel about the sender: picture, organization, past mail.'],
     [/^Search$/, 'Searches all mail; / does it from anywhere.'],
     [/^Commands$/, 'Every command, folder and setting by its name.'],
     [/^Compose$/, 'A new message, from any account.'],
@@ -205,7 +205,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
       await click(trimmed)
       await sleep(1200)
     }
-    await spot($('aside.person'), 'Who is writing', 'Beside every message: the person’s picture, organisation, their earlier conversations and the files they sent, and the events you share. I opens and closes it.', 6200)
+    await spot($('aside.person'), 'Who is writing', 'Beside every message: the person’s picture, organization, their earlier conversations and the files they sent, and the events you share. I opens and closes it.', 6200)
     await unspot()
     await press('U', () => key('u'))
     await open(/Kitchen renovation/)
@@ -467,7 +467,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     await press('G P', () => (key('g'), key('p')))
     await until('the people', () => document.querySelector('.contact'))
     seen.push(`people: ${texts('.contact .contact-who').slice(0, 8).join(' | ')}`)
-    await spot($('.contacts'), 'Everyone you write to', 'People gathered from your mail and your Google, Microsoft and CardDAV contacts: organisation and title, how much you have written, and their mail in one click.', 5000)
+    await spot($('.contacts'), 'Everyone you write to', 'People gathered from your mail and your Google, Microsoft and CardDAV contacts: organization and title, how much you have written, and their mail in one click.', 5000)
   })
 
   await chapter('Calendar', async () => {

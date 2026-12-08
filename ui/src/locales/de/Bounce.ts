@@ -24,7 +24,7 @@ export default {
   'Find message': 'Nachricht finden',
   'Someone booked “{summary}”, {when}, with this address. Your calendar sent the invitation, not you.':
     'Jemand hat „{summary}“, {when}, mit dieser Adresse gebucht. Die Einladung kam von deinem Kalender, nicht von dir.',
-  'The booking is cancelled, and the meeting gone from your calendar.': 'Die Buchung ist abgesagt und der Termin aus deinem Kalender entfernt.',
+  'The booking is canceled, and the meeting gone from your calendar.': 'Die Buchung ist abgesagt und der Termin aus deinem Kalender entfernt.',
   'The invitation to “{summary}”, {when}': 'Die Einladung zu „{summary}“, {when}',
   'Cancel booking': 'Buchung absagen',
   'Not delivered': 'Nicht zugestellt',

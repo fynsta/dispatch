@@ -95,7 +95,7 @@ describe('the hotel stays a message books', () => {
 
   it('says a stay its mail calls off is cancelled', () => {
     render(card([{ ...losAngeles, cancelled: true }], { onAddEvents: () => {} }))
-    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Pinecrest InnBooking cancelled9250 Cedar Ridge Way')
+    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking canceled')).toHaveTextContent('Pinecrest InnBooking canceled9250 Cedar Ridge Way')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
@@ -103,7 +103,7 @@ describe('the hotel stays a message books', () => {
     const open = vi.fn()
     const cancelled = { messageId: '<cancelled@stays.test>', accountId: 'a1', subject: 'Booking cancelled for Pinecrest Inn', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
     render(<HotelsCard message={message([{ ...losAngeles, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onAddEvents={() => {}} onOpenMail={open} />)
-    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Cancelled since')
+    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking canceled')).toHaveTextContent('Canceled since')
     fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<cancelled@stays.test>')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
@@ -117,7 +117,7 @@ describe('the hotel stays a message books', () => {
     expect(stay).toHaveTextContent('Booking 3846190527 · Hotel confirmation 1688901 J7CT45 · +1 310-555-0142')
     expect(stay.querySelector('s')).toHaveTextContent('1688901')
     expect(stay).toHaveTextContent('Changed since')
-    expect(stay).not.toHaveTextContent('Booking cancelled')
+    expect(stay).not.toHaveTextContent('Booking canceled')
     fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<numbered@stays.test>')
   })

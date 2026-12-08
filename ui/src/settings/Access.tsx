@@ -91,13 +91,13 @@ export function Permissions({ account }: { account: Account }) {
             {p.granted ? <Check size={14} aria-label={t('Allowed')} /> : <X size={14} aria-label={t('Not allowed')} />}
             <span title={p.scopes.join('\n')}>
               {p.what}
-              {!p.granted && p.admin && <span className="muted small"> · {t('only your organisation’s admin can allow it')}</span>}
+              {!p.granted && p.admin && <span className="muted small"> · {t('only your organization’s admin can allow it')}</span>}
             </span>
             {!p.granted && askButton([p.id], t('Ask'), 'ghost small', t('Ask {provider} for this', { provider }))}
           </li>
         ))}
       </ul>
-      {missing.length > 0 && account.kind === 'microsoft' && <p className="muted small hint">{t('At work or school, your organisation’s admin decides; Microsoft offers to ask them.')}</p>}
+      {missing.length > 0 && account.kind === 'microsoft' && <p className="muted small hint">{t('At work or school, your organization’s admin decides; Microsoft offers to ask them.')}</p>}
       {error && <p className="error small">{error}</p>}
     </div>
   )

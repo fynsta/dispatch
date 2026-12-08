@@ -119,7 +119,7 @@ func authorize() async {
 
 func install() async {
   guard #available(macOS 26, *) else { fail("Download it in System Settings → Keyboard → Dictation.", "settings") }
-  guard let transcriber = await transcriberFor(locale) else { fail("macOS can’t recognise that language.", "unsupported") }
+  guard let transcriber = await transcriberFor(locale) else { fail("macOS can’t recognize that language.", "unsupported") }
   do {
     guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else {
       say(["done": true])
@@ -142,7 +142,7 @@ func install() async {
 
 @available(macOS 26, *)
 func listenWithAnalyzer() async {
-  guard let transcriber = await transcriberFor(locale) else { fail("macOS can’t recognise that language.", "unsupported") }
+  guard let transcriber = await transcriberFor(locale) else { fail("macOS can’t recognize that language.", "unsupported") }
   if await AssetInventory.status(forModules: [transcriber]) != .installed { fail("The language’s model isn’t on this Mac yet.", "download") }
   let analyzer = SpeechAnalyzer(modules: [transcriber])
   guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]), let converter = Converter(to: format) else {
@@ -183,7 +183,7 @@ func listenWithAnalyzer() async {
 
 /// Before macOS 26: SFSpeechRecognizer, whose task ends at each pause it hears as the end of what was said.
 func listenWithRecognizer() async {
-  guard let recognizer = SFSpeechRecognizer(locale: locale) else { fail("macOS can’t recognise that language.", "unsupported") }
+  guard let recognizer = SFSpeechRecognizer(locale: locale) else { fail("macOS can’t recognize that language.", "unsupported") }
   guard recognizer.supportsOnDeviceRecognition else { fail("Download the language in System Settings → Keyboard → Dictation.", "settings") }
   let lock = NSLock()
   var request: SFSpeechAudioBufferRecognitionRequest?
@@ -247,7 +247,7 @@ func listen() async {
     await listenWithAnalyzer()
   } else {
     let status = authorization()
-    if status == "denied" || status == "restricted" { fail("Dispatch may not recognise speech.", status) }
+    if status == "denied" || status == "restricted" { fail("Dispatch may not recognize speech.", status) }
     await listenWithRecognizer()
   }
 }

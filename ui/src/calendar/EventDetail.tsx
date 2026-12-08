@@ -178,7 +178,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
       {error && <p className="error">{error}</p>}
       {head && (
         <header className="event-detail-head">
-          {event?.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
+          {event?.cancelled && <p className="event-detail-state">{t('Canceled')}</p>}
           <h2 className={event?.cancelled ? 'cancelled' : undefined}>
             {birthday ? <BirthdayPerson name={head.summary} address={event?.birthday?.of ?? null} onPerson={onPerson} /> : head.summary || t('Untitled event')}
           </h2>

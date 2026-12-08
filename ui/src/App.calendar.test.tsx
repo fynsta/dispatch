@@ -1061,7 +1061,7 @@ describe('making and changing events', () => {
     pick('Mentoring')
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(within(detail).getByRole('heading', { name: 'Mentoring' })).toHaveClass('cancelled'))
-    within(detail).getByText('Cancelled')
+    within(detail).getByText('Canceled')
     expect(within(detail).queryByRole('link', { name: /Join/ })).toBeNull()
     fireEvent.click(within(detail).getByRole('button', { name: 'Remove from calendar' }))
     await waitFor(() => expect(server.changed).toEqual([{ deleted: called.id, which: 'all' }]))

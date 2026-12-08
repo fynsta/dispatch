@@ -95,11 +95,11 @@ describe('InviteCard', () => {
     const { rerender } = render(shown(1))
     await waitFor(() => expect(server.requests('GET meeting')).toHaveLength(1))
     expect(Object.fromEntries(server.requests('GET meeting')[0].params)).toMatchObject({ account: 'a1', subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com' })
-    expect(screen.queryByText('Cancelled')).toBeNull()
+    expect(screen.queryByText('Canceled')).toBeNull()
 
     held = invite({ method: 'CANCEL', summary: 'Mentoring', cancelled: true, event: 'cal-1 /mentoring' })
     rerender(shown(2))
-    await screen.findByText('Cancelled')
+    await screen.findByText('Canceled')
     screen.getByText('Mentoring')
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove from calendar' }))
@@ -121,7 +121,7 @@ describe('InviteCard', () => {
     const shown = (version: number) => <MessageInvite message={message} summary={summary} isOwn={isOwn} onRemove={vi.fn()} version={version} />
     const { rerender } = render(shown(1))
     await screen.findByText('Not in your calendar')
-    screen.getByText('Cancelled')
+    screen.getByText('Canceled')
     expect(Object.fromEntries(server.requests('GET meeting')[0].params)).toMatchObject({ messageId: '<cancel@outlook.com>' })
 
     answer = { invite: { ...called, event: 'cal-1 /mentoring' }, calendars: true }
@@ -182,7 +182,7 @@ describe('InviteCard', () => {
     server.on('GET meeting', () => ({ invite: invite({ method: 'CANCEL', cancelled: true }), calendars: false }))
     const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
     render(<MessageInvite message={{ meeting: { messageId: '<cancel@outlook.com>' } } as Message} summary={summary} isOwn={isOwn} />)
-    await screen.findByText('Cancelled')
+    await screen.findByText('Canceled')
     expect(screen.queryByText('Not in your calendar')).toBeNull()
   })
 
@@ -193,7 +193,7 @@ describe('InviteCard', () => {
     const called = invite({ method: 'CANCEL', cancelled: true })
     render(<MessageInvite message={{ invite: called, meeting: { uid: called.uid, start: called.start } } as Message} summary={summary} isOwn={isOwn} onRemove={vi.fn()} />)
     await waitFor(() => expect(server.requests('GET meeting')).toHaveLength(1))
-    screen.getByText('Cancelled')
+    screen.getByText('Canceled')
     expect(screen.queryByRole('button', { name: 'Remove from calendar' })).toBeNull()
   })
 
@@ -243,7 +243,7 @@ describe('InviteCard', () => {
 
   it('offers no answers to a cancellation', () => {
     show({ method: 'CANCEL', cancelled: true })
-    screen.getByText('Cancelled')
+    screen.getByText('Canceled')
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })
 
@@ -338,7 +338,7 @@ describe('an invitation other mail moved', () => {
 
   it('offers no answers once a later mail called it off', () => {
     shown({ change: { mail: later, ...nine, location: '', cancelled: true } })
-    expect(told()).toBe('Cancelled since · later mail ›')
+    expect(told()).toBe('Canceled since · later mail ›')
     expect(struck()).toEqual([])
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })

@@ -32,7 +32,7 @@ export default {
   'Download it in System Settings → Keyboard → Dictation.': 'Lade sie in den Systemeinstellungen → Tastatur → Diktat.',
   'macOS can’t hear it': 'macOS kann sie nicht hören',
   'The conversation’s to begin with; {key} switches.': 'Zuerst die der Unterhaltung; {key} wechselt.',
-  'Recognise speech with': 'Sprache erkennen mit',
+  'Recognize speech with': 'Sprache erkennen mit',
   'Whisper’s model': 'Whispers Modell',
   'Accurate, {size}': 'Genau, {size}',
   'Fast, {size}': 'Schnell, {size}',

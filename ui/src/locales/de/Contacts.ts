@@ -1,5 +1,5 @@
 export default {
-  'Search people by name, address or organisation': 'Personen nach Name, Adresse oder Organisation durchsuchen',
+  'Search people by name, address or organization': 'Personen nach Name, Adresse oder Organisation durchsuchen',
   'The people you write to show here.': 'Hier erscheinen die Personen, denen du schreibst.',
   '{fromYou} from you, {fromThem} from them': '{fromYou} von dir, {fromThem} von ihnen',
   'A saved contact': 'Ein gespeicherter Kontakt',

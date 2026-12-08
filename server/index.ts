@@ -144,11 +144,11 @@ export async function startServer({
       wrong.set(ip, [...wrongLately(ip), Date.now()])
       if (wrong.size > 10_000) for (const ip of wrong.keys()) if (!wrongLately(ip).length) wrong.delete(ip)
     }
-    res.status(401).json({ error: t('Not authorised.') })
+    res.status(401).json({ error: t('Not authorized.') })
   })
   function sessionRoutes(app: App) {
     app.post('/api/session', (req, res) => {
-      if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorised.') })
+      if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorized.') })
       res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
     })
 

@@ -123,7 +123,7 @@ describe('who may ask', () => {
 
   it('answers the API only with the token in the header, never in the address', async () => {
     expect((await fetch(`${base}/api/settings`)).status).toBe(401)
-    expect(await (await fetch(`${base}/api/settings`)).json()).toEqual({ error: 'Not authorised.' })
+    expect(await (await fetch(`${base}/api/settings`)).json()).toEqual({ error: 'Not authorized.' })
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': 'wrong' } })).status).toBe(401)
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': token.slice(0, -1) } })).status).toBe(401)
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': token } })).status).toBe(200)
@@ -2236,7 +2236,7 @@ describe('booking pages', () => {
     setUp()
     const res = await fetch(`${pages}/book/cancel/aaaaaaaaaaaaaaaaaaaa`)
     expect(res.status).toBe(404)
-    expect(await res.text()).toContain('can’t be cancelled here any more')
+    expect(await res.text()).toContain('can’t be canceled here any more')
   })
 
   it('speak German to a browser that asks for it', async () => {

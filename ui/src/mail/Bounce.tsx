@@ -94,7 +94,7 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
       {event && booked && !cancelled && (
         <span className="note-line">{t('Someone booked “{summary}”, {when}, with this address. Your calendar sent the invitation, not you.', event)}</span>
       )}
-      {event && booked && cancelled && <span className="note-line">{t('The booking is cancelled, and the meeting gone from your calendar.')}</span>}
+      {event && booked && cancelled && <span className="note-line">{t('The booking is canceled, and the meeting gone from your calendar.')}</span>}
       {event && !booked && <span className="note-line muted">{t('The invitation to “{summary}”, {when}', event)}</span>}
       {!invitation && original && <YourMessage original={original} />}
       {said.length > 0 && (

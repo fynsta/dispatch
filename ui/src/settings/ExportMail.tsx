@@ -89,7 +89,7 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
               {going.folder ? t('Exporting {account} · {folder}…', { account: going.account ?? '', folder: going.folder }) : t('Exporting…')} {tn(going.messages, '{n} message so far', '{n} messages so far')}
             </>
           ) : cancelled ? (
-            t('Cancelled. What was written so far is kept.')
+            t('Canceled. What was written so far is kept.')
           ) : going?.done ? (
             finished(going.done)
           ) : null}

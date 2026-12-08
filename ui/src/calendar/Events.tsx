@@ -193,7 +193,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           setDialog({
             name: 'confirm',
             title: t('Delete {event}?', { event: named(event) }),
-            detail: event.mine && event.guests().length ? t('It goes from the calendar, and its guests are told it is cancelled.') : t('It goes from the calendar.'),
+            detail: event.mine && event.guests().length ? t('It goes from the calendar, and its guests are told it is canceled.') : t('It goes from the calendar.'),
             confirm: t('Delete'),
             onConfirm: () => go('all'),
           })

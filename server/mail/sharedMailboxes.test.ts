@@ -49,7 +49,7 @@ describe('addShared', () => {
   it('says in words when Exchange won’t open the mailbox', async () => {
     const parent = microsoft()
     vi.mocked(mail.connection).mockRejectedValue(refused())
-    await expect(addShared(parent.id, 'info@company.com')).rejects.toThrow('Your organisation hasn’t given you access to info@company.com')
+    await expect(addShared(parent.id, 'info@company.com')).rejects.toThrow('Your organization hasn’t given you access to info@company.com')
     expect(listAccounts()).toHaveLength(1)
   })
 
@@ -90,7 +90,7 @@ describe('a shared mailbox', () => {
   it('says in words when Exchange refuses it to Graph', async () => {
     const shared = await addShared(microsoft().id, 'info@company.com')
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, { status: 403 })))
-    await expect(graph(shared, 'me/mailFolders')).rejects.toThrow('Your organisation hasn’t given you access to info@company.com.')
+    await expect(graph(shared, 'me/mailFolders')).rejects.toThrow('Your organization hasn’t given you access to info@company.com.')
   })
 
   it('has Dispatch’s filters and no auto-reply', async () => {

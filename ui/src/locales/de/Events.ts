@@ -22,7 +22,7 @@ export default {
   'The event could not be opened': 'Das Ereignis konnte nicht geöffnet werden',
   'Deleted {event}': '{event} gelöscht',
   'The event was not deleted': 'Das Ereignis wurde nicht gelöscht',
-  'It goes from the calendar, and its guests are told it is cancelled.': 'Es wird aus dem Kalender entfernt, und die Teilnehmer erfahren, dass es abgesagt ist.',
+  'It goes from the calendar, and its guests are told it is canceled.': 'Es wird aus dem Kalender entfernt, und die Teilnehmer erfahren, dass es abgesagt ist.',
   'It goes from the calendar.': 'Es wird aus dem Kalender entfernt.',
   'The invitation was not answered': 'Die Einladung wurde nicht beantwortet',
   'Moved {event} to {when}': '{event} auf {when} verschoben',

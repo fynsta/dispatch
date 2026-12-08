@@ -15,6 +15,6 @@
 		<string>com.apple.corespotlightitem</string>
 	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it.</string>
+	<string>Speech is recognized on this Mac, so you can dictate mail. Nothing you say leaves it.</string>
 </dict>
 </plist>

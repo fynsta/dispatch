@@ -9,7 +9,7 @@
   <key>CFBundleName</key>
   <string>Dispatch</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it.</string>
+  <string>Speech is recognized on this Mac, so you can dictate mail. Nothing you say leaves it.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Dispatch listens only while you dictate, after you press ⌘D. What you say is turned into text on this Mac.</string>
 </dict>

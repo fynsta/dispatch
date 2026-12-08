@@ -16,7 +16,7 @@ export const SCOPE_PLACEHOLDERS: Record<SearchScope, string> = {
   mail: phrase('Search mail, as in Gmail: from:, is:unread… or ? and words'),
   calendar: phrase('Search events: title:, in:, before:…'),
   tasks: phrase('Search tasks: is:open, in:, before:…'),
-  people: phrase('Search people by name, address or organisation'),
+  people: phrase('Search people by name, address or organization'),
 }
 
 export const isQuestion = (text: string) => text.trimStart().startsWith('?')

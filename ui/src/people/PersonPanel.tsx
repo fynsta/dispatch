@@ -368,7 +368,7 @@ function membershipText(group: Group) {
   if (group.you === false) return t('You aren’t in it')
   if (group.kind === 'directory') return t('The directory doesn’t say who is in it')
   if (group.kind === 'learnt') return t('Mail from several people came to you through it')
-  return t('Only your organisation’s admin can let Dispatch see who is in it')
+  return t('Only your organization’s admin can let Dispatch see who is in it')
 }
 
 function MailFact({ info }: { info: PersonInfo }) {

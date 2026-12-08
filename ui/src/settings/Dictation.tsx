@@ -87,7 +87,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
             <Hint>{tx('The conversation’s to begin with; {key} switches.', { key: <Kbd key="key" keys={COMPOSING['dictate-language']} /> })}</Hint>
           </div>
 
-          <Choice label={t('Recognise speech with')} value={state.engine ?? ('' as VoiceEngine)} options={engines.map((e) => [e, engineName(e)])} onChange={(engine) => save({ engine })} />
+          <Choice label={t('Recognize speech with')} value={state.engine ?? ('' as VoiceEngine)} options={engines.map((e) => [e, engineName(e)])} onChange={(engine) => save({ engine })} />
           {state.engine === 'provider' && <Hint>{t('Your voice goes to your provider only while you dictate, with the names of the people in the conversation.')}</Hint>}
 
           {state.engine === 'whisper' && (

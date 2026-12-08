@@ -15,7 +15,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click, row, speak, sent }) => {
   await speak(1.4)
   seen.push(`heard “Hallo Ana,”, wrote: ${JSON.stringify(text())}`)
   await speak(1.2)
-  await say('Words still changing show grey below; only sure ones go in')
+  await say('Words still changing show gray below; only sure ones go in')
   await speak(4.2, 0.4)
   seen.push(`while speaking: ${strip()}`)
   await sleep(1200)

@@ -126,7 +126,7 @@ describe('AccountSettings', () => {
       'title',
       'https://graph.microsoft.com/MailboxSettings.ReadWrite\nhttps://graph.microsoft.com/Mail.ReadBasic',
     )
-    expect(screen.getByText(/only your organisation’s admin can allow it/)).toBeInTheDocument()
+    expect(screen.getByText(/only your organization’s admin can allow it/)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Ask' })).toHaveLength(2)
     const user = userEvent.setup()
     await user.click(within(screen.getByText('Change the auto-reply and filters').closest('li')!).getByRole('button', { name: 'Ask' }))
@@ -283,7 +283,7 @@ describe('shared mailboxes', () => {
   })
 
   it('says why Exchange would not open a shared mailbox', async () => {
-    const reply = { status: 500, body: { error: 'Your organisation hasn’t given you access to sales@work.org.' } as Record<string, string> }
+    const reply = { status: 500, body: { error: 'Your organization hasn’t given you access to sales@work.org.' } as Record<string, string> }
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => (url.endsWith('/shared') ? new Response(JSON.stringify(reply.body), { status: reply.status }) : new Response(JSON.stringify(url.endsWith('/keychain/identities') ? { here: false, identities: [] } : [])))),
@@ -291,7 +291,7 @@ describe('shared mailboxes', () => {
     const onChanged = show(work)
     const section = screen.getByRole('form', { name: 'Add shared mailbox' })
     await userEvent.type(within(section).getByRole('textbox'), 'sales@work.org{Enter}')
-    expect(await screen.findByText('Your organisation hasn’t given you access to sales@work.org.')).toBeInTheDocument()
+    expect(await screen.findByText('Your organization hasn’t given you access to sales@work.org.')).toBeInTheDocument()
     Object.assign(reply, { status: 403, body: { error: 'Not yet.', access: 'microsoft', permission: 'shared' } })
     await userEvent.click(within(section).getByRole('button', { name: 'Add' }))
     expect(await screen.findByRole('button', { name: 'Sign in to Microsoft again' })).toBeInTheDocument()

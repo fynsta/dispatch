@@ -311,13 +311,13 @@ export async function cancel(token: string, now: number = Date.now(), { untold =
   save(after)
   if (!was.gone && !owner) {
     const span = spanText(stored.start, stored.end, was.zone, now)
-    deps.notice(t('{name} cancelled {when}.', { name: stored.name, when: nearWhen(stored.start, was.zone, now) }))
+    deps.notice(t('{name} canceled {when}.', { name: stored.name, when: nearWhen(stored.start, was.zone, now) }))
     await deps.mailOwner(stored.calendar, {
-      subject: t('Cancelled: {event}, {when}', { event: was.title, when: fixedWhen(stored.start, was.zone, now) }),
+      subject: t('Canceled: {event}, {when}', { event: was.title, when: fixedWhen(stored.start, was.zone, now) }),
       ...(stored.address && { replyTo: stored.address }),
       text: stored.address
-        ? t('{name} ({address}) cancelled {span}. It is gone from your calendar.', { name: stored.name, address: stored.address, span })
-        : t('{name} cancelled {span}. It is gone from your calendar.', { name: stored.name, span }),
+        ? t('{name} ({address}) canceled {span}. It is gone from your calendar.', { name: stored.name, address: stored.address, span })
+        : t('{name} canceled {span}. It is gone from your calendar.', { name: stored.name, span }),
     })
   }
   log.info('booking: cancelled', { gone: was.gone })

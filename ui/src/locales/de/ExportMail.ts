@@ -10,7 +10,7 @@ export default {
   'Exporting…': 'Exportiere …',
   '{n} message so far': '{n} E-Mail bisher',
   '{n} messages so far': '{n} E-Mails bisher',
-  'Cancelled. What was written so far is kept.': 'Abgebrochen. Was bisher geschrieben wurde, bleibt erhalten.',
+  'Canceled. What was written so far is kept.': 'Abgebrochen. Was bisher geschrieben wurde, bleibt erhalten.',
   '{n} message': '{n} Nachricht',
   'in {n} folder': 'in {n} Ordner',
   'in {n} folders': 'in {n} Ordnern',

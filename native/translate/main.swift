@@ -72,7 +72,7 @@ struct Prepare: View {
       do {
         try await session.prepareTranslation()
       } catch {
-        refuse("The download was cancelled.", "cancelled")
+        refuse("The download was canceled.", "cancelled")
       }
       // The prompt answers once the user agrees; the download goes on after it.
       let availability = LanguageAvailability()

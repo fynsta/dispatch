@@ -146,8 +146,8 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, r
     await showPage(saw)
     await sleep(2000)
     await showPage(null)
-    await until('the news of the cancelling', () => /cancelled/.test(toast()), 30000)
-    seen.push(`notice: ${notices.find((n) => /cancelled/.test(n))}`)
+    await until('the news of the cancelling', () => /canceled/.test(toast()), 30000)
+    seen.push(`notice: ${notices.find((n) => /canceled/.test(n))}`)
     await say('…and Dispatch tells you, as the meeting leaves your calendar', 3000)
 
     await say('A booking link from the calendar, for anyone')

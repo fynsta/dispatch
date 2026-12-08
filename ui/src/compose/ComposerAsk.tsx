@@ -28,7 +28,7 @@ export function ComposerAsk({ asking, questions, files, links, onAnyway }: Props
 function barAbout(about: Asking['about'], questions: Props['questions'], files: Props['files'], links: Props['links']): Bar {
   const { refused, noReply, removeNoReply, removeLargest, backTo } = questions
   if (about === 'refused')
-    return { label: t('Sending was refused'), icon: <ShieldOff size={15} />, text: t('Exchange refused your last message from {address}: your organisation doesn’t let you send from it. If an admin has allowed it since, send anyway.', { address: refused?.email ?? '' }) }
+    return { label: t('Sending was refused'), icon: <ShieldOff size={15} />, text: t('Exchange refused your last message from {address}: your organization doesn’t let you send from it. If an admin has allowed it since, send anyway.', { address: refused?.email ?? '' }) }
   if (about === 'noreply')
     return {
       label: t('No-reply address'),

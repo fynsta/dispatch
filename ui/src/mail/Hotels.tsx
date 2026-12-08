@@ -25,7 +25,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
       label={t('Stay at {hotel}', { hotel: stay.name })}
       title={stay.name}
       sub={stay.address}
-      cancelled={stay.cancelled || stay.change?.cancelled ? t('Booking cancelled') : undefined}
+      cancelled={stay.cancelled || stay.change?.cancelled ? t('Booking canceled') : undefined}
       told={(stay.change || stay.was) && onOpenMail && <ChangedMail before={stay.was && [stay.was.mail]} since={stay.change && [stay.change]} onOpen={onOpenMail} />}
       details={detailLine(
         bookingCode(stay.reference),

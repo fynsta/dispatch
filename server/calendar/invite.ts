@@ -75,7 +75,7 @@ const ANSWERS: Record<string, { word: string; text: string }> = {
 
 const SENT: Record<string, { word: string; text: string }> = {
   REQUEST: { word: phrase('Invitation'), text: phrase('{name} invites you to {what}.') },
-  CANCEL: { word: phrase('Cancelled'), text: phrase('{name} has called off {what}.') },
+  CANCEL: { word: phrase('Canceled'), text: phrase('{name} has called off {what}.') },
   COUNTER: { word: phrase('New time proposed'), text: phrase('{name} proposes another time for {what}.') },
   DECLINECOUNTER: { word: phrase('New time declined'), text: phrase('{name} keeps {what} at its time.') },
 }

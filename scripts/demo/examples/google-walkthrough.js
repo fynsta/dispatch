@@ -180,7 +180,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await open(/Northwind kickoff/)
   await sleep(1500)
   seen.push(`person panel (saved contact): ${$('aside.person')?.textContent.replace(/\s+/g, ' ').slice(0, 200) ?? 'none'}`)
-  await mark($('aside.person'), ['https://www.googleapis.com/auth/contacts.readonly'], 'A saved contact’s picture, name, organisation and title, shown beside their mail. Read only.', 5200)
+  await mark($('aside.person'), ['https://www.googleapis.com/auth/contacts.readonly'], 'A saved contact’s picture, name, organization and title, shown beside their mail. Read only.', 5200)
   await open(/Team offsite in May/)
   await sleep(1500)
   seen.push(`person panel (other contact): ${$('aside.person')?.textContent.replace(/\s+/g, ' ').slice(0, 200) ?? 'none'}`)

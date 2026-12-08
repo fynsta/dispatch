@@ -80,7 +80,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
         <TextBox value={fields.name} autoFocus onChange={(e) => set({ name: e.target.value })} />
       </label>
       <label className="stacked">
-        <span>{t('Organisation')}</span>
+        <span>{t('Organization')}</span>
         <TextBox value={fields.organization} onChange={(e) => set({ organization: e.target.value })} />
       </label>
       <label className="stacked">

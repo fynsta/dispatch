@@ -25,7 +25,7 @@ type Glanced = Pick<Found, 'bounce' | 'receipt' | 'code' | 'flights' | 'hotels' 
 function inviteText(invite: Invite, now: Date) {
   if (invite.method === 'REPLY') return [...invite.attendees.map((a) => saidBy(a, { t })), invite.comment, invite.guests && invite.guests.length > 1 && answerCounts(invite.guests, { t })]
   const was = invite.was && startText({ start: invite.was.start, allDay: invite.allDay }, now)
-  return [invite.cancelled ? t('Cancelled') : invite.comment, changed(was, startText(invite, now)), invite.location && changed(invite.was?.location, invite.location)]
+  return [invite.cancelled ? t('Canceled') : invite.comment, changed(was, startText(invite, now)), invite.location && changed(invite.was?.location, invite.location)]
 }
 
 function bookingText(kind: string, booked: Record<string, any>, now: Date) {
@@ -38,7 +38,7 @@ function bookingText(kind: string, booked: Record<string, any>, now: Date) {
     tickets: () => said.restaurants(),
     appointments: () => said.restaurants(),
   }
-  return [booked.cancelled && t('Cancelled'), ...(said[kind as keyof Booked]?.() ?? [])]
+  return [booked.cancelled && t('Canceled'), ...(said[kind as keyof Booked]?.() ?? [])]
 }
 
 function cardOf({ invite, bounce, receipt, code, flights, hotels, others }: Glanced, now: Date): { said: unknown[]; code?: string; original?: string } | null {

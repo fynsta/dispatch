@@ -275,7 +275,7 @@ async function sendShared(account: MailAccount, raw: Buffer, { recipients }: Del
   } catch (caught) {
     const error = (caught as Error & { code?: string })
     if (error.code === 'ErrorSendAsDenied') sendRefused(account, true)
-    throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(t('Your organisation hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: account.email })), { code: error.code }) : error
+    throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(t('Your organization hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: account.email })), { code: error.code }) : error
   }
   sendRefused(account, false, { onBehalf: true })
   log.info('send: sent', { account: account.id, via: 'graph', shared: true, onBehalf: true, recipients: recipients.length })

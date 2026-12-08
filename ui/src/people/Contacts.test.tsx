@@ -140,7 +140,7 @@ describe('contacts', () => {
     expect(shown()).toBe('Ben Okafor')
   })
 
-  it('opens the window’s search with /, which finds people by name, address or organisation', async () => {
+  it('opens the window’s search with /, which finds people by name, address or organization', async () => {
     await start()
     await openContacts()
     press('/')
@@ -536,7 +536,7 @@ describe('a new contact', () => {
     fill('Name', 'Lea Vogel')
     expect([...within(sheet()).getByLabelText('Save to').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['me@work.example', 'me@outlook.com'])
     fill('Add an address', 'Lea@Vogel.example')
-    fill('Organisation', 'Vogel & Co')
+    fill('Organization', 'Vogel & Co')
     fireEvent.change(within(sheet()).getByLabelText('Save to'), { target: { value: 'account:a2' } })
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lea Vogel to me@outlook.com’s contacts'))

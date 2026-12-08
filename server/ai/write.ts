@@ -38,7 +38,7 @@ export function writing({ instruction = '', text = '', selected = '', quote = ''
     task = [
       'The part of the draft in <selection> was dictated, and comes as it was heard. Tidy it up: take out fillers such as “äh”, “ähm”, “um” and “uh”, words said twice and sentences started again; mend the punctuation, the capitals and the paragraphs; keep every word that means something, and the language it was said in. Write it as they write, where <style> says how.',
       'Answer with its replacement alone, so that it fits into the draft where it stands.',
-      names.length && `Recognisers mishear names; these are the people in the conversation, spelled right, which a word that sounds like one of them should be: ${names.map(String).slice(0, 40).join(', ')}.`,
+      names.length && `Recognizers mishear names; these are the people in the conversation, spelled right, which a word that sounds like one of them should be: ${names.map(String).slice(0, 40).join(', ')}.`,
       `<draft>\n${text}\n</draft>`,
       `<selection>\n${selected}\n</selection>`,
     ].filter(Boolean)

@@ -42,7 +42,7 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, paletteItems, menu
   seen.push(`move to: ${paletteItems().join(', ')}`)
   await sleep(1200)
   await click(paletteItem('Work'))
-  await until('the new colour', () => dentist() && dentistColor() !== before, 15000).catch(() => null)
+  await until('the new color', () => dentist() && dentistColor() !== before, 15000).catch(() => null)
   seen.push(`dentist color: ${before} → ${dentistColor()}`)
   await say('It’s in Work now', 2200)
 
@@ -58,7 +58,7 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, paletteItems, menu
   pick.dispatchEvent(new Event('change', { bubbles: true }))
   await sleep(1200)
   await click([...document.querySelectorAll('.event-editor button')].find((b) => /Save/.test(b.textContent)))
-  await until('the old colour', () => dentist() && dentistColor() === before, 15000).catch(() => null)
+  await until('the old color', () => dentist() && dentistColor() === before, 15000).catch(() => null)
   seen.push(`dentist color after the editor: ${dentistColor()}`)
   await press('Esc', () => key('Escape'))
   await say('Back in Family', 2200)

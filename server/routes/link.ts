@@ -91,7 +91,7 @@ export function linkRoutes(app: App, { calendarNews }: Context) {
   app.post('/api/link/booking/cancel/:token', async (req, res) => {
     const untold = ([] as unknown[]).concat(req.body.untold ?? []).map(addressKey)
     const cancelled = await booking.cancel(req.params.token, Date.now(), { untold, owner: true }).catch((error) => {
-      throw (error as { refused?: boolean }).refused ? refusal(404, t('This booking has been cancelled already, or is over.')) : error
+      throw (error as { refused?: boolean }).refused ? refusal(404, t('This booking has been canceled already, or is over.')) : error
     })
     res.json({ gone: cancelled.gone })
   })

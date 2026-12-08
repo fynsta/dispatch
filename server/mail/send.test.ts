@@ -651,7 +651,7 @@ describe('send', () => {
     const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     const denied = () => Object.assign(new Error('Denied.'), { code: 'ErrorSendAsDenied' })
     sendMime.mockRejectedValueOnce(denied()).mockRejectedValueOnce(denied())
-    await expect(send(shared, draft())).rejects.toThrow('Your organisation hasn’t let you send from info@company.com, as it or on its behalf.')
+    await expect(send(shared, draft())).rejects.toThrow('Your organization hasn’t let you send from info@company.com, as it or on its behalf.')
     const refused = listAccounts().find((a) => a.id === shared.id).sendRefused
     expect(refused).toMatch(/^\d{4}-\d\d-\d\dT/)
     sendMime.mockRejectedValueOnce(new Error('Microsoft answered 500.'))

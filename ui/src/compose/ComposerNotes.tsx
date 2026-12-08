@@ -42,7 +42,7 @@ export function ComposerNotes({ draft, links: { closed, closedText }, exposure: 
           </button>
         </div>
       )}
-      {inside && <div className="note unencryptable">{t('Only people in your organisation can open these links.')}</div>}
+      {inside && <div className="note unencryptable">{t('Only people in your organization can open these links.')}</div>}
       {error && <div className="error">{error}</div>}
       {encrypting && unencryptable && !error && (
         <div className="note unencryptable">

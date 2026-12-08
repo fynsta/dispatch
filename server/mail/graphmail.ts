@@ -21,7 +21,7 @@ export async function sendMime(token: string, raw: Buffer, shared?: string) {
     throw Object.assign(
       new Error(
         shared
-          ? t('Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
+          ? t('Your organization hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
           : t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'),
       ),
       { code: 'ErrorSendAsDenied' },

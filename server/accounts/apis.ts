@@ -132,6 +132,6 @@ export async function graph(account: Account, path: string, { scope = MAILBOX_SC
     ...call,
     scope: shared ? SHARED_READ_SCOPE : scope,
     refused: () => (shared ? needsAccess('microsoft', NO_SHARED, 'shared', account.via) : needsAccess('microsoft', NO_MAILBOX_SETTINGS)),
-    forbidden: (said) => (shared ? new Error(t('Your organisation hasn’t given you access to {address}.', { address: account.email })) : needsAccess('microsoft', said ?? NO_MAILBOX_SETTINGS)),
+    forbidden: (said) => (shared ? new Error(t('Your organization hasn’t given you access to {address}.', { address: account.email })) : needsAccess('microsoft', said ?? NO_MAILBOX_SETTINGS)),
   })
 }

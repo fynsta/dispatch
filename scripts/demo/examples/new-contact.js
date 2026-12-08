@@ -30,7 +30,7 @@ async ({ sleep, until, shot, $, say, press, keydown, typeIn, click, savedContact
   await until('the sheet', () => sheet())
   await sleep(600)
   await typeIn(input('Name'), 'Maria Lopez')
-  await typeIn(input('Organisation'), 'Lopez Design')
+  await typeIn(input('Organization'), 'Lopez Design')
   await typeIn(input('Title'), 'Designer')
   await typeIn(input('Add an address'), 'maria@lopez-design.test')
   await press('↵', () => keydown(input('Add an address'), 'Enter'))

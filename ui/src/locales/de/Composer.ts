@@ -51,7 +51,7 @@ export default {
   'Putting it in your {cloud}…': 'Wird in dein {cloud} gelegt …',
   'Waiting for your {cloud}…': 'Warte auf dein {cloud} …',
   'Couldn’t put it in your {cloud}: {error}': 'Konnte nicht in dein {cloud} gelegt werden: {error}',
-  'Only people in your organisation can open these links.': 'Nur Leute in deiner Organisation können diese Links öffnen.',
+  'Only people in your organization can open these links.': 'Nur Leute in deiner Organisation können diese Links öffnen.',
   '“{name}” isn’t shared with {people}.': '„{name}“ ist nicht mit {people} geteilt.',
   'The document linked to isn’t shared with {people}.': 'Das verlinkte Dokument ist nicht mit {people} geteilt.',
   'Open it to share it': 'Zum Teilen öffnen',
@@ -124,6 +124,6 @@ export default {
   'Remove it': 'Entfernen',
   'Remove them': 'Entfernen',
   'Sending was refused': 'Senden wurde abgelehnt',
-  'Exchange refused your last message from {address}: your organisation doesn’t let you send from it. If an admin has allowed it since, send anyway.':
+  'Exchange refused your last message from {address}: your organization doesn’t let you send from it. If an admin has allowed it since, send anyway.':
     'Exchange hat deine letzte Nachricht von {address} abgelehnt: Deine Organisation lässt dich nicht davon senden. Hat ein Admin es inzwischen erlaubt, sende trotzdem.',
 } satisfies Record<string, string>

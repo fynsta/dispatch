@@ -101,7 +101,7 @@ export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: Task
       <ToldBy key={mail.messageId} lead={t('Changed from')} mail={mail} earlier onOpen={onOpen} />
     ))}
     {since.map(({ mail, cancelled }) => (
-      <ToldBy key={mail.messageId} lead={cancelled ? t('Cancelled since') : t('Changed since')} mail={mail} onOpen={onOpen} />
+      <ToldBy key={mail.messageId} lead={cancelled ? t('Canceled since') : t('Changed since')} mail={mail} onOpen={onOpen} />
     ))}
   </>
 )

@@ -1926,7 +1926,7 @@ describe('asking before sending', () => {
         expect(onSend.mock.calls[0][0]).toMatchObject({ text: `Here it is.\n\n[deck.pdf](${link}) (8 MB)\n`, attachments: [] })
       })
 
-      it('shares a file on a right-click, and says when only the organisation’s people may open it', async () => {
+      it('shares a file on a right-click, and says when only the organization’s people may open it', async () => {
         const { server } = open({ text: 'Here it is.', attachments: [file('deck.pdf', 1_000)] }, { accounts: [{ ...me, kind: 'microsoft' }] }, (server) =>
           server.on('POST cloud/upload', () => ({ link: 'https://northwindco.sharepoint.com/:b:/g/deck', scope: 'organization' })),
         )
@@ -1934,7 +1934,7 @@ describe('asking before sending', () => {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Share as a link to your OneDrive' }))
         await waitFor(() => expect(body().value).toBe('Here it is.\n\n[deck.pdf](https://northwindco.sharepoint.com/:b:/g/deck) (1 KB)\n'))
         expect(server.requests('POST cloud/upload')).toHaveLength(1)
-        expect(screen.getByText('Only people in your organisation can open these links.')).toBeInTheDocument()
+        expect(screen.getByText('Only people in your organization can open these links.')).toBeInTheDocument()
       })
 
       it('offers to sign in again where Google hasn’t allowed it, and shares it once it has', async () => {

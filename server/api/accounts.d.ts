@@ -36,7 +36,7 @@ export type KeychainIdentity = { id: string; addresses: string[]; name: string |
 export type PgpKey = { fingerprint: string; addresses: string[]; name: string | null; created: string; expires: string | null; sign: boolean }
 /**
  * What Google or Microsoft allows an account besides mail, with the provider's `scopes` for it; `admin` when only an
- * organisation's admin can allow it.
+ * organization's admin can allow it.
  */
 export type Permission = { id: string; what: string; scopes: string[]; granted: boolean; admin: boolean }
 /** A name and address an account sends from: its own, a Gmail "Send mail as" address, a typed-in one, or a mailbox that shares folders with it. */

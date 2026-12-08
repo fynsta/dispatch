@@ -39,7 +39,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, setValue, click,
   seen.push(`shared mailboxes: ${[...document.querySelectorAll('.shared-mailboxes li')].map((li) => li.textContent).join(' | ')}`)
   await say('It opens as an account of its own', 1600)
 
-  await say('One the organisation never gave you says so', 1600)
+  await say('One the organization never gave you says so', 1600)
   await typeAddress('payroll@northwind.test')
   await click(inSheet(/^Add$/))
   await until('the refusal', () => $('.account-settings .error'))

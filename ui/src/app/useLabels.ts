@@ -45,7 +45,7 @@ export function useLabels({
   }
 
   function chooseLabels(list: Thread[], known?: Label[]) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'), notify)) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be labeled.'), notify)) return
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to label them.'))
     const [accountId] = accountIds
@@ -152,14 +152,14 @@ export function useLabels({
           if (back.add.length || back.remove.length) await settled(applyLabels(threads, back).request)
         }
         if (leaving && latestView.current === labelledIn) latest.current.refresh()
-        notify(several ? t('{n} conversations labelled as before', vars) : t('Labelled as before'))
+        notify(several ? t('{n} conversations labeled as before', vars) : t('Labeled as before'))
       },
     })
     notify(
       change.add.length
         ? several
-          ? t('Labelled {n} conversations {labels}', vars)
-          : t('Labelled {labels}', vars)
+          ? t('Labeled {n} conversations {labels}', vars)
+          : t('Labeled {labels}', vars)
         : several
           ? t('Took {labels} off {n} conversations', vars)
           : t('Took {labels} off', vars),

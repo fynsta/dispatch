@@ -359,11 +359,11 @@ describe('cancelling', () => {
     expect(deps.remove).not.toHaveBeenCalled()
     await booking.cancel(token, NOW)
     expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0', { untold: [] })
-    expect(deps.notice).toHaveBeenLastCalledWith(`Anna Keller cancelled tomorrow, ${nine()}.`)
+    expect(deps.notice).toHaveBeenLastCalledWith(`Anna Keller canceled tomorrow, ${nine()}.`)
     expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
-      subject: `Cancelled: Anna Keller and Fynn, Thu, Oct 22, ${nine()}`,
+      subject: `Canceled: Anna Keller and Fynn, Thu, Oct 22, ${nine()}`,
       replyTo: 'anna@example.com',
-      text: `Anna Keller (anna@example.com) cancelled Thu, Oct 22, ${nineToTen()} (Europe/Zurich). It is gone from your calendar.`,
+      text: `Anna Keller (anna@example.com) canceled Thu, Oct 22, ${nineToTen()} (Europe/Zurich). It is gone from your calendar.`,
     })
     expect(booking.cancelling(token, NOW)).toBeNull()
     await expect(booking.cancel(token, NOW)).rejects.toMatchObject({ refused: 'closed' })

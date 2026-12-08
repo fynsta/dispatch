@@ -272,7 +272,7 @@ function WasLine({ invite, versions, onOpen }: { invite: Invite; versions: Versi
     .filter(Boolean)
     .join(' · ')
   const lead = (fallback: string) => (was ? tx('Was {before}', { before: <s key="was" className="booked-was">{was}</s> }) : t(fallback))
-  if (invite.change) return <ToldBy lead={invite.change.cancelled ? t('Cancelled since') : lead('Changed since')} mail={invite.change.mail} onOpen={onOpen} />
+  if (invite.change) return <ToldBy lead={invite.change.cancelled ? t('Canceled since') : lead('Changed since')} mail={invite.change.mail} onOpen={onOpen} />
   if (invite.was?.mail) return <ToldBy lead={lead('Changed from')} mail={invite.was.mail} earlier onOpen={onOpen} />
   return null
 }
@@ -421,7 +421,7 @@ function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onS
       className="invite cancelled"
       tone="danger"
       icon={<CalendarX2 size={18} />}
-      label={t('Cancelled')}
+      label={t('Canceled')}
       title={<Title invite={invite} onShow={onShow} />}
       actions={
         gone ? (

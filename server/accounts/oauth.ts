@@ -67,8 +67,8 @@ export const PERMISSIONS: Record<Provider, Permission[]> = {
     { id: 'calendars', what: phrase('Show your calendars'), scopes: [CALENDAR_SCOPE] },
     { id: 'shared', what: phrase('Open shared mailboxes and send from them'), scopes: [SHARED_READ_SCOPE, SHARED_SEND_SCOPE], work: true },
     { id: 'shared-calendars', what: phrase('Show shared mailboxes’ calendars'), scopes: [SHARED_CALENDAR_SCOPE], work: true },
-    { id: 'groups', what: phrase('Suggest your organisation’s groups'), scopes: [PEOPLE_SCOPE], work: true },
-    { id: 'group-members', what: phrase('Show who is in your organisation’s groups'), scopes: GROUP_MEMBERS_SCOPES, admin: true, work: true },
+    { id: 'groups', what: phrase('Suggest your organization’s groups'), scopes: [PEOPLE_SCOPE], work: true },
+    { id: 'group-members', what: phrase('Show who is in your organization’s groups'), scopes: GROUP_MEMBERS_SCOPES, admin: true, work: true },
     { id: 'save-contacts', what: phrase('Save people to your contacts'), scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
     { id: 'tasks', what: phrase('Show and change your tasks'), scopes: [TASKS_SCOPE] },
     { id: 'files', what: phrase('Show the names of OneDrive and SharePoint files you link to'), scopes: [FILES_SCOPE], atSignIn: true },
@@ -155,7 +155,7 @@ export async function finishSignIn({ state, code, error, error_description }: { 
     if (error === 'access_denied') {
       throw new Error(
         signIn.again
-          ? t('{provider} hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.', { provider: PROVIDERS[signIn.provider].title })
+          ? t('{provider} hasn’t allowed it. At work or school, your organization’s admin may have to approve it first.', { provider: PROVIDERS[signIn.provider].title })
           : t('{provider} hasn’t given Dispatch access. If you asked your admin to approve it, sign in again once they have.', { provider: PROVIDERS[signIn.provider].title }),
       )
     }

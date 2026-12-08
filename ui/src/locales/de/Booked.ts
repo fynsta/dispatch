@@ -5,7 +5,7 @@ export default {
   'Add anyway': 'Trotzdem hinzufügen',
   'Changed from': 'Geändert gegenüber',
   'Changed since': 'Seitdem geändert',
-  'Cancelled since': 'Seitdem abgesagt',
+  'Canceled since': 'Seitdem abgesagt',
   'earlier mail': 'frühere Mail',
   'later mail': 'spätere Mail',
   '{mail}, in {folder}': '{mail}, in {folder}',

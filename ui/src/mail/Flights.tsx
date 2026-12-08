@@ -62,10 +62,10 @@ function Stub({ flight, changed, onShow }: { flight: Flight; changed: ReturnType
   const cancelled = flight.cancelled || flight.change?.cancelled
   const minutes = lengthOf(flight, changed)
   const laterMark = daysLaterMark(changed)
-  const details = [cancelled ? t('Flight cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
+  const details = [cancelled ? t('Flight canceled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
   const label = t('Flight {number}, {from} to {to}', { number: flightNumber(flight, changed.number.now), from: city(flight.from), to: city(flight.to) })
   return (
-    <div className={cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={cancelled ? `${label}, ${t('Flight cancelled')}` : label}>
+    <div className={cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={cancelled ? `${label}, ${t('Flight canceled')}` : label}>
       <span className="flight-stub-route">
         <End place={flight.from}>
           <FlightTime {...changed.departs} />

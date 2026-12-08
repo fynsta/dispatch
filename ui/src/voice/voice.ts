@@ -31,9 +31,9 @@ const microphoneRefused = () => new VoiceError(t('Allow Dispatch to use the micr
 
 async function allowed() {
   const { microphone, recognition } = await call('POST /api/voice/microphone')
-  if (microphone === 'restricted') throw new VoiceError(t('Your organisation doesn’t let Dispatch use the microphone.'), 'restricted')
+  if (microphone === 'restricted') throw new VoiceError(t('Your organization doesn’t let Dispatch use the microphone.'), 'restricted')
   if (microphone !== 'granted') throw microphoneRefused()
-  if (recognition === 'denied' || recognition === 'restricted') throw new VoiceError(t('Allow Dispatch to recognise speech.'), 'recognition')
+  if (recognition === 'denied' || recognition === 'restricted') throw new VoiceError(t('Allow Dispatch to recognize speech.'), 'recognition')
 }
 
 async function source(context: AudioContext): Promise<{ node: AudioNode; release: () => void }> {

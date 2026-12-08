@@ -17,7 +17,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, top 
   await sleep(900)
   seen.push(`after Z: ${toast()}, ${open()}`)
   await say('Back in the composer, to send again')
-  await typeIn(top(), ' Thanks for organising!', 40)
+  await typeIn(top(), ' Thanks for organizing!', 40)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
   await sleep(600)
   seen.push(`sent again: ${toast()}, ${open()}`)

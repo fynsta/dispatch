@@ -25,7 +25,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, re
   await press('Esc', () => keyHere('Escape'))
   await sleep(900)
 
-  await say('The organisation’s lists are suggested as you type', 1800)
+  await say('The organization’s lists are suggested as you type', 1800)
   await compose()
   await until('a new message', () => field('To'))
   await sleep(500)
