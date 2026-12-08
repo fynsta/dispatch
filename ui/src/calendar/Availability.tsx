@@ -143,10 +143,16 @@ export function Availability({
           </button>
         )}
         <button className="ghost" onClick={onClose}>
-          {t('Cancel')}
+          {t('Cancel')} <kbd>Esc</kbd>
         </button>
         <button className="primary" disabled={!offered.length || busy} onClick={insert}>
-          {busy ? t('Making the link…') : copying ? t('Copy link  ↵') : t('Put in  ↵')}
+          {busy ? (
+            t('Making the link…')
+          ) : (
+            <>
+              {copying ? t('Copy link') : t('Put in')} <kbd>↵</kbd>
+            </>
+          )}
         </button>
       </div>
     </Dialog>

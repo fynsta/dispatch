@@ -73,7 +73,6 @@ export default {
   'Open behind Dispatch': 'Hinter Dispatch öffnen',
   'Open in front': 'Im Vordergrund öffnen',
   'Back to the text': 'Zurück zum Text',
-  'Copy link': 'Link kopieren',
   'Reply to this message': 'Auf diese Nachricht antworten',
   'Reply all to this message': 'Allen auf diese Nachricht antworten',
   'Forward this message': 'Diese Nachricht weiterleiten',

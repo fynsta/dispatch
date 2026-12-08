@@ -82,10 +82,16 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
       />
       <div className="new-time-foot">
         <button type="button" className="ghost" onClick={onClose}>
-          {t('Cancel')}
+          {t('Cancel')} <kbd>Esc</kbd>
         </button>
         <button type="button" className="primary" disabled={sending} onClick={propose}>
-          {sending ? <span className="spinner" /> : t('Propose')}
+          {sending ? (
+            <span className="spinner" />
+          ) : (
+            <>
+              {t('Propose')} <kbd>↵</kbd>
+            </>
+          )}
         </button>
       </div>
     </div>

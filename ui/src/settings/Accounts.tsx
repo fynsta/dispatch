@@ -5,6 +5,7 @@ import { Back, Group } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { t } from '../i18n'
+import { titled } from '../keys'
 import { call, type ServerError } from '../api'
 import { ACCOUNT_KINDS, accountDetail, accountName } from '../../../server/accounts/names.ts'
 import { ServiceIcon, type Service } from './Services'
@@ -208,7 +209,7 @@ function WelcomeStep({ busy, onSubmit }: { busy: boolean; onSubmit: (email: stri
       <WelcomeArt />
       <div className="text-frame welcome-field">
         <input {...field} className="text-frame-input" autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} />
-        <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={t('Continue  ↵')} disabled={busy || !ready}>
+        <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={titled(t('Continue'), '↵')} disabled={busy || !ready}>
           {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
         </button>
       </div>

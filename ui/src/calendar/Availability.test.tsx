@@ -46,6 +46,8 @@ describe('Share availability', () => {
     fireEvent.click(screen.getByRole('button', { name: /Friday/ }))
     expect(screen.getByRole('button', { name: /Friday/ }).getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('switch', { name: 'Also as text' }))
+    expect(screen.getByRole('button', { name: /Cancel/ }).querySelector('kbd')).toHaveTextContent('Esc')
+    expect(screen.getByRole('button', { name: /Put in/ }).querySelector('kbd')).toHaveTextContent('↵')
     fireEvent.click(screen.getByRole('button', { name: /Put in/ }))
     await settle()
     expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-26', '2026-10-27'], to: ['anna@example.com'], calendar: 'cal-work' }])

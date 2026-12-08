@@ -7,7 +7,6 @@ export default {
   'Your email address': 'Deine E-Mail-Adresse',
   'you@example.com': 'du@beispiel.de',
   'Looking it up…': 'Wird gesucht …',
-  'Continue  ↵': 'Weiter  ↵',
   'Add an account': 'Konto hinzufügen',
   'Enter your email address.': 'Gib deine E-Mail-Adresse ein.',
   '{protocol} server': '{protocol}-Server',

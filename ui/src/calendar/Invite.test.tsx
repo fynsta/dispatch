@@ -446,7 +446,7 @@ describe('a new time', () => {
     fireEvent.keyDown(start, { key: 'Enter' })
     expect(start.getAttribute('data-value')).toBe('15:00')
     expect(screen.getByRole('combobox', { name: 'End time' }).getAttribute('data-value')).toBe('16:00')
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/ }))
     expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Propose a new time…' }))
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })

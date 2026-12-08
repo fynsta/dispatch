@@ -85,7 +85,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
       <Hint>{splitBell(loud)}</Hint>
       <div className="sheet-buttons">
         <button type="button" className="ghost" onClick={onClose}>
-          {t('Cancel')}
+          {t('Cancel')} <kbd>Esc</kbd>
         </button>
         <button type="submit" className="primary" disabled={!typed}>
           {t('Split off')} <kbd>↵</kbd>

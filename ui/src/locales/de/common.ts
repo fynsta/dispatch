@@ -49,6 +49,7 @@ export default {
   Copied: 'Kopiert',
   Copy: 'Kopieren',
   'Copy address': 'Adresse kopieren',
+  'Copy link': 'Link kopieren',
   'Couldn’t look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
   Day: 'Tag',
   Delete: 'Löschen',
