@@ -77,17 +77,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: none;
   cursor: pointer;
-}
-
-.calendar-color::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.calendar-color::-webkit-color-swatch {
-  border: 0;
-  border-radius: 50%;
 }
 
 .calendar-server {

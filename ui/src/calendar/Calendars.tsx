@@ -1,7 +1,8 @@
 import { CalendarDays, Plus, RotateCw } from 'lucide-react'
 import { useState } from 'react'
-import { hexColor } from '../../../server/colors.ts'
 import { call } from '../api'
+import { colorChoices } from '../app/asking'
+import { Palette } from '../components/Palette'
 import { AllowAccess } from '../settings/Access'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
@@ -78,6 +79,7 @@ export function CalendarSettings({
 }) {
   const { busy, working, error, failure, run } = useWork(onChanged)
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
+  const [coloring, setColoring] = useState<CalendarInfo | null>(null)
   const needsAccess = failure?.error.access ? failure.key : null
 
   function rename(calendar: CalendarInfo, name: string) {
@@ -98,13 +100,7 @@ export function CalendarSettings({
       busy={working === calendar.id}
       disabled={busy}
       mark={
-        <input
-          type="color"
-          className="calendar-color"
-          aria-label={t('Color of {name}', { name: calendar.name })}
-          value={hexColor(colorOf(calendar, accounts)) ?? getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}
-          onChange={(e) => run(() => call('PATCH /api/calendars/:id', { id: calendar.id }, { color: e.target.value }), calendar.id)}
-        />
+        <button type="button" className="calendar-color" aria-label={t('Color of {name}', { name: calendar.name })} style={{ background: colorOf(calendar, accounts) }} onClick={() => setColoring(calendar)} />
       }
       name={
         <TextBox
@@ -208,6 +204,12 @@ export function CalendarSettings({
           <RotateCw size={15} /> {t('Fetch all again')}
         </button>
       </div>
+      {coloring && (
+        <Palette
+          {...colorChoices(coloring.name, (chosen) => run(() => call('PATCH /api/calendars/:id', { id: coloring.id }, { color: chosen && chosen.shown }), coloring.id))}
+          onClose={() => setColoring(null)}
+        />
+      )}
     </div>
   )
 }

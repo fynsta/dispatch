@@ -35,14 +35,14 @@ export function askRename(setOverlay: SetOverlay, old: string, group: string, re
   })
 }
 
+export const colorChoices = (name: string, pick: (chosen: FolderColor | null) => void) => ({
+  placeholder: t('Color for {old}…', { old: name }),
+  commands: [
+    ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: '', swatch: c.shown, run: () => pick(c) })),
+    { id: 'color:none', label: t('No color'), group: '', swatch: null, run: () => pick(null) },
+  ],
+})
+
 export function askColorFor(setOverlay: SetOverlay, name: string, color: (chosen: FolderColor | null, done: string) => void) {
-  const pick = (c: FolderColor | null) => color(c, c ? t('Colored {old}', { old: name }) : t('Took the color off {old}', { old: name }))
-  setOverlay({
-    name: 'palette',
-    placeholder: t('Color for {old}…', { old: name }),
-    commands: [
-      ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: '', swatch: c.shown, run: () => pick(c) })),
-      { id: 'color:none', label: t('No color'), group: '', swatch: null, run: () => pick(null) },
-    ],
-  })
+  setOverlay({ name: 'palette', ...colorChoices(name, (c) => color(c, c ? t('Colored {old}', { old: name }) : t('Took the color off {old}', { old: name }))) })
 }
