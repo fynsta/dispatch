@@ -66,7 +66,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     lastAttempt = now()
     const generation = epoch
     controller = new AbortController()
-    const timeout = setTimeout(() => controller?.abort(), 60_000)
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)])
     pending = (async () => {
       try {
         const first = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json.gz`
@@ -74,7 +74,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
           const cdn = onCdn(new URL(url))
           if (url !== first && !cdn) throw new Error('feed-redirect')
           const headers: Record<string, string> = { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache', ...(snapshot?.etag && cdn && { 'If-None-Match': snapshot.etag }) }
-          return fetcher(url, { signal: controller!.signal, redirect: 'manual', headers })
+          return fetcher(url, { signal, redirect: 'manual', headers })
         }))?.res
         if (response?.status === 304 && snapshot) { error = !usable(); return state() }
         if (!response?.ok || !response.body) throw new Error('feed-response')
@@ -112,7 +112,6 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
       } catch {
         if (generation === epoch && enabled) error = true
       } finally {
-        clearTimeout(timeout)
         pending = null
         if (enabled && generation !== epoch) void refresh()
       }
