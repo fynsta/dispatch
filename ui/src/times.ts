@@ -1,5 +1,5 @@
 import { locale, t } from './i18n'
-import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
+import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, describe as sharedDescribe, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
 import { addDays, addMonths, dayOf, laterToday, MORNING, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
 import { weekStart } from './weekStart'
 
@@ -58,7 +58,7 @@ export const fixedDay = (date: Date, now = new Date()) => sharedFixedDay(date, n
 
 export const dayText = (date: Date, now = new Date(), { inSentence = false } = {}) => sharedDayText(date, now, { t, locale }, inSentence)
 
-export const describe = (date: Date, now = new Date(), { inSentence = false } = {}) => t('{day}, {time}', { day: dayText(date, now, { inSentence }), time: clock(date) })
+export const describe = (date: Date, now = new Date(), { inSentence = false } = {}) => sharedDescribe(date, now, { t, locale }, inSentence)
 
 export const shortWeekday = (day: Date) => day.toLocaleDateString(locale(), { weekday: 'short' })
 

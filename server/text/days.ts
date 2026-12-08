@@ -3,7 +3,7 @@ import { phrase } from './i18n.ts'
 import { dayIn } from './zones.ts'
 
 type InLocale = { locale: () => string | undefined; timeZone?: string }
-type Saying = InLocale & { t: (text: string) => string }
+type Saying = InLocale & { t: (text: string, vars?: Record<string, string>) => string }
 
 const NEAR = {
   0: [phrase('Today'), phrase('today')],
@@ -42,3 +42,6 @@ export function dayText(date: Date, now: Date, saying: Saying, inSentence = fals
   if (days > 1 && days < 7) return date.toLocaleDateString(saying.locale(), { weekday: 'long', timeZone: saying.timeZone })
   return fixedDay(date, now, saying)
 }
+
+export const describe = (date: Date, now: Date, saying: Saying, inSentence = false) =>
+  saying.t('{day}, {time}', { day: dayText(date, now, saying, inSentence), time: clock(date, saying) })

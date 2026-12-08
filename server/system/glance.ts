@@ -1,5 +1,5 @@
 import { dayOf } from '../text/dates.ts'
-import { clock, dayText } from '../text/days.ts'
+import { dayText, describe } from '../text/days.ts'
 import { locale, t, tn } from '../text/words.ts'
 import { answerCounts, saidBy } from '../calendar/answerWords.ts'
 import { notDelivered, receivedBy, WHY } from '../mail/reportWords.ts'
@@ -11,8 +11,7 @@ import type { Found } from '../mail/reading.ts'
 
 export function startText({ start, allDay }: Pick<Invite, 'start' | 'allDay'>, now = new Date()) {
   if (allDay) return dayText(dayOf(start), now, { t, locale })
-  const at = new Date(start)
-  return t('{day}, {time}', { day: dayText(at, now, { t, locale }), time: clock(at, { locale }) })
+  return describe(new Date(start), now, { t, locale })
 }
 
 const bookedText = (start: string, now: Date) => startText({ start, allDay: start.length === 10 }, now)

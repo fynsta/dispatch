@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { freeTimes, isFree, isLength, MOST_GUESTS, withDefaults, type Busy } from './availability.ts'
 import { DAY_MS, isDay } from '../text/dates.ts'
-import { clock, clockSpan, dayText, fixedDay } from '../text/days.ts'
+import { clock, clockSpan, describe, fixedDay } from '../text/days.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../text/fold.ts'
 import * as log from '../log.ts'
@@ -209,8 +209,7 @@ export function cleanName(name: unknown) {
 
 const sayingIn = (timeZone: string) => ({ locale, t, timeZone })
 
-const nearWhen = (start: string, zone: string, now: number) =>
-  t('{day}, {time}', { day: dayText(new Date(start), new Date(now), sayingIn(zone), true), time: clock(new Date(start), sayingIn(zone)) })
+const nearWhen = (start: string, zone: string, now: number) => describe(new Date(start), new Date(now), sayingIn(zone), true)
 
 const onFixedDay = (start: string, zone: string, now: number, time: string) => t('{day}, {time}', { day: fixedDay(new Date(start), new Date(now), sayingIn(zone)), time })
 
