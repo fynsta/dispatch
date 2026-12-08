@@ -5,7 +5,7 @@ import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { block, components, escapeText, line, PRODID, written, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
-import { midOf } from '../text/addresses.ts'
+import { addressKey, midOf } from '../text/addresses.ts'
 import { DAY_MS, day, hereZone, later } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Draft } from './sources.ts'
@@ -84,14 +84,14 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
   }
   if (Array.isArray(patch.guests)) {
     const before = new Map(event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => [addressOf(l), l]))
-    const ownAddress = organizer?.address.toLowerCase()
+    const ownAddress = organizer && addressKey(organizer.address)
     event.lines = event.lines.filter((l) => l.name !== 'ATTENDEE')
-    const guests = (patch.guests.filter((g) => g.address && g.address.toLowerCase() !== ownAddress) as { name?: string, address: string }[])
+    const guests = (patch.guests.filter((g) => g.address && addressKey(g.address) !== ownAddress) as { name?: string, address: string }[])
     if (guests.length && organizer) {
       if (!first(event, 'ORGANIZER')) event.lines.push(line(`ORGANIZER${cn(organizer.name)}:mailto:${organizer.address}`))
-      event.lines.push(before.get(organizer.address.toLowerCase()) ?? line(guestLine(organizer, 'ACCEPTED')))
+      event.lines.push(before.get(addressKey(organizer.address)) ?? line(guestLine(organizer, 'ACCEPTED')))
     }
-    for (const guest of guests) event.lines.push(before.get(guest.address.toLowerCase()) ?? line(guestLine(guest)))
+    for (const guest of guests) event.lines.push(before.get(addressKey(guest.address)) ?? line(guestLine(guest)))
     const organizes = first(event, 'ORGANIZER')
     if (!guests.length && organizer && organizes && addressOf(organizes) === ownAddress) set('ORGANIZER', null)
   }

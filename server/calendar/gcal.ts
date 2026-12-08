@@ -7,7 +7,7 @@ import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { block, components, contentText, escapeText } from '../text/contentlines.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, movedSeries, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
-import { bareId, midOf } from '../text/addresses.ts'
+import { addressKey, bareId, midOf } from '../text/addresses.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE } from '../accounts/google.ts'
 import { movedRule } from './recur.ts'
@@ -173,7 +173,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
     body.end = timeOf(end, draft.allDay, draft.endTimeZone ?? draft.timeZone)
   }
   if (Array.isArray(draft.guests)) {
-    body.attendees = draft.guests.filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase()).map((g) => ({ email: g.address, ...(g.name && { displayName: g.name }) }))
+    body.attendees = draft.guests.filter((g) => g.address && addressKey(g.address) !== addressKey(account.email)).map((g) => ({ email: g.address, ...(g.name && { displayName: g.name }) }))
   }
   // Google supports only reminders before the start.
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
@@ -298,9 +298,9 @@ const attendeeOf = ({ email, displayName, optional, responseStatus, resource }: 
 
 function keepingAnswers(attendees: Json[], before: Json[], account: CalendarAccount): Json[] {
   if (!attendees.length) return attendees
-  const had = new Map(before.map((a) => [a.email?.toLowerCase(), attendeeOf(a)]))
-  const own = had.get(account.email.toLowerCase())
-  return [...(own ? [own] : []), ...attendees.map((a) => ({ ...had.get(a.email.toLowerCase()), ...a }))]
+  const had = new Map(before.map((a) => [addressKey(a.email), attendeeOf(a)]))
+  const own = had.get(addressKey(account.email))
+  return [...(own ? [own] : []), ...attendees.map((a) => ({ ...had.get(addressKey(a.email)), ...a }))]
 }
 
 async function following(account: CalendarAccount, calendar: Calendar, { href, key, was, ics, etag }: Target, draft: Draft) {
@@ -338,7 +338,7 @@ export async function remove(account: CalendarAccount, calendar: Calendar, { hre
   let tell = true
   if (untold.length) {
     const attendees: Json[] = (await google(account, path)).attendees ?? []
-    const bounced = (a: Json) => untold.includes(a.email?.toLowerCase())
+    const bounced = (a: Json) => untold.includes(addressKey(a.email))
     if (attendees.some(bounced)) expected = (await google(account, path, { sendUpdates: 'none' }, ifMatch(expected, { method: 'PATCH', body: { attendees: attendees.filter((a) => !bounced(a)) } }))).etag
     tell = attendees.some((a) => !bounced(a) && !a.self && !a.organizer && !a.resource)
   }
@@ -350,7 +350,7 @@ export async function respond(account: CalendarAccount, calendar: Calendar, { hr
   const event = await google(account, path)
   // When invited at another of the account's addresses, Google may not flag the attendee as `self`.
   const ownAddresses = addressesOf(account)
-  const isOwn = (a: Json) => a.self || ownAddresses.includes(a.email?.toLowerCase())
+  const isOwn = (a: Json) => a.self || ownAddresses.includes(addressKey(a.email))
   const attendees: Json[] = (event.attendees ?? []).map((a: Json) => (isOwn(a) ? { ...a, responseStatus: answer } : a))
   if (!attendees.some((a) => a.responseStatus === answer && isOwn(a))) throw new Error(t('You are not invited to that event.'))
   await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, ifMatch(event.etag, { method: 'PATCH', body: { attendees } }))

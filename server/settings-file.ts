@@ -4,6 +4,7 @@ import { localRules, saveLocalRules } from './mail/rules.ts'
 import { saveTemplates, templates } from './mail/templates.ts'
 import { settings, updateSettings } from './settings.ts'
 import { t } from './text/words.ts'
+import { addressKey } from './text/addresses.ts'
 
 export const PORTABLE = [
   'images',
@@ -90,12 +91,12 @@ export function importSettings(text: string) {
   if (file.version > VERSION) throw new Error(t('This file is from a newer Dispatch. Update Dispatch to import it.'))
 
   const accounts: Account[] = listAccounts()
-  const idByEmail = new Map(accounts.map((account) => [account.email.toLowerCase(), account.id]))
+  const idByEmail = new Map(accounts.map((account) => [addressKey(account.email), account.id]))
   const placeholderEmails = [...new Set(JSON.stringify(file).match(new RegExp(PLACEHOLDER, 'g')) ?? [])].map((placeholder) => placeholder.slice('[account:'.length, -1))
-  const missing = [...new Set(placeholderEmails.map((email) => email.toLowerCase()).filter((email) => !idByEmail.has(email)))]
+  const missing = [...new Set(placeholderEmails.map(addressKey).filter((email) => !idByEmail.has(email)))]
   let json = JSON.stringify(file)
   for (const email of placeholderEmails) {
-    const id = idByEmail.get(email.toLowerCase())
+    const id = idByEmail.get(addressKey(email))
     if (id) json = json.replaceAll(`[account:${email}]`, () => id)
   }
   const given = JSON.parse(json)
@@ -114,7 +115,7 @@ export function importSettings(text: string) {
   updateSettings(changes)
 
   for (const { email, label, color, name } of fileAccounts) {
-    const id = idByEmail.get(String(email).toLowerCase())
+    const id = idByEmail.get(addressKey(email))
     if (id) updateAccount(id, { label, color, name })
   }
 

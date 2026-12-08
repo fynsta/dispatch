@@ -1,6 +1,6 @@
 import { Globe } from 'lucide-react'
 import { useState } from 'react'
-import { displayName } from '../../../server/text/addresses.ts'
+import { addressKey, displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { t } from '../i18n'
 import { clockIn } from '../dates'
@@ -12,17 +12,17 @@ import type { Whereabouts } from '../../../server/api/people.js'
 export function useGuestClocks(guests: (Person & { address: string })[], at: Date, zone: string) {
   const { picked, pick } = useZones()
   const [found, setFound] = useState<Record<string, Whereabouts>>({})
-  const addresses = guests.map((g) => g.address.toLowerCase()).join()
+  const addresses = guests.map((g) => addressKey(g.address)).join()
 
   useCalled('GET /api/people/zones', addresses ? [{ people: addresses }] : null, [addresses], setFound)
 
-  const guessed = (address: string) => found[address.toLowerCase()]
+  const guessed = (address: string) => found[addressKey(address)]
   const whereOf = (address: string) => placed(picked, address, guessed(address))
   const zoneOf = (address: string) => whereOf(address)?.zone ?? zone
   const away = (address: string) => !clockIn(at, zoneOf(address), zone).same
 
   function clock(address: string) {
-    const guest = guests.find((g) => g.address.toLowerCase() === address.toLowerCase())
+    const guest = guests.find((g) => addressKey(g.address) === addressKey(address))
     const there = zoneOf(address)
     const choose = (z: string) => pick(address, z, guessed(address)?.zone ?? zone)
     const label = t('Time zone of {name}', { name: guest ? displayName(guest) : address })

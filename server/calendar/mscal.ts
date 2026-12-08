@@ -26,6 +26,7 @@ import type { Answering, EventColor, EventFile, Rsvp, Span, Which } from '../api
 import type { Calendar, Draft, Written } from './sources.ts'
 import { joinedNotes, splitNotes, TEAMS_RULE } from './notes.ts'
 import { phrase } from '../text/i18n.ts'
+import { addressKey } from '../text/addresses.ts'
 
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
@@ -80,12 +81,12 @@ export async function busy(account: CalendarAccount, addresses: string[], from: 
     for (const schedule of value) {
       const zone = ianaZone(schedule.workingHours?.timeZone?.name)
       if (zone && !schedule.error) learnZone(schedule.scheduleId, 'outlook', zone)
-      found[schedule.scheduleId.toLowerCase()] = schedule.error
+      found[addressKey(schedule.scheduleId)] = schedule.error
         ? null
         : (schedule.scheduleItems ?? []).filter((item: Json) => BUSY_STATUSES.has(item.status)).map((item: Json) => ({ start: fromGraph(item.start), end: fromGraph(item.end) }))
     }
   }
-  return Object.fromEntries(addresses.map((a) => [a, found[a.toLowerCase()] ?? null]))
+  return Object.fromEntries(addresses.map((a) => [a, found[addressKey(a)] ?? null]))
 }
 
 export async function changes(account: CalendarAccount, calendar: Synced): Promise<Changes> {
@@ -211,7 +212,7 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = [], b
   const ownAddresses = addressesOf(account)
   for (const a of event.attendees ?? []) {
     const address = a.emailAddress?.address
-    if (!address || ownAddresses.includes(address.toLowerCase())) continue
+    if (!address || ownAddresses.includes(addressKey(address))) continue
     lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.status?.response] ?? 'NEEDS-ACTION'}${cn(a.emailAddress.name)}:mailto:${address}`)
   }
   if (event.responseStatus?.response && event.responseStatus.response !== 'none' && !event.isOrganizer) {
@@ -276,7 +277,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   }
   if (Array.isArray(draft.guests)) {
     body.attendees = draft.guests
-      .filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase())
+      .filter((g) => g.address && addressKey(g.address) !== addressKey(account.email))
       .map((g) => ({ emailAddress: { address: g.address, ...(g.name && { name: g.name }) }, type: 'required' }))
   }
   // Microsoft stores a single reminder before the start: the one nearest it.

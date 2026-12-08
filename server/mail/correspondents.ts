@@ -2,6 +2,7 @@ import { folderFor } from './folders.ts'
 import { inMailbox, opened, type MailAccount } from './imap.ts'
 import type { MessageAddressObject } from 'imapflow'
 import { expiring } from '../expiring.ts'
+import { addressKey } from '../text/addresses.ts'
 
 export type Contact = { name: string; address: string; weight: number }
 const contactCache = expiring<string, Contact[]>(15 * 60_000)
@@ -13,7 +14,7 @@ export async function contacts(account: MailAccount) {
   if (cached) return cached
   const people: Map<string, Contact> = new Map()
   const count = (person: MessageAddressObject, weight: number) => {
-    const address = person.address?.toLowerCase()
+    const address = addressKey(person.address)
     if (!address) return
     const known = people.get(address) ?? { name: '', address, weight: 0 }
     known.name ||= person.name ?? ''

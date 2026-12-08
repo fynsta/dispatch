@@ -1,4 +1,4 @@
-import { answeringAs, entriesIn, firstNameOf, formatPerson, ownBy, peopleOnLine, personIn } from '../../../server/text/addresses.ts'
+import { addressKey, answeringAs, entriesIn, firstNameOf, formatPerson, ownBy, peopleOnLine, personIn } from '../../../server/text/addresses.ts'
 import { signatureBlock, signatureOf } from './signatures'
 import { isFormatted, messageHtml, plainOf, QUOTE_STYLE } from '../../../server/mail/markdown.ts'
 import { prefixed } from '../../../server/mail/subjects.ts'
@@ -16,7 +16,7 @@ type Answering = { group?: Person; members?: Set<string>; isOwn?: (p: Person) =>
 
 export function identityFor(message: Message, account: Account, identities: Identity[]) {
   const found = answeringAs([message.from, ...message.to, ...message.cc], identities)
-  return found && found.email !== account.email.toLowerCase() ? found.email : undefined
+  return found && found.email !== addressKey(account.email) ? found.email : undefined
 }
 
 export function withFirstName(text: string, to: string) {
@@ -84,9 +84,9 @@ export function replyDraft(
   }
   const sender =
     kind === 'list' && message.list?.post ? [{ name: message.list.name, address: message.list.post }] : kind === 'list' && group ? [group] : repliedTo(message, isOwn)
-  const seen = new Set(sender.map((p) => p.address?.toLowerCase()))
-  const inGroup = (p: Person) => Boolean(p.address && members?.has(p.address.toLowerCase()))
-  const others = [...message.to, ...message.cc].filter((p) => p.address && !isOwn(p) && !inGroup(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
+  const seen = new Set(sender.map((p) => addressKey(p.address)))
+  const inGroup = (p: Person) => Boolean(p.address && members?.has(addressKey(p.address)))
+  const others = [...message.to, ...message.cc].filter((p) => p.address && !isOwn(p) && !inGroup(p) && !seen.has(addressKey(p.address)) && seen.add(addressKey(p.address)))
   return {
     ...draft,
     to: list(sender),
@@ -106,10 +106,10 @@ function repliedTo(message: Message, isOwn: (p: Person) => boolean): Person[] {
 }
 
 function answeringOf(kind: ReplyKind, message: Message, isOwn: (p: Person) => boolean): NonNullable<Draft['answering']> {
-  const lower = (people: Person[]) => [...new Set(people.map((p) => p.address?.toLowerCase()).filter((a): a is string => Boolean(a)))]
-  const author = message.from.address?.toLowerCase()
-  const listed = message.list ? lower([...(message.list.post ? [{ name: '', address: message.list.post }] : []), ...message.replyTo]).filter((a) => a !== author || a === message.list?.post?.toLowerCase()) : []
-  const onList = (p: Person) => listed.includes(p.address?.toLowerCase() ?? '')
+  const lower = (people: Person[]) => [...new Set(people.map((p) => addressKey(p.address)).filter(Boolean))]
+  const author = addressKey(message.from.address)
+  const listed = message.list ? lower([...(message.list.post ? [{ name: '', address: message.list.post }] : []), ...message.replyTo]).filter((a) => a !== author || a === addressKey(message.list?.post)) : []
+  const onList = (p: Person) => listed.includes(addressKey(p.address))
   const replied = repliedTo(message, isOwn)
   const sender = replied.filter((p) => !onList(p)).length ? replied.filter((p) => !onList(p)) : [message.from].filter((p) => !onList(p) && !isOwn(p))
   return {
@@ -151,13 +151,13 @@ export function replyAs(
   about: Answering & Required<Pick<Answering, 'isOwn'>>,
   sharedBy?: string,
 ) {
-  const from = identityFor(message, account, identities) ?? identities.find((i) => i.source === 'shared' && i.email === sharedBy?.toLowerCase())?.email
+  const from = identityFor(message, account, identities) ?? identities.find((i) => i.source === 'shared' && i.email === addressKey(sharedBy))?.email
   return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, about)
 }
 
 export function sentAs(draft: Draft, account: Account, identities: Identity[], id: string): { summary: Summary; message: Message } {
   const address = draft.from ?? account.email
-  const from = { name: identities.find((i) => i.email === address.toLowerCase())?.name ?? account.name, address }
+  const from = { name: identities.find((i) => i.email === addressKey(address))?.name ?? account.name, address }
   const to = peopleOnLine(draft.to)
   const date = new Date().toISOString()
   const references = draft.references ?? []

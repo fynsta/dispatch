@@ -4,12 +4,13 @@ import { database, inTransaction } from './cacheDb.ts'
 import { recipientsOf } from './cacheReading.ts'
 import { SAME_MAIL_MS, mailAnswered } from './quotedmail.ts'
 import { bareSubject, replySubject } from './subjects.ts'
+import { addressKey } from '../text/addresses.ts'
 
 export type UnlinkedReply = { rowid: number; sender: string; subject: string; date: string }
 
 type Candidate = { message_id: string; sender: string; recipients: string; cc_text: string; subject: string }
 
-const addressOf = (person: Person) => person.address?.toLowerCase()
+const addressOf = (person: Person) => addressKey(person.address)
 
 const participants = (m: Pick<Candidate, 'sender' | 'recipients' | 'cc_text'>) =>
   new Set([JSON.parse(m.sender) as Person, ...(JSON.parse(m.recipients) as Person[]), ...recipientsOf(m.cc_text)].map(addressOf))
