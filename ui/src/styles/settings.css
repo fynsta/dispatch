@@ -201,7 +201,7 @@
   color: var(--accent);
 }
 
-.settings-body .set-aside-filter {
+.settings-body .sheet-search:has(+ .set-aside) {
   margin-bottom: var(--s3);
 }
 

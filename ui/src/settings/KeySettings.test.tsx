@@ -201,9 +201,21 @@ describe('Settings → Shortcuts', () => {
   it('finds a shortcut by what it does or by its key', () => {
     setup(undefined, true)
     expect(document.querySelectorAll('.key-row')).toHaveLength(0)
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: 'reply' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut or a key' }), { target: { value: 'reply' } })
     expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Reply', 'Reply all', 'Reply to list', 'Reply by voice', 'Auto-reply'])
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: '⌘u' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut or a key' }), { target: { value: '⌘u' } })
     expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Unsubscribe'])
+  })
+
+  it('clears the search with Esc before Settings closes', () => {
+    setup(undefined, true)
+    const closes = vi.fn()
+    document.addEventListener('keydown', closes)
+    const search = screen.getByRole('searchbox', { name: 'Find a shortcut or a key' })
+    fireEvent.change(search, { target: { value: 'reply' } })
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(search).toHaveValue('')
+    expect(closes).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', closes)
   })
 })

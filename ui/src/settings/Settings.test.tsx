@@ -39,6 +39,8 @@ describe('Reading', () => {
     fireEvent.click(screen.getByRole('button', { name: /Blocked\s*12/ }))
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter' }), { target: { value: 'spam1' } })
     expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(3)
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Filter' }), { key: 'Escape' })
+    expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(12)
   })
 })
 
