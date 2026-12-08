@@ -157,7 +157,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           title={overlay.title}
           detail={overlay.detail ?? ''}
           confirm={overlay.confirm}
-          cancel={t('Cancel')}
+          cancel={overlay.cancel ?? t('Cancel')}
           danger={overlay.danger}
           onConfirm={overlay.run}
           onClose={() => setOverlay(null)}

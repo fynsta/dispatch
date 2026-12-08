@@ -114,9 +114,10 @@ export function useLabels({
   function deleteLabel(accountId: string, name: string) {
     setOverlay({
       name: 'confirm',
-      title: t('Delete the label {label}?', { label: name }),
+      title: t('Delete {label}?', { label: name }),
       detail: t('It comes off all its mail.'),
-      confirm: t('Delete'),
+      confirm: t('Delete {label}', { label: name }),
+      cancel: t('Keep'),
       danger: true,
       run: () => changeLabel(accountId, name, () => call('DELETE /api/categories', { accountId, name }), { account: accountId }, t('Deleted {folder}', { folder: name })),
     })

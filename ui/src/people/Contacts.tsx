@@ -175,8 +175,8 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
           <Action
             className="small more"
             icon={<X size={15} />}
-            label={t('Take {name} out of {group}', { name, group: group.name })}
-            tip={t('Take out of {group}', { group: group.name })}
+            label={t('Remove {name} from {group}', { name, group: group.name })}
+            tip={t('Remove from {group}', { group: group.name })}
             keys={key('people-remove')}
             onClick={(e) => (e.stopPropagation(), onTakeOut(group, c))}
           />

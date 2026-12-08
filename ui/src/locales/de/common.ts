@@ -137,6 +137,8 @@ export default {
   'Remind me if nobody answers': 'Erinnern, wenn niemand antwortet',
   Remove: 'Entfernen',
   'Remove from calendar': 'Aus dem Kalender entfernen',
+  'Remove from {group}': 'Aus {group} entfernen',
+  'Remove {name} from {group}': '{name} aus {group} entfernen',
   Replace: 'Ersetzen',
   Reply: 'Antworten',
   'Reply all': 'Allen antworten',

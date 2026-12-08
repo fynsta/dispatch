@@ -18,7 +18,7 @@ export default {
   'Next / previous person': 'Nächste / vorherige Person',
   'Everyone / unanswered / saved / birthdays / next group': 'Alle / unbeantwortet / gespeichert / Geburtstage / nächste Gruppe',
   'Select the next / previous person too': 'Auch die nächste / vorige Person auswählen',
-  'In a group: take out / rename it': 'In einer Gruppe: herausnehmen / umbenennen',
+  'In a group: remove from it / rename it': 'In einer Gruppe: daraus entfernen / umbenennen',
   'The sections, in the rail’s order; with ⇧ each one’s views': 'Die Bereiche, in der Reihenfolge der Leiste; mit ⇧ die Ansichten jedes Bereichs',
   'Reply / reply all / forward': 'Antworten / allen antworten / weiterleiten',
   'Strikethrough / code': 'Durchgestrichen / Code',

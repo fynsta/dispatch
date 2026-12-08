@@ -130,8 +130,11 @@ export function useGroups({
   function deleteGroup(group: ContactGroup) {
     setOverlay({
       name: 'confirm',
-      title: t('Delete the group {group}? Its people stay among your contacts.', { group: group.name }),
-      confirm: t('Delete group'),
+      title: t('Delete {group}?', { group: group.name }),
+      detail: t('Its people stay among your contacts.'),
+      confirm: t('Delete {group}', { group: group.name }),
+      cancel: t('Keep'),
+      danger: true,
       run: () =>
         void call('DELETE /api/groups', { place: group.place, id: group.id })
           .then(() => notify(t('Deleted the group {group}', { group: group.name })))
@@ -147,7 +150,7 @@ export function useGroups({
       { id: 'group-write', label: t('Write a message'), group: area, keys: key('people-new'), run: write },
       { id: 'group-add', label: t('Add people…'), group: area, keys: key('people-group'), run: () => addPeople(group, known) },
       { id: 'group-rename', label: t('Rename…'), group: area, keys: key('people-rename'), run: () => renameGroup(group) },
-      { id: 'group-delete', label: t('Delete group…'), group: area, danger: true, run: () => deleteGroup(group) },
+      { id: 'group-delete', label: t('Delete…'), group: area, danger: true, run: () => deleteGroup(group) },
     ]
   }
 

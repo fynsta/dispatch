@@ -189,7 +189,7 @@ export const SHORTCUTS: Shortcut[] = [
   people('people-select-all', phrase('Select everyone listed'), '⌘A'),
   people('people-group', phrase('Add to a group, or add people to the group shown'), '⇧G'),
   people('people-edit', phrase('Edit a saved contact'), 'E'),
-  people('people-remove', phrase('Take out of the group shown'), '⌫'),
+  people('people-remove', phrase('Remove from the group shown'), '⌫'),
   people('people-rename', phrase('Rename the group shown'), 'R'),
   people('people-order', phrase('Recent or A–Z'), '⇧O'),
   people('people-all', phrase('Everyone'), '⇧⌘1'),

@@ -148,7 +148,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['people-select-next', 'people-select-previous'], phrase('Select the next / previous person too')],
       one('people-select-all'),
       one('people-group'),
-      [['people-remove', 'people-rename'], phrase('In a group: take out / rename it')],
+      [['people-remove', 'people-rename'], phrase('In a group: remove from it / rename it')],
       one('people-order'),
       [['people-all', 'people-unanswered', 'people-saved', 'people-birthdays', 'people-groups'], phrase('Everyone / unanswered / saved / birthdays / next group')],
     ],
