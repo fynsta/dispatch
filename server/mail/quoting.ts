@@ -122,12 +122,22 @@ export function quoteStart(document: Document, subject = '', attached = false): 
   if (forwardSubject(subject)) return null
   const quote = quoteIn(document)
   const start = quote ? markedQuoteStart(document, quote) : unmarkedQuoteStart(document)
-  return start && (attached || saysBefore(start, document.body)) ? start : null
+  if (!start || insideMessage(start, document.body)) return null
+  return attached || saysBefore(start, document.body) ? start : null
 }
 
 function saysBefore(node: Node, root: Element): boolean {
+  return hasContentBeside(node, root, 'previousSibling')
+}
+
+function insideMessage(start: Node, root: Element): boolean {
+  const container = outermost(start, root).parentNode
+  return container !== null && hasContentBeside(container, root, 'nextSibling')
+}
+
+function hasContentBeside(node: Node, root: Element, side: 'previousSibling' | 'nextSibling'): boolean {
   for (let at: Node | null = node; at && at !== root; at = at.parentNode)
-    for (let sibling = at.previousSibling; sibling; sibling = sibling.previousSibling) if (hasContent(sibling)) return true
+    for (let sibling = at[side]; sibling; sibling = sibling[side]) if (hasContent(sibling)) return true
   return false
 }
 

@@ -42,6 +42,11 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(more))).toBe('Viele Grüße')
   })
 
+  it('keeps a quote that the message goes on after', () => {
+    const html = `<table><tr><td>Du hast eine neue Nachricht</td></tr><tr><td><p>Guten Tag,<br>leider nicht.<br>M. Weber</p><div style="border-top:solid #E1E1E1 1.0pt"><p><b>Von:</b> anfrage@example.org &lt;anfrage@example.org&gt;<br><b>Gesendet:</b> Dienstag, 1. Dezember 2026 12:23<br><b>An:</b> weber@example.org<br><b>Betreff:</b> Anfrage</p></div><p>Ich würde mich gern bewerben.</p></td></tr><tr><td>Nachrichtenverlauf anzeigen</td></tr></table>`
+    expect(trimQuote(html)).toBeNull()
+  })
+
   it('hides a quote that begins with a bare header', () => {
     const iphone = `<div>Danke, ist angekommen.</div><div id="mail-editor-reference-message-container"><div class="ms-outlook-mobile-reference-message"><meta name="Generator" content="Microsoft Word 15"><div style="BORDER-TOP: #b5c4df 1pt solid; PADDING-TOP: 3pt"><span style="font-weight:bold">From: </span>Weber, Clara &lt;clara@example.org&gt;<br><span style="font-weight:bold">Date: </span>Wednesday, 28. January 2026 at 11:41<br><span style="font-weight:bold">To: </span>Ben Okafor &lt;ben@example.org&gt;<br><span style="font-weight:bold">Subject: </span>AW: Liste</div><p>Die Liste.</p></div></div>`
     expect(shown(trimQuote(iphone))).toBe('Danke, ist angekommen.')
