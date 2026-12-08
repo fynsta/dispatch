@@ -5,5 +5,5 @@ export default {
   'Next file': 'Nächste Datei',
   'Page {n}': 'Seite {n}',
   'Find in the PDF': 'Im PDF finden',
-  '… {size} KB more, which Save includes': '… {size} KB mehr, die „Speichern“ mitnimmt',
+  '… {size} more, which Save includes': '… {size} mehr, die „Speichern“ mitnimmt',
 } satisfies Record<string, string>

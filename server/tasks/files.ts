@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
-import { t } from '../text/words.ts'
+import { locale, t } from '../text/words.ts'
+import { MB, size } from '../text/sizes.ts'
 import { safeName } from '../text/filenames.ts'
 import { fileType } from '../mail/filekinds.ts'
 import { data, row, waiting, type FileRow } from './db.ts'
@@ -9,9 +10,7 @@ import { writerFor } from './sources.ts'
 import { current, reaching, told, wait, waitingIn } from './waiting.ts'
 import type { TaskUpload } from '../api/tasks.js'
 
-export const LARGEST = 25_000_000
-
-const megabytes = (bytes: number) => `${Math.round(bytes / 100_000) / 10} MB`
+export const LARGEST = 25 * MB
 
 export type Opened = { name: string; type: string; content: Buffer }
 
@@ -25,11 +24,11 @@ export async function attach(id: string, given: TaskUpload) {
   if (typeof content !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(content)) throw new Error(t('That file could not be read.'))
   const name = safeName(given.filename, 'file')
   const type = fileType(given.contentType)
-  const size = Buffer.from(content, 'base64').length
+  const file = Buffer.from(content, 'base64')
   const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
-  if (size > most) throw new Error(t('{file} is too large: {list} allows files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
+  if (file.length > most) throw new Error(t('{file} is too large: {list} allows files up to {size}.', { file: name, list: list.name, size: size(most, { t, locale }) }))
   const fileId = source ? `w${randomUUID()}` : randomUUID()
-  data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, size, Buffer.from(content, 'base64'))
+  data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, file.length, file)
   if (source) await reaching(list, null, () => wait(list, { kind: 'attach', task: id, file: fileId, name, title: before.title }))
   log.info('tasks: file added', { list: list.id })
   told()

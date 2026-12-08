@@ -7,8 +7,8 @@ import { MailCard } from '../components/MailCard'
 import { AddedFileCard } from '../components/FileCard'
 import { isPicture } from '../../../server/mail/filekinds.ts'
 import { Action } from '../components/Action'
-import { size } from '../sizes'
-import { t, tn } from '../i18n'
+import { size } from '../../../server/text/sizes.ts'
+import { locale, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
 import { useRising } from '../useRising'
 import { canHave, dueText, late, listName, reordered, repeatsOf, stepsOf, WAITING } from './tasks'
@@ -304,7 +304,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
             file={{ filename: f.name, contentType: f.type, size: f.size }}
             href={taskFileUrl(f.id)}
             picture={isPicture(f.type) && !f.adding ? taskFileUrl(f.id) : undefined}
-            busy={f.adding ? t('{size}, being added', { size: size(f.size) }) : undefined}
+            busy={f.adding ? t('{size}, being added', { size: size(f.size, { t, locale }) }) : undefined}
             onRemove={() => actions.detach(task, f)}
           />
         ))}

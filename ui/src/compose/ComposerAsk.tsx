@@ -1,8 +1,8 @@
 import { Link2, MailX, Paperclip, ShieldOff, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { browse } from '../browser'
-import { listed, t, tn } from '../i18n'
-import { size } from '../sizes'
+import { listed, locale, t, tn } from '../i18n'
+import { size } from '../../../server/text/sizes.ts'
 import { AskBar } from './AskBar'
 import { NudgeAsk } from './NudgeAsk'
 import type { Asking, usePreSendQuestions } from './usePreSendQuestions'
@@ -44,7 +44,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
     return {
       label: t('Attachments too large'),
       icon: <Paperclip size={15} />,
-      text: t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(files.total), limit: size(files.limit) }),
+      text: t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(files.total, { t, locale }), limit: size(files.limit, { t, locale }) }),
       children: (
         <>
           <button className="ghost" onClick={removeLargest}>

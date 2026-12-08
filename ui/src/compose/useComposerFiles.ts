@@ -4,11 +4,11 @@ import { call, type ServerError } from '../api'
 import { useContextMenu } from '../components/ContextMenu'
 import { carriesFiles, readFile } from '../files'
 import { useFilePicker } from '../useFilePicker'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import { useAsked } from '../useCalled'
 import { type RichText } from './Editor'
 import { filesLimit, filesOf, filesSize, largestOf } from './largest'
-import { size } from '../sizes'
+import { size } from '../../../server/text/sizes.ts'
 import type { Edit } from './rich'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, Draft } from '../../../server/api/compose.js'
@@ -88,7 +88,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
         setDraft((d) => {
           const at = ownEnd(d.text)
           const above = d.text.slice(0, at).trimEnd()
-          const line = `${linkMarkdown(file.filename, link)} (${size(file.size)})`
+          const line = `${linkMarkdown(file.filename, link)} (${size(file.size, { t, locale })})`
           return { ...d, text: `${above}${above ? '\n\n' : ''}${line}${d.text.slice(at) || '\n'}`, attachments: d.attachments.filter((a) => a !== file) }
         })
       } catch (e) {

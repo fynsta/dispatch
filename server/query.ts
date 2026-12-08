@@ -2,6 +2,7 @@ import { fold as folded, has as hasText, variants } from './text/fold.ts'
 import { bracketed, idQuery, ownBy } from './text/addresses.ts'
 import { DAY_MS, dayOf, isDayOf, msOf } from './text/dates.ts'
 import { phrase } from './text/i18n.ts'
+import { KB } from './text/sizes.ts'
 import type { Person } from './api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
@@ -152,7 +153,7 @@ export function ago(value: string, now: Date) {
 
 export function bytes(value: string) {
   const match = value.match(/^(\d+(?:\.\d+)?)\s*([kmg]?)b?$/i)
-  return match ? Math.round(+match[1] * 1024 ** ' kmg'.indexOf(match[2].toLowerCase() || ' ')) : null
+  return match ? Math.round(+match[1] * KB **' kmg'.indexOf(match[2].toLowerCase() || ' ')) : null
 }
 
 export const isMe = (value: string) => value.toLowerCase() === 'me'

@@ -1,9 +1,9 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { call } from '../api'
-import { size } from '../sizes'
+import { size } from '../../../server/text/sizes.ts'
 import { commandOf, fitted, withNames, type Command } from './spoken'
-import { LANGUAGES, t, tn, tx } from '../i18n'
+import { LANGUAGES, locale, t, tn, tx } from '../i18n'
 import { composerKey, shown, titled } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
 import { Kbd } from '../components/Kbd'
@@ -324,7 +324,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
           {voice?.engines.whisper
             ? tx('How should Dispatch hear you? {whisper} works offline, {size}; {provider} uses your key.', {
                 whisper: <b key="whisper">Whisper</b>,
-                size: size(turbo),
+                size: size(turbo, { t, locale }),
                 provider: <b key="provider">{t('A speech provider')}</b>,
               })
             : t('Dictation needs a speech provider, such as Groq, and your key.')}
@@ -345,7 +345,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   } else if (problem.needs === 'download')
     body = (
       <>
-        <span className="said">{t('Whisper needs a one-time download of its speech model, {size}.', { size: size(voice?.models[voice.model].size ?? 0) })}</span>
+        <span className="said">{t('Whisper needs a one-time download of its speech model, {size}.', { size: size(voice?.models[voice.model].size ?? 0, { t, locale }) })}</span>
         {downloading}
         {!got && voice && (
           <button className="ghost small" onClick={() => fetchModel({ model: voice.model })}>

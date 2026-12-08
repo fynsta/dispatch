@@ -1,6 +1,5 @@
 export default {
   'Stopped after 20 seconds without a word.': 'Nach 20 Sekunden ohne ein Wort beendet.',
-  '{n} MB': '{n} MB',
   Dictation: 'Diktieren',
   'Switch the language': 'Sprache wechseln',
   'Starting…': 'Startet …',

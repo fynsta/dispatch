@@ -762,6 +762,8 @@ export const GERMAN = {
   '{list} keeps no files.': '{list} speichert keine Dateien.',
   'That file could not be read.': 'Diese Datei konnte nicht gelesen werden.',
   '{file} is too large: {list} allows files up to {size}.': '{file} ist zu groß: {list} erlaubt Dateien bis {size}.',
+  '{n} KB': '{n} KB',
+  '{n} MB': '{n} MB',
   'A step moves with its task.': 'Ein Schritt zieht mit seiner Aufgabe um.',
   'A task’s name can be {n} characters long here.': 'Der Name einer Aufgabe darf hier {n} Zeichen lang sein.',
   'A task’s notes can be {n} characters long here.': 'Die Notizen einer Aufgabe dürfen hier {n} Zeichen lang sein.',

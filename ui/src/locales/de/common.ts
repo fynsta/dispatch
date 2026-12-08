@@ -207,4 +207,6 @@ export default {
   'Write with AI': 'Mit KI schreiben',
   Writing: 'Schreiben',
   Yes: 'Ja',
+  '{n} KB': '{n} KB',
+  '{n} MB': '{n} MB',
 } satisfies Record<string, string>

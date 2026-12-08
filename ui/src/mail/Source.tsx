@@ -33,7 +33,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
           <span className="spinner" />
         </div>
       ) : (
-        <LongText text={text} more={(size) => t('… {size} KB more, which Copy includes', { size })} />
+        <LongText text={text} more={(size) => t('… {size} more, which Copy includes', { size })} />
       )}
     </Dialog>
   )

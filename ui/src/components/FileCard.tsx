@@ -1,14 +1,14 @@
 import { Download, FileIcon, FileLock, Paperclip, X } from 'lucide-react'
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
-import { t, tn } from '../i18n'
-import { size } from '../sizes'
+import { locale, t, tn } from '../i18n'
+import { size } from '../../../server/text/sizes.ts'
 import { Action } from './Action'
 import { fileType, isPicture, kindOf } from '../../../server/mail/filekinds.ts'
 import { nameParts, safeName } from '../../../server/text/filenames.ts'
 
 type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }
 
-export const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n} pages'), size(file.size)].filter(Boolean).join(' · ')
+export const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n} pages'), size(file.size, { t, locale })].filter(Boolean).join(' · ')
 
 export const downloadUrl = (type: string, name: string, href: string) => `${fileType(type)}:${safeName(name)}:${new URL(href, location.href)}`
 
@@ -89,7 +89,7 @@ export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onConte
 
 export function AddedFileCard({ file, href, picture, meta, busy, onRemove, onContextMenu }: { file: CardFile; href?: string; picture?: string; meta?: string; busy?: string; onRemove?: () => void; onContextMenu?: (e: MouseEvent) => void }) {
   const className = busy ? 'file-card arriving' : 'file-card'
-  const face = <FileFace file={file} picture={picture} meta={busy ?? meta ?? size(file.size)} />
+  const face = <FileFace file={file} picture={picture} meta={busy ?? meta ?? size(file.size, { t, locale })} />
   const onWeb = href && /^https?:/i.test(href)
   return (
     <span className="file-card-wrap" onContextMenu={onContextMenu}>

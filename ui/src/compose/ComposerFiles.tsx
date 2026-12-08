@@ -1,7 +1,7 @@
 import { AllowAccess } from '../settings/Access'
 import { AddedFileCard } from '../components/FileCard'
-import { t, tn } from '../i18n'
-import { size } from '../sizes'
+import { locale, t, tn } from '../i18n'
+import { size } from '../../../server/text/sizes.ts'
 import { isPicture } from '../../../server/mail/filekinds.ts'
 import { filesOf } from './largest'
 import type { useComposerFiles } from './useComposerFiles'
@@ -17,6 +17,7 @@ type Props = {
 
 export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
   const { arriving, uploading, cloud, removeFile, openFileMenu, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
+  const sizes = { size: size(total, { t, locale }), limit: size(limit, { t, locale }) }
   const offerLinks = canShare && !uploading.length && overLimit().length > 0
   return (
     <>
@@ -40,7 +41,7 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
           )}
           {total > 0 && (
             <span className={tooLarge ? 'files-total over' : 'files-total'}>
-              {t('{size} of {limit}', { size: size(total), limit: size(limit) })}
+              {t('{size} of {limit}', sizes)}
               <span className="files-meter" role="meter" aria-label={t('Size of the attachments')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((100 * Math.min(total, limit)) / limit)}>
                 <span style={{ width: `${(100 * Math.min(total, limit)) / limit}%` }} />
               </span>
@@ -51,8 +52,8 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
       {tooLarge && (
         <div className="note unencryptable too-large">
           {serverSaid
-            ? t('The attachments come to {size}, more than {account} can send: up to {limit}.', { size: size(total), account: fromAddress, limit: size(limit) })
-            : t('The attachments come to {size}; most mail servers accept up to {limit}.', { size: size(total), limit: size(limit) })}{' '}
+            ? t('The attachments come to {size}, more than {account} can send: up to {limit}.', { ...sizes, account: fromAddress })
+            : t('The attachments come to {size}; most mail servers accept up to {limit}.', sizes)}{' '}
           {canShare ? t('Remove some, or share them as links to your {cloud}.', { cloud }) : t('Remove some, or share them as a link.')}
           {offerLinks && (
             <button className="link" onClick={() => shareAsLinks()}>

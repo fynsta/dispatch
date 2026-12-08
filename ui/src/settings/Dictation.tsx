@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { size } from '../sizes'
-import { t, tn, tx } from '../i18n'
+import { size } from '../../../server/text/sizes.ts'
+import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
 import { Kbd } from '../components/Kbd'
@@ -97,7 +97,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                 <div key={model} className="check-row">
                   <Radio
                     name="whisper-model"
-                    label={model === 'turbo' ? t('Accurate, {size}', { size: size(state.models.turbo.size) }) : t('Fast, {size}', { size: size(state.models.small.size) })}
+                    label={model === 'turbo' ? t('Accurate, {size}', { size: size(state.models.turbo.size, { t, locale }) }) : t('Fast, {size}', { size: size(state.models.small.size, { t, locale }) })}
                     checked={state.model === model}
                     onChange={() => save({ model })}
                   />

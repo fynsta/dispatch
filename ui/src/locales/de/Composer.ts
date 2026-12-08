@@ -59,7 +59,6 @@ export default {
   'Dispatch can’t see who may open the document linked to.': 'Dispatch sieht nicht, wer das verlinkte Dokument öffnen darf.',
   'Open it': 'Öffnen',
   'Documents not shared': 'Dokumente nicht geteilt',
-  '{n} KB': '{n} KB',
   'Send later anyway': 'Trotzdem später senden',
   Later: 'Später',
   'Back in the inbox then, if nobody answers': 'Dann wieder im Posteingang, wenn niemand antwortet',

@@ -81,8 +81,10 @@ describe('day', () => {
 })
 
 describe('bytes', () => {
-  it('reads a size with its unit, and nothing that is none', () => {
-    expect(bytes('1.5m')).toBe(1.5 * 1024 * 1024)
+  it('reads a size in the units the app shows, and nothing that is none', () => {
+    expect(bytes('1.5m')).toBe(1_500_000)
+    expect(bytes('5mb')).toBe(5_000_000)
+    expect(bytes('20k')).toBe(20_000)
     expect(bytes('big')).toBeNull()
   })
 })

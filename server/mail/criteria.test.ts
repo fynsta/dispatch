@@ -67,8 +67,8 @@ describe('criteria', () => {
   })
 
   it('reads sizes, lists, deliveries and keywords', () => {
-    expect(criteria('larger:5M')).toEqual({ larger: 5 * 1024 * 1024 })
-    expect(criteria('size:100K')).toEqual({ larger: 100 * 1024 })
+    expect(criteria('larger:5M')).toEqual({ larger: 5_000_000 })
+    expect(criteria('size:100K')).toEqual({ larger: 100_000 })
     expect(criteria('smaller:2000')).toEqual({ smaller: 2000 })
     expect(criteria('list:news.example.com')).toEqual({ header: { 'list-id': 'news.example.com' } })
     expect(criteria('deliveredto:me@example.com')).toEqual({ header: { 'delivered-to': 'me@example.com' } })

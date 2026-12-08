@@ -17,10 +17,10 @@ import { hueFor } from '../../../server/colors.ts'
 import { labelled } from '../../../server/contacts/address-labels.ts'
 import { AccountMark } from '../components/AccountMark'
 import { accountName } from '../../../server/accounts/names.ts'
-import { t, tn, tx } from '../i18n'
+import { locale, t, tn, tx } from '../i18n'
 import { subjectOf } from '../mail/threads'
 import { titled, useKey } from '../keys'
-import { size } from '../sizes'
+import { size } from '../../../server/text/sizes.ts'
 import { Action } from '../components/Action'
 import { menuPlace } from '../components/ContextMenu'
 import { HeadActions } from '../components/SectionHead'
@@ -220,7 +220,7 @@ function FileEntry({ row, quickLook, selected, onOpen }: { row: FileRow; quickLo
       {quickLook?.shows(file) && (
         <Action className="small" icon={<Eye size={13} />} label={t('Preview {name}', { name: file.name })} tip={t('Preview')} keys="Space" onClick={(e) => (e.stopPropagation(), quickLook.open(file))} />
       )}
-      <span className="gist">{[size(file.size), file.fromYou && t('from you'), shortDate(file.date)].filter(Boolean).join(' · ')}</span>
+      <span className="gist">{[size(file.size, { t, locale }),file.fromYou && t('from you'), shortDate(file.date)].filter(Boolean).join(' · ')}</span>
     </div>
   )
 }

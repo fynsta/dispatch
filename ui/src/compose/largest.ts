@@ -1,5 +1,5 @@
 import { call } from '../api'
-import { MB } from '../sizes'
+import { MB } from '../../../server/text/sizes.ts'
 import { PICTURES, sentFiles } from '../../../server/mail/markdown.ts'
 import type { Attachment, Draft } from '../../../server/api/compose.js'
 

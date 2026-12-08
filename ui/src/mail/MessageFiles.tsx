@@ -7,10 +7,10 @@ import { download } from '../files'
 import { toClipboard } from '../clipboard'
 import type { useContextMenu } from '../components/ContextMenu'
 import { hasPages, isCalendarFile, isPass, isPicture, kindOf } from '../../../server/mail/filekinds.ts'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import { useKey } from '../keys'
 import { Action } from '../components/Action'
-import { size } from '../sizes'
+import { size } from '../../../server/text/sizes.ts'
 import type { QuickLook } from './FileViewer'
 import type { Message, Summary } from '../../../server/api/mail.js'
 
@@ -65,7 +65,7 @@ export function MessageFiles({ summary, message, previews, quickLook, onSaveAll,
   const { row, fit } = useCardsFitting(files.length)
   const pictures = files.every((f) => isPicture(f.contentType))
   const shown = all || pictures ? files : files.slice(0, fit)
-  const total = size(files.reduce((sum, f) => sum + f.size, 0))
+  const total = size(files.reduce((sum, f) => sum + f.size, 0), { t, locale })
   const saveAll = onSaveAll && files.length > 1 ? () => onSaveAll(summary) : undefined
   const look = (f: File) => (quickLook?.shows(f) ? () => quickLook.open(summary, f.index) : undefined)
 
