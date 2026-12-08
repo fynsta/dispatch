@@ -393,7 +393,7 @@ function desktopSettings(reason: 'microphone' | 'recognition') {
   return (
     <>
       <button className="ghost small" onClick={() => call('POST /api/voice/system-settings', { what: reason }).catch(() => {})}>
-        {t('Open settings')}
+        {t('Open Privacy & Security')}
       </button>
       {mac && <span className="muted small">{t('Then start Dispatch again.')}</span>}
     </>

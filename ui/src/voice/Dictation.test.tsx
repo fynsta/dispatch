@@ -207,7 +207,7 @@ describe('when dictation can’t listen', () => {
     const { server } = open()
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('Allow Dispatch to use the microphone.'))
-    fireEvent.click(screen.getByRole('button', { name: 'Open settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Privacy & Security' }))
     await waitFor(() => expect(server.requests('POST voice/system-settings')).toHaveLength(1))
   })
 

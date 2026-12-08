@@ -19,7 +19,6 @@ export default {
   'Use a speech provider': 'Einen Sprachdienst nutzen',
   'Whisper needs a one-time download of its speech model, {size}.': 'Whisper muss sein Sprachmodell einmal laden, {size}.',
   '{language} needs a one-time download.': '{language} muss einmal geladen werden.',
-  'Open settings': 'Einstellungen öffnen',
   'Then start Dispatch again.': 'Starte Dispatch danach neu.',
   'Stop dictating': 'Diktieren beenden',
   Dictate: 'Diktieren',

@@ -14,6 +14,5 @@ export default {
   'Show your Reminders': 'Deine Erinnerungen zeigen',
   'Allow Dispatch under Privacy & Security → Reminders, then show your Reminders again.':
     'Erlaube Dispatch unter „Datenschutz & Sicherheit“ → „Erinnerungen“ und zeige deine Erinnerungen dann erneut.',
-  'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
   'A shared mailbox’s tasks are in Outlook on the web.': 'Die Aufgaben eines geteilten Postfachs sind in Outlook im Web.',
 } satisfies Record<string, string>

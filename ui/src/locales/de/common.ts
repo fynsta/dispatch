@@ -125,6 +125,7 @@ export default {
   'On this Mac': 'Auf diesem Mac',
   'Open {site}': '{site} öffnen',
   'Open in the browser': 'Im Browser öffnen',
+  'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
   Other: 'Andere',
   Password: 'Passwort',
   People: 'Personen',
