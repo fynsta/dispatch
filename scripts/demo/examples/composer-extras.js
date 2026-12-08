@@ -27,7 +27,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, button, f
   await press('↵', () => keydown(field('To'), 'Enter'))
   await typeIn(top(), ';pack', 90)
   await sleep(500)
-  seen.push(`offered: ${[...document.querySelectorAll('.snippet-choice')].map((o) => o.textContent.trim()).join(' | ')}`)
+  seen.push(`offered: ${[...document.querySelectorAll('.snippets .suggestion')].map((o) => o.textContent.trim()).join(' | ')}`)
   await say('Templates show beside the snippets', 1800)
   await press('↵', () => keyHere('Enter'))
   await sleep(900)
