@@ -71,7 +71,7 @@ export function FeedSettings({
         {onBehind && (
           <>
             <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
-            {/^Google Chrome/.test(browser ?? '') && <Hint>{t('Chrome doesn’t allow this: it comes forward with each page it opens.')}</Hint>}
+            {/^Google Chrome/.test(browser ?? '') && <Hint>{t('This doesn’t work with Chrome.')}</Hint>}
           </>
         )}
       </Group>

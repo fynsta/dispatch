@@ -5,7 +5,7 @@ import { dayOf } from '../../../server/text/dates.ts'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
-import { locale, t, tn, tx } from '../i18n'
+import { listed, locale, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { clock, dayText, dayWithin, describe, spanText, spanWithinDay } from '../times'
 import { NewTime } from './NewTime'
@@ -335,7 +335,7 @@ function Guests({ guests, answered }: { guests: NonNullable<Invite['guests']>; a
 function Title({ invite, onShow }: { invite: Invite; onShow?: (invite: Invite) => void }) {
   const title = <strong>{invite.summary || t('Untitled event')}</strong>
   return onShow ? (
-    <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
+    <button className="invite-title" title={t('Show in calendar')} onClick={() => onShow(invite)}>
       {title}
     </button>
   ) : (
@@ -348,7 +348,7 @@ function Clashes({ clashes }: { clashes: Occurrence[] }) {
   return (
     <span className="note-line invite-clash">
       {t('Clashes with {events}', {
-        events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
+        events: listed(clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) }))),
       })}
     </span>
   )

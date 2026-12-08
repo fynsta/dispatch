@@ -17,7 +17,6 @@ export default {
   'From {name}': 'Von {name}',
   '{n} guest': '{n} Gast',
   '{n} guests': '{n} Gäste',
-  'Show in the calendar': 'Im Kalender zeigen',
   'Removed from your calendar': 'Aus deinem Kalender entfernt',
   'Not in your calendar': 'Nicht in deinem Kalender',
   Accepted: 'Zugesagt',

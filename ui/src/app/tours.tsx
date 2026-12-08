@@ -78,15 +78,15 @@ function aiTour({ kb, aiReady, setUpAi: run }: { kb: Kb; aiReady: boolean; setUp
     aiReady
       ? {
           target: '.reader h1',
-          title: t('Sum it up'),
+          title: t('Summarize'),
           text: keyed(tx('Press {key}: what it is about, where it stands, and what is asked of you.', { key: kb('ai') })),
           optional: true,
           watch: () => () => Boolean(document.querySelector('.ai-panel')),
         }
       : {
           target: '.reader h1',
-          title: t('Sum it up'),
-          text: keyed(tx('With AI, {key} sums it up and answers questions about it. Set it up to try it.', { key: kb('ai') })),
+          title: t('Summarize'),
+          text: keyed(tx('With AI, {key} summarizes it and answers questions about it. Set it up to try it.', { key: kb('ai') })),
           optional: true,
           action: setUpAi,
         },
@@ -192,7 +192,7 @@ function triageTour({ kb }: { kb: Kb }): TourStep[] {
     },
     {
       target: '.list .list-row[data-selected]',
-      title: t('Quiet a thread'),
+      title: t('Mute a conversation'),
       text: keyed(tx('{key} mutes a conversation: it, and whatever comes for it later, goes to Done.', { key: kb('mute') })),
       optional: true,
     },
@@ -405,8 +405,8 @@ function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady:
     },
     {
       target: '.panes',
-      title: t('Keep a search'),
-      text: keyed(tx('{key} keeps this search by a name, below the field. Save it now.', { key: kb('save-search') })),
+      title: t('Save a search'),
+      text: keyed(tx('{key} saves this search by a name, below the field. Save it now.', { key: kb('save-search') })),
       optional: true,
       watch: () => {
         const saved = live.searches()

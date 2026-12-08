@@ -1,7 +1,7 @@
 import { Link2, MailX, Paperclip, ShieldOff, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { browse } from '../browser'
-import { t, tn } from '../i18n'
+import { listed, t, tn } from '../i18n'
 import { size } from '../sizes'
 import { AskBar } from './AskBar'
 import { NudgeAsk } from './NudgeAsk'
@@ -33,7 +33,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
     return {
       label: t('No-reply address'),
       icon: <MailX size={15} />,
-      text: tn(noReply.length, '{addresses} takes no replies.', '{addresses} take no replies.', { addresses: noReply.join(', ') }),
+      text: tn(noReply.length, '{addresses} takes no replies.', '{addresses} take no replies.', { addresses: listed(noReply) }),
       children: (
         <button className="ghost" onClick={removeNoReply}>
           <X size={15} /> {tn(noReply.length, 'Remove it', 'Remove them')}

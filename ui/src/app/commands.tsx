@@ -94,7 +94,7 @@ function planningCommands(scope: CommandsScope): Command[] {
           ...calendar.commands(),
           ...offer(scope, 'subscribe-calendar'),
         ]
-      : [turnOn(scope, 'calendar', t('Turn on the calendar'), t('Calendar'))]),
+      : [turnOn(scope, 'calendar', t('Turn on Calendar'), t('Calendar'))]),
     ...(tasks.tasksOn
       ? [
           ...offer(scope, 'new-task', 'task', ...TASK_VIEWS),
@@ -166,7 +166,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { settings } = scope.data
   const { feedOps, reader } = scope
   return [
-    ...(sectionOn(settings, 'feeds') ? feedOps.commands() : [turnOn(scope, 'feeds', t('Turn on feeds'), t('Feeds'))]),
+    ...(sectionOn(settings, 'feeds') ? feedOps.commands() : [turnOn(scope, 'feeds', t('Turn on Feeds'), t('Feeds'))]),
     ...offer(scope, 'ai'),
     ...(openThread && translatableOf(settings).translates()
       ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this conversation'), group: t('Actions'), run: () => reader.current?.act('translate') }]

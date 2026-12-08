@@ -1,5 +1,5 @@
 import { call } from '../api'
-import { t } from '../i18n'
+import { listed, t } from '../i18n'
 import { subjectOf } from '../mail/threads'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './screen'
@@ -64,7 +64,7 @@ export function outboxActions({
     notify(t('Trying again…'), false)
     const waited = outbox.waiting.length > 0
     call('POST /api/outbox/retry')
-      .then(({ offline, cutOff }) => (offline.length ? notify(cutOff ? offlineHint(true) : t('{accounts} still can’t be reached.', { accounts: offline.map(emailOf).join(', ') })) : !waited && notify(t('Back online'))))
+      .then(({ offline, cutOff }) => (offline.length ? notify(cutOff ? offlineHint(true) : t('{accounts} still can’t be reached.', { accounts: listed(offline.map(emailOf)) })) : !waited && notify(t('Back online'))))
       .catch((e) => notify(e.message))
       .finally(() => (refreshOutbox(), refreshScheduled()))
   }

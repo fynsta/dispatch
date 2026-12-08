@@ -1,5 +1,5 @@
 import { Reply, SpellCheck2, UserMinus, UsersRound } from 'lucide-react'
-import { t, tn } from '../i18n'
+import { listed, t, tn } from '../i18n'
 import { AskBar } from './AskBar'
 import type { Nudge } from './nudges'
 
@@ -20,7 +20,7 @@ export function NudgeAsk({ nudge, then, onFix, onAnyway }: Props) {
         ? [Reply, t('Reply to sender only'), t('This reply goes to everyone on {list}.', { list: nudge.name })]
         : nudge.about === 'typo'
           ? [SpellCheck2, t('Use {address}', { address: nudge.suggestion }), t('Did you mean {address} rather than {typed}?', { address: nudge.suggestion, typed: nudge.typed })]
-          : [UserMinus, tn(nudge.addresses.length, 'Remove it', 'Remove them'), tn(nudge.addresses.length, '{addresses} isn’t in this thread, and isn’t at your organisation.', '{addresses} aren’t in this thread, and aren’t at your organisation.', { addresses: nudge.addresses.join(', ') })]
+          : [UserMinus, tn(nudge.addresses.length, 'Remove it', 'Remove them'), tn(nudge.addresses.length, '{addresses} isn’t in this conversation, and isn’t at your organisation.', '{addresses} aren’t in this conversation, and aren’t at your organisation.', { addresses: listed(nudge.addresses) })]
   return (
     <AskBar label={t('Check the recipients')} icon={<Icon size={15} />} text={text} then={then} onAnyway={onAnyway}>
       {onFix && (

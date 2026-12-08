@@ -396,7 +396,7 @@ describe('feeds', () => {
     await start(server)
     fireEvent.click(inFeeds().getByRole('button', { name: 'Feed settings' }))
     await screen.findByRole('switch', { name: 'Open pages behind Dispatch' })
-    expect(screen.getByText(/Chrome doesn’t allow this/)).toBeTruthy()
+    expect(screen.getByText(/doesn’t work with Chrome/)).toBeTruthy()
   })
 
   it('says nothing of Chrome with another browser', async () => {

@@ -1762,7 +1762,7 @@ describe('asking before sending', () => {
   it('names every no-reply address, and sends to them anyway on ↵', async () => {
     const { onSend } = open({ to: 'Anna <anna@example.com>, do-not-reply@bank.example', bcc: 'no-reply@x.de', subject: 'Statement', text: 'Thanks.' })
     send()
-    expect(asked()).toHaveTextContent('do-not-reply@bank.example, no-reply@x.de take no replies.')
+    expect(asked()).toHaveTextContent('do-not-reply@bank.example and no-reply@x.de take no replies.')
     expect(screen.getByRole('button', { name: /Send anyway/ })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))

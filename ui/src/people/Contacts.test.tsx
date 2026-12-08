@@ -747,7 +747,7 @@ describe('turning Calendar and People off', () => {
     expect(firstShown('.contacts')).toBeNull()
     press('k', { metaKey: true })
     expect(screen.getByText('Turn on People')).toBeTruthy()
-    expect(screen.getByText('Turn on the calendar')).toBeTruthy()
+    expect(screen.getByText('Turn on Calendar')).toBeTruthy()
 
     fireEvent.click(screen.getByText('Turn on People'))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ people: true }))

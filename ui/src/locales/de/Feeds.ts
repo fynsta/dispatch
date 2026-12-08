@@ -14,6 +14,6 @@ export default {
   'Open pages behind Dispatch': 'Seiten hinter Dispatch öffnen',
   'Reads it here': 'Liest ihn hier',
   'Opens its page': 'Öffnet seine Seite',
-  'Chrome doesn’t allow this: it comes forward with each page it opens.': 'Chrome lässt das nicht zu: Es kommt mit jeder Seite, die es öffnet, nach vorne.',
+  'This doesn’t work with Chrome.': 'Mit Chrome geht das nicht.',
   'Either way, ↵ reads it here and ⇧O opens its page.': 'So oder so liest ↵ ihn hier und ⇧O öffnet seine Seite.',
 } satisfies Record<string, string>

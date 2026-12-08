@@ -229,7 +229,7 @@ export default {
   'New event in the editor': 'Neues Ereignis im Editor',
   Actions: 'Aktionen',
   'New message from ;{name}': 'Neue E-Mail aus ;{name}',
-  'Turn on the calendar': 'Kalender einschalten',
+  'Turn on Calendar': 'Kalender einschalten',
   'Turn on People': 'Personen einschalten',
   Label: 'Label',
   'Snooze until another time…': 'Auf eine andere Zeit zurückstellen …',
@@ -253,7 +253,7 @@ export default {
   '{n} message imported into {folder}': '{n} E-Mail in „{folder}“ importiert',
   '{n} messages imported into {folder}': '{n} E-Mails in „{folder}“ importiert',
   'Save this message as PDF': 'Diese E-Mail als PDF speichern',
-  'Turn on feeds': 'Feeds einschalten',
+  'Turn on Feeds': 'Feeds einschalten',
   'Summarize this conversation': 'Diese Konversation zusammenfassen',
   'Translate this conversation': 'Diese Konversation übersetzen',
   'Translate this item': 'Diesen Beitrag übersetzen',
@@ -293,11 +293,11 @@ export default {
   'In the list, {key} asks all your mail a question, like “when does my lease end?”.': 'In der Liste stellt {key} all deinen E-Mails eine Frage, etwa „Wann endet mein Mietvertrag?“.',
   'Click any mail': 'Klick auf eine E-Mail',
   'Click any mail to read it.': 'Klick auf eine beliebige E-Mail, um sie zu lesen.',
-  'Sum it up': 'Zusammenfassen',
+  Summarize: 'Zusammenfassen',
   'Press {key}: what it is about, where it stands, and what is asked of you.': 'Drück {key}: worum es geht, wo es steht und worum du gebeten wirst.',
   'Ask about it': 'Frag danach',
   'Ask about it below the summary. Suggest tasks finds what is asked of you.': 'Frag unter der Zusammenfassung dazu. Aufgaben vorschlagen findet, worum du gebeten wirst.',
-  'With AI, {key} sums it up and answers questions about it. Set it up to try it.': 'Mit KI fasst {key} sie zusammen und beantwortet Fragen dazu. Richte sie ein, um es auszuprobieren.',
+  'With AI, {key} summarizes it and answers questions about it. Set it up to try it.': 'Mit KI fasst {key} sie zusammen und beantwortet Fragen dazu. Richte sie ein, um es auszuprobieren.',
   'In a message, {key} writes from a line, or rewrites what you wrote: shorter, friendlier, in German.':
     'In einer Nachricht schreibt {key} aus einer Zeile oder schreibt um, was du geschrieben hast: kürzer, freundlicher, auf Englisch.',
   'Search as you’d say it': 'Suchen, wie du es sagen würdest',
@@ -550,7 +550,7 @@ export default {
   '{select} picks a conversation; {next} and {previous} pick the next or the one before. Pick two now.':
     '{select} wählt eine Konversation aus; {next} und {previous} auch die nächste oder die davor. Wähl jetzt zwei aus.',
   'All at once': 'Alle auf einmal',
-  'Quiet a thread': 'Eine Konversation stummschalten',
+  'Mute a conversation': 'Eine Konversation stummschalten',
   '{key} mutes a conversation: it, and whatever comes for it later, goes to Done.': '{key} schaltet eine Konversation stumm: Sie und was später dazu kommt landen in „Erledigt“.',
   'Take it back': 'Zurücknehmen',
   'The whole list': 'Die ganze Liste',
@@ -575,7 +575,7 @@ export default {
   'As you’d say it': 'So, wie du es sagen würdest',
   'Type ? and what you want: “? the flight to Lisbon in May”.': 'Tipp ? und was du willst: „? der Flug nach Lissabon im Mai“.',
   'With AI, ? and what you want finds it: “? the flight to Lisbon in May”.': 'Mit KI findet ? und was du willst es: „? der Flug nach Lissabon im Mai“.',
-  'Keep a search': 'Eine Suche speichern',
+  'Save a search': 'Eine Suche speichern',
   'Split the inbox': 'Den Posteingang teilen',
   'A saved search can be a tab of its own in the inbox, like Team for from:@northwind.com. {inbox} and the keys after it switch tabs.':
     'Eine gespeicherte Suche kann ein eigener Bereich im Posteingang sein, etwa Team für from:@northwind.com. {inbox} und die Tasten danach wechseln die Bereiche.',
@@ -633,7 +633,7 @@ export default {
     'from:, to:, subject:, has:attachment und is:unread funktionieren wie in Gmail. Tipp from: und ein paar Buchstaben eines Namens; {tab} übernimmt die Adresse.',
   'Press {enter} to search.':
     'Drück {enter}, um zu suchen.',
-  '{key} keeps this search by a name, below the field. Save it now.': '{key} speichert diese Suche unter einem Namen, unter dem Feld. Speichere sie jetzt.',
+  '{key} saves this search by a name, below the field. Save it now.': '{key} speichert diese Suche unter einem Namen, unter dem Feld. Speichere sie jetzt.',
   'Click their picture to write to them, find your mail with them, save or block them. Try it now.':
     'Klick auf ihr Bild, um ihnen zu schreiben, eure E-Mails zu finden, sie zu speichern oder zu blockieren. Probier es aus.',
   'No one here yet':
