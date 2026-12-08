@@ -177,7 +177,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     if (!tasksOn || !thread || isFeed(thread)) return false
     const mail = mailOf(thread)
     if (!mail) return notify(t('That message has no Message-ID to link a task to.')), true
-    taskActions.create({ text: bareSubject(thread.subject || ''), mail, andDone: { label: t('and mark the conversation Done'), run: () => markDone([thread]) } })
+    taskActions.create({ text: bareSubject(thread.subject || ''), mail, andDone: { label: t('and mark the conversation done'), run: () => markDone([thread]) } })
     return true
   }
 

@@ -155,6 +155,7 @@ export default {
   'Select all': 'Alle auswählen',
   Send: 'Senden',
   'Send later': 'Später senden',
+  'Send, and mark the conversation done': 'Senden und die Konversation als erledigt markieren',
   'Send-as addresses': 'Absenderadressen',
   'Sending…': 'Senden …',
   Sent: 'Gesendet',

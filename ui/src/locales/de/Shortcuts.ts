@@ -21,7 +21,6 @@ export default {
   'In a group: take out / rename it': 'In einer Gruppe: herausnehmen / umbenennen',
   'The sections, in the rail’s order; with ⇧ each one’s views': 'Die Bereiche, in der Reihenfolge der Leiste; mit ⇧ die Ansichten jedes Bereichs',
   'Reply / reply all / forward': 'Antworten / allen antworten / weiterleiten',
-  'Send, and mark the conversation Done': 'Senden und als erledigt markieren',
   'Strikethrough / code': 'Durchgestrichen / Code',
   'Write with AI, once on; just after dictating, tidy up': 'Mit KI schreiben, wenn sie an ist; direkt nach dem Diktieren aufräumen',
   'Dictate: tap to start and stop, or hold; ⇧ for the other language': 'Diktieren: tippen zum Starten und Stoppen, oder halten; mit ⇧ in der anderen Sprache',

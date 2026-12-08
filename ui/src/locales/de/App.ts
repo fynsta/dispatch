@@ -475,7 +475,7 @@ export default {
   'Tasks are off. Turn them on in Settings → Sections.': 'Aufgaben sind aus. Schalte sie unter Einstellungen → Bereiche ein.',
   'There is no list {list}; the task goes in the one shown.': 'Es gibt keine Liste {list}; die Aufgabe kommt in die angezeigte.',
   'That message has no Message-ID to link a task to.': 'Diese E-Mail hat keine Message-ID, mit der sich eine Aufgabe verknüpfen ließe.',
-  'and mark the conversation Done': 'und die Konversation als erledigt markieren',
+  'and mark the conversation done': 'und die Konversation als erledigt markieren',
   'There is no other list to move it to.': 'Es gibt keine andere Liste, in die sie verschoben werden könnte.',
   'Move “{title}” to…': '„{title}“ verschieben nach…',
   'Move {n} task to…': '{n} Aufgabe verschieben nach…',

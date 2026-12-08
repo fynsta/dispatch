@@ -27,7 +27,7 @@ describe('Shortcuts', () => {
   it('lists the composer’s keys as the reference does', () => {
     render(<Shortcuts onClose={() => {}} />)
     const text = (label: string) => keys(label)?.textContent
-    expect(text('Send, and mark the conversation Done')).toBe('⌥⌘↵')
+    expect(text('Send, and mark the conversation done')).toBe('⌥⌘↵')
     expect(text('Strikethrough / code')).toBe('⇧⌘X / ⌘E')
     expect(text('Write with AI, once on; just after dictating, tidy up')).toBe('⌘J')
     expect(text('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⇧⌘D')

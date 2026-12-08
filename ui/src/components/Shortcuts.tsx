@@ -71,7 +71,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       one('forward-all'),
       one('dictate-reply'),
       [COMPOSING.send, phrase('Send')],
-      [COMPOSING['send-done'], phrase('Send, and mark the conversation Done')],
+      [COMPOSING['send-done'], phrase('Send, and mark the conversation done')],
       [COMPOSING['send-later'], phrase('Send later')],
       [COMPOSING.remind, phrase('Remind me if nobody answers')],
       [COMPOSING.receipt, phrase('Ask for a read receipt / don’t')],

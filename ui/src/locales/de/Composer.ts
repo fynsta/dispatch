@@ -114,7 +114,6 @@ export default {
   'Send it without asking for a read receipt': 'Ohne Bitte um Lesebestätigung senden',
   'Ask for a read receipt, which their mail app may send when they open it': 'Um eine Lesebestätigung bitten, die ihre E-Mail-App beim Öffnen senden kann',
   'Send and mark done': 'Senden und erledigen',
-  'Send, and mark the conversation done': 'Senden und die Konversation als erledigt markieren',
   '{n} person from {group} will see the others’ addresses.': '{n} Person aus {group} sieht die Adressen der anderen.',
   '{n} people from {group} will see each other’s addresses.': '{n} Personen aus {group} sehen gegenseitig ihre Adressen.',
   'Move to Bcc': 'In Bcc verschieben',
