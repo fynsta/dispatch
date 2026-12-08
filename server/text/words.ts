@@ -940,4 +940,6 @@ export const t = (text: string, vars?: Vars, context?: string) => say(TABLES[cur
 
 export const listed = (items: string[]) => joined(items, locale())
 
+export const either = (items: string[]) => joined(items, locale(), { either: true })
+
 export const tn = (n: number, one: string, other: string, vars?: Vars, context?: string) => t(n === 1 ? one : other, { n, ...vars }, context)

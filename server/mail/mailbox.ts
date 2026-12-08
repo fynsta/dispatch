@@ -12,7 +12,7 @@ import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import * as sieve from './sieve.ts'
 import { providerOf } from './providers.ts'
-import { t } from '../text/words.ts'
+import { either, t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import type { AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.js'
 import type { Account } from '../accounts/accounts.ts'
@@ -370,7 +370,7 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
   if ((then.folder || then.archive) && !folderId) throw new Error(then.folder ? t('Outlook has no folder “{folder}”.', { folder: then.folder }) : t('Outlook has no Archive folder.'))
   const existing = id ? null : (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const body = {
-    displayName: name ?? describeFilter({ when, then }, t),
+    displayName: name ?? describeFilter({ when, then }, { t, either }),
     isEnabled: true,
     ...(existing && { sequence: Math.max(0, ...existing.map((r: GraphRule) => r.sequence ?? 0)) + 1 }),
     conditions: {

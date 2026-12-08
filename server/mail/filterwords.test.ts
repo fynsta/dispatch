@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { describeFilter, filterOf } from './filterwords.ts'
-import { t } from '../text/words.ts'
+import { either, t } from '../text/words.ts'
+
+const words = { t, either }
 
 describe('describeFilter', () => {
   it('says what a filter takes and does', () => {
-    expect(describeFilter({ when: { to: 'team', attachment: true }, then: { archive: true, star: true } }, t)).toBe('Mail to team, with attachments → archive, star')
+    expect(describeFilter({ when: { to: 'team', attachment: true }, then: { archive: true, star: true } }, words)).toBe('Mail to team, with attachments → archive, star')
   })
 
   it('names the folder as it is told', () => {
-    expect(describeFilter({ when: { from: 'news' }, then: { folder: 'INBOX/Later' } }, t, (path) => path.split('/').at(-1) as string)).toBe('Mail from news → move to Later')
+    expect(describeFilter({ when: { from: 'news' }, then: { folder: 'INBOX/Later' } }, words, (path) => path.split('/').at(-1) as string)).toBe('Mail from news → move to Later')
   })
 
   it('says what mail must not have, the search it matches and the label it adds', () => {
-    expect(describeFilter({ when: { search: 'from:anna OR from:carl', unless: 'draft' }, then: { label: 'Receipts' } }, t)).toBe('Mail matching “from:anna OR from:carl”, without “draft” → label Receipts')
+    expect(describeFilter({ when: { search: 'from:anna OR from:carl', unless: 'draft' }, then: { label: 'Receipts' } }, words)).toBe('Mail matching “from:anna OR from:carl”, without “draft” → label Receipts')
   })
 
-  it('says a block is for those addresses alone', () => {
-    expect(describeFilter({ when: { senders: ['anne@company.com', 'ben@company.com'] }, then: { spam: true } }, t)).toBe('Mail from anne@company.com, ben@company.com only → mark as spam')
+  it('says a block is for any of those addresses alone', () => {
+    expect(describeFilter({ when: { senders: ['anne@company.com', 'ben@company.com'] }, then: { spam: true } }, words)).toBe('Mail from anne@company.com or ben@company.com only → mark as spam')
   })
 })
 

@@ -1,17 +1,17 @@
 import { clauses, tokens, type Token } from '../query.ts'
 import type { Filter, FilterWhen } from '../api/mail.js'
 
-type Said = (text: string, values?: Record<string, unknown>) => string
+type Words = { t: (text: string, values?: Record<string, unknown>) => string; either: (items: string[]) => string }
 
 export function describeFilter(
   { when, then }: { when: Filter['when'] & { senders?: string[] }; then: Filter['then'] & { spam?: boolean } },
-  t: Said,
+  { t, either }: Words,
   folderName: (path: string) => string = (path) => path,
 ): string {
   const which = [
     when.from && t('from {who}', { who: when.from }),
     when.sender && t('from {who} only', { who: when.sender }),
-    when.senders && t('from {who} only', { who: when.senders.join(', ') }),
+    when.senders && t('from {who} only', { who: either(when.senders) }),
     when.to && t('to {who}', { who: when.to }),
     when.subject && t('subject “{words}”', { words: when.subject }),
     when.words && t('with “{words}”', { words: when.words }),

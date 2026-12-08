@@ -14,7 +14,7 @@ import { TextArea, TextBox } from '../components/TextBox'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { folderName } from '../mail/folders'
-import { listed, t } from '../i18n'
+import { either, listed, t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -114,7 +114,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     return (
       <Sheet title={title} onClose={onClose}>
         {problems.length > 0 && <Problems problems={problems} named={accounts.length > 1} onAllowed={reload} />}
-        {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && unsupported[0].via ? t('A shared mailbox’s auto-reply is set in Outlook on the web.') : setElsewhere(unsupported)}</p>}
+        {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && unsupported[0].via ? t('Set a shared mailbox’s auto-reply in Outlook on the web.') : setElsewhere(unsupported)}</p>}
       </Sheet>
     )
   }
@@ -179,7 +179,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
 }
 
 const described = (filter: Pick<Filter, 'when' | 'then'>, folders: Folder[]) =>
-  describeFilter(filter, t, (path) => {
+  describeFilter(filter, { t, either }, (path) => {
     const folder = folders.find((f) => f.path === path)
     return folder ? folderName(folder) : path
   })
