@@ -67,6 +67,8 @@ export default {
   Change: 'Ändern',
   'Change filter: {filter}': 'Filter ändern: {filter}',
   'Delete filter: {filter}': 'Filter löschen: {filter}',
+  'Delete this filter?': 'Diesen Filter löschen?',
+  'Delete filter': 'Filter löschen',
   'Save filter': 'Filter speichern',
   'Add filter': 'Filter hinzufügen',
   'Filters for {account}': 'Filter für {account}',

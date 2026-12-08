@@ -120,13 +120,17 @@ describe('FiltersSheet', () => {
     expect(await screen.findByText('Mail from shop.com → move to Receipts, mark read')).toBeInTheDocument()
   })
 
-  it('deletes filters, also those made elsewhere', async () => {
+  it('deletes filters, also those made elsewhere, once asked', async () => {
     answers['GET filters'] = { ...filters([], [{ id: 'f9', description: 'from: x → forward to y' }]), where: 'google' }
     answers['DELETE filters/f9'] = { ...filters(), where: 'google' }
     render(<FiltersSheet accounts={[gmail]} folders={{ g: folders }} onNew={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
     expect(await screen.findByText('made in Gmail')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Delete filter: from: x → forward to y' }))
+    await user.click(screen.getByRole('button', { name: /^Keep/ }))
+    expect(screen.getByText('made in Gmail')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete filter: from: x → forward to y' }))
+    await user.click(screen.getByRole('button', { name: /^Delete filter ↵/ }))
     expect(await screen.findByText('No filters yet.')).toBeInTheDocument()
   })
 

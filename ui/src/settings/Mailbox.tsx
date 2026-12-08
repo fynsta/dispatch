@@ -6,6 +6,7 @@ import { AllowAccess } from './Access'
 import { useWork } from '../useWork'
 import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
+import { Confirm } from '../components/Confirm'
 import { DatePicker } from '../components/DatePicker'
 import { Checkbox, Radio } from '../components/Controls'
 import { Select } from '../components/Select'
@@ -321,6 +322,7 @@ function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCanc
 function AccountFilters({ account, start, folders, heading, onNew }: { account: Account; start: Each<Filters>; folders: Folder[]; heading: boolean; onNew: () => void }) {
   const [loaded, setLoaded] = useState(start)
   const [editing, setEditing] = useState<Draft | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; filter: string } | null>(null)
   const { busy, failure, setError, run } = useWork()
   const problem = failure && { account, error: failure.error }
 
@@ -335,6 +337,9 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
     change(() => (id ? call('PUT /api/filters/:id', { id }, { accountId: account.id, rule }) : call('POST /api/filters', { accountId: account.id, rule })))
   }
   const remove = (id: string) => change(() => call('DELETE /api/filters/:id', { id }, { account: account.id }))
+  const deleteButton = (id: string, filter: string) => (
+    <Action icon={<Trash2 size={15} />} label={t('Delete filter: {filter}', { filter })} tip={t('Delete')} disabled={busy} onClick={() => setDeleting({ id, filter })} />
+  )
 
   return (
     <section className="account-filters">
@@ -349,7 +354,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
               <li key={r.id}>
                 <span>{described(r, folders)}</span>
                 <Action icon={<Pencil size={15} />} label={t('Change filter: {filter}', { filter: described(r, folders) })} tip={t('Change')} disabled={busy} onClick={() => setEditing(r)} />
-                <Action icon={<Trash2 size={15} />} label={t('Delete filter: {filter}', { filter: described(r, folders) })} tip={t('Delete')} disabled={busy} onClick={() => remove(r.id)} />
+                {deleteButton(r.id, described(r, folders))}
               </li>
             ))}
             {loaded.value.foreign.map((f) => (
@@ -357,10 +362,21 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
                 <span>
                   {f.description} <span className="muted small">{madeIn(account)}</span>
                 </span>
-                <Action icon={<Trash2 size={15} />} label={t('Delete filter: {filter}', { filter: f.description })} tip={t('Delete')} disabled={busy} onClick={() => remove(f.id)} />
+                {deleteButton(f.id, f.description)}
               </li>
             ))}
           </ul>
+          {deleting && (
+            <Confirm
+              title={t('Delete this filter?')}
+              detail={deleting.filter}
+              confirm={t('Delete filter')}
+              cancel={t('Keep')}
+              danger
+              onConfirm={() => remove(deleting.id)}
+              onClose={() => setDeleting(null)}
+            />
+          )}
           {problem && <Problems problems={[problem]} onAllowed={() => setError(null)} />}
           {editing ? (
             <FilterForm
