@@ -5,6 +5,7 @@ import { useSavedOnClose } from './useSavedOnClose'
 import { t, tn, tx } from '../i18n'
 import { DictationSettings } from './Dictation'
 import { Action } from '../components/Action'
+import { Confirm } from '../components/Confirm'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { TextArea } from '../components/TextBox'
 import type { SectionEntry } from './sections'
@@ -115,6 +116,7 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
 function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemplates: (templates: TemplateInfo[]) => void }) {
   const [name, setName] = useState(template.name)
   const [error, setError] = useState('')
+  const [removing, setRemoving] = useState(false)
   useEffect(() => void setName(template.name), [template.name])
   const files = filesOf(template.attachments)
   const change = (request: Promise<TemplateInfo[]>) =>
@@ -133,7 +135,18 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
         <span>;</span>
         <input className="text-frame-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label={t('Template name')} spellCheck={false} />
       </label>
-      <Action icon={<Trash2 size={15} />} label={t('Remove template')} tip={t('Remove')} onClick={() => change(call('DELETE /api/templates/:id', { id: template.id }))} />
+      <Action icon={<Trash2 size={15} />} label={t('Remove template')} tip={t('Remove')} onClick={() => setRemoving(true)} />
+      {removing && (
+        <Confirm
+          title={t('Remove {name}?', { name: template.name })}
+          detail=""
+          confirm={t('Remove {name}', { name: template.name })}
+          cancel={t('Keep')}
+          danger
+          onConfirm={() => change(call('DELETE /api/templates/:id', { id: template.id }))}
+          onClose={() => setRemoving(false)}
+        />
+      )}
       <p className="template-summary muted small">
         {[template.to && t('To {to}', { to: template.to }), subjectOf(template.subject)].filter(Boolean).join(' · ')}
         {files.length > 0 && (

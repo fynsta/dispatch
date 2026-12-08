@@ -6,7 +6,7 @@ export default {
   'Mail encrypted to this key won’t open any more, unless another app has it too.':
     'An diesen Schlüssel verschlüsselte E-Mails lassen sich dann nicht mehr öffnen, außer eine andere App hat ihn auch.',
   'Remove key': 'Schlüssel entfernen',
-  'Keep it': 'Behalten',
+  'Remove this key?': 'Diesen Schlüssel entfernen?',
   'Copy public key': 'Öffentlichen Schlüssel kopieren',
   'Remove key…': 'Schlüssel entfernen …',
   'Passphrase for {file}, if it has one': 'Passphrase für {file}, falls er eine hat',

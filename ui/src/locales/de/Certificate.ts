@@ -4,6 +4,9 @@ export default {
   'from {issuer}, until {date}': 'von {issuer}, gültig bis {date}',
   'until {date}': 'gültig bis {date}',
   'Remove certificate': 'Zertifikat entfernen',
+  'Remove this certificate?': 'Dieses Zertifikat entfernen?',
+  'Mail encrypted to this certificate won’t open any more, unless another app has it too.':
+    'An dieses Zertifikat verschlüsselte E-Mails lassen sich dann nicht mehr öffnen, außer eine andere App hat es auch.',
   'Password for {file}': 'Passwort für {file}',
   'Add certificate': 'Zertifikat hinzufügen',
   'Add certificate…': 'Zertifikat hinzufügen …',

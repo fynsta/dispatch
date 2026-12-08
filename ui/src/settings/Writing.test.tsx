@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
@@ -77,7 +77,7 @@ describe('WritingSettings', () => {
       expect(screen.getByText(/None yet. Save a message as one with Template/)).toBeInTheDocument()
     })
 
-    it('renames one as its name is left, and removes one at once', async () => {
+    it('renames one as its name is left, and removes one once asked', async () => {
       const server = new FakeServer({ accounts }).install()
       server.templates = [{ ...template(), attachments: [{ ...pdf, content: 'JVBE' }] }]
       const { onTemplates, user } = setup({}, [template()])
@@ -87,6 +87,10 @@ describe('WritingSettings', () => {
       expect(server.requests('PATCH templates/t1')[0].body).toEqual({ name: 'price list' })
       expect(onTemplates).toHaveBeenLastCalledWith([template({ name: 'price-list' })])
       await user.click(screen.getByRole('button', { name: 'Remove template' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Keep/ }))
+      expect(server.requests('DELETE templates/t1')).toHaveLength(0)
+      await user.click(screen.getByRole('button', { name: 'Remove template' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Remove / }))
       expect(server.requests('DELETE templates/t1')).toHaveLength(1)
       expect(onTemplates).toHaveBeenLastCalledWith([])
     })

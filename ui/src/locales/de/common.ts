@@ -139,6 +139,8 @@ export default {
   'Remove from calendar': 'Aus dem Kalender entfernen',
   'Remove from {group}': 'Aus {group} entfernen',
   'Remove {name} from {group}': '{name} aus {group} entfernen',
+  'Remove {name}': '{name} entfernen',
+  'Remove {name}?': '{name} entfernen?',
   Replace: 'Ersetzen',
   Reply: 'Antworten',
   'Reply all': 'Allen antworten',

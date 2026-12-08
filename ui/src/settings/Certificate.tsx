@@ -9,6 +9,7 @@ import { t } from '../i18n'
 import { dayText } from '../times'
 import { shown } from '../keys'
 import { mac } from '../platform'
+import { Confirm } from '../components/Confirm'
 import { FilePassword, SigningKey } from './SigningKey'
 import type { Account, Certificate, KeychainIdentity } from '../../../server/api/accounts.js'
 
@@ -21,6 +22,7 @@ function validity({ issuer, expires }: { issuer?: string | null; expires: string
 export function CertificateSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [certificate, setCertificate] = useState<Certificate | null | undefined>(undefined)
   const [chosen, setChosen] = useState<File | null>(null)
+  const [removing, setRemoving] = useState(false)
   const { busy, error, setError, run } = useWork()
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
   const picker = useFilePicker(([picked]) => (setChosen(picked), setError(null)), { accept: '.p12,.pfx,application/x-pkcs12', label: t('Certificate file') })
@@ -67,9 +69,20 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
             onSign={setSigning}
           />
           <p className="muted small hint">{shown(t('⇧⌘S in the composer switches it for a message.'))}</p>
-          <button type="button" className="ghost" disabled={busy} onClick={remove}>
+          <button type="button" className="ghost" disabled={busy} onClick={() => setRemoving(true)}>
             {t('Remove certificate')}
           </button>
+          {removing && (
+            <Confirm
+              title={t('Remove this certificate?')}
+              detail={t('Mail encrypted to this certificate won’t open any more, unless another app has it too.')}
+              confirm={t('Remove certificate')}
+              cancel={t('Keep')}
+              danger
+              onConfirm={remove}
+              onClose={() => setRemoving(false)}
+            />
+          )}
         </>
       ) : chosen ? (
         <FilePassword label={t('Password for {file}', { file: chosen.name })} add={t('Add certificate')} busy={busy} onAdd={(password) => add(chosen, password)} onCancel={() => (setChosen(null), setError(''))} />

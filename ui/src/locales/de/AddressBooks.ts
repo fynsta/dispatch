@@ -16,8 +16,6 @@ export default {
   'read only': 'nur lesbar',
   'Read again': 'Erneut lesen',
   'Read {name} again': '{name} erneut lesen',
-  'Remove {name}': '{name} entfernen',
-  'Remove {name}?': '{name} entfernen?',
   'Google contacts': 'Google-Kontakte',
   'Outlook contacts': 'Outlook-Kontakte',
   'The account hasn’t allowed Dispatch its contacts': 'Das Konto hat Dispatch seine Kontakte noch nicht erlaubt',

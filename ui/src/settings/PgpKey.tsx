@@ -7,6 +7,7 @@ import { useWork } from '../useWork'
 import { t } from '../i18n'
 import { dayText } from '../times'
 import { useCopied } from '../clipboard'
+import { Confirm } from '../components/Confirm'
 import { FilePassword, SigningKey } from './SigningKey'
 import type { Account, PgpKey } from '../../../server/api/accounts.js'
 
@@ -30,7 +31,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const added = (k: PgpKey) => (setKey(k), setChosen(null), onChanged?.())
   const make = () => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { generate: true })))
   const setSigning = (sign: boolean) => run(async () => (setKey(await call('PATCH /api/accounts/:id/pgp', { id: account.id }, { sign })), onChanged?.()))
-  const remove = () => run(async () => (await call('DELETE /api/accounts/:id/pgp', { id: account.id }), setKey(null), setRemoving(false), onChanged?.()))
+  const remove = () => run(async () => (await call('DELETE /api/accounts/:id/pgp', { id: account.id }), setKey(null), onChanged?.()))
   const copyPublicKey = () =>
     run(async () => {
       const { key: armored } = await call('GET /api/accounts/:id/pgp/public', { id: account.id })
@@ -65,25 +66,24 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
             busy={busy}
             onSign={setSigning}
           />
-          {removing ? (
-            <div className="ask">
-              <span>{t('Mail encrypted to this key won’t open any more, unless another app has it too.')}</span>
-              <button type="button" className="ghost danger" disabled={busy} onClick={remove}>
-                {t('Remove key')}
-              </button>
-              <button type="button" className="ghost" onClick={() => setRemoving(false)}>
-                {t('Keep it')}
-              </button>
-            </div>
-          ) : (
-            <div className="settings-buttons">
-              <button type="button" className="ghost" disabled={busy} onClick={copyPublicKey}>
-                {copied ? t('Copied') : t('Copy public key')}
-              </button>
-              <button type="button" className="ghost" disabled={busy} onClick={() => setRemoving(true)}>
-                {t('Remove key…')}
-              </button>
-            </div>
+          <div className="settings-buttons">
+            <button type="button" className="ghost" disabled={busy} onClick={copyPublicKey}>
+              {copied ? t('Copied') : t('Copy public key')}
+            </button>
+            <button type="button" className="ghost" disabled={busy} onClick={() => setRemoving(true)}>
+              {t('Remove key…')}
+            </button>
+          </div>
+          {removing && (
+            <Confirm
+              title={t('Remove this key?')}
+              detail={t('Mail encrypted to this key won’t open any more, unless another app has it too.')}
+              confirm={t('Remove key')}
+              cancel={t('Keep')}
+              danger
+              onConfirm={remove}
+              onClose={() => setRemoving(false)}
+            />
           )}
         </>
       ) : chosen ? (

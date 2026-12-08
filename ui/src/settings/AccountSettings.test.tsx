@@ -202,6 +202,19 @@ describe('AccountSettings', () => {
       expect(sent.find((s) => s.key === 'PATCH accounts/a2/smime')?.body).toEqual({ sign: false })
       await waitFor(() => expect(screen.getByLabelText('Sign new mail with it')).not.toBeChecked())
     })
+
+    it('asks before removing it', async () => {
+      answers['GET accounts/a2/smime'] = { addresses: ['me@home.org'], name: null, issuer: null, expires: '2027-10-21T00:00:00.000Z', sign: true }
+      const user = userEvent.setup()
+      setupKeys()
+      await user.click(await screen.findByRole('button', { name: 'Remove certificate' }))
+      const ask = screen.getByRole('alertdialog', { name: 'Remove this certificate?' })
+      await user.click(within(ask).getByRole('button', { name: /Keep/ }))
+      expect(sent.some((s) => s.key === 'DELETE accounts/a2/smime')).toBe(false)
+      await user.click(screen.getByRole('button', { name: 'Remove certificate' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Remove certificate/ }))
+      await waitFor(() => expect(sent.some((s) => s.key === 'DELETE accounts/a2/smime')).toBe(true))
+    })
   })
 
   describe('PGP key', () => {
@@ -243,7 +256,7 @@ describe('AccountSettings', () => {
       await user.click(screen.getByRole('button', { name: 'Remove key…' }))
       expect(screen.getByText(/Mail encrypted to this key won’t open any more/)).toBeInTheDocument()
       expect(sent.some((s) => s.key === 'DELETE accounts/a2/pgp')).toBe(false)
-      await user.click(screen.getByRole('button', { name: 'Remove key' }))
+      await user.click(within(screen.getByRole('alertdialog', { name: 'Remove this key?' })).getByRole('button', { name: /^Remove key/ }))
       expect(await screen.findByRole('button', { name: 'Make a key' })).toBeInTheDocument()
       expect(sent.some((s) => s.key === 'DELETE accounts/a2/pgp')).toBe(true)
     })
