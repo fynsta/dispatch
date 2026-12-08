@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { freeTimes, isFree, isLength, MOST_GUESTS, withDefaults, type Busy } from './availability.ts'
 import { DAY_MS, isDay } from '../text/dates.ts'
+import { clock, clockSpan, dayText, fixedDay } from '../text/days.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../text/fold.ts'
 import * as log from '../log.ts'
@@ -206,12 +207,16 @@ export function cleanName(name: unknown) {
     .trim()
 }
 
-const whenText = (start: string, zone: string) =>
-  new Intl.DateTimeFormat(locale(), { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
-    .format(new Date(start))
+const sayingIn = (timeZone: string) => ({ locale, t, timeZone })
 
-const spanText = (start: string, end: string, zone: string) =>
-  `${whenText(start, zone)}–${new Intl.DateTimeFormat(locale(), { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
+const nearWhen = (start: string, zone: string, now: number) =>
+  t('{day}, {time}', { day: dayText(new Date(start), new Date(now), sayingIn(zone), true), time: clock(new Date(start), sayingIn(zone)) })
+
+const onFixedDay = (start: string, zone: string, now: number, time: string) => t('{day}, {time}', { day: fixedDay(new Date(start), new Date(now), sayingIn(zone)), time })
+
+const fixedWhen = (start: string, zone: string, now: number) => onFixedDay(start, zone, now, clock(new Date(start), sayingIn(zone)))
+
+const spanText = (start: string, end: string, zone: string, now: number) => `${onFixedDay(start, zone, now, clockSpan(new Date(start), new Date(end), sayingIn(zone)))} (${zone})`
 
 async function firstUnreached(addresses: string[]) {
   const domains = [...new Set(addresses.map(domainOf))]
@@ -266,13 +271,13 @@ async function booking(id: string, form: Form, now: number) {
   save(after)
   log.info('booking: booked', { link: link.kind, guests: guests.length })
   const note = String(form.note ?? '').trim().slice(0, 1000)
-  const when = whenText(start, config.zone)
+  const when = nearWhen(start, config.zone, now)
   deps.notice(note ? t('{name} booked {when}: “{note}”', { name, when, note }) : t('{name} booked {when}.', { name, when }))
   await deps.mailOwner(calendar, {
-    subject: t('Booked: {event}, {when}', { event: draft.summary, when }),
+    subject: t('Booked: {event}, {when}', { event: draft.summary, when: fixedWhen(start, config.zone, now) }),
     replyTo: address,
     text: [
-      t('{name} ({address}) booked {span}.', { name, address, span: spanText(start, end, config.zone) }),
+      t('{name} ({address}) booked {span}.', { name, address, span: spanText(start, end, config.zone, now) }),
       guests.length ? t('Guests: {guests}', { guests: guests.join(', ') }) : '',
       note ? t('Note: “{note}”', { note }) : '',
       guests.length
@@ -306,13 +311,14 @@ export async function cancel(token: string, now: number = Date.now(), { untold =
   after.links = after.links.map((l) => (l.id === stored.link && l.booked ? { ...l, booked: null } : l))
   save(after)
   if (!was.gone && !owner) {
-    deps.notice(t('{name} cancelled {when}.', { name: stored.name, when: whenText(stored.start, was.zone) }))
+    const span = spanText(stored.start, stored.end, was.zone, now)
+    deps.notice(t('{name} cancelled {when}.', { name: stored.name, when: nearWhen(stored.start, was.zone, now) }))
     await deps.mailOwner(stored.calendar, {
-      subject: t('Cancelled: {event}, {when}', { event: was.title, when: whenText(stored.start, was.zone) }),
+      subject: t('Cancelled: {event}, {when}', { event: was.title, when: fixedWhen(stored.start, was.zone, now) }),
       ...(stored.address && { replyTo: stored.address }),
       text: stored.address
-        ? t('{name} ({address}) cancelled {span}. It is gone from your calendar.', { name: stored.name, address: stored.address, span: spanText(stored.start, stored.end, was.zone) })
-        : t('{name} cancelled {span}. It is gone from your calendar.', { name: stored.name, span: spanText(stored.start, stored.end, was.zone) }),
+        ? t('{name} ({address}) cancelled {span}. It is gone from your calendar.', { name: stored.name, address: stored.address, span })
+        : t('{name} cancelled {span}. It is gone from your calendar.', { name: stored.name, span }),
     })
   }
   log.info('booking: cancelled', { gone: was.gone })

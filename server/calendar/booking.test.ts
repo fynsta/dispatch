@@ -3,8 +3,9 @@ import * as dns from 'node:dns/promises'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import * as booking from './booking.ts'
-import { linkPage } from './bookpage.ts'
-import { setLanguage } from '../text/words.ts'
+import { languageOf, linkPage } from './bookpage.ts'
+import { locale, setLanguage } from '../text/words.ts'
+import { clock, clockSpan } from '../text/days.ts'
 
 const zone = { answers: {} }
 vi.mock('node:dns/promises', { spy: true })
@@ -17,6 +18,8 @@ const ask = (type) => async (domain) => {
 const NOW = Date.parse('2026-10-21T08:00:00Z')
 const THURSDAY_9 = '2026-10-22T07:00:00.000Z'
 const THURSDAY_10 = '2026-10-22T08:00:00.000Z'
+const nine = () => clock(new Date(THURSDAY_9), { locale })
+const nineToTen = () => clockSpan(new Date(THURSDAY_9), new Date(THURSDAY_10), { locale })
 const SETTINGS = {
   zone: 'Europe/Zurich',
   notice: 240,
@@ -113,15 +116,15 @@ describe('booking', () => {
     expect(draft.guests).toEqual([{ name: 'Anna Keller', address: 'anna@example.com' }, { name: '', address: 'bo@example.com' }])
     expect(draft.description).toMatch(/^Looking forward to it\.\n\nTo cancel: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}$/)
     expect(JSON.stringify(draft)).not.toContain('About the deck')
-    expect(deps.notice).toHaveBeenCalledWith('Anna Keller booked Thu, Oct 22, 09:00: “About the deck”')
+    expect(deps.notice).toHaveBeenCalledWith(`Anna Keller booked tomorrow, ${nine()}: “About the deck”`)
   })
 
   it('mails its owner what was booked', async () => {
     await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
     const [[calendar, mail]] = deps.mailOwner.mock.calls
     expect(calendar).toBe('cal-work')
-    expect(mail).toMatchObject({ subject: 'Booked: Anna Keller and Fynn, Thu, Oct 22, 09:00', replyTo: 'anna@example.com' })
-    expect(mail.text).toContain('Anna Keller (anna@example.com) booked Thu, Oct 22, 09:00–10:00 (Europe/Zurich).')
+    expect(mail).toMatchObject({ subject: `Booked: Anna Keller and Fynn, Thu, Oct 22, ${nine()}`, replyTo: 'anna@example.com' })
+    expect(mail.text).toContain(`Anna Keller (anna@example.com) booked Thu, Oct 22, ${nineToTen()} (Europe/Zurich).`)
     expect(mail.text).toContain('Guests: bo@example.com')
     expect(mail.text).toContain('Note: “About the deck”')
     expect(mail.text).toMatch(/To cancel it: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}/)
@@ -132,9 +135,9 @@ describe('booking', () => {
     try {
       await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
       const [[, mail]] = deps.mailOwner.mock.calls
-      expect(mail.subject).toBe('Gebucht: Anna Keller and Fynn, Do., 22. Okt., 09:00')
+      expect(mail.subject).toBe(`Gebucht: Anna Keller and Fynn, Do., 22. Okt., ${nine()}`)
       expect(mail.text.split('\n\n')).toEqual([
-        'Anna Keller (anna@example.com) hat Do., 22. Okt., 09:00–10:00 (Europe/Zurich) gebucht.',
+        `Anna Keller (anna@example.com) hat Do., 22. Okt., ${nineToTen()} (Europe/Zurich) gebucht.`,
         'Gäste: bo@example.com',
         'Notiz: „About the deck“',
         'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Antworten auf diese E-Mail gehen an Anna Keller.',
@@ -142,9 +145,9 @@ describe('booking', () => {
       ])
       await booking.cancel(made.at(-1).draft.description.match(/cancel\/(\w+)/)[1], NOW)
       expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
-        subject: 'Abgesagt: Anna Keller and Fynn, Do., 22. Okt., 09:00',
+        subject: `Abgesagt: Anna Keller and Fynn, Do., 22. Okt., ${nine()}`,
         replyTo: 'anna@example.com',
-        text: 'Anna Keller (anna@example.com) hat Do., 22. Okt., 09:00–10:00 (Europe/Zurich) abgesagt. Der Termin ist aus deinem Kalender entfernt.',
+        text: `Anna Keller (anna@example.com) hat Do., 22. Okt., ${nineToTen()} (Europe/Zurich) abgesagt. Der Termin ist aus deinem Kalender entfernt.`,
       })
     } finally {
       setLanguage('en')
@@ -225,6 +228,14 @@ describe('booking', () => {
     expect(picked).toContain('>09:00</a>')
     expect(page({ month: '2026-12' })).toContain('<h2>October 2026</h2>')
     expect(page({ lang: 'de', month: '2026-11' })).toContain('<h2>November 2026</h2>')
+  })
+
+  it('tells times the way the guest’s browser does', () => {
+    const page = (accept) => linkPage({ lang: languageOf(accept), id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'UTC', length: 60, day: '2026-10-22', times: [{ start: THURSDAY_9, end: THURSDAY_10 }] })
+    expect(page('en-US,en;q=0.9')).toMatch(/>7:00\sAM</)
+    expect(page('en-GB')).toContain('>07:00<')
+    expect(page('fr-FR,de-CH;q=0.8')).toContain('lang="de-CH"')
+    expect(page('x"><script>')).toContain('lang="en"')
   })
 
   it('offers the guest’s zone even under a name the list leaves out', () => {
@@ -348,11 +359,11 @@ describe('cancelling', () => {
     expect(deps.remove).not.toHaveBeenCalled()
     await booking.cancel(token, NOW)
     expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0', { untold: [] })
-    expect(deps.notice).toHaveBeenLastCalledWith('Anna Keller cancelled Thu, Oct 22, 09:00.')
+    expect(deps.notice).toHaveBeenLastCalledWith(`Anna Keller cancelled tomorrow, ${nine()}.`)
     expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
-      subject: 'Cancelled: Anna Keller and Fynn, Thu, Oct 22, 09:00',
+      subject: `Cancelled: Anna Keller and Fynn, Thu, Oct 22, ${nine()}`,
       replyTo: 'anna@example.com',
-      text: 'Anna Keller (anna@example.com) cancelled Thu, Oct 22, 09:00–10:00 (Europe/Zurich). It is gone from your calendar.',
+      text: `Anna Keller (anna@example.com) cancelled Thu, Oct 22, ${nineToTen()} (Europe/Zurich). It is gone from your calendar.`,
     })
     expect(booking.cancelling(token, NOW)).toBeNull()
     await expect(booking.cancel(token, NOW)).rejects.toMatchObject({ refused: 'closed' })
