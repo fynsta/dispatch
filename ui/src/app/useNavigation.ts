@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import { stepped } from '../listKeys'
 import { call } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
-import { labelView, roleName, TOGETHER } from '../mail/folders'
+import { labelView, roleName, TOGETHER, withRole } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import type { View } from './view'
 import { SECTIONS, type Section } from './sections'
@@ -38,7 +38,7 @@ export function useNavigation({ together, sections, besideList, openSection }: {
   // Gmail's Done is not a folder but all mail outside the inbox.
   const roleViews = (role: string, candidates: string[]) =>
     candidates.flatMap((id): View[] =>
-      roleSearch(accountOf(id), role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
+      roleSearch(accountOf(id), role) ? [{ account: id, role }] : withRole(folders[id], role).map((f) => ({ account: id, folder: f.path })),
     )
 
   function goTo(role: string) {

@@ -86,3 +86,6 @@ export const providerOf = (account: { kind: string; via?: string }): MailProvide
   account.kind === 'google' ? google : account.kind === 'microsoft' ? (account.via ? shared : microsoft) : imap
 
 export const labelsAreFolders = (account: { kind: string; via?: string }) => providerOf(account).labels === 'folders'
+
+// Where labels are folders, as on Gmail, Done takes off only the Inbox label: done in a label's folder, mail keeps that label.
+export const keepsLabelWhenDone = (role: string | null | undefined) => role !== 'inbox' && role !== 'snoozed'

@@ -3,9 +3,10 @@ import { folderAt } from './folders'
 import { newestFromOthers, type Thread } from './threads'
 import type { Account } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
-import { providerOf } from '../../../server/mail/providers.ts'
+import { keepsLabelWhenDone, providerOf } from '../../../server/mail/providers.ts'
 import { mutes } from '../../../server/mail/muting.ts'
 import { mayIn, roleIn } from '../../../server/mail/foldernames.ts'
+import type { Destination } from '../app/useTriage'
 
 export type Known = {
   folders: Record<string, Folder[]>
@@ -38,7 +39,9 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   }
   const hasLabels = (accountId?: string) => labelsOf(accountId) !== null
 
-  const leavesInboxOnly = (t: Thread) => labelsOf(t.accountId) === 'folders' && !['inbox', 'snoozed'].includes(roleOf(t) ?? '') && t.folder !== 'INBOX'
+  // On Gmail, Done in a label, Starred or Important only removes the conversation from the inbox, and All Mail keeps all but Trash and Spam.
+  const staysListed = (t: Thread, to: Destination) =>
+    labelsOf(t.accountId) === 'folders' && ((to === 'archive' && keepsLabelWhenDone(roleOf(t))) || (to !== 'trash' && to !== 'spam' && roleOf(t) === 'all'))
 
   const isDrafts = (t: Thread) => roleOf(t) === 'drafts'
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
@@ -63,5 +66,5 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   }
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
-  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
+  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
 }

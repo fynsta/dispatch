@@ -73,7 +73,7 @@ describe('mute', () => {
 
   it('shows a muted conversation as muted, and ⇧M unmutes it', async () => {
     const server = inbox()
-    server.muted = [{ accountId: 'a1', threadId: null, ids: ['<off-1@test>'] }]
+    server.muted = [{ id: 'm1', accountId: 'a1', threadId: null, ids: ['<off-1@test>'], subject: 'Offsite' }]
     await start(server)
     press('j')
     press('j')
@@ -84,6 +84,22 @@ describe('mute', () => {
     await waitFor(() => expect(toast()).toHaveTextContent('Unmuted'))
     expect(server.requests('POST mute')).toHaveLength(0)
     await waitFor(() => expect(screen.queryByText('Muted')).toBeNull())
+  })
+
+  it('mutes again with Z what ⇧M unmuted', async () => {
+    const server = inbox()
+    server.muted = [{ id: 'm1', accountId: 'a1', threadId: null, ids: ['<off-1@test>'], subject: 'Offsite' }]
+    await start(server)
+    press('j')
+    press('j')
+    press('Enter')
+    await waitFor(() => screen.getByText('Muted'))
+    press('M', { shiftKey: true })
+    await waitFor(() => expect(toast()).toHaveTextContent('Unmuted'))
+    await waitFor(() => expect(screen.queryByText('Muted')).toBeNull())
+    press('z')
+    await waitFor(() => screen.getByText('Muted'))
+    expect(server.requests('POST mute')[0].body.threads).toEqual([expect.objectContaining({ subject: 'Offsite', ids: ['<off-1@test>', '<off-2@test>', '<off-3@test>'] })])
   })
 })
 
@@ -479,6 +495,25 @@ describe('labels', () => {
     expect(foldersOf('Flights to Lisbon')).toEqual(['INBOX', 'Work'])
     expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite'])
     expect(selected()).toBe('Flights to Lisbon')
+  })
+
+  it('keeps a conversation in All Mail when moved anywhere but Trash or Spam', async () => {
+    const server = labelled()
+    server.mail.push(
+      mail({ accountId: 'g1', folder: '[Gmail]/All Mail', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }),
+      mail({ accountId: 'g1', folder: '[Gmail]/All Mail', subject: 'Offsite', messageId: '<off@test>', threadId: 't3', from: ben, labels: [], date: day(7) }),
+    )
+    await start(server)
+    fireEvent.click([...document.querySelectorAll('nav.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === 'All Mail')!)
+    await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite']))
+    press('v')
+    await userEvent.type(screen.getByPlaceholderText('Move to folder…'), 'Travel')
+    fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite'])
+    press('#')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(2))
+    expect(subjects()).toEqual(['Offsite'])
   })
 
   it('says where there are folders, not labels', async () => {

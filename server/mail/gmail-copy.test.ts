@@ -41,6 +41,7 @@ beforeEach(() => {
   for (const path of [...Object.values(ROLES).filter((p) => p !== ROLES.starred), 'Work', 'Personal']) cache.saveFolder(gmail.id, path, { uidvalidity: '1', complete: true })
   standIn(folders, {
     folderFor: async (a, role) => ROLES[role] ?? null,
+    roleOf: async (a, path) => Object.keys(ROLES).find((role) => ROLES[role] === path) ?? null,
     isShared: async () => false,
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
   })

@@ -39,7 +39,7 @@ describe('mute against Dovecot', () => {
     const undo = await mute.mute([{ items: [itemOf(first)], ids: ['<storm@test.local>'], threadId: null, subject: first.subject }])
     expect(undo).toHaveLength(1)
     expect(await subjectsIn('INBOX')).toEqual([])
-    expect(mute.list()).toEqual([{ accountId: account.id, threadId: null, ids: ['<storm@test.local>'] }])
+    expect(mute.muted()).toEqual([expect.objectContaining({ accountId: account.id, threadId: null, ids: ['<storm@test.local>'], subject: 'Reply-all storm' })])
 
     const arrived = async (subject, id, parents = []) => {
       const { uid } = await client.append('INBOX', raw({ to: account.email, subject, id, parents }), [])
@@ -68,10 +68,10 @@ describe('mute against Dovecot', () => {
     await put('Dev talk digest', { headers: ['List-Id: <digest.dev.lists.example.org>'] })
     expect(thread.list).toBe('dev.lists.example.org')
 
-    const undo = await mute.mute([{ items: [itemOf(thread)], ids: ['<release@test.local>'], threadId: null }], { accountId: account.id, id: 'dev.lists.example.org', name: 'Dev talk' })
+    const undo = await mute.muteList({ accountId: account.id, id: 'dev.lists.example.org', name: 'Dev talk' }, [{ items: [itemOf(thread)], ids: ['<release@test.local>'], threadId: null }])
     expect(undo).toHaveLength(2)
     expect(await subjectsIn('INBOX')).toEqual(['Dev talk digest', 'Lunch?', 'Something else'])
-    expect(mute.list()).toContainEqual({ accountId: account.id, threadId: null, ids: [], list: 'dev.lists.example.org', name: 'Dev talk' })
+    expect(mute.muted()).toContainEqual(expect.objectContaining({ accountId: account.id, threadId: null, ids: [], list: 'dev.lists.example.org', subject: 'Dev talk' }))
 
     const { uid } = await client.append('INBOX', raw({ to: account.email, subject: 'New thread on the list', headers: list }), [])
     const arrived = { uid, messageId: '<new@test.local>', parents: [], threadId: null, list: 'dev.lists.example.org' }
@@ -87,20 +87,20 @@ describe('mute against Dovecot', () => {
     expect(await filing.sweep(account)).toBe(1)
 
     mute.unmute([{ items: [itemOf(thread)], ids: ['<release@test.local>'] }])
-    expect(mute.list().some((e) => e.list === 'dev.lists.example.org')).toBe(true)
-    mute.unmute([], { accountId: account.id, id: 'dev.lists.example.org' })
-    expect(mute.list().some((e) => e.list)).toBe(false)
+    expect(mute.muted().some((e) => e.list === 'dev.lists.example.org')).toBe(true)
+    mute.unmuteList({ accountId: account.id, id: 'dev.lists.example.org' })
+    expect(mute.muted().some((e) => e.list)).toBe(false)
   })
 
   it('unmutes and forgets a conversation moved back by hand', async () => {
     const first = await put('Planning', { id: '<plan@test.local>' })
     await mute.mute([{ items: [itemOf(first)], ids: ['<plan@test.local>'], threadId: null, subject: 'Planning' }])
     mute.unmute([{ items: [itemOf(first)], ids: ['<plan@test.local>'] }])
-    expect(mute.list().some((e) => e.ids.includes('<plan@test.local>'))).toBe(false)
+    expect(mute.muted().some((e) => e.ids.includes('<plan@test.local>'))).toBe(false)
 
     const again = await put('Standup', { id: '<standup@test.local>' })
     await mute.mute([{ items: [itemOf(again)], ids: [], threadId: null, subject: 'Standup' }])
     mute.forget([{ accountId: account.id, messageId: '<standup@test.local>' }])
-    expect(mute.list().some((e) => e.ids.includes('<standup@test.local>'))).toBe(false)
+    expect(mute.muted().some((e) => e.ids.includes('<standup@test.local>'))).toBe(false)
   })
 })

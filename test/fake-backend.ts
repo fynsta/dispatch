@@ -8,7 +8,7 @@ import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
 import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
 import type { Account, Identity } from '../server/api/accounts.js'
-import type { AutoReply, Filter, Folder, Item, Label, Message, Moved, Muted, Summary } from '../server/api/mail.js'
+import type { AutoReply, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Summary } from '../server/api/mail.js'
 import type { Booking, CalendarInfo, EventColor, EventData, Occurrence } from '../server/api/calendar.js'
 import type { Contact, ContactGroup } from '../server/api/people.js'
 import type { Draft, Outbox, Template } from '../server/api/compose.js'
@@ -316,6 +316,11 @@ export class FakeServer {
       const messages = group.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId ?? null }))
       return { accountId, from: to, to: folder, messages }
     })
+  }
+
+  private markDone(threads: { items: Item[] }[]): Moved[] {
+    const notDone = threads.flatMap((t) => t.items).filter((i) => i.folder !== this.pathOf(i.accountId, 'archive'))
+    return this.move(notDone, (accountId) => this.pathOf(accountId, 'archive'))
   }
 
   private routes: Record<string, Handler> = {
@@ -878,17 +883,22 @@ export class FakeServer {
     },
     'GET muted': () => this.muted,
     'POST mute': ({ body }) => {
-      const threads = body.threads as { items: Item[]; ids: string[]; threadId: string | null }[]
-      const list = body.list as { accountId: string; id: string; name: string } | undefined
-      if (list) this.muted.push({ accountId: list.accountId, threadId: null, ids: [], list: list.id, name: list.name })
-      else this.muted.push(...threads.map((t) => ({ accountId: t.items[0].accountId, threadId: t.threadId, ids: [...t.ids] })))
-      return { undo: threads.flatMap((t) => this.move(t.items, (accountId) => this.pathOf(accountId, 'archive'))) }
+      const threads = body.threads as { items: Item[]; ids: string[]; threadId: string | null; subject?: string }[]
+      this.muted = [...this.muted, ...threads.map((t) => ({ id: `mute-${this.nextUid++}`, accountId: t.items[0].accountId, threadId: t.threadId, ids: [...t.ids], subject: t.subject ?? '' }))]
+      return { undo: this.markDone(threads) }
+    },
+    'POST mute-list': ({ body }) => {
+      const list = body.list as MutedList
+      this.muted = [...this.muted, { id: `mute-${this.nextUid++}`, accountId: list.accountId, threadId: null, ids: [], list: list.id, subject: list.name ?? list.id }]
+      return { undo: this.markDone(body.threads as { items: Item[] }[]) }
     },
     'POST unmute': ({ body }) => {
-      const list = body.list as { accountId: string; id: string } | undefined
-      if (list) return void (this.muted = this.muted.filter((e) => e.accountId !== list.accountId || e.list !== list.id))
       const ids = (body.threads as { ids: string[] }[]).flatMap((t) => t.ids)
       this.muted = this.muted.filter((e) => !e.ids.some((id) => ids.includes(id)))
+    },
+    'POST unmute-list': ({ body }) => {
+      const list = body.list as MutedList
+      this.muted = this.muted.filter((e) => e.accountId !== list.accountId || e.list !== list.id)
     },
     'GET source': ({ params }) => {
       const { subject } = this.found(params)

@@ -1,7 +1,7 @@
 import { PEOPLE } from './app/sections'
 import { FEEDS } from '../../server/mail/listed.ts'
 import type { Mode } from './calendar/calendar'
-import { roleName, TOGETHER } from './mail/folders'
+import { roleName, TOGETHER, withRole } from './mail/folders'
 import { bareId, bracketed } from '../../server/text/addresses.ts'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from '../../server/mail/mailto.ts'
@@ -109,7 +109,7 @@ const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameName
 function foldersNamed(folders: Folder[], name: string) {
   const role = roleNamed(name)
   if (role) {
-    const found = folders.filter((f) => f.role === role)
+    const found = withRole(folders, role)
     if (found.length) return found
   }
   const byPath = folders.filter((f) => sameName(f.path, name))

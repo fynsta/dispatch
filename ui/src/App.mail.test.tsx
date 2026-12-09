@@ -190,8 +190,8 @@ describe('triage', () => {
     expect(server.requests('POST flag')[1].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-1@test>' })], flag: 'starred', value: false })
     await toasted('Unstarred')
     press('z')
-    expect(server.requests('POST flag')[2].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-1@test>' })], flag: 'starred', value: true })
     await toasted('Undone')
+    expect(server.requests('POST flag')[2].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-1@test>' })], flag: 'starred', value: true })
   })
 
   it('marks read and unread with ⇧U', async () => {
@@ -205,6 +205,7 @@ describe('triage', () => {
     expect(rows()[0]).toHaveClass('unread')
     await toasted('Marked unread')
     press('z')
+    await toasted('Undone')
     expect(server.requests('POST flag')[2].body).toMatchObject({ flag: 'seen', value: true })
   })
 
@@ -529,6 +530,24 @@ describe('snoozing', () => {
     expect(server.requests('POST move')).toHaveLength(0)
   })
 
+  it('puts back the time H changed in Snoozed with Z', async () => {
+    const server = inbox()
+    const later = mail({ folder: 'Snoozed', subject: 'Call me back', from: ben, seen: true, date: day(5) })
+    server.mail.push(later)
+    const at = new Date(Date.now() + 3 * 24 * 3600_000)
+    server.scheduled.snoozed = [{ id: 'z1', at: at.toISOString(), accountId: 'a1', folder: 'Snoozed', messages: [{ uid: later.uid, messageId: later.messageId }] }]
+    await start(server)
+    go('h')
+    await waitFor(() => expect(subjects()).toEqual(['Call me back']))
+    press('h')
+    await userEvent.type(screen.getByPlaceholderText(/^Snooze until…/), 'tomorrow 9am{Enter}')
+    await toasted(`Snoozed until ${inSentence(parse('tomorrow 9am')!)}`)
+    press('z')
+    await waitFor(() => expect(server.requests('POST snooze')).toHaveLength(2))
+    expect(server.requests('POST snooze')[1].body).toEqual({ threads: [expect.objectContaining({ items: [expect.objectContaining({ uid: later.uid })] })], at: at.toISOString() })
+    await toasted('Undone')
+  })
+
   it('unsnoozes from the palette', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Snoozed', subject: 'Call me back', from: ben, seen: true, date: day(5) }))
@@ -584,12 +603,12 @@ describe('mailing lists', () => {
     await within(reading() as HTMLElement).findByText('via Shop Talk')
     pickCommand('Mute the list Shop Talk')
     await toasted('Muted Shop Talk and marked its mail done')
-    expect(server.requests('POST mute')[0].body.list).toEqual({ accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' })
+    expect(server.requests('POST mute-list')[0].body.list).toEqual({ accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' })
     expect(subjects()).not.toContain('Autumn sale')
 
     press('z')
     await toasted('Moved back')
-    expect(server.requests('POST unmute')[0].body).toEqual({ list: { accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' } })
+    expect(server.requests('POST unmute-list')[0].body).toEqual({ list: { accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' } })
     expect(server.muted).toEqual([])
   })
 })

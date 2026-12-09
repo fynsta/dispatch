@@ -70,9 +70,10 @@ describe('threadFacts', () => {
 
   it('on Gmail, Done in a label only takes the conversation out of the inbox', () => {
     const facts = threadFacts(known())
-    expect(facts.leavesInboxOnly(thread(message({ accountId: 'g', folder: 'Work' })))).toBe(true)
-    expect(facts.leavesInboxOnly(thread(message({ accountId: 'g', folder: 'INBOX' })))).toBe(false)
-    expect(facts.leavesInboxOnly(thread(message({ folder: 'Projects' })))).toBe(false)
+    expect(facts.staysListed(thread(message({ accountId: 'g', folder: 'Work' })), 'archive')).toBe(true)
+    expect(facts.staysListed(thread(message({ accountId: 'g', folder: 'Work' })), 'trash')).toBe(false)
+    expect(facts.staysListed(thread(message({ accountId: 'g', folder: 'INBOX' })), 'archive')).toBe(false)
+    expect(facts.staysListed(thread(message({ folder: 'Projects' })), 'archive')).toBe(false)
     expect(facts.labelsOf('g')).toBe('folders')
   })
 
@@ -94,7 +95,7 @@ describe('threadFacts', () => {
 
   it('knows a muted conversation by its thread', () => {
     const muted = message({ messageId: '<muted@x>' })
-    const facts = threadFacts(known({ muted: [{ accountId: 'a', threadId: null, ids: ['<muted@x>'] }, { accountId: 'a', threadId: null, ids: [], list: 'news.example.com' }] as Known['muted'] }))
+    const facts = threadFacts(known({ muted: [{ id: 'm1', accountId: 'a', threadId: null, ids: ['<muted@x>'], subject: 'Muted' }, { id: 'm2', accountId: 'a', threadId: null, ids: [], list: 'news.example.com', subject: 'News' }] }))
     expect(facts.isMuted(thread(muted))).toBe(true)
     expect(facts.isMuted(thread(message()))).toBe(false)
     expect(facts.isListMuted('a', { id: 'news.example.com', name: 'News' } as Parameters<typeof facts.isListMuted>[1])).toBe(true)

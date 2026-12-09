@@ -13,7 +13,7 @@ import type { Feed } from '../../../server/api/feeds.js'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Data } from './data'
 import { sameName } from '../../../server/text/fold.ts'
-import { feedName, folderAt } from '../mail/folders'
+import { feedName, folderAt, withRole } from '../mail/folders'
 import { toClipboard } from '../clipboard'
 
 export function feedActions({
@@ -213,7 +213,7 @@ export function feedActions({
   }
 
   function chooseFeedFolder(feed: Folder) {
-    const feedFolders = (folders[FEEDS] ?? []).filter((f) => f.role === 'folder')
+    const feedFolders = withRole(folders[FEEDS], 'folder')
     const from = feedFolders.find((f) => f.path === feed.parent)
     setOverlay({
       name: 'palette',

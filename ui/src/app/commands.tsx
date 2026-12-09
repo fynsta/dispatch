@@ -5,7 +5,7 @@ import { TOURS } from './tours'
 import { translatableOf } from '../ai/Translation'
 import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
-import { feedName, folderName, hasRole, roleName, TOGETHER } from '../mail/folders'
+import { feedName, folderName, hasRole, roleName, TOGETHER, withRole } from '../mail/folders'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { computer } from '../platform'
 import { CALENDAR_VIEWING, offer, TASK_VIEWS, type ActionScope } from './actions'
@@ -316,7 +316,7 @@ function goToCommands(scope: CommandsScope): Command[] {
         group: accountName(a),
         run: () => setView({ account: a.id, label: l.name }),
       })),
-      ...(folders[a.id] && !folders[a.id].some((f) => f.role === 'starred')
+      ...(folders[a.id] && !withRole(folders[a.id], 'starred').length
         ? [{ id: `${a.id}:role:starred`, label: roleName('starred'), group: accountName(a), run: () => show({ account: a.id, role: 'starred' }) }]
         : []),
     ]),

@@ -333,11 +333,13 @@ export type Unsubscribed = { how: 'one-click' | 'mail' | 'page' | 'none'; url?: 
 export type ListOrder = 'newest' | 'oldest'
 /** A mailing list: its List-Id, name, and the address that posts to it where it takes mail. */
 export type MailingList = { id: string; name: string; post?: string }
+/** A mailing list to mute or unmute in an account, by its List-Id. */
+export type MutedList = { accountId: string; id: string; name?: string }
 /**
  * A muted conversation, identified by the host's thread ID or the Message-IDs of its messages and the ones they reply
- * to; or, with `list`, a muted mailing list (its List-Id) and its `name`.
+ * to, and its `subject`; or, with `list`, a muted mailing list (its List-Id) and its name as `subject`.
  */
-export type Muted = { accountId: string; threadId: string | null; ids: string[]; list?: string; name?: string }
+export type Muted = { id: string; accountId: string; threadId: string | null; ids: string[]; subject: string; list?: string }
 /** A conversation that a saved draft replies to: the Message-IDs it replies to, and the host's thread ID if any. */
 export type DraftReply = { threadId: string | null; ids: string[] }
 /** Where each account's next page starts: a message number on the server, or `cache:` plus the number loaded from the local copy. */
@@ -428,8 +430,10 @@ export type Routes = {
   // Gmail's labels, given as folder paths, or Outlook's categories, by name.
   'POST /api/labels': { body: { accountId: string; conversations: { threadId?: string | null; ids?: string[]; subject?: string }[]; add?: string[]; remove?: string[] }; answer: {} }
   'GET /api/muted': { answer: Muted[] }
-  // With `list`, also mutes the mailing list they came through.
-  'POST /api/mute': { body: { threads: (Conversation & { subject?: string })[]; list?: { accountId: string; id: string; name?: string } }; answer: { undo: Moved[] } }
-  'POST /api/unmute': { body: { threads?: Conversation[]; list?: { accountId: string; id: string } }; answer: {} }
+  'POST /api/mute': { body: { threads: (Conversation & { subject?: string })[] }; answer: { undo: Moved[] } }
+  // Marks `threads` done, and the list's other mail in the inbox.
+  'POST /api/mute-list': { body: { list: MutedList; threads: Conversation[] }; answer: { undo: Moved[] } }
+  'POST /api/unmute': { body: { threads: Conversation[] }; answer: {} }
+  'POST /api/unmute-list': { body: { list: MutedList }; answer: {} }
 }
 export type App = AppOf<Routes>

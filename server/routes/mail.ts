@@ -177,15 +177,26 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
     res.json({})
   })
 
-  app.get('/api/muted', (req, res) => res.json(mute.list()))
+  app.get('/api/muted', (req, res) => res.json(mute.muted()))
 
   app.post('/api/mute', async (req, res) => {
     if (!Array.isArray(req.body.threads)) throw misfit()
-    res.json({ undo: await mute.mute(await withRest(req.body.threads), req.body.list) })
+    res.json({ undo: await mute.mute(await withRest(req.body.threads)) })
+  })
+
+  app.post('/api/mute-list', async (req, res) => {
+    if (!Array.isArray(req.body.threads)) throw misfit()
+    res.json({ undo: await mute.muteList(req.body.list, await withRest(req.body.threads)) })
   })
 
   app.post('/api/unmute', (req, res) => {
-    mute.unmute(req.body.threads ?? [], req.body.list)
+    if (!Array.isArray(req.body.threads)) throw misfit()
+    mute.unmute(req.body.threads)
+    res.json({})
+  })
+
+  app.post('/api/unmute-list', (req, res) => {
+    mute.unmuteList(req.body.list)
     res.json({})
   })
 }

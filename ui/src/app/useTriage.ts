@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { sameName } from '../../../server/text/fold.ts'
-import { folderName } from '../mail/folders'
+import { folderName, withRole } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts } from '../mail/threadFacts'
@@ -19,7 +19,7 @@ import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
 import { usePages } from './usePages'
 import type { Answer } from '../../../server/api/routes.js'
-import type { MailingList, Summary } from '../../../server/api/mail.js'
+import type { MailingList, MutedList, Summary } from '../../../server/api/mail.js'
 import { deletesForGood, mayIn, takesMail } from '../../../server/mail/foldernames.ts'
 import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
@@ -28,7 +28,6 @@ export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: strin
 type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
 type Flag = 'seen' | 'starred'
 type FolderOf = ReturnType<typeof threadFacts>['folderOf']
-type MailingListMuted = { accountId: string; id: string; name: string }
 
 const isSnooze = (to: Destination): to is { until: Date } => typeof to === 'object' && 'until' in to
 const isMute = (to: Destination): to is { mute: true; list?: MailingList } => typeof to === 'object' && 'mute' in to
@@ -70,7 +69,7 @@ export function useTriage({
   const { viewRole, viewKey, latestView } = useView()
   const { latest, hold, takeOut, settled, threads, all: bulk, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
-  const { folderOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
+  const { folderOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   const { openPage, opensPage, openInBrowser } = usePages()
   const asked = useRef<Thread[] | null>(null)
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
@@ -120,40 +119,59 @@ export function useTriage({
     return folder ? folderName(folder) : ''
   }
 
-  const readOnly = (list: Thread[]) => notify(t('You may read mail in {folder}, but not move or delete it.', { folder: refusingFolder(list, 'move') }))
+  const sayReadOnly = (list: Thread[]) => notify(t('You may read mail in {folder}, but not move or delete it.', { folder: refusingFolder(list, 'move') }))
+
+  async function sendUndoably(request: Promise<unknown>, done: string, undoWith: () => Promise<unknown>) {
+    const undo: Undo = { run: async () => (await request, await undoWith(), notify(t('Undone'))) }
+    remember(undo)
+    notify(done, true)
+    if (!(await settled(request))) forget(undo)
+  }
+
+  function mutingOf(list: Thread[], mailingList?: MailingList) {
+    if (!mailingList) {
+      return {
+        mute: () => call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })) }).finally(refreshMuted),
+        unmute: () => call('POST /api/unmute', { threads: list.map(conversationOf) }).finally(refreshMuted),
+      }
+    }
+    const listed: MutedList = { accountId: list[0].accountId, id: mailingList.id, name: mailingList.name }
+    return {
+      mute: () =>
+        call('POST /api/mute-list', { list: listed, threads: list.map(conversationOf) })
+          .then((r) => (latest.current.refresh(), r))
+          .finally(refreshMuted),
+      unmute: () => call('POST /api/unmute-list', { list: listed }).finally(refreshMuted),
+    }
+  }
 
   const snoozeRequest = (list: Thread[], at: Date) => call('POST /api/snooze', { threads: list.map(conversationOf), at: at.toISOString() })
 
-  function moveRequest(list: Thread[], to: Destination, mailingList: MailingListMuted | undefined) {
+  function moveRequest(list: Thread[], to: Destination) {
     if (isSnooze(to)) return snoozeRequest(list, to.until)
-    if (isMute(to))
-      return call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
-        .then((r) => (mailingList && latest.current.refresh(), r))
-        .finally(refreshMuted)
+    if (isMute(to)) return mutingOf(list, to.list).mute()
     const items = list.flatMap((t) => t.messages).map(itemOf)
     return call('POST /api/move', { items, conversations: list.map(conversationOf), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
   }
 
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
-    if (!mayMove(list) && !(isSnooze(to) && snoozesHere(list))) return readOnly(list)
+    if (!mayMove(list) && !(isSnooze(to) && snoozesHere(list))) return sayReadOnly(list)
     if (asksFirst(list, ...moveQuestion(list, to, folderOf), () => move(list, to, done, undoneBy))) return
-    const gone = list.flatMap((t) => t.messages)
-    // On Gmail, Done in a label, Starred or Important only removes the conversation from the inbox.
-    const staying = to === 'archive' ? list.filter(leavesInboxOnly) : []
-    const ids = new Set(gone.filter((m) => !staying.some((t) => t.messages.includes(m))).map((m) => m.id))
-    takeOut(list, ids)
+    const moved = list.flatMap((t) => t.messages)
+    const staying = list.filter((t) => staysListed(t, to))
+    const leaving = new Set(moved.filter((m) => !staying.some((t) => t.messages.includes(m))).map((m) => m.id))
+    takeOut(list, leaving)
     const movedFrom = viewKey
-    const mailingList = isMute(to) && to.list ? { accountId: list[0].accountId, id: to.list.id, name: to.list.name } : undefined
-    const request = moveRequest(list, to, mailingList)
-    hold(ids, null, request)
+    const request = moveRequest(list, to)
+    hold(leaving, null, request)
     const undo: Undo = {
       run: async () => {
         const { undo } = await request
-        if (isMute(to)) await call('POST /api/unmute', mailingList ? { list: mailingList } : { threads: list.map(conversationOf) }).finally(refreshMuted)
+        if (isMute(to)) await mutingOf(list, to.list).unmute()
         if (!undo.length) return notify(t('That can’t be undone.'))
         const { restored } = await call('POST /api/restore', { moves: undo })
-        const back = restoredOf(restored, gone)
+        const back = restoredOf(restored, moved)
         if (latestView.current === movedFrom) {
           setMessages((ms) => [...ms.filter((m) => !back.some((b) => b.id === m.id)), ...back].sort(newestFirst))
           if (back[0]) selectMessage(back[0].id)
@@ -167,38 +185,34 @@ export function useTriage({
     if (to === 'trash' && list.every(goesForGood)) notify(done)
     else if (undoneBy) undoneBy(undo)
     else (remember(undo), notify(done, true))
-    const firstSnoozed = isSnooze(to) && list.some((t) => !folders[t.accountId]?.some((f) => f.role === 'snoozed'))
+    const firstSnoozed = isSnooze(to) && list.some((t) => !withRole(folders[t.accountId], 'snoozed').length)
     if ((await settled(request)) && firstSnoozed) refreshFolders().catch(() => {})
     refreshUnread()
   }
 
-  async function sendFlag(list: Summary[], name: Flag, to: boolean) {
+  function sendFlag(list: Summary[], name: Flag, to: boolean) {
     const ids = new Set(list.map((m) => m.id))
     if (name === 'seen') for (const m of list) if (m.seen !== to && folderOf(m)?.role === 'inbox') countUnread(m.accountId, to ? -1 : 1)
     setMessages((all) => all.map((m) => (ids.has(m.id) ? { ...m, [name]: to } : m)))
     const request = call('POST /api/flag', { items: list.map(itemOf), flag: name, value: to })
     hold(ids, (m) => ({ ...m, [name]: to }), request)
-    const sent = await settled(request)
-    if (name === 'seen') refreshUnread()
-    return sent
+    if (name === 'seen') request.then(refreshUnread, refreshUnread)
+    return request
   }
 
   function flag(list: Summary[], name: Flag, value: boolean) {
     const allowed = list.filter((m) => mayIn(folderOf(m), rightOf(name)))
-    if (allowed.length) void sendFlag(allowed, name, value)
+    if (allowed.length) void settled(sendFlag(allowed, name, value))
   }
 
-  async function flagUndoably(list: Summary[], name: Flag, value: boolean, done: string) {
+  function flagUndoably(list: Summary[], name: Flag, value: boolean, done: string) {
     if (list.some((m) => !mayIn(folderOf(m), rightOf(name)))) {
       const folder = refusingFolder(list, rightOf(name))
       return notify(name === 'seen' ? t('You may not mark mail read or unread in {folder}.', { folder }) : t('You may not star mail in {folder}.', { folder }))
     }
     if (!list.length) return
     const before = list.filter((m) => m[name] !== value)
-    const undo: Undo = { run: () => (sendFlag(before, name, !value), notify(t('Undone'))) }
-    remember(undo)
-    notify(done, true)
-    if (!(await sendFlag(list, name, value))) forget(undo)
+    sendUndoably(sendFlag(list, name, value), done, () => settled(sendFlag(before, name, !value)))
   }
 
   const readLater = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -237,7 +251,7 @@ export function useTriage({
 
   function markDone(list: Thread[], undoneBy?: (undo: Undo) => void) {
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
-    if (list.length && !list.some(isFeed) && !mayMove(list)) return readOnly(list)
+    if (list.length && !list.some(isFeed) && !mayMove(list)) return sayReadOnly(list)
     if (list.length && list.every(isDoneless)) return notify(list.every(isDone) ? t('That’s done already.') : t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
     if (asksFirst(list, ...moveQuestion(list, 'archive', folderOf), () => markDone(list, undoneBy))) return
     list = list.filter((t) => !isDoneless(t))
@@ -257,10 +271,8 @@ export function useTriage({
     if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
     if (asksFirst(list, tn(list.length, 'Unmute {n} conversation?', 'Unmute {n} conversations?', { n: many(list) }), t('Unmute'), () => toggleMute(list))) return
     setChecked(new Set())
-    call('POST /api/unmute', { threads: list.map(conversationOf) })
-      .then(() => notify(tn(list.length, 'Unmuted', '{n} unmuted')))
-      .catch((e) => notify(e.message))
-      .finally(refreshMuted)
+    const { mute, unmute } = mutingOf(list)
+    sendUndoably(unmute(), tn(list.length, 'Unmuted', '{n} unmuted'), mute)
   }
 
   const mailingListOf = (thread: Thread) => newestWith(thread, (m) => bodies.ready(m)?.list)
@@ -270,10 +282,8 @@ export function useTriage({
     if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
     if (isShared([thread])) return notify(t('Mail others share with you can’t be muted.'))
     if (!isListMuted(thread.accountId, list)) return move([thread], { mute: true, list }, t('Muted {list} and marked its mail done', { list: list.name }))
-    call('POST /api/unmute', { list: { accountId: thread.accountId, id: list.id } })
-      .then(() => notify(t('Unmuted {list}', { list: list.name })))
-      .catch((e) => notify(e.message))
-      .finally(refreshMuted)
+    const { mute, unmute } = mutingOf([thread], list)
+    sendUndoably(unmute(), t('Unmuted {list}', { list: list.name }), mute)
   }
 
   const muteListLabel = (thread: Thread) => {
@@ -281,7 +291,7 @@ export function useTriage({
     return list && isListMuted(thread.accountId, list) ? named('Unmute {list}', { list: list.name }) : named('Mute the list {list}', { list: list?.name ?? '' })
   }
 
-  function spam(list: Thread[]) {
+  function toggleSpam(list: Thread[]) {
     if (feedsCannot(list, t('Feed items can’t be marked spam.'), notify)) return
     if (viewRole === 'spam') move(list, 'inbox', tn(list.length, 'Moved to Inbox', '{n} moved to Inbox'))
     else move(list, 'spam', tn(list.length, 'Marked spam', '{n} marked spam'))
@@ -298,16 +308,21 @@ export function useTriage({
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
       if (asksFirst(list, ...moveQuestion(list, { until: at }, folderOf), () => pick(at))) return
       setChecked(new Set())
-      snoozeRequest(list, at)
-        .then(() => notify(done))
-        .catch((e) => notify(e.message))
+      const wokeAt = Map.groupBy(list, (thread) => snoozeJobOf(thread)?.at)
+      const request = snoozeRequest(list, at)
+      if (wokeAt.has(undefined)) return void settled(request).then((sent) => sent && notify(done))
+      sendUndoably(request, done, () => Promise.all([...wokeAt].map(([was, threads]) => snoozeRequest(threads, new Date(was as string)))))
     }
     setOverlay({ name: 'when', title: t('Snooze until'), choices: snoozeChoices(), onPick: pick })
   }
 
-  function wakeOf(thread: Thread) {
+  function snoozeJobOf(thread: Thread) {
     const inThread = (m: { uid?: number | null; messageId: string | null }) => thread.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
-    const job = scheduled.snoozed.find((j) => j.accountId === thread.accountId && j.folder === thread.folder && j.messages.some(inThread))
+    return scheduled.snoozed.find((j) => j.accountId === thread.accountId && j.folder === thread.folder && j.messages.some(inThread))
+  }
+
+  function wakeOf(thread: Thread) {
+    const job = snoozeJobOf(thread)
     return job && describe(new Date(job.at))
   }
 
@@ -358,7 +373,7 @@ export function useTriage({
 
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'), notify)) return
-    if (!mayMove(list)) return readOnly(list)
+    if (!mayMove(list)) return sayReadOnly(list)
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
     const [accountId] = accountIds
@@ -406,7 +421,7 @@ export function useTriage({
   }
 
   const acting = {
-    triage: { isDoneless, markDone, star, toggleRead, remove, move, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, spam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, hasLabels, goesForGood },
+    triage: { isDoneless, markDone, star, toggleRead, remove, move, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, toggleSpam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, hasLabels, goesForGood },
     viewRole,
     taskFrom,
   }
@@ -455,7 +470,7 @@ export function useTriage({
     openInBrowser,
     opensPage,
     goesForGood,
-    spam,
+    toggleSpam,
     snooze,
     wakeOf,
     unsubscribe,

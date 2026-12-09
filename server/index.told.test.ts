@@ -48,6 +48,7 @@ const QUIET = {
   'POST /api/conversation': 'only reads',
   'POST /api/unsubscribe': 'writes to the list, not to the mail',
   'POST /api/unmute': 'the mutes are read when a conversation opens',
+  'POST /api/unmute-list': 'the mutes are read when a conversation opens',
   'POST /api/snooze': 'moves through the outbox, which tells (schedule.test.js)',
   'POST /api/schedule': 'the draft goes through the outbox, which tells; the schedule tells of the rest',
   'POST /api/unschedule': 'hands the draft back to the window that asks; the schedule tells',
@@ -101,6 +102,7 @@ const TELLS = {
   'POST /api/restore': () => [{ moves: [{ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] }] }, 'mail'],
   'POST /api/labels': () => [{ accountId: one.id, conversations: [{ threadId: 't1', ids: [], subject: 'Hi' }], add: ['Work'] }, 'mail'],
   'POST /api/mute': () => [{ threads: [{ items: [{ accountId: one.id, ...item }], ids: ['<1@x>'], threadId: null, subject: 'Hi' }] }, 'mail'],
+  'POST /api/mute-list': () => [{ list: { accountId: one.id, id: 'news.example.com', name: 'News' }, threads: [{ items: [{ accountId: one.id, ...item }], ids: ['<1@x>'], threadId: null }] }, 'mail'],
   'POST /api/receipt': () => {
     mail.message.mockResolvedValue({ messageId: '<1@x>', headers: new Map([['disposition-notification-to', { value: [{ address: 'anna@example.com', name: 'Anna' }], text: 'Anna <anna@example.com>' }]]) })
     return [{ accountId: one.id, folder: 'INBOX', uid: 1, send: false }, 'mail']

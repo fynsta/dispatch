@@ -111,7 +111,7 @@ const ON_CONVERSATIONS = {
   spam: {
     label: (_, a) => (a.viewRole === 'spam' ? t('Not spam') : t('Mark as spam')),
     available: movableMail,
-    run: (list, a) => a.triage.spam(list),
+    run: (list, a) => a.triage.toggleSpam(list),
   },
   delete: {
     label: () => t('Delete'),

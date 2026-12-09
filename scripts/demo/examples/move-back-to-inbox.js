@@ -18,6 +18,9 @@ async ({ sleep, until, $, say, press, keydown, typeIn, click, rightClick, menuIt
   await typeIn(picker, 'Inbox', 40)
   await sleep(300)
   await press('↵', () => keydown(picker, 'Enter'))
+  await sleep(500)
+  seen.push(`All Mail after the move: ${row(subject) ? 'row' : 'no row'}`)
+  await say('It stays in All Mail')
 
   await click(await until('Inbox', () => navItem('Inbox')))
   const moved = await until('the row in Inbox', () => row(subject), 3000)

@@ -10,7 +10,7 @@ import * as folderEdits from './folderedits.ts'
 import type { Tree } from './folderedits.ts'
 import { placeOf, within } from './foldernames.ts'
 import { logOut } from './imap.ts'
-import { labelsAreFolders, providerOf } from './providers.ts'
+import { keepsLabelWhenDone, labelsAreFolders, providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
@@ -134,9 +134,7 @@ export async function markOriginal(account: Account, messageId: string, mark: Fl
 }
 
 export async function move(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
-  // On Gmail, Done removes the Inbox label wherever it is done from: moving out of a label's folder would remove that label instead, leaving the mail in the inbox.
-  const gmailDone = labelsAreFolders(account) && to.role === 'archive' && !to.path && path !== 'INBOX'
-  if (gmailDone && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
+  if (to.role === 'archive' && !to.path && labelsAreFolders(account) && keepsLabelWhenDone(await mailFolders.roleOf(account, path))) {
     const inInbox = messages.flatMap((m) => {
       const uid = m.messageId ? cached.uidWith(account.id, 'INBOX', m.messageId) : null
       return uid != null ? [{ uid, messageId: m.messageId }] : []

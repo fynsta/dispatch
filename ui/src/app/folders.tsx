@@ -2,7 +2,7 @@ import { call } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { holdsFolders, mayIn, refusal } from '../../../server/mail/foldernames.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
-import { folderAt, folderName, roleName } from '../mail/folders'
+import { folderAt, folderName, roleName, withRole } from '../mail/folders'
 import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
@@ -35,7 +35,7 @@ export function folderRefuses(account: Account, list: Folder[], name: string, pa
 }
 
 export function trashesOfView(view: View, accounts: Account[], folders: Data['folders'], folderOfView: Folder | undefined): Trash[] {
-  if (view.role === 'trash') return accounts.flatMap((account) => (folders[account.id] ?? []).filter((f) => f.role === 'trash').map((folder) => ({ account, folder })))
+  if (view.role === 'trash') return accounts.flatMap((account) => withRole(folders[account.id], 'trash').map((folder) => ({ account, folder })))
   const account = accounts.find((a) => a.id === view.account)
   return account && folderOfView?.role === 'trash' ? [{ account, folder: folderOfView }] : []
 }
@@ -84,7 +84,7 @@ export function folderActions({
 
   function inEveryAccount(role: string): Marked | undefined {
     const places = (accounts ?? []).flatMap((a) => {
-      const folder = folders[a.id]?.find((f) => f.role === role)
+      const [folder] = withRole(folders[a.id], role)
       return folder && mayIn(folder, 'seen') ? [{ accountId: a.id, folder: folder.path }] : []
     })
     return places.length ? { places, name: t('{folder}, all accounts', { folder: roleName(role) }) } : undefined

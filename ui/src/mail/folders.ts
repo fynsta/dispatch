@@ -11,8 +11,9 @@ export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
 
-export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>
-  roleSearch(account, role) !== null || Boolean(list?.some((f) => f.role === role))
+export const withRole = (list: Folder[] | undefined, role: string) => (list ?? []).filter((f) => f.role === role)
+
+export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) => roleSearch(account, role) !== null || withRole(list, role).length > 0
 
 export const folderName = (f: Folder) =>
   f.role && ROLE_NAMES[f.role]
@@ -44,7 +45,7 @@ export const folderAt = (folders: Record<string, Folder[]>, { account, folder }:
 
 export function sidebarFolders(list: Folder[], order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
   const pinned = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
-  const roles = ROLE_ORDER.flatMap((role) => list.filter((f) => f.role === role))
+  const roles = ROLE_ORDER.flatMap((role) => withRole(list, role))
   const byName = (a: Folder, b: Folder) => inNameOrder(folderName(a), folderName(b))
   const treeOf = (folders: Folder[], first: Folder[]) => {
     const paths = new Set(folders.map((f) => f.path))

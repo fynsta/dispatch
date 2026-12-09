@@ -11,7 +11,7 @@ import type { View } from '../app/view'
 import type { Folder } from '../../../server/api/mail.js'
 import { foldKey } from '../../../server/mail/foldernames.ts'
 import { inOrder, moved, useDropInto, useReorder, type Spot } from '../order'
-import { feedName } from './folders'
+import { feedName, withRole } from './folders'
 
 type FeedSpot = Spot & { feed?: Folder }
 
@@ -47,7 +47,7 @@ export function FeedsSidebar({
   const all = folders ?? []
   const { open, menu } = useContextMenu()
   const ordered = inOrder(all, (f) => f.path, order)
-  const feedFolders = ordered.filter((f) => f.role === 'folder')
+  const feedFolders = withRole(ordered, 'folder')
   const feedsIn = (parent: string) => ordered.filter((f) => !f.role && (f.parent ?? '') === parent)
   const reorder = useReorder<FeedSpot>((from, to, after) =>
     onOrder(moved([...feedFolders, ...feedFolders.flatMap((g) => feedsIn(g.path)), ...feedsIn('')].map((f) => f.path), from.key, to.key, after)),
@@ -68,7 +68,7 @@ export function FeedsSidebar({
       title={title}
       after={alert && <CircleAlert size={13} className="alert" aria-label={t('Couldn’t be fetched')} />}
       onClick={() => onView(folder ? { account: FEEDS, folder } : { account: FEEDS })}
-      onContextMenu={(e) => openMenu(e, folder ?? all.find((f) => f.role === 'inbox')?.path)}
+      onContextMenu={(e) => openMenu(e, folder ?? withRole(all, 'inbox')[0]?.path)}
     />
   )
   const feed = (f: Folder, depth: number) =>

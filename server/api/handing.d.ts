@@ -1,12 +1,11 @@
 // What a linked Mac hands its Dispatch server (server/link.ts → server/routes/link.ts). The window never calls these, so
 // they stay out of api/routes.d.ts, and the stored types they carry can come from the modules that store them.
 import type { BookingHanded, BookingLink, BookingLinkFields, FreeTimes, Routes as Linking, Woken } from './link.js'
-import type { Filter } from './mail.js'
+import type { Filter, Muted } from './mail.js'
 import type { App as AppOf } from './routes.js'
 import type { Account } from '../accounts/accounts.ts'
 import type { OauthClients } from '../accounts/oauth.ts'
 import type { CalendarChoices } from '../calendar/choices.ts'
-import type { Entry } from '../mail/mute.ts'
 import type { Item, Job } from '../mail/schedule.ts'
 
 export type Routes = {
@@ -16,7 +15,7 @@ export type Routes = {
   'PUT /api/link/accounts/:id': { body: { account: Account; secret?: string }; answer: {} }
   'DELETE /api/link/accounts/:id': { answer: {} }
   'PUT /api/link/oauth': { body: { clients: OauthClients }; answer: {} }
-  'PUT /api/link/muted': { body: { muted: Entry[] }; answer: {} }
+  'PUT /api/link/muted': { body: { muted: Muted[] }; answer: {} }
   // Dispatch's own filters, by account.
   'PUT /api/link/rules': { body: { rules: Record<string, Filter[]> }; answer: {} }
   'GET /api/link/jobs': { answer: Job[] }

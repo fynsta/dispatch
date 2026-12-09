@@ -87,6 +87,7 @@ beforeEach(() => {
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
     listFolders: async () => undefined,
     knownFolders: async () => [],
+    roleOf: async (a, path) => (path === 'INBOX' ? 'inbox' : null),
   })
   standIn(folderEdits, {
     folderTree: async () => undefined,
@@ -489,16 +490,16 @@ describe('while it cannot be reached', () => {
     await goOffline()
     const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }], ids: ['<m2@example.com>'], threadId: null, subject: 'Invoice' }
     const [undo] = await mute.mute([thread])
-    expect(mute.list()).toHaveLength(1)
+    expect(mute.muted()).toHaveLength(1)
     outbox.cancel(undo.queued)
-    expect(mute.list()).toEqual([])
+    expect(mute.muted()).toEqual([])
     outbox.list().waiting.forEach((a) => outbox.cancel(a.id))
     reach.reset()
     vi.mocked(connections.reconnect).mockResolvedValue()
     vi.mocked(changes.move).mockRejectedValueOnce(new Error('NO [CANNOT] Not allowed'))
     await mute.mute([thread])
     await done()
-    expect(mute.list()).toEqual([])
+    expect(mute.muted()).toEqual([])
     expect(notices().at(-1)).toMatch(/refused: Archive “Invoice” \(NO \[CANNOT\] Not allowed\)/)
   })
 
@@ -507,7 +508,7 @@ describe('while it cannot be reached', () => {
     cache.put(account.id, 'INBOX', [record(3, 'Digest 1', { list: 'news.example.com' }), record(4, 'Digest 2', { list: 'news.example.com' })])
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', complete: true })
     const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 3, messageId: '<m3@example.com>' }], ids: ['<m3@example.com>'], threadId: null }
-    const undo = await mute.mute([thread], { accountId: account.id, id: 'news.example.com', name: 'News' })
+    const undo = await mute.muteList({ accountId: account.id, id: 'news.example.com', name: 'News' }, [thread])
     expect(finding.inList).not.toHaveBeenCalled()
     expect(undo).toHaveLength(2)
     expect(inFolder('INBOX').map((m) => m.subject)).not.toContain('Digest 2')
