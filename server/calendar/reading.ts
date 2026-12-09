@@ -78,19 +78,20 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
   )
   const sources = sourcesById()
   const names = new Map(list().map((c) => [c.id, c.name]))
-  const matches = (event: Described, o: Occurrence) => matchesEvent(query, { ...event, calendar: names.get(o.calendar), start: o.start, allDay: o.allDay }, now)
+  const matches = (event: Described, calendar: string, o?: Occurrence) => matchesEvent(query, { ...event, calendar: names.get(calendar), start: o?.start, allDay: o?.allDay }, now)
   const dated = isDated(query)
   const coming: Occurrence[] = []
   const past: Occurrence[] = []
   for (const resource of allResources()) {
     if (hiddenCalendars.has(resource.calendar) || except.includes(sources[resource.calendar])) continue
     for (const event of eventsOf(resource)) {
+      if (!dated && !matches(event, resource.calendar)) continue
       const all = (
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
         occurrencesOfResource(resource, Math.min(kept.from, now.getTime() - LOOKED), Math.max(kept.to, now.getTime() + LOOKED), sources).filter((o) => o.uid === event.uid)
       ).map(shape)
       if (!all.length) continue
-      const hits = dated ? all.filter((o) => matches(event, o)) : matches(event, all[0]) ? all : []
+      const hits = dated ? all.filter((o) => matches(event, resource.calendar, o)) : all
       const next = hits.find((o) => msOf(o.end) > now.getTime())
       if (next) coming.push(next)
       else if (hits.length) past.push(hits.at(-1) as Occurrence)

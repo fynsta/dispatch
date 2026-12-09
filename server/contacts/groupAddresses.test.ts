@@ -79,6 +79,25 @@ describe('groupAddresses', () => {
     expect(fetch).toHaveBeenCalledTimes(4)
   })
 
+  it('answers with the ones it has while it asks again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      microsoft('me@work.org')
+      people['me@work.org'] = [group('Team', 'team@work.org', 'UnifiedGroup')]
+      expect((await groupAddresses()).map((g) => g.name)).toEqual(['Team'])
+      const answers = fetch.getMockImplementation()
+      const { promise: renamed, resolve: rename } = Promise.withResolvers()
+      fetch.mockImplementationOnce((...asked) => renamed.then(() => answers(...asked)))
+      vi.setSystemTime(Date.now() + 31 * 60_000)
+      expect((await groupAddresses()).map((g) => g.name)).toEqual(['Team'])
+      people['me@work.org'] = [group('Team renamed', 'team@work.org', 'UnifiedGroup')]
+      rename()
+      await vi.waitFor(async () => expect((await groupAddresses()).map((g) => g.name)).toEqual(['Team renamed']))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('has none from an account Graph refuses', async () => {
     microsoft('me@work.org')
     microsoft('me@other.org')

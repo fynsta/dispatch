@@ -9,7 +9,7 @@ export type Token = { negated: boolean; key: string | null; value: string; raw: 
 
 export type Matched = { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string | null; snippet?: string | null; date: string; seen?: boolean; starred?: boolean; bulk?: boolean; attachment?: boolean | number; labels?: string[]; files?: { name: string }[] | null; messageId?: string | null }
 
-type MatchedEvent ={ summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start: string; allDay?: boolean; calendar?: string | null }
+type MatchedEvent ={ summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start?: string; allDay?: boolean; calendar?: string | null }
 
 type MatchedTask ={ title: string; notes?: string | null; due?: string | null; done?: string | boolean | null; list?: string | null }
 
@@ -302,7 +302,7 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
   const organizer = named(event.organizer ? [event.organizer] : [])
   const attendees = named(event.attendees ?? [])
   const words = wordsIn([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
-  return placed(text, [event.calendar]) && reading(text, words, timeOf(event.start, Boolean(event.allDay)), {
+  return placed(text, [event.calendar]) && reading(text, words, event.start ? timeOf(event.start, Boolean(event.allDay)) : null, {
     from: (value) => has(organizer, value),
     to: (value) => has(attendees, value),
     with: (value) => has(`${organizer} ${attendees}`, value),

@@ -26,6 +26,7 @@ import * as writing from './writing.ts'
 const exchange = { meetings: {} }
 vi.mock('../mail/meetingmail.ts', { spy: true })
 vi.mock('../contacts/saved.ts', { spy: true })
+vi.mock('./copy.ts', { spy: true })
 
 let pages
 let asked
@@ -471,6 +472,14 @@ describe('searching events', () => {
     expect(starts(reading.search('lisbon'))).toEqual([
       ['Anniversary dinner', new Date(soon - 3 * 365 * DAY).toISOString()],
     ])
+  })
+
+  it('works out the occurrences of only the events it finds', () => {
+    const worked = vi.spyOn(copy, 'occurrencesOfResource')
+    expect(summaries(reading.search('standup'))).toEqual(['Standup'])
+    expect(worked).not.toHaveBeenCalled()
+    expect(summaries(reading.search('lisbon'))).toEqual(['Anniversary dinner'])
+    expect(worked).toHaveBeenCalledOnce()
   })
 
   it('finds an event by its calendar', () => {

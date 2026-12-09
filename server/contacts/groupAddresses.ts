@@ -15,22 +15,40 @@ import type { GroupAddress } from '../api/people.js'
 type Member = { name: string; address: string }
 type FoundGroup = GroupAddress & { account?: string }
 
-const asked = expiring<0, Promise<FoundGroup[]>>(30 * 60_000)
-const learnt = expiring<0, Promise<FoundGroup[]>>(5 * 60_000)
-
-export async function groupAddresses() {
-  let servers = asked.get(0)
-  if (!servers) asked.set(0, (servers = findGroupAddresses(() => asked.delete(0))))
-  let mail = learnt.get(0)
-  if (!mail) learnt.set(0, (mail = fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), []))))
-  return byAddressOnce([...(await servers), ...(await mail)])
+function renewing(ms: number, find: (failed: () => void) => Promise<FoundGroup[]>) {
+  let ready: Promise<FoundGroup[]> | undefined
+  let until = 0
+  let forgotten = 0
+  return {
+    get() {
+      if (ready && Date.now() < until) return ready
+      until = Date.now() + ms
+      const since = forgotten
+      let failed = false
+      const next: Promise<FoundGroup[]> = find(() => {
+        failed = true
+        until = 0
+        if (ready === next) ready = undefined
+      })
+      if (!ready) ready = next
+      else void next.then(() => void (!failed && since === forgotten && (ready = next)))
+      return ready
+    },
+    expire: () => void (until = 0),
+    forget: () => void ((ready = undefined), (until = 0), forgotten++),
+  }
 }
+
+const asked = renewing(30 * 60_000, findGroupAddresses)
+const learnt = renewing(5 * 60_000, (failed) => fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), failed(), [])))
+
+export const groupAddresses = async () => byAddressOnce([...(await asked.get()), ...(await learnt.get())])
 
 const byAddressOnce = (found: FoundGroup[]) => found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 
-export const mailChanged = () => void learnt.clear()
+export const mailChanged = () => learnt.expire()
 
-export const forgetGroupAddresses = () => (asked.clear(), learnt.clear(), members.clear())
+export const forgetGroupAddresses = () => (asked.forget(), learnt.forget(), members.clear())
 onForget(forgetGroupAddresses)
 onSignedInAgain(forgetGroupAddresses)
 
