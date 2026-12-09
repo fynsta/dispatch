@@ -42,6 +42,20 @@ lines than it started with is a good one. A big diff is fine when it makes the c
 done twice, as two parsers each keeping their own word lists, change both in the same change rather than leaving one
 for later.
 
+Before you report, read your whole diff again as its reviewer, not its author. For each function, type and route,
+ask why it has the shape it has, and whether that shape follows from what it is for or from how the change happened
+to get there. Shortcuts hide in the second kind:
+
+- Something added beside what already does the job, rather than using or reshaping that.
+- Things of one kind shaped unlike each other: opposites, siblings and pairs should look alike.
+- A decision taken in more than one place, rather than once and handed on.
+- A caller steering a function by what it passes, rather than calling the function made for that case.
+- A rule moved only partly into its one place, with callers still deciding part of it or handing it what it should
+  find out itself.
+- Code shaped around its tests or its history rather than its job.
+- Something one side needs reaching another side that doesn't.
+- A case the code quietly leaves out rather than handling or refusing it.
+
 No re-exports: a name is imported from the module that defines it, never passed on by another (`export … from`, or
 `export { x }` of an import), and never exported under a second name.
 
@@ -183,7 +197,8 @@ draft or opens a page to look at has none. A command says the same label everywh
   notifications): they work on this Mac while agents run. Verify headlessly.
 - Other agents may work in parallel: use your own git worktree and your own ports. Put the worktree under
   `.claude/worktrees/` in this checkout, never beside it (`../dispatch-…`): the app's file pane opens only files inside
-  the session's folder, so the user can't see changes made elsewhere.
+  the session's folder, so the user can't see changes made elsewhere. Once you create a worktree, move the session into
+  it (`mcp__ccd_directory__change_directory`), so the app's diff pane shows its changes.
 - Tests, seeds and demos use made-up people, never real names or addresses, not even ones from the user's own
   screenshots or mail.
 
