@@ -6,7 +6,16 @@ import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { datesIn, timesOn } from '../text/maildates.ts'
 
 const MOST = 30
-export const SAME_MAIL_MS = 10 * 60_000
+const MINUTE_MS = 60_000
+const ZONE_STEP_MS = 15 * MINUTE_MS
+export const ZONES_APART_MS = 26 * 60 * MINUTE_MS
+
+// A quote header gives the writer's clock to the minute without a zone, which is read here as this Mac's.
+export function sentAt(sent: string, date: string) {
+  const apart = Date.parse(date) - Date.parse(sent)
+  const offZones = apart - Math.round(apart / ZONE_STEP_MS) * ZONE_STEP_MS
+  return Math.abs(apart) < ZONES_APART_MS && Math.abs(offZones) < MINUTE_MS
+}
 const WROTE = new RegExp(wordsFor('wrote', LANGUAGES).source, 'giu')
 const UP_TO_WRITER = [/^.*\d(?:\s*(?:[ap]\.?\s?m\.?|h)(?!\p{L}))?[\s,]*/isu, /^.*,\s*/su]
 

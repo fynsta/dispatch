@@ -8,7 +8,7 @@ export default {
   Mail: 'E-Mails',
   'Their time': 'Ihre Uhrzeit',
   'From them': 'Von ihnen',
-  'conversation|Open': 'Geöffnet',
+  Current: 'Aktuell',
   'You: ': 'Du: ',
   'All files': 'Alle Dateien',
   'Preview {name}': 'Vorschau: {name}',

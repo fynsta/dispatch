@@ -14,14 +14,14 @@ import { copiesOf, keptFolderFor, recipientsOf, recipientsText } from './cacheRe
 import { addWoken } from './woken.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
-import { linkRepliesByQuote, replyLinker, type UnlinkedReply } from './cacheQuotes.ts'
+import { linkKeptReplies, linkRepliesByQuote } from './cacheQuotes.ts'
 import { previewOf } from './preview.ts'
 import { share } from './cacheGmail.ts'
 import { openStore } from '../store.ts'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
-const VERSION = 28
+const VERSION = 29
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
   17: (db: DatabaseSync) => {
@@ -54,13 +54,8 @@ const ADDED = {
     addColumn(db, 'invites', 'lastEnds TEXT')
     addColumn(db, 'messages', 'invite INTEGER')
   },
-  28: (db: DatabaseSync) => {
-    const link = replyLinker(db)
-    for (const found of db.prepare(`SELECT rowid, account, sender, subject, date, body FROM messages WHERE parents = '[]' AND body IS NOT NULL`).iterate()) {
-      const row = found as UnlinkedReply & { account: string; body: string }
-      link(row.account, row, row.body)
-    }
-  },
+  28: linkKeptReplies,
+  29: linkKeptReplies,
 }
 function addColumn(db: DatabaseSync, table: string, column: string) {
   const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(table) as { name: string }[]

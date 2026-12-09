@@ -116,6 +116,13 @@ describe('withQuoted', () => {
     expect(list.map((m) => m.id)).toEqual(['clara', 'mila/quoted/0', 'mila'])
   })
 
+  it('knows a quoted mail written in another time zone', () => {
+    const clara = summary('clara', { date: '2026-11-03T17:05:40.000Z' })
+    const plain: Message = { ...body(''), html: null, text: 'Ich auch.\n\nAm Mo., 3. Nov. 2026 um 09:05 schrieb Clara Weber <clara@example.org>:\n> Wann passt es euch?' }
+    const list = withQuoted([clara, { ...reply, parents: [] }], (m) => (m.id === 'mila' ? plain : undefined))
+    expect(list.map((m) => m.id)).toEqual(['clara', 'mila'])
+  })
+
   it('adds nothing while the reply’s body hasn’t loaded, or when it answers a message the conversation holds', () => {
     expect(withQuoted([reply], () => undefined)).toEqual([reply])
     const tom = summary('tom', { parents: ['<clara@example.org>'] })

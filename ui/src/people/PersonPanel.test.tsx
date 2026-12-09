@@ -4,7 +4,7 @@ import { recipientsIn } from '../../../test/recipients'
 import { account, day, FakeServer, mail } from '../../../test/fake-backend'
 import { firstShown } from '../../../test/app'
 import { App } from '../App'
-import { PersonPanel } from './PersonPanel'
+import { PersonPanel, rowsOf } from './PersonPanel'
 import { theirTime } from '../dates'
 import { clock } from '../times'
 import { DEFAULT_KEYMAP, Keys, keymapOf } from '../keys'
@@ -71,6 +71,14 @@ const nobody = (address: string): PersonInfo => ({
   files: [],
   count: 1,
   fromYou: { count: 0, last: null },
+})
+
+describe('the conversations with them', () => {
+  it('list the open conversation once, though the server holds it as two', () => {
+    const info = { ...annaInfo, conversations: [conversation(plan[1], ['<plan-2@test>']), conversation(plan[0], ['<plan-1@test>']), conversation(sent, ['<offsite-2@test>'])] }
+    const rows = rowsOf(info, { threadId: null, ids: ['<plan-1@test>', '<plan-2@test>'] })
+    expect(rows.flatMap((r) => (r.kind === 'conversation' ? [[r.summary.subject, Boolean(r.open)]] : []))).toEqual([['Re: The plan', true], ['Re: Offsite', false]])
+  })
 })
 
 describe('a group address in the panel', () => {
@@ -230,7 +238,7 @@ describe('the person panel', () => {
     expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
     expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: The plan', 'Re: Offsite', 'plan.pdf'])
     expect(panel()!.querySelectorAll('.entry .gist')[1].textContent).toBe('You: About message ' + sent.uid)
-    expect([...panel()!.querySelectorAll('.entry[aria-current] .when')].map((w) => w.textContent)).toEqual(['Open'])
+    expect([...panel()!.querySelectorAll('.entry[aria-current] .person-current')].map((w) => w.textContent)).toEqual(['Current'])
     expect(panel()!.querySelector('.their-time .event-zone-name')!.textContent).toMatch(/^\d?\d:\d\d( [AP]M)?( tomorrow| yesterday)? for them$/)
     expect(panel()!.querySelector('.their-time .zone-pick')!.getAttribute('title')).toMatch(/^UTC−[45]\nBy when their mail was sent$/)
   })

@@ -2,13 +2,13 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Person } from '../api/mail.js'
 import { database, inTransaction } from './cacheDb.ts'
 import { recipientsOf } from './cacheReading.ts'
-import { SAME_MAIL_MS, mailAnswered } from './quotedmail.ts'
+import { ZONES_APART_MS, mailAnswered, sentAt } from './quotedmail.ts'
 import { bareSubject, replySubject } from './subjects.ts'
 import { addressKey } from '../text/addresses.ts'
 
 export type UnlinkedReply = { rowid: number; sender: string; subject: string; date: string }
 
-type Candidate = { message_id: string; sender: string; recipients: string; cc_text: string; subject: string }
+type Candidate = { message_id: string; sender: string; recipients: string; cc_text: string; subject: string; date: string }
 
 const addressOf = (person: Person) => addressKey(person.address)
 
@@ -19,7 +19,7 @@ const shiftedBy = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).to
 
 export function replyLinker(db: DatabaseSync) {
   const sentAround = db.prepare(
-    `SELECT message_id, sender, recipients, cc_text, subject FROM messages
+    `SELECT message_id, sender, recipients, cc_text, subject, date FROM messages
      WHERE account = ? AND lower(json_extract(sender, '$.address')) = ? AND date BETWEEN ? AND ? AND message_id IS NOT NULL`,
   )
   const setParent = db.prepare('UPDATE messages SET parents = ? WHERE rowid = ?')
@@ -29,14 +29,22 @@ export function replyLinker(db: DatabaseSync) {
     const answered = mailAnswered(body, new Date(reply.date))
     if (!answered) return null
     const replier = addressOf(JSON.parse(reply.sender))
-    const candidates = sentAround.all(accountId, answered.address, shiftedBy(answered.sent, -SAME_MAIL_MS), shiftedBy(answered.sent, SAME_MAIL_MS)) as Candidate[]
-    return candidates.find((m) => bareSubject(m.subject) === bareSubject(reply.subject) && participants(m).has(replier))?.message_id ?? null
+    const candidates = sentAround.all(accountId, answered.address, shiftedBy(answered.sent, -ZONES_APART_MS), shiftedBy(answered.sent, ZONES_APART_MS)) as Candidate[]
+    return candidates.find((m) => sentAt(answered.sent, m.date) && bareSubject(m.subject) === bareSubject(reply.subject) && participants(m).has(replier))?.message_id ?? null
   }
   return (accountId: string, reply: UnlinkedReply, body: string) => {
     const parent = parentOf(accountId, reply, body)
     if (!parent) return
     setParent.run(JSON.stringify([parent]), reply.rowid)
     addRef.run(reply.rowid, accountId, parent)
+  }
+}
+
+export function linkKeptReplies(db: DatabaseSync) {
+  const link = replyLinker(db)
+  for (const found of db.prepare(`SELECT rowid, account, sender, subject, date, body FROM messages WHERE parents = '[]' AND body IS NOT NULL`).iterate()) {
+    const row = found as UnlinkedReply & { account: string; body: string }
+    link(row.account, row, row.body)
   }
 }
 

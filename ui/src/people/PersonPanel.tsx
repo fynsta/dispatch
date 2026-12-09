@@ -40,10 +40,12 @@ export function rowsOf(info: PersonInfo | null, open: { threadId: string | null;
   if (!info || info.bulk) return []
   const isOpenConversation = (c: PersonInfo['conversations'][number]) => (c.threadId && c.threadId === open.threadId) || c.ids.some((id) => open.ids.includes(id))
   const isInOpenThread = (m: Summary) => (m.threadId && m.threadId === open.threadId) || open.ids.includes(m.messageId ?? '')
+  const firstOpen = info.conversations.find(isOpenConversation)
   return [
     ...info.conversations
+      .filter((c) => c === firstOpen || !isOpenConversation(c))
       .slice(0, CONVERSATIONS_SHOWN)
-      .map((c): PersonRow => ({ kind: 'conversation', summary: c.latest, open: Boolean(isOpenConversation(c)) })),
+      .map((c): PersonRow => ({ kind: 'conversation', summary: c.latest, open: c === firstOpen })),
     ...info.files.filter((f) => !isInOpenThread(f.message)).map((file): PersonRow => ({ kind: 'file', file })),
   ]
 }
@@ -194,13 +196,13 @@ function ConversationEntry({ row, accounts, isOwn, selected, onOpen }: { row: Co
   const m = row.summary
   const account = accounts.length > 1 ? accounts.find((a) => a.id === m.accountId) : undefined
   return (
-    <button className={classes('entry', !m.seen && 'unread', row.open && 'open')} aria-current={row.open || undefined} data-selected={selected || undefined} onClick={() => onOpen(row)}>
+    <button className={classes('entry', !m.seen && 'unread')} aria-current={row.open || undefined} data-selected={selected || undefined} onClick={() => onOpen(row)}>
       <span className="title">
         {!m.seen && <span className="dot" />}
         {account && <AccountMark account={account} title={accountName(account)} />}
         <span>{subjectOf(m.subject)}</span>
       </span>
-      <span className="when" title={fullDate(m.date)}>{row.open ? t('Open', undefined, 'conversation') : shortDate(m.date)}</span>
+      {row.open ? <span className="person-current">{t('Current')}</span> : <span className="when" title={fullDate(m.date)}>{shortDate(m.date)}</span>}
       <span className="gist">
         {isOwn(m.from) && t('You: ')}
         {m.snippet}

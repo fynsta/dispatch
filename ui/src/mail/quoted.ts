@@ -1,4 +1,4 @@
-import { SAME_MAIL_MS, quotedMails, type QuotedMail } from '../../../server/mail/quotedmail.ts'
+import { quotedMails, sentAt, type QuotedMail } from '../../../server/mail/quotedmail.ts'
 import { answeringMissing } from '../../../server/mail/answering.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
@@ -29,7 +29,7 @@ const unquoted = (text: string) => (text.split('\n').every((line) => !line.trim(
 const heldIds = (list: Summary[]) => new Set(list.flatMap((m) => (m.messageId ? [m.messageId] : [])))
 
 const isQuotedMail = (m: Summary, mail: QuotedMail) =>
-  Boolean(mail.sent && mail.from.address && m.from.address?.toLowerCase() === mail.from.address.toLowerCase() && Math.abs(Date.parse(m.date) - Date.parse(mail.sent)) < SAME_MAIL_MS)
+  Boolean(mail.sent && mail.from.address && m.from.address?.toLowerCase() === mail.from.address.toLowerCase() && sentAt(mail.sent, m.date))
 
 const quotedIdOf = (reply: Summary, index: number) => (reply.parents.length ? reply.parents.at(-1 - index) : null)
 
