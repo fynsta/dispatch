@@ -34,7 +34,7 @@ export function AppLayout(scope: AppLayoutScope) {
     <Keys.Provider value={keymap}>
     <ZonesProvider settings={scope.data.settings} onSave={scope.data.saveSettings}>
     <div
-      className={classes('app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding', filesOver && 'taking-files')}
+      className={classes('app', mac && navigator.userAgent.includes('Electron') && 'electron', poppedOut && 'popped-out', sizeOf('sidebar') === 0 && 'sidebar-hiding', filesOver && 'taking-files')}
       {...dropping}
       style={
         {

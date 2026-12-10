@@ -406,8 +406,18 @@ kbd {
   -webkit-app-region: drag;
 }
 
-.electron .app-body > .content:first-child .top {
+/* macOS draws a popped-out window's close, minimize and zoom buttons over its top-left corner. */
+.electron.popped-out .app-body > .content:first-child .top {
   padding-left: 92px;
+}
+
+.electron.popped-out .sidebar {
+  padding-top: 56px;
+  -webkit-app-region: drag;
+}
+
+.electron.popped-out .sidebar > * {
+  -webkit-app-region: no-drag;
 }
 
 .top button,
