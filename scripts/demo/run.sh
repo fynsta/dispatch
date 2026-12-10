@@ -51,9 +51,9 @@ echo "Building the app…"
 npx vite build --logLevel error
 npx rolldown -c --logLevel warn
 
-node scripts/demo/reminders.mjs "$seed" "$work/reminders.json"
+node tools/demo/reminders.mjs "$seed" "$work/reminders.json"
 export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.ts DISPATCH_FAKE_REMINDERS=$work/reminders.json
-node scripts/demo/translate.mjs "$seed" "$work/translate.json"
+node tools/demo/translate.mjs "$seed" "$work/translate.json"
 export DISPATCH_TRANSLATE_HELPER=$PWD/test/fake-translate.ts DISPATCH_FAKE_TRANSLATE=$work/translate.json
 
 if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
@@ -67,11 +67,11 @@ if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
   export DISPATCH_LOCAL_BOOKING=1
 fi
 
-node scripts/demo/photon.mjs $photonport "$seed" >"$work/photon.log" 2>&1 &
+node tools/demo/photon.mjs $photonport "$seed" >"$work/photon.log" 2>&1 &
 photon=$!
 export DISPATCH_PHOTON=http://127.0.0.1:$photonport/api/
 
-node scripts/demo/keychain.mjs "$seed" "$work/keychain.json"
+node tools/demo/keychain.mjs "$seed" "$work/keychain.json"
 export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.ts DISPATCH_FAKE_KEYCHAIN=$work/keychain.json
 export DISPATCH_SPOTLIGHT_HELPER=$PWD/test/fake-spotlight.ts DISPATCH_FAKE_SPOTLIGHT=$work/spotlight.json DISPATCH_SHORTCUTS=1 DEMO_SHORTCUTS=$work/data/shortcuts.json
 
@@ -80,7 +80,7 @@ echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"
   : ${seed:?PROVIDERS=1 needs the driver’s .seed.json}
-  TMPDIR="$work/data" node --import ./scripts/demo/providers/hooks.mjs scripts/demo/providers/backend.mjs >"$work/backend.log" 2>&1 &
+  TMPDIR="$work/data" node --import ./tools/demo/providers/hooks.mjs tools/demo/providers/backend.mjs >"$work/backend.log" 2>&1 &
 else
 whisper=none
 [[ -n $seed ]] && grep -q '"voice"' "$seed" && whisper=http://127.0.0.1:$aiport
@@ -89,20 +89,20 @@ fi
 backend=$!
 wait_for "http://127.0.0.1:$port/"
 
-node scripts/demo/ai-stub.mjs $aiport "$seed" >"$work/ai-stub.log" 2>&1 &
+node tools/demo/ai-stub.mjs $aiport "$seed" >"$work/ai-stub.log" 2>&1 &
 stub=$!
 
-node scripts/demo/feeds.mjs $feedport "$seed" >"$work/feeds.log" 2>&1 &
+node tools/demo/feeds.mjs $feedport "$seed" >"$work/feeds.log" 2>&1 &
 feedsite=$!
 
-[[ $fake == 1 ]] || node scripts/demo/seed.mjs
+[[ $fake == 1 ]] || node tools/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
 DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SYSTEM=${SYSTEM:-} DEMO_MEDIA=${MEDIA:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
-  npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
+  npx electron tools/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"
 
-node scripts/demo/report.mjs
+node tools/demo/report.mjs
 echo "Video: $out"
 echo "Stills: ${out:r}-sheet.jpg"

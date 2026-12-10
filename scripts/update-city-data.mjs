@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { foldedWords } from '../server/text/fold.ts'
-import { fetched, sha256, today, writeGenerated } from './data-source.mjs'
+import { fetched, sha256, today, writeGenerated } from '../tools/data-source.mjs'
 
 const CITIES = 'https://download.geonames.org/export/dump/cities15000.zip'
 const NAMED_WIDELY = 100_000

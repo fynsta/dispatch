@@ -1,4 +1,4 @@
-import { sha256, textFrom, today, writeGenerated } from './data-source.mjs'
+import { sha256, textFrom, today, writeGenerated } from '../tools/data-source.mjs'
 import { domainToASCII } from 'node:url'
 import { getDomain } from 'tldts'
 

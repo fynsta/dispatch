@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { scopeOf } from './identity-import.mjs'
-import { sha256, today } from './data-source.mjs'
+import { scopeOf } from '../tools/identity-import.mjs'
+import { sha256, today } from '../tools/data-source.mjs'
 import { isEntityId, OWNERSHIP_FILE } from '../server/trust/ownership.ts'
 
 export function compileOwnership(raw, mapping, { permission, revision, observed } = {}) {

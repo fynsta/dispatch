@@ -172,7 +172,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
 
 - Unit tests for VTODO reading and writing back, `parseTask`, the groups, and the store (`tasks.test.ts`, `tasks.test.ts`), the routes (`index.test.ts`) and the view (`App.tasks.test.tsx`).
 - Stand-ins for Google Tasks and Graph's To Do in `test/fake-tasks.ts`, which `tasks.providers.test.ts` and the demo's
-  `scripts/demo/providers/apis.mjs` share; demo driver `tasks-providers.js` (`PROVIDERS=1`).
+  `tools/demo/providers/apis.mjs` share; demo driver `tasks-providers.js` (`PROVIDERS=1`).
 - Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.ts` makes and changes.
 - Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; `site-screens.js` takes the
   reference's still of Tasks.

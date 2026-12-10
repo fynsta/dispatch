@@ -41,7 +41,7 @@ export type ServerEvent<Draft = Record<string, unknown>> =
   | { type: 'link'; url: string }
   | { type: 'reply'; item: Required<Item>; text: string }
   | { type: 'command'; id: string }
-  // Demo only: a window opened or closed in the filmed page (scripts/demo/helpers.js).
+  // Demo only: a window opened or closed in the filmed page (tools/demo/helpers.js).
   | { type: 'demo-window'; id: string; open: boolean; main?: boolean; link?: string }
   // A notification shown in a demo's page instead of the system's (DISPATCH_NOTIFY=page), or taken back (`gone`).
   | { type: 'demo-notification'; id: string; gone?: true; title?: string; subtitle?: string; body?: string; icon?: string; actions?: string[] }

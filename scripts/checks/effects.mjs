@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { parseAst } from 'rolldown/parseAst'
-import { listed } from './modules.mjs'
+import { lineOf, nodes } from '../../tools/ast.mjs'
+import { listed } from '../../tools/modules.mjs'
 
 const EFFECT = /^use(Layout|Insertion)?Effect$/
 
@@ -14,20 +15,12 @@ const returnsCleanupOrNothing = (body) =>
   (body.type === 'UnaryExpression' && body.operator === 'void') ||
   (body.type === 'SequenceExpression' && isFunction(body.expressions.at(-1)))
 
-function* nodes(node) {
-  if (!node || typeof node.type !== 'string') return
-  yield node
-  for (const value of Object.values(node))
-    if (Array.isArray(value)) for (const child of value) yield* nodes(child)
-    else if (value && typeof value === 'object') yield* nodes(value)
-}
-
 export function implicitReturns(source, lang = 'tsx') {
   const found = []
   for (const node of nodes(parseAst(source, { lang })))
     if (node.type === 'CallExpression' && EFFECT.test(calleeName(node.callee))) {
       const effect = node.arguments[0]
-      if (effect?.type === 'ArrowFunctionExpression' && !returnsCleanupOrNothing(effect.body)) found.push(source.slice(0, effect.start).split('\n').length)
+      if (effect?.type === 'ArrowFunctionExpression' && !returnsCleanupOrNothing(effect.body)) found.push(lineOf(source, effect))
     }
   return found
 }

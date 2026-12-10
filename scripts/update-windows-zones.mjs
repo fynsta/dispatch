@@ -1,4 +1,4 @@
-import { fetched, sha256, textFrom, writeGenerated } from './data-source.mjs'
+import { fetched, sha256, textFrom, writeGenerated } from '../tools/data-source.mjs'
 
 const RELEASE = 'release-48'
 

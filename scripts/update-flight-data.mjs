@@ -1,5 +1,5 @@
 import { foldedWords } from '../server/text/fold.ts'
-import { sha256, textFrom, today, writeGenerated } from './data-source.mjs'
+import { sha256, textFrom, today, writeGenerated } from '../tools/data-source.mjs'
 
 const AIRPORTS = 'https://raw.githubusercontent.com/mwgg/Airports/master/airports.json'
 const SIZES = 'https://davidmegginson.github.io/ourairports-data/airports.csv'

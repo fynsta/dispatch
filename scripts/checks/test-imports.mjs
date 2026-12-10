@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { listed, resolve } from './modules.mjs'
+import { listed, resolve } from '../../tools/modules.mjs'
 
 const MISSING = /error TS(2307|2305|2724|2614|2459|1192|2304|2552):/
 

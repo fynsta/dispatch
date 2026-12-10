@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { listed, resolve as resolveIn } from './modules.mjs'
+import { listed, resolve as resolveIn } from '../../tools/modules.mjs'
 
 const [command = 'graph', target] = process.argv.slice(2)
 
@@ -44,7 +44,7 @@ if (command === 'cycles') {
   for (const c of found) console.log(`${c.length}  ${c.join(' ')}`)
   process.exit(found.length ? 1 : 0)
 } else if (command === 'users') {
-  if (!target) throw new Error('Which module? node scripts/imports.mjs users server/settings.ts')
+  if (!target) throw new Error('Which module? node scripts/checks/imports.mjs users server/settings.ts')
   const users = Object.create(null)
   for (const file of all) {
     for (const m of readFileSync(file, 'utf8').matchAll(/(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g)) {

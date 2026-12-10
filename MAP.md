@@ -17,7 +17,7 @@ Use these rather than writing another:
 
 - Keyboard shortcuts: listed once in `server/keys.ts` (ids, places, default keys); what each does is in
   `ui/src/app/actions.ts` by the same id, which keys, the palette and the menu bar look up.
-- Loops and timers: `server/scheduler.ts` (`every`, `after`, `retrying`, `pause`), never `setInterval` or `setTimeout`.
+- Loops and timers: `server/scheduler.ts` (`every`, `after`, `retrying`, `pause`), never `setInterval` or `setTimeout`, which `npm run typecheck` refuses (`scripts/checks/timers.mjs`).
 - Changes made to the copy first and sent to a server later: `server/queue.ts`, each area's in a `waitingTable` of its
   store (docs/COPY-FIRST.md).
 - SQLite files: `server/store.ts` (`lazyStore`, `inTransaction`); JSON files in the data folder: `server/wholeFile.ts`.
@@ -73,7 +73,8 @@ Use these rather than writing another:
 | Folder | What it holds |
 | --- | --- |
 | `test/` | What tests share: stand-ins (`fake-*`), the backend, Docker servers, and mail fixtures by kind |
-| `scripts/` | Packaging, data updates (`update-*.mjs`), import checks, and `demo/` for videos and screenshots |
+| `scripts/` | What a person or `npm run` starts, and nothing else: packaging, data updates (`update-*.mjs`), `checks/` that `npm run typecheck` runs, and `demo/` for videos and screenshots (`run.sh` and its drivers) |
+| `tools/` | What those scripts use: at the top, the checks' (parsing, listing and resolving modules) and the data updates'; `demo/` the demos' (the driver helpers, seeding, the recorder, Google's and Microsoft's stand-ins) |
 | `native/` | Swift helpers for the Mac and the Shortcuts actions |
 | `raycast/` | The Raycast extension |
 | `site/` | The website and the reference |

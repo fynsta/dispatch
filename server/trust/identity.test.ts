@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { current, identityOf, scopeOf } from '../../scripts/identity-import.mjs'
+import { current, identityOf, scopeOf } from '../../tools/identity-import.mjs'
 import { catalogue, catalogueCurrent, matchesHost, represents, sameIdentity } from './identity.ts'
 import { identitySource } from './data/identity-data.js'
 

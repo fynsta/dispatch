@@ -1,4 +1,4 @@
-import { fetched, sha256, textFrom, writeGenerated } from './data-source.mjs'
+import { fetched, sha256, textFrom, writeGenerated } from '../tools/data-source.mjs'
 
 export function parseConfusables(text) {
   const version = text.match(/^# Version: ([\d.]+)$/m)?.[1]
