@@ -1,11 +1,11 @@
 import { instantOf, localTimeIn } from '../text/zones.ts'
-import { AFTER, calledOff, callsOff, chosenOf, completedBy, eventOf, sentOf, short, valueAfter, withCancelled, type BookingEvent, type Mail } from './bookings.ts'
+import { AFTER, bookingsIn, calledOff, callsOff, chosenOf, completedBy, eventOf, itemsIn, sentOf, short, valueAfter, withCancelled, type BookingEvent, type Mail } from './bookings.ts'
 import { flightsNamed, fromText, numbersIn } from './itineraries.ts'
 import { AIRLINE, airlines, airports, airportZone, flightNumber } from './airports.ts'
 import { DAY_MS } from '../text/dates.ts'
 import { BEFORE } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
-import { first, itemsOf, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
+import { first, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import type { Flight } from '../api/mail.js'
@@ -22,18 +22,17 @@ export type Attached = { method: string; summary: string; description: string; s
 
 type Read = Pick<Mail, 'html' | 'text' | 'subject' | 'date' | 'sender'> & { passes?: any[]; events?: Attached[] }
 
-export function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
-  const markup = reservationsIn(html)
-  const fromPasses = passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))
-  const read = fromText({ html, text, date: sentOf(date), sender })
-  const markedKeys = new Set([...markup.flatMap((r) => r.flights), ...fromPasses].map(numberOf))
-  const unmarked = read.filter((r) => !markedKeys.has(numberOf(r)))
-  const finished = (found: Found[]) => withReference(dedupe(found.map(clean).filter((f) => f !== null)), { html, text }).map((flight) => timedBy(flight, events))
-  const filled = (marked: Found[]) => marked.map((m) => filledFrom(m, read))
-  const cancelledMarkup = markup.filter((r) => r.cancelled).flatMap((r) => r.flights)
-  if (cancels({ html, text, subject }, markup)) return { booked: [], cancelled: finished([...filled(cancelledMarkup), ...unmarked]) }
-  const bookedMarkup = markup.filter((r) => !r.cancelled).flatMap((r) => r.flights)
-  return { booked: finished([...filled([...bookedMarkup, ...fromPasses]), ...unmarked]), cancelled: finished(filled(cancelledMarkup)) }
+export function flightsRead({ passes = [], events = [], ...mail }: Read): { booked: Flight[]; cancelled: Flight[] } {
+  const { booked, cancelled } = bookingsIn<Found, Flight>(mail, {
+    type: 'FlightReservation',
+    marked: reservation,
+    fromText: (_lines, _languages, sent) => fromText({ ...mail, date: sent }),
+    clean,
+    fill: filledFrom,
+  })
+  const fromPasses = passes.flatMap((pass) => fromPass(pass, mail.date ?? Date.now())).flatMap((found) => clean(found) ?? [])
+  const finished = (flights: Flight[]) => withReference(dedupe(flights), mail).map((flight) => timedBy(flight, events))
+  return { booked: finished([...fromPasses, ...booked]), cancelled: finished(cancelled) }
 }
 
 export const flightsOf = (mail: Read) => flightsRead(mail).booked
@@ -59,20 +58,15 @@ export function referenceIn({ html, text }: Pick<Mail, 'html' | 'text'>): string
   return valueAfter(lines, labels, PNR).match(PNR)?.[0] ?? ''
 }
 
-type Reservation = { flights: Found[]; cancelled: boolean }
-
-const cancels = ({ html, text, subject }: Pick<Mail, 'html' | 'text' | 'subject'>, markup: Reservation[]) =>
-  callsOff(markup.map((r) => r.cancelled), subject, languagesOf({ html, text, subject }))
-
 export function cancelledIn({ html, text, subject, date, sender }: Mail): { airline: string; number: string; departs: string | null }[] {
-  const markup = reservationsIn(html)
-  if (markup.length)
-    return markup
-      .filter((r) => r.cancelled)
-      .flatMap((r) => r.flights)
+  const items = itemsIn(html, 'FlightReservation')
+  if (items.length)
+    return items
+      .filter(calledOff)
+      .flatMap(reservation)
       .map((f) => ({ airline: String(f.airline ?? '').toUpperCase(), number: String(Number(f.number)), departs: DAY.test(f.departs ?? '') ? wall(f.departs) : null }))
       .filter((f) => CODE.test(f.airline) && NUMBER.test(f.number))
-  if (!cancels({ html, text, subject }, markup)) return []
+  if (!callsOff([], subject, languagesOf({ html, text, subject }))) return []
   const read = new Map(fromText({ html, text, date: sentOf(date), sender }).map((f) => [numberOf(f), f.departs]))
   return flightsNamed({ html, text, subject, date, sender }).map((f) => ({ airline: f.airline, number: f.number, departs: read.get(numberOf(f)) ?? f.day }))
 }
@@ -241,8 +235,6 @@ function timedBy(flight: Flight, events: Attached[]): Flight {
 
 export const attachedFor = (invite: Attached, flights: Flight[]) => flights.some((f) => isEventOf(f, invite))
 
-const reservationsIn = (html: Mail['html']): Reservation[] =>
-  html && /FlightReservation/i.test(html) ? itemsOf(html, 'FlightReservation').map((item) => ({ flights: reservation(item), cancelled: calledOff(item) })) : []
 
 function reservation(item: Item): Found[] {
   const reference = referenceOf(item)

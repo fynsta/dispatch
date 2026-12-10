@@ -20,7 +20,7 @@ export const sentOf = (date: Mail['date']) => (date ? new Date(date) : new Date(
 
 export type Reader<F, B> = {
   type: string
-  marked: (item: Item) => F
+  marked: (item: Item) => F | F[]
   fromText?: (lines: readonly string[], languages: string[], sent: Date, mail: Mail) => F | F[] | null
   clean: (found: F, fromText: boolean) => B | null
   fill?: (marked: F, read: F[]) => F
@@ -28,7 +28,7 @@ export type Reader<F, B> = {
 
 export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[]; cancelled: B[] } {
   const { html, text, subject } = mail
-  const items = html && new RegExp(reader.type, 'i').test(html) ? itemsOf(html, reader.type) : []
+  const items = itemsIn(html, reader.type)
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n'), subject })
   const read = () => [reader.fromText?.(lines, languages, sentOf(mail.date), mail) ?? []].flat() as F[]
@@ -40,9 +40,11 @@ export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[
   }
   const { fill } = reader
   const told = fill ? read() : []
-  const of = (marked: Item[]) => checked(marked.map(reader.marked).map((m) => (fill ? fill(m, told) : m)), false)
+  const of = (marked: Item[]) => checked(marked.flatMap((item) => [reader.marked(item)].flat() as F[]).map((m) => (fill ? fill(m, told) : m)), false)
   return { booked: of(items.filter((item) => !calledOff(item))), cancelled: of(items.filter(calledOff)) }
 }
+
+export const itemsIn = (html: Mail['html'], type: string) => (html && new RegExp(type, 'i').test(html) ? itemsOf(html, type) : [])
 
 export const withCancelled = <B>({ booked, cancelled }: { booked: B[]; cancelled: B[] }) => [...booked, ...cancelled.map((b) => ({ ...b, cancelled: true as const }))]
 
