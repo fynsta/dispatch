@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, typoOf, type Answering } from './nudges'
+import { corrected, fixed, MANY_RECIPIENTS, nudgesFor, typoOf, type Answering } from './nudges'
 import { ownBy } from '../../../server/text/addresses.ts'
 
 const me = 'mila@firma.de'
 const own = { from: me, isOwn: ownBy([me]) }
-const none = new Set<string>()
 const people = (names: string[]) => names.map((n) => `${n}@firma.de`)
 const answering = (extra: Partial<Answering> = {}): Answering => ({ sender: 'Anna <anna@firma.de>', people: people(['anna', 'mila']), ...extra })
 const contacts = [
@@ -28,42 +27,42 @@ describe('typoOf', () => {
   })
 })
 
-describe('nudgeFor', () => {
-  const reply = (to: string, cc: string, extra: Partial<Parameters<typeof nudgeFor>[0]> = {}) => ({ to, cc, bcc: '', inReplyTo: '<a@x>', answering: answering(), ...extra })
-  const ask = (draft: Parameters<typeof nudgeFor>[0], waived = none) => nudgeFor(draft, { ...own, contacts, waived })
+describe('nudgesFor', () => {
+  const reply = (to: string, cc: string, extra: Partial<Parameters<typeof nudgesFor>[0]> = {}) => ({ to, cc, bcc: '', inReplyTo: '<a@x>', answering: answering(), ...extra })
+  const ask = (draft: Parameters<typeof nudgesFor>[0]) => nudgesFor(draft, { ...own, contacts })
   const many = people(Array.from({ length: MANY_RECIPIENTS }, (_, i) => `p${i}`))
 
   it('asks before a reply to all reaches many', () => {
-    expect(ask(reply(many[0], many.slice(1).join(', ')))).toEqual({ about: 'many', count: MANY_RECIPIENTS })
+    expect(ask(reply(many[0], many.slice(1).join(', ')))).toEqual([{ about: 'many', count: MANY_RECIPIENTS }])
   })
   it('does not ask below the limit', () => {
-    expect(ask(reply(many[0], many.slice(1, -1).join(', ')))).toBeUndefined()
-    expect(ask(reply(many.join(', '), ''))).toBeUndefined()
-    expect(ask(reply(many[0], many.slice(1).join(', '), { inReplyTo: undefined, answering: undefined }))).toBeUndefined()
+    expect(ask(reply(many[0], many.slice(1, -1).join(', ')))).toEqual([])
+    expect(ask(reply(many.join(', '), ''))).toEqual([])
+    expect(ask(reply(many[0], many.slice(1).join(', '), { inReplyTo: undefined, answering: undefined }))).toEqual([])
   })
   it('asks before a reply reaches the list it came through', () => {
     const list = { name: 'Dev list', addresses: ['dev@lists.firma.de'] }
-    expect(ask(reply('dev@lists.firma.de', '', { answering: answering({ list }) }))).toEqual({ about: 'list', name: 'Dev list' })
-    expect(ask(reply('Anna <anna@firma.de>', '', { answering: answering({ list }) }))).toBeUndefined()
+    expect(ask(reply('dev@lists.firma.de', '', { answering: answering({ list }) }))).toEqual([{ about: 'list', name: 'Dev list' }])
+    expect(ask(reply('Anna <anna@firma.de>', '', { answering: answering({ list }) }))).toEqual([])
   })
   it('suggests the address meant for one that looks mistyped', () => {
-    expect(ask({ to: 'lena.vogl@firma.de', cc: '', bcc: '' })).toEqual({ about: 'typo', typed: 'lena.vogl@firma.de', suggestion: 'lena.vogel@firma.de' })
+    expect(ask({ to: 'lena.vogl@firma.de', cc: '', bcc: '' })).toEqual([{ about: 'typo', typed: 'lena.vogl@firma.de', suggestion: 'lena.vogel@firma.de' }])
   })
   it('does not call an address mistyped once its suggestion is in', () => {
-    expect(ask({ to: 'lena.vogl@firma.de, lena.vogel@firma.de', cc: '', bcc: '' })).toBeUndefined()
-    expect(ask(reply('lena.vogl@firma.de', '', { answering: answering({ people: ['lena.vogl@firma.de'] }) }))).toBeUndefined()
+    expect(ask({ to: 'lena.vogl@firma.de, lena.vogel@firma.de', cc: '', bcc: '' })).toEqual([])
+    expect(ask(reply('lena.vogl@firma.de', '', { answering: answering({ people: ['lena.vogl@firma.de'] }) }))).toEqual([])
   })
   it('names an outsider added to a thread of the company’s own', () => {
-    expect(ask(reply('anna@firma.de', 'Ben <ben@extern.com>'))).toEqual({ about: 'external', addresses: ['ben@extern.com'] })
+    expect(ask(reply('anna@firma.de', 'Ben <ben@extern.com>'))).toEqual([{ about: 'external', addresses: ['ben@extern.com'] }])
   })
   it('lets outsiders already in the thread be', () => {
-    expect(ask(reply('anna@firma.de', 'ben@extern.com', { answering: answering({ people: [...people(['anna']), 'ben@extern.com'] }) }))).toBeUndefined()
-    expect(nudgeFor(reply('ben@extern.com', 'carl@other.com', { answering: answering({ people: ['ben@extern.com', me] }) }), { ...own, contacts, waived: none })).toBeUndefined()
-    expect(nudgeFor(reply('x@y.com', ''), { from: 'me@gmail.com', isOwn: ownBy(['me@gmail.com']), contacts, waived: none })).toBeUndefined()
+    expect(ask(reply('anna@firma.de', 'ben@extern.com', { answering: answering({ people: [...people(['anna']), 'ben@extern.com'] }) }))).toEqual([])
+    expect(ask(reply('ben@extern.com', 'carl@other.com', { answering: answering({ people: ['ben@extern.com', me] }) }))).toEqual([])
+    expect(nudgesFor(reply('x@y.com', ''), { from: 'me@gmail.com', isOwn: ownBy(['me@gmail.com']), contacts })).toEqual([])
   })
-  it('asks about each thing once', () => {
-    const draft = reply('anna@firma.de', 'Ben <ben@extern.com>')
-    expect(ask(draft, new Set(['external']))).toBeUndefined()
+  it('names everything that applies', () => {
+    const draft = reply(many[0], [...many.slice(1), 'Ben <ben@extern.com>'].join(', '))
+    expect(ask(draft).map((nudge) => nudge.about)).toEqual(['many', 'external'])
   })
 })
 
@@ -80,7 +79,7 @@ describe('corrected', () => {
 describe('the organisation', () => {
   it('counts a colleague at a subdomain as inside', () => {
     const draft = { to: 'anna@firma.de', cc: 'bo@eu.firma.de', bcc: '', inReplyTo: '<a@x>', answering: answering() }
-    expect(nudgeFor(draft, { ...own, contacts, waived: none })).toBeUndefined()
+    expect(nudgesFor(draft, { ...own, contacts })).toEqual([])
   })
 })
 

@@ -1,23 +1,26 @@
 import type { ReactNode } from 'react'
-import { t, tx } from '../i18n'
+import { listed, t, tx } from '../i18n'
+
+export type AskRow = { label: string; icon: ReactNode; text: ReactNode; fixes?: ReactNode }
 
 type Props = {
-  label: string
-  icon: ReactNode
-  text: ReactNode
+  rows: AskRow[]
   then: 'send' | 'later'
   onAnyway: () => void
-  children?: ReactNode
 }
 
-export function AskBar({ label, icon, text, then, onAnyway, children }: Props) {
+export function AskBar({ rows, then, onAnyway }: Props) {
   return (
-    <div className="ask" role="alertdialog" aria-label={label}>
-      {icon}
-      <span>{text}</span>
+    <div className="ask ask-stack" role="alertdialog" aria-label={listed([...new Set(rows.map((row) => row.label))])}>
+      {rows.map(({ label, icon, text, fixes }, i) => (
+        <div key={i} className="ask-row" role="group" aria-label={label}>
+          {icon}
+          <span className="ask-text">{text}</span>
+          {fixes}
+        </div>
+      ))}
       <span className="ask-actions">
         <span className="muted small">{tx('{key} to keep writing', { key: <kbd key="key">Esc</kbd> })}</span>
-        {children}
         <button className="primary" autoFocus onClick={onAnyway}>
           {then === 'send' ? t('Send anyway') : t('Send later anyway')} <kbd>↵</kbd>
         </button>

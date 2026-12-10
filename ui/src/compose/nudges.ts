@@ -48,35 +48,32 @@ export function typoOf(address: string, contacts: Contact[]): string | undefined
   return contacts.find((c) => c.weight >= FREQUENT_CONTACT_WEIGHT && domainOf(c.address) === domain && oneEditApart(localOf(c.address.toLowerCase()), localOf(address)))?.address.toLowerCase()
 }
 
-export function nudgeFor(
+export function nudgesFor(
   draft: Pick<Draft, 'to' | 'cc' | 'bcc' | 'inReplyTo' | 'answering'>,
-  { from, isOwn, contacts, waived }: { from: string; isOwn: (p: { address: string }) => boolean; contacts: Contact[]; waived: ReadonlySet<string> },
-): Nudge | undefined {
+  { from, isOwn, contacts }: { from: string; isOwn: (p: { address: string }) => boolean; contacts: Contact[] },
+): Nudge[] {
   const to = addressesIn(draft.to)
   const cc = addressesIn(draft.cc)
   const all = [...new Set([...to, ...cc, ...addressesIn(draft.bcc)])].filter((a) => a.includes('@') && !isOwn({ address: a }))
   const { answering } = draft
   const known = new Set(answering?.people)
+  const nudges: Nudge[] = []
 
-  if (!waived.has('many') && draft.inReplyTo && cc.length && to.length + cc.length >= MANY_RECIPIENTS) return { about: 'many', count: to.length + cc.length }
+  if (draft.inReplyTo && cc.length && to.length + cc.length >= MANY_RECIPIENTS) nudges.push({ about: 'many', count: to.length + cc.length })
 
-  if (!waived.has('list') && answering?.list && [...to, ...cc].some((a) => answering.list!.addresses.includes(a))) return { about: 'list', name: answering.list.name }
+  if (answering?.list && [...to, ...cc].some((a) => answering.list!.addresses.includes(a))) nudges.push({ about: 'list', name: answering.list.name })
 
-  if (!waived.has('typo')) {
-    for (const typed of all) {
-      const suggestion = known.has(typed) ? undefined : typoOf(typed, contacts)
-      if (suggestion && !all.includes(suggestion)) return { about: 'typo', typed, suggestion }
-    }
+  const typo = all.map((typed) => ({ typed, suggestion: known.has(typed) ? undefined : typoOf(typed, contacts) })).find(({ suggestion }) => suggestion && !all.includes(suggestion))
+  if (typo) nudges.push({ about: 'typo', typed: typo.typed, suggestion: typo.suggestion! })
+
+  const company = organisationOf(from)
+  const inside = (a: string) => organisationOf(a) === company
+  if (answering && company && answering.people.every(inside)) {
+    const outsiders = all.filter((a) => !inside(a) && !known.has(a))
+    if (outsiders.length) nudges.push({ about: 'external', addresses: outsiders })
   }
 
-  if (!waived.has('external') && answering) {
-    const company = organisationOf(from)
-    const inside = (a: string) => organisationOf(a) === company
-    if (company && answering.people.every(inside)) {
-      const outsiders = all.filter((a) => !inside(a) && !known.has(a))
-      if (outsiders.length) return { about: 'external', addresses: outsiders }
-    }
-  }
+  return nudges
 }
 
 export const corrected = (line = '', typed: string, suggestion: string) =>

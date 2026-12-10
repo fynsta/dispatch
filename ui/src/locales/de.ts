@@ -50,7 +50,7 @@ import Extensions from './de/Extensions'
 import extensionApi from './de/extensionApi'
 import Mailbox from './de/Mailbox'
 import MenuBar from './de/MenuBar'
-import NudgeAsk from './de/NudgeAsk'
+import nudgeAsk from './de/nudgeAsk'
 import MessageList from './de/MessageList'
 import NewContact from './de/NewContact'
 import DuplicateContacts from './de/DuplicateContacts'
@@ -146,7 +146,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   extensionApi: extensionApi,
   Mailbox: Mailbox,
   MenuBar: MenuBar,
-  NudgeAsk: NudgeAsk,
+  nudgeAsk: nudgeAsk,
   MessageList: MessageList,
   Palette: Palette,
   PersonPanel: PersonPanel,

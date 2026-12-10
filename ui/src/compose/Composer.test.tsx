@@ -1700,6 +1700,18 @@ describe('asking before sending', () => {
     expect(asked()).toBeNull()
   })
 
+  it('asks about everything at once, and sends anyway on one ⌘↵', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: '', text: 'I have attached the slides.' })
+    send()
+    expect(asked()).toHaveAccessibleName('No attachment and No subject')
+    expect(screen.getByRole('group', { name: 'No attachment' })).toHaveTextContent('The message mentions an attachment, but nothing is attached.')
+    expect(screen.getByRole('group', { name: 'No subject' })).toHaveTextContent('The message has no subject.')
+    expect(screen.getAllByRole('button', { name: /Send anyway/ })).toHaveLength(1)
+    fireEvent.keyDown(asked()!, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(asked()).toBeNull()
+  })
+
   it('asks before a reply goes to an address nobody reads', async () => {
     const shop = { name: 'Shop', address: 'noreply@shop.example' }
     const order = { id: 'm1', uid: 1, accountId: 'a1', folder: 'INBOX', subject: 'Your order', from: shop, replyTo: [], to: [{ name: 'Me', address: 'me@example.com' }], cc: [{ name: 'Anna', address: 'anna@example.com' }], date: '2026-10-20T10:00:00.000Z', text: 'Shipped.', messageId: '<1@shop>', references: [] } as unknown as Message
@@ -2077,16 +2089,16 @@ describe('asking before sending', () => {
     expect(onSend).not.toHaveBeenCalled()
   })
 
-  it('asks about the attachment, then the subject, asking each only once', async () => {
+  it('asks again only about what is left after fixing one', async () => {
     const { onSend } = open({ to: 'anna@example.com', text: 'See attached.' })
     send()
-    expect(asked()).toHaveAccessibleName('No attachment')
-    fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
-    expect(asked()).toHaveAccessibleName('No subject')
-    expect(screen.getByRole('button', { name: /Send anyway/ })).toHaveFocus()
-    fireEvent.keyDown(asked()!, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: /Add subject/ }))
+    expect(asked()).toBeNull()
+    expect(field('Subject')).toHaveFocus()
+    type(field('Subject')!, 'Slides')
     send()
-    expect(asked()).toHaveAccessibleName('No subject')
+    expect(asked()).toHaveAccessibleName('No attachment')
+    expect(screen.getByRole('button', { name: /Send anyway/ })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
   })

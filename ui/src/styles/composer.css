@@ -526,9 +526,46 @@
   animation: rise var(--slow) var(--ease-out);
 }
 
-.ask > svg {
+.ask > svg,
+.ask-row > svg {
   flex: none;
   color: var(--accent);
+}
+
+.ask-stack {
+  gap: 0;
+  padding: 0;
+}
+
+.ask-row {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+}
+
+.ask-row:only-of-type {
+  flex-basis: 0;
+  min-width: min(100%, 320px);
+}
+
+.ask-text {
+  flex: 1;
+}
+
+.ask-stack > .ask-actions {
+  padding: var(--s2);
+}
+
+.ask-row + .ask-row,
+.ask-row:not(:only-of-type) ~ .ask-actions {
+  border-top: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ask-row:not(:only-of-type) ~ .ask-actions {
+  flex-basis: 100%;
+  justify-content: flex-end;
 }
 
 .template-name {

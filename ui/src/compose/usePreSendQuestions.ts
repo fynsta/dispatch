@@ -6,18 +6,19 @@ import { loadContacts } from '../people/suggestions'
 import { type RichText } from './Editor'
 import { mentionsAttachment } from './forgotten'
 import { filesOf, largestFile, withoutFile } from './largest'
-import { fixed, nudgeFor, type Nudge } from './nudges'
+import { fixed, nudgesFor, type Nudge } from './nudges'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
 import type { Person } from '../../../server/api/mail.js'
 import type { Contact } from '../../../server/api/people.js'
 
-export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge; then: 'send' | 'later'; done?: boolean }
+export type Concern = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge }
+
+export type Asking = { concerns: Concern[]; then: 'send' | 'later'; done?: boolean }
 
 type Scope = {
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  asking: Asking | null
   setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
   sendingAccount: Account | undefined
   fromAddress: string
@@ -35,8 +36,8 @@ type Scope = {
 }
 
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, asking, setAsking, sendingAccount, fromAddress, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
-  const waived = useRef(new Set<Asking['about']>())
+  const { draft, setDraft, setAsking, sendingAccount, fromAddress, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
+  const waived = useRef(new Set<Concern['about']>())
   const [addressError, setAddressError] = useState('')
 
   useEffect(() => void setAsking(null), [draft.text, draft.subject, draft.attachments])
@@ -61,20 +62,22 @@ export function usePreSendQuestions(scope: Scope) {
     return false
   }
 
-  function concern(): Pick<Asking, 'about' | 'nudge'> | undefined {
-    if (!waived.current.has('refused') && refused) return { about: 'refused' }
-    if (!waived.current.has('noreply') && noReply.length) return { about: 'noreply' }
-    const nudge = nudges ? nudgeFor(draft, { from: fromAddress, isOwn, contacts, waived: waived.current }) : undefined
-    if (nudge) return { about: nudge.about, nudge }
+  function concerns(): Concern[] {
+    const when = (about: Concern['about'], applies: unknown): Concern[] => (applies ? [{ about }] : [])
     const attached = filesOf(draft.attachments).length > 0 || arriving.length > 0
-    if (!waived.current.has('size') && tooLarge && !uploading.length) return { about: 'size' }
-    if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return { about: 'attachment' }
-    if (!waived.current.has('documents') && notShared.length) return { about: 'documents' }
-    if (!waived.current.has('subject') && !draft.subject.trim()) return { about: 'subject' }
+    return [
+      ...when('refused', refused),
+      ...when('noreply', noReply.length),
+      ...(nudges ? nudgesFor(draft, { from: fromAddress, isOwn, contacts }) : []).map((nudge) => ({ about: nudge.about, nudge })),
+      ...when('size', tooLarge && !uploading.length),
+      ...when('attachment', !attached && mentionsAttachment(draft.text)),
+      ...when('documents', notShared.length),
+      ...when('subject', !draft.subject.trim()),
+    ].filter(({ about }) => !waived.current.has(about))
   }
 
-  const waive = (about: Asking['about']) => {
-    waived.current.add(about)
+  const waive = (asked: Concern[]) => {
+    for (const { about } of asked) waived.current.add(about)
     setAsking(null)
   }
 
@@ -91,8 +94,10 @@ export function usePreSendQuestions(scope: Scope) {
     if (largest) answer((d) => withoutFile(d, largest))
   }
 
-  const nudgeFixed = asking?.nudge && fixed(draft, asking.nudge)
-  const fixNudge = nudgeFixed ? () => answer((d) => ({ ...d, ...nudgeFixed })) : undefined
+  function fixFor(nudge: Nudge) {
+    const lines = fixed(draft, nudge)
+    return lines && (() => answer((d) => ({ ...d, ...lines })))
+  }
 
   function backTo(where: 'body' | 'subject' | 'files') {
     setAsking(null)
@@ -101,5 +106,5 @@ export function usePreSendQuestions(scope: Scope) {
     if (where === 'files') pickFiles()
   }
 
-  return { addressError, setAddressError, addressed, concern, waive, noReply, refused, removeNoReply, removeLargest, fixNudge, backTo }
+  return { addressError, setAddressError, addressed, concerns, waive, noReply, refused, removeNoReply, removeLargest, fixFor, backTo }
 }

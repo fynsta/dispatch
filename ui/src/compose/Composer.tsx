@@ -19,7 +19,7 @@ import { ComposerFoot } from './ComposerFoot'
 import { ownEnd, signatureFor } from './signatures'
 import { type RichText } from './Editor'
 import type { Edit } from './rich'
-import { nudgeKey } from './NudgeAsk'
+import { nudgeKey } from './nudgeAsk'
 import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
 import { fadesOut } from '../fadesOut'
@@ -126,11 +126,11 @@ export function Composer(props: Props) {
   const exposure = useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed })
   const links = useClosedLinks(draft)
   const questions = usePreSendQuestions({
-    draft, setDraft, asking, setAsking, sendingAccount, fromAddress: security.fromAddress, isOwn, nudges,
+    draft, setDraft, setAsking, sendingAccount, fromAddress: security.fromAddress, isOwn, nudges,
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
     unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
   })
-  const { addressed, concern, fixNudge, backTo } = questions
+  const { addressed, concerns, backTo } = questions
 
   const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])
   function peopleNamed() {
@@ -182,22 +182,27 @@ export function Composer(props: Props) {
 
   function later() {
     if (!addressed()) return
-    const about = concern()
-    if (about) return setAsking({ ...about, then: 'later' })
+    const asked = concerns()
+    if (asked.length) return setAsking({ concerns: asked, then: 'later' })
     setPicking('later')
   }
 
   function anyway() {
     if (!asking) return
-    questions.waive(asking.about)
+    questions.waive(asking.concerns)
     if (asking.then === 'send') send(asking.done)
     else later()
   }
 
+  function nudgeFixOn(key: string) {
+    const keyed = asking?.concerns.flatMap(({ nudge }) => (nudge && nudgeKey(nudge) === key.toUpperCase() ? [questions.fixFor(nudge)] : []))
+    return keyed?.find(Boolean)
+  }
+
   function send(done = false) {
     if (!addressed()) return
-    const about = concern()
-    if (about) return setAsking({ ...about, then: 'send', done })
+    const asked = concerns()
+    if (asked.length) return setAsking({ concerns: asked, then: 'send', done })
     if (waiting) return setQueued({ then: 'send', done })
     if (done && onSendAndDone) onSendAndDone(...going())
     else onSend(...going())
@@ -255,9 +260,10 @@ export function Composer(props: Props) {
     const pressed = composerKey(e)
     const is = (...ids: (keyof typeof COMPOSING)[]) => ids.some((id) => COMPOSING[id] === pressed)
     if (ai && afterword && is('ai')) return e.preventDefault(), e.stopPropagation(), tidy()
+    const fix = asking && !e.metaKey && !e.ctrlKey && !e.altKey && (e.target as HTMLElement).closest('.ask') ? nudgeFixOn(e.key) : undefined
     if (asking && is('send', 'send-done', 'send-later')) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
-    else if (asking?.nudge && fixNudge && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === nudgeKey(asking.nudge) && (e.target as HTMLElement).closest('.ask')) fixNudge()
+    else if (fix) fix()
     else if (offers.naming !== null && e.key === 'Escape') (offers.setNaming(null), body.current?.focus())
     else if (is('find', 'replace')) openFind(is('replace') ? 'replace' : 'find')
     else if (is('find-next', 'find-previous')) findBar ? go(is('find-previous') ? -1 : 1) : openFind('find')

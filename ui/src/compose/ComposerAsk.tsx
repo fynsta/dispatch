@@ -1,11 +1,10 @@
 import { Link2, MailX, Paperclip, ShieldOff, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { browse } from '../browser'
 import { listed, locale, t, tn } from '../i18n'
 import { size } from '../../../server/text/sizes.ts'
-import { AskBar } from './AskBar'
-import { NudgeAsk } from './NudgeAsk'
-import type { Asking, usePreSendQuestions } from './usePreSendQuestions'
+import { AskBar, type AskRow } from './AskBar'
+import { nudgeAsk } from './nudgeAsk'
+import type { Asking, Concern, usePreSendQuestions } from './usePreSendQuestions'
 import type { useComposerFiles } from './useComposerFiles'
 import type { useClosedLinks } from './useClosedLinks'
 
@@ -17,15 +16,13 @@ type Props = {
   onAnyway: () => void
 }
 
-type Bar = { label: string; icon: ReactNode; text: ReactNode; children?: ReactNode }
-
 export function ComposerAsk({ asking, questions, files, links, onAnyway }: Props) {
   if (!asking) return null
-  if (asking.nudge) return <NudgeAsk key={asking.about} nudge={asking.nudge} then={asking.then} onFix={questions.fixNudge} onAnyway={onAnyway} />
-  return <AskBar key={asking.about} {...barAbout(asking.about, questions, files, links)} then={asking.then} onAnyway={onAnyway} />
+  const rows = asking.concerns.map(({ about, nudge }) => (nudge ? nudgeAsk(nudge, questions.fixFor(nudge)) : rowAbout(about, questions, files, links)))
+  return <AskBar key={asking.concerns.map(({ about }) => about).join()} rows={rows} then={asking.then} onAnyway={onAnyway} />
 }
 
-function barAbout(about: Asking['about'], questions: Props['questions'], files: Props['files'], links: Props['links']): Bar {
+function rowAbout(about: Concern['about'], questions: Props['questions'], files: Props['files'], links: Props['links']): AskRow {
   const { refused, noReply, removeNoReply, removeLargest, backTo } = questions
   if (about === 'refused')
     return { label: t('Sending was refused'), icon: <ShieldOff size={15} />, text: t('Exchange refused your last message from {address}: your organization doesn’t let you send from it. If an admin has allowed it since, send anyway.', { address: refused?.email ?? '' }) }
@@ -34,7 +31,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
       label: t('No-reply address'),
       icon: <MailX size={15} />,
       text: tn(noReply.length, '{addresses} takes no replies.', '{addresses} take no replies.', { addresses: listed(noReply) }),
-      children: (
+      fixes: (
         <button className="ghost" onClick={removeNoReply}>
           <X size={15} /> {tn(noReply.length, 'Remove it', 'Remove them')}
         </button>
@@ -45,7 +42,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
       label: t('Attachments too large'),
       icon: <Paperclip size={15} />,
       text: t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(files.total, { t, locale }), limit: size(files.limit, { t, locale }) }),
-      children: (
+      fixes: (
         <>
           <button className="ghost" onClick={removeLargest}>
             <X size={15} /> {t('Remove the largest')}
@@ -63,7 +60,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
       label: t('Documents not shared'),
       icon: <Link2 size={15} />,
       text: links.notShared.map(links.closedText).join(' '),
-      children: (
+      fixes: (
         <button className="ghost" onClick={() => browse(links.notShared[0].link)}>
           <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
         </button>
@@ -74,7 +71,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
       label: t('No attachment'),
       icon: <Paperclip size={15} />,
       text: t('The message mentions an attachment, but nothing is attached.'),
-      children: (
+      fixes: (
         <button className="ghost" onClick={() => backTo('files')}>
           <Paperclip size={15} /> {t('Add attachment')}
         </button>
@@ -84,7 +81,7 @@ function barAbout(about: Asking['about'], questions: Props['questions'], files: 
     label: t('No subject'),
     icon: <TextCursorInput size={15} />,
     text: t('The message has no subject.'),
-    children: (
+    fixes: (
       <button className="ghost" onClick={() => backTo('subject')}>
         {t('Add subject')}
       </button>
