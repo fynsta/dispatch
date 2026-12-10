@@ -9,9 +9,13 @@ import type { Summary } from '../../server/api/mail.js'
 import { version } from '../../package.json'
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+
+const doha = { airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }
+const beforeDoha = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date(day(20)) })
 
 describe('starting', () => {
   it('keeps the license and source in About', async () => {
@@ -383,7 +387,6 @@ describe('moving around', () => {
     await act(() => vi.advanceTimersByTimeAsync(600))
     press('i')
     await waitFor(() => expect(title()).toBe('Inbox'))
-    vi.useRealTimers()
   })
 
   it('moves the selection with J and K and the arrows', async () => {
@@ -847,11 +850,12 @@ describe('the toolbar', () => {
 
 describe('bookings', () => {
   it('adds a booking to the main calendar of the account its mail came to, not the one used last', async () => {
+    beforeDoha()
     const server = twoAccounts()
     server.mail.find((m) => m.subject === 'Work news')!.messageId = '<work@test>'
     const calendar = (id: string, source: string, main = false) => ({ id, source, name: id, color: null, writable: true, hidden: false, error: null, checked: null, ...(main && { main }) })
     server.calendars = [calendar('Home', 'a1', true), calendar('Team', 'a2'), calendar('Work', 'a2', true)]
-    server.bodies.set('<work@test>', { flights: [{ airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }] })
+    server.bodies.set('<work@test>', { flights: [doha] })
     localStorage.setItem('dispatch.calendar.last', JSON.stringify('Home'))
     await start(server)
     fireEvent.click(folderItems('me@work.org')[0])
@@ -864,15 +868,15 @@ describe('bookings', () => {
 
 describe('news from the server', () => {
   it('shows a booking’s event in a mail read before Gmail added it', async () => {
+    beforeDoha()
     const server = inbox()
-    const flight = { airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }
-    server.bodies.set('<numbers@test>', { flights: [flight] })
+    server.bodies.set('<numbers@test>', { flights: [doha] })
     await start(server)
     press('o')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument())
     press('u')
     await waitFor(() => expect(reading()).toBeNull())
-    server.bodies.set('<numbers@test>', { flights: [{ ...flight, event: { id: 'qr124', start: flight.span.start, end: flight.span.end, summary: 'Flight to Doha (QR 124)' } }] })
+    server.bodies.set('<numbers@test>', { flights: [{ ...doha, event: { id: 'qr124', start: doha.span.start, end: doha.span.end, summary: 'Flight to Doha (QR 124)' } }] })
     emit({ type: 'calendar' })
     press('o')
     await waitFor(() => expect(reading()).toBeTruthy())
