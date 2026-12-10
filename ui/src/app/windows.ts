@@ -74,13 +74,12 @@ export function windowLinks({
     return Boolean(link)
   }
 
-  const openHereLabel = () =>
-    (section === 'mail' || section === 'feeds') && linkToThread(current) ? t('Open the conversation in a new window') : t('Open in a new window')
+  const conversationHere = () => Boolean((section === 'mail' || section === 'feeds') && linkToThread(current))
 
   const windowCommands = (): Command[] =>
     sections
       .filter((s) => s.inWindow && s.id !== section)
       .map((s) => ({ id: `window-${s.id}`, label: t(s.inWindow!), group: t('Windows'), run: () => newWindow(linkOf(placeOf(s.id))) }))
 
-  return { newWindow, inWindow, linkHere, openHereInWindow, openHereLabel, commands: windowCommands }
+  return { newWindow, inWindow, linkHere, conversationHere, openHereInWindow, commands: windowCommands }
 }

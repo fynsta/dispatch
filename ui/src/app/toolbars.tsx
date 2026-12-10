@@ -147,7 +147,9 @@ function conversationTools(scope: AppLayoutScope) {
   return (
     <>
       {thread && scope.people.personThread && actionButton(scope, 'person-panel', <PanelRight size={18} />, 'dispensable')}
-      {desktop.windows && !poppedOut && scope.windows.linkHere() && actionButton(scope, 'window-open', <SquareArrowOutUpRight size={18} />, 'dispensable')}
+      {desktop.windows && !poppedOut && scope.windows.conversationHere() && (
+        <Action icon={<SquareArrowOutUpRight size={18} />} label={t('Open the conversation in a new window')} keys={scope.data.k('window-open')} className="dispensable" onClick={() => scope.windows.openHereInWindow()} />
+      )}
     </>
   )
 }

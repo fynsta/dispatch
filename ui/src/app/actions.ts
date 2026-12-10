@@ -27,7 +27,7 @@ export type ActionScope = Pick<
   saved: Pick<AppScope['saved'], 'saveSearch' | 'shownSaved'>
   nav: Pick<AppScope['nav'], 'openSearch' | 'goTo'>
   files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'messageWithFiles' | 'saveAttachments' | 'saveMbox' | 'folderShown' | 'pickImport' | 'exportFolder'>
-  windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere' | 'openHereLabel'>
+  windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
   tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView' | 'taskData'>
   people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts' | 'markedPeople' | 'shownGroup'>
@@ -339,7 +339,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   'window-new': { group: phrase('Windows'), label: () => t('New window'), available: (s) => Boolean(s.data.desktop.windows), run: (s) => s.windows.newWindow() },
   'window-open': {
     group: phrase('Windows'),
-    label: (s) => s.windows.openHereLabel(),
+    label: () => t('Open in a new window'),
     available: (s) => Boolean(s.data.desktop.windows && s.windows.linkHere()),
     run: (s) => s.windows.openHereInWindow(),
   },

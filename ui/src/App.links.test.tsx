@@ -456,6 +456,16 @@ describe('new windows, in the app', () => {
     expect(server.mainWindows.at(-1)).toBeUndefined()
   })
 
+  it('offers the header button only for a conversation', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    fireEvent.click(railItem(/^Calendar/))
+    await waitFor(() => expect(firstShown('.calendar')).not.toBeNull())
+    expect(header().queryByRole('button', { name: 'Open in a new window' })).toBeNull()
+    press('O', { shiftKey: true, metaKey: true })
+    await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://calendar']))
+  })
+
   it('opens the calendar, Tasks and People in new windows', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
