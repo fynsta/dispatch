@@ -33,8 +33,9 @@ What it does say, it says in as few words as that takes, in the voice of the pag
 
 A hard rule: leave the code you touch better than you found it. A change that adds to code also tidies the code it
 lands in: extract functions with names that say what they do, take out what is written twice, and find the abstraction
-two places share rather than copying one into the other. A function that grows a mode, a flag that changes what it is,
-is split in two instead.
+two places share rather than copying one into the other. A function that grows a mode, a flag that sends it down two
+different paths, is split in two instead. An argument that only changes a few values in what is otherwise the same work
+stays one function.
 
 Less code is better. Where a change makes something simpler to say, rewrite the hooks and modules it touches to say it
 that way and delete what is no longer needed, rather than fitting the change around them. A change that ends with fewer
