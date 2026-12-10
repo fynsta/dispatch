@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from 'node:sqlite'
 import { fold } from './text/fold.ts'
 import { watch } from './stalls.ts'
 
@@ -34,12 +34,16 @@ export function lazyStore<A extends unknown[]>(opener: (...args: A) => DatabaseS
   }
 }
 
-export function openStore(file: string, { version, schema, migrations = {}, rebuildable = false, keep = [], newer, fold: folds = false }: { version: number; schema: string; migrations?: Record<number, Migration>; rebuildable?: boolean; keep?: string[]; newer?: string; fold?: boolean }) {
+export type SqlFunction = (...values: SQLOutputValue[]) => SQLInputValue
+
+export const foldSql: SqlFunction = (text) => (text == null ? null : fold(String(text)))
+
+export function openStore(file: string, { version, schema, migrations = {}, rebuildable = false, keep = [], newer, functions = {} }: { version: number; schema: string; migrations?: Record<number, Migration>; rebuildable?: boolean; keep?: string[]; newer?: string; functions?: Record<string, SqlFunction> }) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = watch(new DatabaseSync(file))
   try {
     chmodSync(file, 0o600)
-    if (folds) db.function('fold', { deterministic: true }, (text) => (text == null ? null : fold((text as string))))
+    for (const [name, run] of Object.entries(functions)) db.function(name, { deterministic: true }, run)
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
     const stored = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
     if (stored === version) return db

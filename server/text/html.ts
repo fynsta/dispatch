@@ -31,6 +31,8 @@ export const wordsOfHtml = (html: string): string =>
         { selector: 'a', options: { ignoreHref: true } },
         { selector: 'img', format: 'skip' },
         { selector: 'style', format: 'skip' },
+        { selector: 'td', format: 'block' },
+        { selector: 'th', format: 'block' },
       ],
     }),
   )

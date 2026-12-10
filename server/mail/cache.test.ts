@@ -9,6 +9,7 @@ import * as cache from './cache.ts'
 import * as cachedLabels from './cacheLabels.ts'
 import * as cached from './cacheReading.ts'
 import { database } from './cacheDb.ts'
+import { foldSql } from '../store.ts'
 import { keepSavedNames } from '../contacts/saved-names.ts'
 import * as cachePages from './cachePages.ts'
 import * as cacheGmail from './cacheGmail.ts'
@@ -157,6 +158,14 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toEqual([[11, 'Kept']])
     expect(search('budget')).toEqual(['Kept'])
     expect(cachePages.conversation('a', ['Archive'], { ids: ['<x@example.com>'] }).map((m) => m.uid)).toEqual([11])
+  })
+
+  it('finds a message by the words of its HTML when it has no plain text', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Boarding pass', body: '' }), record({ uid: 2, subject: 'Plain', body: 'Seat 12A' })])
+    cache.putHtml(account, 'INBOX', new Map([[1, '<table><tr><td>AZ 641</td><td>Gate</td></tr></table>'], [2, '<p>AZ 641</p>']]))
+    expect(search('"AZ 641"')).toEqual(['Boarding pass'])
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p>AZ 578</p>']]))
+    expect(search('"AZ 641"')).toEqual([])
   })
 
   it('copies messages and keeps the one where it was', () => {
@@ -335,6 +344,19 @@ describe('the copy of mail', () => {
     }
     cache.put('a', 'INBOX', [record({ uid: 2, subject: 'Fresh' })])
     expect(search('fresh')).toEqual(['Fresh'])
+  })
+
+  it('finds mail an older copy kept with HTML alone by its words', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Boarding pass', body: '' }), record({ uid: 2, subject: 'Plain', body: 'budget' })])
+    cache.putHtml(account, 'INBOX', new Map([[1, '<p>AZ 641</p>']]))
+    cache.close()
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.function('fold', { deterministic: true }, foldSql)
+    db.exec("INSERT INTO text (text) VALUES ('delete-all'); INSERT INTO text (rowid, subject, people, body) SELECT rowid, fold(subject), fold(people), fold(body) FROM messages; PRAGMA user_version = 29")
+    db.close()
+    cache.open(dir)
+    expect(search('"AZ 641"')).toEqual(['Boarding pass'])
+    expect(search('budget')).toEqual(['Plain'])
   })
 
   it('keeps whom a forward passes on mail from', () => {

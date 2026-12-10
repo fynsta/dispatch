@@ -17,11 +17,12 @@ import { originOf } from './forwarded.ts'
 import { linkKeptReplies, linkRepliesByQuote } from './cacheQuotes.ts'
 import { previewOf } from './preview.ts'
 import { share } from './cacheGmail.ts'
-import { openStore } from '../store.ts'
+import { foldSql, openStore, type SqlFunction } from '../store.ts'
+import { wordsOfHtml } from '../text/html.ts'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
-const VERSION = 29
+const VERSION = 30
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
   17: (db: DatabaseSync) => {
@@ -56,6 +57,7 @@ const ADDED = {
   },
   28: linkKeptReplies,
   29: linkKeptReplies,
+  30: searchedHtml,
 }
 function addColumn(db: DatabaseSync, table: string, column: string) {
   const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(table) as { name: string }[]
@@ -67,20 +69,31 @@ const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, mess
 const STAYS = 'CREATE TABLE IF NOT EXISTS stays (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 const INVITES =
   'CREATE TABLE IF NOT EXISTS invites (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, meeting TEXT NOT NULL, sequence TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, location TEXT NOT NULL, cancelled TEXT NOT NULL, repeat TEXT, lastEnds TEXT, PRIMARY KEY (account, message_id))'
-const TEXT_INDEX = `
-  CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
+const TEXT_TRIGGERS = `
   CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
-    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), fold(new.body));
+    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), searched(new.body, new.html));
   END;
   CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
-    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), fold(old.body));
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), searched(old.body, old.html));
     DELETE FROM refs WHERE message = old.rowid;
     DELETE FROM images WHERE message = old.rowid;
   END;
-  CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
-    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), fold(old.body));
-    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), fold(new.body));
+  CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body, html ON messages BEGIN
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), searched(old.body, old.html));
+    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), searched(new.body, new.html));
   END;`
+const TEXT_INDEX = `
+  CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
+  ${TEXT_TRIGGERS}`
+const HTML_ONLY = "(body IS NULL OR body = '') AND length(html) > 0"
+function searchedHtml(db: DatabaseSync) {
+  db.exec(`INSERT INTO text (text, rowid, subject, people, body) SELECT 'delete', rowid, fold(subject), fold(people), fold(body) FROM messages WHERE ${HTML_ONLY}`)
+  db.exec('DROP TRIGGER messages_added; DROP TRIGGER messages_removed; DROP TRIGGER messages_changed')
+  db.exec(TEXT_TRIGGERS)
+  db.exec(`INSERT INTO text (rowid, subject, people, body) SELECT rowid, fold(subject), fold(people), searched(body, html) FROM messages WHERE ${HTML_ONLY}`)
+}
+const searched: SqlFunction = (body, html) =>
+  foldSql(body || (html instanceof Uint8Array && html.length ? wordsOfHtml(gunzipSync(html).toString('utf8')) : null))
 const SCHEMA = `
   CREATE TABLE folders (
     account TEXT NOT NULL, path TEXT NOT NULL, uidvalidity TEXT, modseq TEXT,
@@ -167,7 +180,7 @@ let db: DatabaseSync | null = null
 
 export function open(dir = join(dataDir(), 'cache')) {
   if (db) return
-  db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, keep: ['waiting'], fold: true })
+  db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, keep: ['waiting'], functions: { fold: foldSql, searched } })
   setDatabase(db)
   openSources(dir)
   sweep()

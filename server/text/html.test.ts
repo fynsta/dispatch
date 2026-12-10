@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToText } from './html.ts'
+import { htmlToText, wordsOfHtml } from './html.ts'
 import { htmlToMarkdown, notesToMarkdown } from './htmlToMarkdown.ts'
 import { quoteOf } from '../mail/drafts.ts'
 import { firstLineOf, inline, isFormatted, linkMarkdown, markdownToHtml, messageHtml, pictureMarkdown, plainOf } from '../mail/markdown.ts'
+
+describe('wordsOfHtml', () => {
+  it('keeps the words of table cells apart', () => {
+    expect(wordsOfHtml('<table><tr><td>AZ 641</td><td>Gate</td></tr></table>').split(/\s+/)).toEqual(['AZ', '641', 'Gate'])
+  })
+})
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {

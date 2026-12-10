@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { lazyStore, openStore } from './store.ts'
+import { foldSql, lazyStore, openStore } from './store.ts'
 
 let dir
 let file
@@ -83,8 +83,8 @@ describe('openStore', () => {
     expect(rows('waiting')).toEqual([{ action: 'unsent' }])
   })
 
-  it('gives SQL fold() when asked', () => {
-    db = openStore(file, { version: 1, schema: '', fold: true })
+  it('gives SQL the functions asked for', () => {
+    db = openStore(file, { version: 1, schema: '', functions: { fold: foldSql } })
     expect(db.prepare("SELECT fold('Straße') AS f").get().f).toBe('strasse')
   })
 })

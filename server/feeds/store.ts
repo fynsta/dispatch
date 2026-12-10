@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { dataDir } from '../platform.ts'
-import { lazyStore, openStore } from '../store.ts'
+import { foldSql, lazyStore, openStore } from '../store.ts'
 import type { Kind } from '../syncing.ts'
 import { isAbout, readable, showsMedia } from './article.ts'
 import { stripTags } from '../text/html.ts'
@@ -122,7 +122,7 @@ const VERSION = MIGRATIONS.length + 1
 
 const store = lazyStore((dir: string = dataDir()) => {
   const migrations = Object.fromEntries(MIGRATIONS.map((change, i) => [i + 2, change]))
-  return openStore(join(dir, 'feeds.db'), { version: VERSION, schema: SCHEMA, migrations, fold: true, newer: t('The feeds were saved by a newer Dispatch.') })
+  return openStore(join(dir, 'feeds.db'), { version: VERSION, schema: SCHEMA, migrations, functions: { fold: foldSql }, newer: t('The feeds were saved by a newer Dispatch.') })
 })
 export const { data, inTransaction } = store
 export const { open, close } = store
