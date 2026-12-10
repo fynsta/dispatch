@@ -1,7 +1,7 @@
 import { Bell, BellOff, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronUp, CircleCheck, CirclePlus, Clock, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type * as React from 'react'
 import { number, roughly, t } from '../i18n'
-import { focusedWindow } from '../api'
+import { poppedOut } from '../api'
 import { HeadSlot, SectionHead } from '../components/SectionHead'
 import { shown, titled } from '../keys'
 import { fitting, HeadMore, PickAll } from '../components/Toolbar'
@@ -20,7 +20,7 @@ export function headerBar(scope: AppLayoutScope) {
   if (headsSplit(scope)) return null
   return (
     <header ref={fitting} className="top">
-      {focusedWindow && arrived && !lone && sidebarSwitch(scope)}
+      {poppedOut && arrived && !lone && sidebarSwitch(scope)}
       <HeadSlot place="title" />
       {listed && !lone && !openThread && <SectionHead title={title} subtitle={subtitle} />}
       {listed ? conversationActions(scope, openThread ? !lone && backToList(scope) : pickedInList(scope)) : <HeadSlot place="actions" />}
@@ -147,7 +147,7 @@ function conversationTools(scope: AppLayoutScope) {
   return (
     <>
       {thread && scope.people.personThread && actionButton(scope, 'person-panel', <PanelRight size={18} />, 'dispensable')}
-      {desktop.windows && !focusedWindow && scope.windows.linkHere() && actionButton(scope, 'window-open', <SquareArrowOutUpRight size={18} />, 'dispensable')}
+      {desktop.windows && !poppedOut && scope.windows.linkHere() && actionButton(scope, 'window-open', <SquareArrowOutUpRight size={18} />, 'dispensable')}
     </>
   )
 }

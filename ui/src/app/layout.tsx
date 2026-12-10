@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { t } from '../i18n'
 import { blurFocused } from '../focusBack'
 import { SCOPE_PLACEHOLDERS } from '../search/results'
-import { focusedWindow } from '../api'
+import { poppedOut } from '../api'
 import { SearchField } from '../mail/SearchField'
 import { splittable } from '../mail/searches'
 import { ZonesProvider } from '../calendar/zones'
@@ -73,7 +73,7 @@ function railPane(scope: AppLayoutScope) {
   const { turnSection, moveSection } = scope.settingsOps
   const { tasks, sections, section } = scope
   const { openSection } = scope.history
-  if (focusedWindow) return null
+  if (poppedOut) return null
   const badges = sectionBadges(scope)
   const settingsOpen = overlay?.name === 'settings'
   return (
@@ -110,7 +110,7 @@ function sidebarPane(scope: AppLayoutScope) {
 }
 
 function windowBar(scope: AppLayoutScope) {
-  if (focusedWindow) return null
+  if (poppedOut) return null
   return (
     <header className="window-bar">
       <div className="window-bar-start">

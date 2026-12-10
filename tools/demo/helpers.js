@@ -315,7 +315,7 @@ window.demo = (() => {
     const page = document.createElement('iframe')
     page.style.cssText = `flex:1;border:0;width:100%;background:${dark ? '#12171b' : '#fff'}`
     const main = mains.has(id)
-    page.src = `/?token=${encodeURIComponent(token)}&${main ? 'main' : 'window'}=${encodeURIComponent(id)}${mains.get(id) ? '&focus=1' : ''}`
+    page.src = `/?token=${encodeURIComponent(token)}&${main ? 'main' : 'window'}=${encodeURIComponent(id)}${mains.get(id) ? '&poppedOut=1' : ''}`
     frame.append(bar, page)
     desk.append(frame)
     const title = setInterval(() => (bar.querySelector('.title').textContent = page.contentDocument?.title || (main ? 'Dispatch' : 'New message')), 100)

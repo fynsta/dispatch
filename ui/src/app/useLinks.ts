@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { focusedWindow } from '../api'
+import { poppedOut } from '../api'
 import { t } from '../i18n'
 import { parseLink, resolveLink } from '../links'
 import { sectionOn } from '../../../server/sections.ts'
@@ -24,7 +24,7 @@ export function useLinks({ composer, calendar, tasks, nav, writingAccount }: {
   const { setOverlay } = useScreen()
   const { setView } = useView()
   const { openThread, setReading } = useList()
-  const [arrived, setArrived] = useState(!focusedWindow)
+  const [arrived, setArrived] = useState(!poppedOut)
   const [lone, setLone] = useState(false)
   const loneOpened = useRef<string | null>(null)
 
@@ -47,7 +47,7 @@ export function useLinks({ composer, calendar, tasks, nav, writingAccount }: {
     if (composer.composing) return notify(t('Send or close this message first.'), false, 6000)
     if ('calendar' in target) return calendar.openLink(target.calendar)
     if ('tasks' in target) return tasks.openLink(target.tasks)
-    if ('message' in target) return setOverlay(null), setLone(focusedWindow), void nav.openMail(target.message.messageId, target.message.accountId)
+    if ('message' in target) return setOverlay(null), setLone(poppedOut), void nav.openMail(target.message.messageId, target.message.accountId)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
     setOverlay(null)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useData } from './data'
+import { poppedOut } from '../api'
 import { inOrder } from '../order'
 import { t } from '../i18n'
 import { favoriteKey, sameFavorite } from '../mail/favorites'
@@ -8,12 +9,12 @@ import type { Favorite, Settings } from '../../../server/api/settings.js'
 
 type Sidebar = NonNullable<Settings['sidebar']>
 
-export function useSidebar({ alone, absent }: { alone: boolean; absent: boolean }) {
+export function useSidebar({ absent }: { absent: boolean }) {
   const { settings, saveSettings } = useData()
   const [hiddenHere, setHiddenHere] = useState<boolean>()
   const sidebar: Sidebar = { ...settings.sidebar, hidden: absent || (hiddenHere ?? settings.sidebar?.hidden) }
   const saveSidebar = (changes: Sidebar) => saveSettings({ sidebar: { ...settings.sidebar, ...changes } })
-  const hideSidebar = (hidden: boolean) => (alone ? setHiddenHere(hidden) : saveSidebar({ hidden }))
+  const hideSidebar = (hidden: boolean) => (poppedOut ? setHiddenHere(hidden) : saveSidebar({ hidden }))
   const toggleSidebar = () => hideSidebar(!sidebar.hidden)
   const collapse = (id: string) => {
     const collapsed = sidebar.collapsed ?? []

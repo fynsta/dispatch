@@ -10,7 +10,7 @@ sessionStorage.setItem('token', token)
 export const draftWindow = new URLSearchParams(location.search).get('window')
 export const menubarWindow = new URLSearchParams(location.search).get('menubar') === '1'
 const mainWindow =new URLSearchParams(location.search).get('main')
-export const focusedWindow = Boolean(mainWindow) && new URLSearchParams(location.search).get('focus') === '1'
+export const poppedOut = Boolean(mainWindow) && new URLSearchParams(location.search).get('poppedOut') === '1'
 history.replaceState(
   null,
   '',
@@ -19,7 +19,7 @@ history.replaceState(
     : menubarWindow
       ? `${location.pathname}?menubar=1`
     : mainWindow
-      ? `${location.pathname}?main=${encodeURIComponent(mainWindow)}${focusedWindow ? '&focus=1' : ''}`
+      ? `${location.pathname}?main=${encodeURIComponent(mainWindow)}${poppedOut ? '&poppedOut=1' : ''}`
       : location.pathname,
 )
 

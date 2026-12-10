@@ -87,13 +87,13 @@ const drafts: Map<string, BrowserWindow> = new Map()
 const mains: Map<BrowserWindow, string> = new Map()
 const mainWindows = () => BrowserWindow.getAllWindows().filter((w) => mains.has(w))
 let foremost: BrowserWindow | null = null
-const focused = new WeakSet()
+const poppedOut = new WeakSet()
 let quitting = false
 app.on('before-quit', () => ((quitting = true), tray.quit()))
 
 function show(event?: ServerEvent | null) {
-  const whole = mainWindows().filter((w) => !focused.has(w))
-  const candidates = event?.type === 'command' ? mainWindows() : whole
+  const full = mainWindows().filter((w) => !poppedOut.has(w))
+  const candidates = event?.type === 'command' ? mainWindows() : full
   const window = (foremost && candidates.includes(foremost) ? foremost : candidates[0]) ?? openWindow()
   window.show()
   window.focus()
@@ -127,21 +127,21 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
     previous,
   )
   mains.set(window, id)
-  if (link) focused.add(window)
+  if (link) poppedOut.add(window)
   window.on('focus', () => (foremost = window))
   window.on('show', tellShown).on('hide', tellShown).on('minimize', tellShown).on('restore', tellShown)
   window.on('close', (event) => keepHidden(window, event))
   // Windows logs off without before-quit.
   window.on('query-session-end', () => (quitting = true))
   window.on('closed', () => (mains.delete(window), tellShown()))
-  window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
+  window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&poppedOut=1' : ''}`)
   if (link && !told) server.tell({ type: 'link', url: link }, id)
   if (windows && badged) window.setOverlayIcon(unreadDot(), unreadWords(badged))
   return window
 }
 
 function keepHidden(window: BrowserWindow, event: Electron.Event) {
-  if (quitting || (!mac && !tray.exists()) || focused.has(window) || mainWindows().some((w) => w !== window && !focused.has(w))) return
+  if (quitting || (!mac && !tray.exists()) || poppedOut.has(window) || mainWindows().some((w) => w !== window && !poppedOut.has(w))) return
   event.preventDefault()
   if (!window.isFullScreen()) return window.hide()
   window.once('leave-full-screen', () => window.hide())

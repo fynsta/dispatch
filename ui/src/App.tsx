@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
-import { call, focusedWindow } from './api'
+import { call, poppedOut } from './api'
 import { FEEDS } from '../../server/mail/listed.ts'
 import { isFeed } from './mail/threadFacts'
 import { folderAt } from './mail/folders'
@@ -122,7 +122,7 @@ function Main() {
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
   const elsewhere = section === 'calendar' || section === 'tasks'
-  const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !focusedWindow
+  const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !poppedOut
   listBeside.current = besideList
   const space = { ...room, ...room.panels({ besideList, inContacts, dayShown: Boolean(dayShown) }) }
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
@@ -199,7 +199,7 @@ function Main() {
   })
 
   useEffect(() => {
-    if (!focusedWindow || !arrived) return
+    if (!poppedOut || !arrived) return
     document.title = lone ? subjectOf(openThread?.subject) : windowTitle(section, placeShown)
   })
 
@@ -253,7 +253,7 @@ function Main() {
 
   const settingsOps = useSettingsActions({ recheckSafety })
 
-  const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
+  const side = useSidebar({ absent: lone || !arrived })
 
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, refreshSettings: data.refreshSettings, view, inFeeds, setView, show, reload, bodies })
 

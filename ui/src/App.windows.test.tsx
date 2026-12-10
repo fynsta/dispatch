@@ -4,7 +4,7 @@ import { account, day, emit, FakeServer, mail } from '../../test/fake-backend'
 import { firstShown } from '../../test/app'
 import { App } from './App'
 
-vi.hoisted(() => history.replaceState(null, '', '/?main=m1&focus=1'))
+vi.hoisted(() => history.replaceState(null, '', '/?main=m1&poppedOut=1'))
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
