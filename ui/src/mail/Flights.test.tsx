@@ -146,6 +146,13 @@ describe('the flights a message books', () => {
     expect(open).toHaveBeenCalledWith('<booked@trips.test>')
   })
 
+  it('strikes the seat a flight moved from', () => {
+    const moved = { messageId: '<seat@trips.test>', accountId: 'a1', subject: 'Your seat has changed', from: 'Trips', date: '2026-10-15T07:39:12.000Z' }
+    render(<FlightsCard message={message([{ ...hongKong, change: { mail: moved, seat: '12C' } }])} summary={mail({ accountId: 'a1' })} version={0} />)
+    expect(screen.getByText('31A').tagName).toBe('S')
+    expect(screen.getByLabelText('Flight QR 306, Doha to Hong Kong')).toHaveTextContent('Qatar Airways · Seat 31A 12C')
+  })
+
   it('says a flight later mail cancelled', () => {
     const cancelled = { messageId: '<cancelled@swiss.test>', accountId: 'a1', subject: 'Your flight is cancelled', from: 'SWISS', date: '2026-10-20T08:00:00.000Z' }
     render(<FlightsCard message={message([{ ...doha, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={() => {}} />)

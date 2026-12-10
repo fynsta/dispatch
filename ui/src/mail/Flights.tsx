@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { CalendarCheck2 } from 'lucide-react'
-import { t } from '../i18n'
-import { BookedBetween, BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, isPast, useBooked, type BookedCardProps } from './Booked'
+import { t, tx } from '../i18n'
+import { BookedBetween, BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, detailLine, isPast, useBooked, type BookedCardProps } from './Booked'
 import { at, city, dayIn, flightNumber, flightText, layover, minutesBetween } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
 import type { Flight } from '../../../server/api/mail.js'
@@ -11,13 +11,15 @@ import { lengthText } from '../times'
 
 type Changed = { was?: string; now?: string }
 
-function changesOf(flight: Flight): Record<'number' | 'departs' | 'arrives', Changed> {
-  const changed = (key: 'number' | 'departs' | 'arrives') => {
+type Changing = 'number' | 'departs' | 'arrives' | 'seat'
+
+function changesOf(flight: Flight): Record<Changing, Changed> {
+  const changed = (key: Changing) => {
     if (flight.change?.[key]) return { was: flight[key], now: flight.change[key] }
     if (flight.was?.[key]) return { was: flight.was[key], now: flight[key] }
     return { now: flight[key] }
   }
-  return { number: changed('number'), departs: changed('departs'), arrives: changed('arrives') }
+  return { number: changed('number'), departs: changed('departs'), arrives: changed('arrives'), seat: changed('seat') }
 }
 
 function daysLaterMark({ departs, arrives }: Record<'departs' | 'arrives', Changed>) {
@@ -62,7 +64,8 @@ function Stub({ flight, changed, onShow }: { flight: Flight; changed: ReturnType
   const cancelled = flight.cancelled || flight.change?.cancelled
   const minutes = lengthOf(flight, changed)
   const laterMark = daysLaterMark(changed)
-  const details = [cancelled ? t('Flight canceled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
+  const seat = changed.seat.now && tx('Seat {seat}', { seat: <ChangedValue key="seat" was={changed.seat.was} now={changed.seat.now} /> })
+  const details = detailLine(cancelled ? t('Flight canceled') : flight.name, seat)
   const label = t('Flight {number}, {from} to {to}', { number: flightNumber(flight, changed.number.now), from: city(flight.from), to: city(flight.to) })
   return (
     <div className={cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={cancelled ? `${label}, ${t('Flight canceled')}` : label}>
@@ -80,7 +83,7 @@ function Stub({ flight, changed, onShow }: { flight: Flight; changed: ReturnType
           <EventKindIcon kind="flights" size={13} className="booked-icon" />
           <ChangedValue was={changed.number.was && flightNumber(flight, changed.number.was)} now={flightNumber(flight, changed.number.now)} />
         </b>
-        {details && <span>{details}</span>}
+        {details.length > 0 && <span>{details}</span>}
       </span>
       {onShow && (
         <button type="button" className="icon flight-stub-calendar" title={t('Show in calendar')} aria-label={t('Show in calendar')} onClick={onShow}>

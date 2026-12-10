@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachedFor, flightsIn, flightsOf, spanned } from './flights.ts'
+import { attachedFor, flightsIn, flightsOf, landedByEvent, spanned } from './flights.ts'
 
 const cells = (...rows) =>
   `<table>${rows
@@ -85,6 +85,45 @@ describe('flightsOf, from markup', () => {
 })
 
 describe('flightsOf, from text', () => {
+  it('lands a flight marked +1 on the next day', () => {
+    const html = cells('MEIER, ANNA MS', 'Seat', '22C', '10DEC26', 'AZ 641', 'SFO', 'FCO', 'San Francisco', 'Rome Fiumicino', '15:05', '12:15+1', 'Boarding', '14:05')
+    expect(flightsOf({ html, date: '2026-12-10T00:09:00Z' })).toMatchObject([{ departs: '2026-12-10T15:05', arrives: '2026-12-11T12:15' }])
+  })
+
+  it('takes the new arrival of a delayed flight from its times table', () => {
+    const html = cells(
+      'New departure time 15:50 on 10 December 2026',
+      'Please do not reply to this email.',
+      'Booking code: K7QWRT',
+      'Your flight is delayed',
+      'Dear Ms. Meier,',
+      'Your flight AZ641 from San Francisco to Rome will depart on 10 December 2026 at 15:50.',
+      'The delay is due to the late arrival of your aircraft.',
+      'Your flight',
+      '10 December 2026',
+      'Departure Date 10 December 2026',
+      'AZ641 Flight number AZ641',
+      'Operated by: ITA Airways',
+      'Travel class',
+      'SFO Departure IATA Code SFO',
+      'FCO Arrival IATA Code FCO',
+      'San Francisco',
+      'Departure City San Francisco',
+      'Rome',
+      'Arrival City Rome',
+      '12h 05m',
+      'Old time',
+      'Departure Time 15:05',
+      'Arrival Time 12:15',
+      'New time',
+      '15:50',
+      'Departure Time 15:50',
+      '12:55',
+      'Arrival Time 12:55',
+    )
+    expect(flightsOf({ html, date: '2026-12-10T12:00:00Z' })).toMatchObject([{ departs: '2026-12-10T15:50', arrives: '2026-12-11T12:55' }])
+  })
+
   it('uses the departure date rather than a French ticket issue date', () => {
     const text = 'LX 1902\nZRH\nFCO\nDate d’émission: 2026-11-01\nDépart: 2026-11-20'
     expect(flightsOf({ text, date: sent })).toMatchObject([{ departs: '2026-11-20' }])
@@ -501,14 +540,14 @@ describe('flightsOf, from text', () => {
 })
 
 describe('flightsIn', () => {
-  const event = (number, summary, start, location) => ({
+  const event = (number, summary, start, end, location) => ({
     number,
-    event: { id: `id-${number}`, start, end: start, summary, location, allDay: false },
+    event: { id: `id-${number}`, start, end, summary, location, allDay: false },
   })
   const gmail = [
-    event('QR124', 'Flight to Doha (QR 124)', '2026-11-11T14:10:00.000Z', 'Zürich ZRH'),
-    event('TP350', 'Flight to Lisbon (TP 350)', '2026-12-10T00:35:00.000Z', 'San Francisco SFO'),
-    event('LH431', 'Flight to Munich (LH 431)', '2027-03-04T22:40:00.000Z', 'Chicago ORD'),
+    event('QR124', 'Flight to Doha (QR 124)', '2026-11-11T14:10:00.000Z', '2026-11-11T19:50:00.000Z', 'Zürich ZRH'),
+    event('TP350', 'Flight to Lisbon (TP 350)', '2026-12-10T00:35:00.000Z', '2026-12-10T11:40:00.000Z', 'San Francisco SFO'),
+    event('LH431', 'Flight to Munich (LH 431)', '2027-03-04T22:40:00.000Z', '2027-03-05T07:10:00.000Z', 'Chicago ORD'),
   ]
   const booked = { K4WNP8: ['LH431'] }
   const asked = []
@@ -569,16 +608,23 @@ describe('flightsIn', () => {
         number: '350',
         name: 'TAP Air Portugal',
         from: { code: 'SFO', name: 'San Francisco', city: 'San Francisco' },
-        to: { name: 'Lisbon' },
+        to: { code: 'LIS', name: 'Lisbon', city: 'Lisbon' },
         departs: '2026-12-09T16:35',
+        arrives: '2026-12-10T11:40',
+        minutes: 665,
         event: {
           id: 'id-TP350',
           start: '2026-12-10T00:35:00.000Z',
-          end: '2026-12-10T00:35:00.000Z',
+          end: '2026-12-10T11:40:00.000Z',
           summary: 'Flight to Lisbon (TP 350)',
         },
       },
     ])
+  })
+
+  it('lands a flight taken from its event in a city of several airports', () => {
+    const html = cells('Your flight QR124 is coming up. Please arrive at the airport early.')
+    expect(flightsIn({ html, subject: 'Your trip', date: sent }, eventsFor)).toMatchObject([{ number: '124', to: { name: 'Doha' }, arrives: '2026-11-11T22:50', minutes: 340 }])
   })
 
   it('hands only the flights it takes from events to be filled in', () => {
@@ -614,6 +660,16 @@ describe('flightsIn', () => {
     const html = cells('Thanks for flying with us on flight QR124 from Zürich to Doha. How was it?')
     expect(flightsIn({ html, subject: 'How was your flight?', date: '2026-11-12T08:00:00Z' }, eventsFor)).toEqual([])
     expect(flightsIn({ html, subject: 'Your flight is delayed', date: '2026-11-11T14:00:00Z' }, eventsFor)).toMatchObject([{ number: '124' }])
+  })
+})
+
+describe('landedByEvent', () => {
+  const event = { id: 'e1', start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', summary: 'Flight to Doha (QR 124)' }
+  const delayed = { airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH' }, departs: '2026-11-11T15:55', event }
+
+  it('lands a flight no mail gives an arrival as long after it leaves as its event', () => {
+    expect(landedByEvent(delayed)).toMatchObject({ arrives: '2026-11-11T23:35', minutes: 340 })
+    expect(landedByEvent({ ...delayed, arrives: '2026-11-11T23:30' }).arrives).toBe('2026-11-11T23:30')
   })
 })
 

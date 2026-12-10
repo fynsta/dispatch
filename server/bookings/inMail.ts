@@ -7,7 +7,7 @@ import { providerOf } from '../mail/providers.ts'
 import type { Person } from '../api/mail.js'
 import { GMAIL_EVENT_DELAY_MS } from './bookings.ts'
 import { inFull, withChanges } from './flightChanges.ts'
-import { flightsIn, spanned } from './flights.ts'
+import { flightsIn, landedByEvent, spanned } from './flights.ts'
 import { hotelsIn } from './hotels.ts'
 import { busesIn } from './buses.ts'
 import { bookedEvents, flightEvents, stayEvents } from './inCalendar.ts'
@@ -34,8 +34,8 @@ export async function bookedIn(parsed: Parsed, account: MailAccount, from: Perso
     'its flights',
     () => {
       const named = { ...said, sender: from?.name }
-      const read = flightsIn({ ...named, passes, events: eventsIn(parsed.attachments) }, flightEvents, (made) => inFull(account.id, { ...named, ...mine }, made)).map(spanned)
-      return withChanges(account.id, { ...named, ...mine, address: sender }, read)
+      const read = flightsIn({ ...named, passes, events: eventsIn(parsed.attachments) }, flightEvents, (made) => inFull(account.id, { ...named, ...mine }, made))
+      return withChanges(account.id, { ...named, ...mine, address: sender }, read).map((flight) => spanned(landedByEvent(flight)))
     },
     [],
   )

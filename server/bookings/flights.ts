@@ -1,6 +1,6 @@
 import { instantOf, localTimeIn } from '../text/zones.ts'
 import { AFTER, bookingsIn, calledOff, callsOff, chosenOf, completedBy, eventOf, itemsIn, sentOf, short, valueAfter, withCancelled, type BookingEvent, type Mail } from './bookings.ts'
-import { flightsNamed, fromText, numbersIn } from './itineraries.ts'
+import { airportNamed, flightsNamed, fromText, numbersIn, zoneNamed } from './itineraries.ts'
 import { AIRLINE, airlines, airports, airportZone, flightNumber } from './airports.ts'
 import { DAY_MS } from '../text/dates.ts'
 import { BEFORE } from '../text/maildates.ts'
@@ -101,7 +101,7 @@ export function flightsIn(mail: Read, eventsFor: FlightEventsFor, inFull: (made:
     const found = chosenOf(events.filter((e) => !used.has(e) && e.number === flightNumber(flight) && departsOnDayOf(flight, e.event.start)))
     if (!found) return flight
     used.add(found)
-    return { ...flight, event: eventOf(found.event) }
+    return withEvent(flight, found.event)
   })
   const readNumbers = new Set(read.map(flightNumber))
   const seenKeys = new Set()
@@ -141,8 +141,30 @@ function flightOfEvent(event: BookingEvent): Flight | null {
   const to = patternsFor('flightTo', languagesOf({ text: event.summary }))
     .map((p) => event.summary.match(p)?.[1])
     .find(Boolean)
-  const flight = clean({ ...titled, from: { code, name }, to: { name: to }, departs: localTimeIn(event.start, zone) })
-  return flight && { ...flight, event: eventOf(event) }
+  const toCode = to && airportNamed(to)
+  const toZone = airportZone(toCode) ?? (to && zoneNamed(to))
+  const minutes = minutesOf(event)
+  const arrives = toZone && minutes && localTimeIn(event.end as string, toZone)
+  const flight = clean({ ...titled, from: { code, name }, to: { code: toCode, name: to }, departs: localTimeIn(event.start, zone), arrives })
+  return flight && { ...flight, ...(flight.arrives && { minutes }), event: eventOf(event) }
+}
+
+const minutesOf = (event: Pick<BookingEvent, 'start' | 'end'>) => {
+  const minutes = event.end ? (Date.parse(event.end) - Date.parse(event.start)) / 60_000 : 0
+  return minutes > 0 && minutes <= LONGEST_FLIGHT_MINUTES ? minutes : 0
+}
+
+function withEvent(flight: Flight, event: BookingEvent): Flight {
+  const booked = flightOfEvent(event)
+  const placed = booked ? completedBy(flight, { ...flight, from: booked.from, to: booked.to }) : flight
+  return { ...placed, event: eventOf(event) }
+}
+
+export function landedByEvent(flight: Flight): Flight {
+  const minutes = flight.event ? minutesOf(flight.event) : 0
+  const [fromZone, toZone] = [airportZone(flight.from.code), airportZone(flight.to.code)]
+  if (flight.arrives || !minutes || !fromZone || !toZone || flight.departs.length < 16) return flight
+  return { ...flight, arrives: localTimeIn(instantOf(flight.departs, fromZone) + minutes * 60_000, toZone), minutes }
 }
 
 const keyOf = (flight: Flight) => `${flightNumber(flight)} ${flight.departs.slice(0, 10)}`

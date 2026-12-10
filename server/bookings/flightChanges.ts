@@ -1,6 +1,6 @@
 import { flightsBesides, keepFlights, keptFlights, unreadFlights } from '../mail/cacheBookings.ts'
 import type { Besides, SentBetween } from '../mail/cacheBookings.ts'
-import { AFTER, type Mail } from './bookings.ts'
+import { AFTER, completedBy, type Mail } from './bookings.ts'
 import { domainOf } from '../text/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
@@ -92,10 +92,21 @@ export function changesFor(flights: Flight[], mail: Mine, others: Besides[]): Fl
   return flights.map((flight) => {
     if (flight.cancelled) return flight
     const ofBooking = others.filter(bookedWith(mail, flight, others))
-    const change = since(flight, ofBooking.filter((o) => o.sent > mail.sent))
-    const was = before(flight, ofBooking.filter((o) => o.sent < mail.sent), mail.sent)
-    return { ...flight, ...(change && { change }), ...(was && { was }) }
+    const earlier = ofBooking.filter((o) => o.sent < mail.sent)
+    const later = ofBooking.filter((o) => o.sent > mail.sent)
+    const told = [...[...earlier].reverse(), ...later].reduce(filledFrom, flight)
+    const change = since(told, later)
+    const was = before(told, earlier, mail.sent)
+    return { ...told, ...(change && { change }), ...(was && { was }) }
   })
+}
+
+function filledFrom(flight: Flight, other: Mine): Flight {
+  const found = other.booked.find((f) => sameFlight(flight, f))
+  if (!found) return flight
+  const { arrives, minutes, ...rest } = found
+  const sameTimes = found.departs === flight.departs
+  return completedBy(flight, { ...rest, ...(sameTimes && { arrives, minutes }), departs: flight.departs, number: flight.number })
 }
 
 function since(flight: Flight, later: Besides[]): Change | null {
@@ -134,6 +145,7 @@ function changedOf(flight: Flight, other: Flight) {
     ...(other.number !== flight.number && { number: other.number }),
     ...(differ(flight.departs, other.departs) && { departs: other.departs }),
     ...(differ(flight.arrives, other.arrives) && { arrives: other.arrives }),
+    ...(flight.seat && other.seat && flight.seat !== other.seat && { seat: other.seat }),
   }
 }
 

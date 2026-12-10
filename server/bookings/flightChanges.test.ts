@@ -62,6 +62,28 @@ describe('what became of a flight, as the mail after it says', () => {
   })
 })
 
+describe('what a flight’s mail leaves out, as other mail of its booking says', () => {
+  const pass = said('pass', '2026-11-19', { booked: [flight({ arrives: undefined, seat: '12A', reference: 'K7QWRT' })] })
+
+  it('takes the seat and code from the mail before, else after', () => {
+    const delayed = said('delayed', '2026-11-20', { booked: [flight({ departs: '2026-11-20T11:25', arrives: '2026-11-20T12:55' })] })
+    expect(of(delayed, [booking, pass])).toMatchObject({ seat: '12A', reference: 'K7QWRT' })
+    expect(of(booking, [pass]).seat).toBe('12A')
+  })
+
+  it('takes the arrival only from mail with the same departure', () => {
+    expect(of(pass, [booking]).arrives).toBe('2026-11-20T12:10')
+    const delayed = said('delayed', '2026-11-20', { booked: [flight({ departs: '2026-11-20T11:25', arrives: undefined })] })
+    expect(of(delayed, [booking]).arrives).toBeUndefined()
+  })
+
+  it('says a seat changed as it says times did', () => {
+    const moved = said('moved', '2026-11-19T12:00', { booked: [flight({ seat: '30C' })] })
+    expect(of(pass, [moved]).change).toEqual({ mail: moved.mail, seat: '30C' })
+    expect(of(moved, [pass]).was).toEqual({ mail: pass.mail, seat: '12A' })
+  })
+})
+
 describe('what a flight was, as the mail before it said', () => {
   it('says what the last mail of its booking said before', () => {
     const change = said('change', '2026-10-05', { booked: [flight({ number: '7187', departs: '2026-11-20T12:45', arrives: '2026-11-20T14:15' })] })

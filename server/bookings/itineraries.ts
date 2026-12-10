@@ -1,7 +1,7 @@
 import { AIRLINE, airlines, airports, flightNumber, GENERIC } from './airports.ts'
 import { sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
-import { nextDay } from '../text/dates.ts'
+import { DAY_MS, later, nextDay } from '../text/dates.ts'
 import { CLOCK, datesIn, timesOn, type Day } from '../text/maildates.ts'
 import { laidOutLines, linesIn, linesOf } from './text.ts'
 import { foldedWords } from '../text/fold.ts'
@@ -96,7 +96,7 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
         ways.flat().every((g) => g.airline + g.number !== f.airline + f.number || routeKey(g) === routeKey(f)),
       )
   const routes = read.map((f) => `${f.from.code || f.from.name} ${f.to.code || f.to.name} ${f.departs.slice(0, 10)}`)
-  return new Set(routes).size === routes.length ? read : []
+  return new Set(routes).size === routes.length ? withLabeledArrival(read, lines, languages) : []
 }
 
 export const writtenNumbers = (flight: { airline: string; number: string }) => [flightNumber(flight), `${flight.airline} ${flight.number}`]
@@ -358,6 +358,11 @@ export function airportNamed(text: string): string | null {
   return found.length === 1 ? found[0] : null
 }
 
+export function zoneNamed(text: string): string | null {
+  const zones = new Set(airportsNamed(text).map((c) => airports[c][3]))
+  return zones.size === 1 ? [...zones][0] : null
+}
+
 function cityNamed(text: string): string | null {
   const found = airportsNamed(text)
   const towns = new Set(found.map((c) => airports[c][1]))
@@ -438,10 +443,26 @@ function timesIn(near: Near[], day: Day & { i: number }, languages: string[]): [
   if (times.length > 2) return []
   const [departs, arrives] = times
   if (!departs) return []
+  const marked = arrives && daysLaterOn(near[arrives.k].line)
+  if (marked) return [departs.time, { time: arrives.time, day: daysAfter(day.iso, marked) }]
   if (!arrives || arrives.time > departs.time) return [departs.time, arrives && { time: arrives.time }]
   const after = near.find((n) => n.i === day.i + 1)
   const lands = after && !on(after.line).length && datesIn(after.line, new Date(day.iso), languages)[0]?.iso
   return [departs.time, lands && lands > day.iso && { time: arrives.time, day: lands }]
+}
+
+const DAYS_LATER = new RegExp(`${CLOCK}\\s?\\(?\\+(\\d)(?!\\d)`)
+const daysLaterOn = (line: string) => Number(line.match(DAYS_LATER)?.[4] ?? 0)
+const daysAfter = (day: string, days: number) => later(day, days * DAY_MS)
+
+function withLabeledArrival(flights: TextFlight[], lines: readonly string[], languages: string[]) {
+  const [only] = flights
+  if (flights.length !== 1 || only.arrives || only.departs.length < 16) return flights
+  const labeled = lines.filter((line) => wordsFor('arrival', languages).test(line) && !wordsFor('otherTime', languages).test(line) && timesOn(line).length === 1).at(-1)
+  if (!labeled) return flights
+  const time = timesOn(labeled)[0]
+  const days = daysLaterOn(labeled) || (time < only.departs.slice(11) ? 1 : 0)
+  return [{ ...only, arrives: `${daysAfter(only.departs.slice(0, 10), days)}T${time}` }]
 }
 
 const FLIGHT_BLOCK_LINES = 40

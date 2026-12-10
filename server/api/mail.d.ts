@@ -90,7 +90,7 @@ export type Flight = {
   /** Duration, and the times as instants with the airports' zones, when both times and airports are known. */
   minutes?: number
   span?: { start: string; end: string; timeZone: string; endTimeZone: string }
-  /** The booking code and seat, when the mail gives them. */
+  /** The booking code and seat, when the mail or other mail of its booking gives them. */
   reference?: string
   seat?: string
   /** Its event in the user's calendars, as Gmail adds flights. */
@@ -98,11 +98,11 @@ export type Flight = {
   /** Set when this message cancels it. */
   cancelled?: true
   /**
-   * What later mail says differently: cancelled, or a new number and times; with the mail that says so.
+   * What later mail says differently: cancelled, or a new number, times and seat; with the mail that says so.
    */
-  change?: { mail: TaskMail; cancelled?: true; number?: string; departs?: string; arrives?: string }
-  /** What it was before, where the previous mail of the same booking said otherwise: the earlier number and times. */
-  was?: { mail: TaskMail; number?: string; departs?: string; arrives?: string }
+  change?: { mail: TaskMail; cancelled?: true; number?: string; departs?: string; arrives?: string; seat?: string }
+  /** What it was before, where the previous mail of the same booking said otherwise: the earlier number, times and seat. */
+  was?: { mail: TaskMail; number?: string; departs?: string; arrives?: string; seat?: string }
 }
 /**
  * A hotel stay a message books. Times are the hotel's clock: when check-in opens and by when check-out is due,
