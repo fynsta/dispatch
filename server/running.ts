@@ -3,6 +3,7 @@ import { onArrival } from './accounts/adding.ts'
 import { onShown, showWhatIsAllowed } from './allowed.ts'
 import { startArrivals } from './arrivals.ts'
 import { linkBookedEvents, readBookings } from './bookings/booked.ts'
+import { dropReplacedByGmail } from './calendar/links.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as writing from './calendar/writing.ts'
@@ -76,8 +77,11 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
   const notice = (text: string, alert?: boolean) => relay({ type: 'notice', text, ...(alert && { alert }) })
 
-  const linkBookings = () => void linkBookedEvents().catch((error) => log.warn('calendars: could not link events to their mail', { error }))
-  const calendarChanged = () => (broadcast({ type: 'calendar' }), linkBookings())
+  const tidyBookings = () => {
+    linkBookedEvents().catch((error) => log.warn('calendars: could not link events to their mail', { error }))
+    dropReplacedByGmail().catch((error) => log.warn('calendars: could not drop events Gmail made again', { error }))
+  }
+  const calendarChanged = () => (broadcast({ type: 'calendar' }), tidyBookings())
 
   const fetchedOrLogged = (fetched: Promise<boolean>, account?: string) => fetched.catch((error) => log.warn('calendars: could not fetch', { account, error }))
   const calendarNews = (id?: string) => isOn('calendar') && fetchedOrLogged(calendars.refreshNow(id), id)
@@ -85,7 +89,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
 
   const fetchFeeds = () => (isOn('feeds') ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
-  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(), linkBookings()) : calendars.stop())
+  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(), tidyBookings()) : calendars.stop())
 
   const fetchTasks = () => {
     if (isOn('tasks')) syncing.start()

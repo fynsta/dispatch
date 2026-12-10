@@ -1,5 +1,9 @@
 import { titledBooking } from '../bookings/inCalendar.ts'
 import { data, fromId, idOf, UNFOLDED, type BookedRow, type OccurrenceKey } from './copy.ts'
+import { FROM_GMAIL } from './events.ts'
+import { calendarOf, first, text, time } from './ical.ts'
+import { remove } from './writing.ts'
+import type { Component } from '../text/contentlines.ts'
 import type { EventKind, Occurrence } from '../api/calendar.js'
 
 export function keepLinks(accountId: string, messageId: string | null | undefined, kind: string, bookings: { event?: { id: string } | null }[]) {
@@ -26,6 +30,30 @@ export function unlinkedBookings(since: number) {
     .prepare(`SELECT o.calendar, o.href, o.uid, min(o.key) AS key, o.summary, o.all_day, instr(${UNFOLDED}, 'URL:mid:') > 0 AS made FROM occurrences o JOIN resources r USING (calendar, href) WHERE o.end_ms > ? AND o.uid NOT IN (SELECT uid FROM booked) GROUP BY o.calendar, o.href, o.uid`)
     .all(since) as (OccurrenceKey & { summary: string; all_day: number; made: number })[]
   return rows.filter((r) => r.made || titledBooking({ summary: r.summary, allDay: Boolean(r.all_day) })).map(idOf)
+}
+
+const UNCHANGED_WITHIN_MS = 60_000
+
+export function replacedByGmail(since: number) {
+  const rows = data()
+    .prepare('SELECT o.calendar, o.href, o.uid, min(o.key) AS key, o.summary, o.all_day, o.start_ms, r.ics FROM occurrences o JOIN resources r USING (calendar, href) WHERE o.end_ms > ? GROUP BY o.calendar, o.href, o.uid')
+    .all(since) as (OccurrenceKey & { summary: string; all_day: number; start_ms: number; ics: string })[]
+  const booked = rows.flatMap((row) => {
+    const titled = titledBooking({ summary: row.summary, allDay: Boolean(row.all_day) })
+    const [event] = calendarOf(row.ics)?.events ?? []
+    return titled && event ? [{ row, event, same: `${row.calendar} ${titled.kind} ${titled.name} ${row.start_ms}` }] : []
+  })
+  const madeByGmail = new Set(booked.filter(({ event }) => first(event, FROM_GMAIL)).map(({ same }) => same))
+  return booked.filter(({ event, same }) => madeByGmail.has(same) && isUnchangedFromMail(event)).map(({ row }) => idOf(row))
+}
+
+export async function dropReplacedByGmail() {
+  for (const id of replacedByGmail(Date.now())) await remove(id)
+}
+
+function isUnchangedFromMail(event: Component) {
+  const [created, modified] = ['CREATED', 'LAST-MODIFIED'].map((name) => Date.parse(time(first(event, name))?.at ?? ''))
+  return text(event, 'URL').startsWith('mid:') && modified - created <= UNCHANGED_WITHIN_MS
 }
 
 export function withBookings(occurrences: Occurrence[]): Occurrence[] {

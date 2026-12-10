@@ -14,6 +14,7 @@ import { saveCalendarChoices } from './choices.ts'
 import * as copy from './copy.ts'
 import * as sources from './sources.ts'
 import * as freebusy from './freebusy.ts'
+import * as links from './links.ts'
 import * as gcal from './gcal.ts'
 import * as reading from './reading.ts'
 import * as writing from './writing.ts'
@@ -210,6 +211,14 @@ describe('Google calendars', () => {
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
     expect(reading.event(found.id)).toMatchObject({ summary: 'Flight to Lisbon', location: 'Café Rosa', description: '', fromGmail: true, mine: true })
+  })
+
+  it('tells an unchanged event made from a mail that Gmail made again', async () => {
+    const flight = { ...lunch, summary: 'Flight to Oslo (SK 926)', source: { title: 'Your trip', url: 'https://mail.google.com/mail/#search/rfc822msgid:trip%40example.com' } }
+    const made = (id, updated) => ({ ...flight, id, iCalUID: `${id}@google.com`, created: '2026-11-09T10:00:00.000Z', updated })
+    events['me@gmail.com'] = [made('ours', '2026-11-09T10:00:00.500Z'), made('edited', '2026-11-20T08:00:00.000Z'), { ...flight, id: 'gmails', iCalUID: 'gmails@google.com', eventType: 'fromGmail', source: undefined }]
+    await calendars.refreshNow()
+    expect(links.replacedByGmail(soon - HOUR).map((id) => copy.fromId(id)?.uid)).toEqual(['ours@google.com'])
   })
 
   it('leaves out the birthdays Google makes of the contacts', async () => {

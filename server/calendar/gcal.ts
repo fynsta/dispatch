@@ -131,6 +131,8 @@ function veventOf(event: Json): string[] {
   const repeats = Boolean(event.recurrence?.length)
   const start = event.start ?? event.originalStartTime
   const lines = ['BEGIN:VEVENT', `UID:${event.iCalUID ?? event.id}`, `DTSTAMP:${stamp(new Date(event.updated ?? Date.now()))}`]
+  if (event.created) lines.push(`CREATED:${stamp(new Date(event.created))}`)
+  if (event.updated) lines.push(`LAST-MODIFIED:${stamp(new Date(event.updated))}`)
   if (event.recurringEventId) lines.push(recurrenceOf(event))
   if (start) lines.push(timeLine('DTSTART', start, repeats))
   if (event.end) lines.push(timeLine('DTEND', event.end, repeats))

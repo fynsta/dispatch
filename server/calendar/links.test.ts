@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { keepLinks, linkOf, unlinkedBookings, withBookings } from './links.ts'
+import { keepLinks, linkOf, replacedByGmail, unlinkedBookings, withBookings } from './links.ts'
 import * as copy from './copy.ts'
 
 beforeEach(() => copy.open(mkdtempSync(join(tmpdir(), 'dispatch-links-'))))
@@ -72,6 +72,24 @@ describe('which message booked which event', () => {
     const id = (uid) => copy.idOf({ calendar: 'c1', href: `${uid}.ics`, uid, key: '2026-12-09T14:10:00.000Z' })
     keepLinks('a1', '<kept@qatar.com>', 'flights', [{ event: { id: id('kept') } }])
     expect(unlinkedBookings(Date.parse('2026-11-09')).toSorted()).toEqual([id('made'), id('named')].toSorted())
+  })
+
+  it('lists the events made from a mail that Gmail has since made too, unless changed', () => {
+    const vevent = (uid, start, summary, lines) => ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${start}`, `DTEND:${start}`, `SUMMARY:${summary}`, ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+    const ours = (uid, start, summary, modified = '20261109T100000Z') => ({ href: `${uid}.ics`, ics: vevent(uid, start, summary, ['URL:mid:booked%40example.com', 'CREATED:20261109T100000Z', `LAST-MODIFIED:${modified}`]) })
+    const gmails = (uid, start, summary) => ({ href: `${uid}.ics`, ics: vevent(uid, start, summary, ['X-DISPATCH-FROM-GMAIL:TRUE']) })
+    copy.putInCopy('c1', {
+      set: [
+        ours('kl606', '20261210T212000Z', 'Flight to Amsterdam (KL 606)'),
+        gmails('kl606-gmail', '20261210T212000Z', 'Flight to Amsterdam Schiphol (KL 606)'),
+        ours('lh431', '20261211T224000Z', 'Flight to Munich (LH 431)', '20261120T080000Z'),
+        gmails('lh431-gmail', '20261211T224000Z', 'Flight to Munich (LH 431)'),
+        ours('sk926', '20261212T150000Z', 'Flight to Oslo (SK 926)'),
+        gmails('sk926-gmail', '20261213T150000Z', 'Flight to Oslo (SK 926)'),
+      ],
+    })
+    copy.putInCopy('c2', { set: [ours('kl606-elsewhere', '20261210T212000Z', 'Flight to Amsterdam (KL 606)')] })
+    expect(replacedByGmail(Date.parse('2026-11-09'))).toEqual([copy.idOf({ calendar: 'c1', href: 'kl606.ics', uid: 'kl606', key: '2026-12-10T21:20:00.000Z' })])
   })
 
   it('keeps nothing of a message without a Message-ID', () => {
