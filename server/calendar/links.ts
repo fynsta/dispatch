@@ -2,6 +2,7 @@ import { titledBooking } from '../bookings/inCalendar.ts'
 import { data, fromId, idOf, UNFOLDED, type BookedRow, type OccurrenceKey } from './copy.ts'
 import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, text, time } from './ical.ts'
+import { kindOf } from './sources.ts'
 import { remove } from './writing.ts'
 import type { Component } from '../text/contentlines.ts'
 import type { EventKind, Occurrence } from '../api/calendar.js'
@@ -36,9 +37,10 @@ const UNCHANGED_WITHIN_MS = 60_000
 
 export function replacedByGmail(since: number) {
   const rows = data()
-    .prepare('SELECT o.calendar, o.href, o.uid, min(o.key) AS key, o.summary, o.all_day, o.start_ms, r.ics FROM occurrences o JOIN resources r USING (calendar, href) WHERE o.end_ms > ? GROUP BY o.calendar, o.href, o.uid')
-    .all(since) as (OccurrenceKey & { summary: string; all_day: number; start_ms: number; ics: string })[]
-  const booked = rows.flatMap((row) => {
+    .prepare('SELECT o.calendar, o.href, o.uid, min(o.key) AS key, o.summary, o.all_day, o.start_ms, r.ics, c.source FROM occurrences o JOIN resources r USING (calendar, href) JOIN calendars c ON c.id = o.calendar WHERE o.end_ms > ? GROUP BY o.calendar, o.href, o.uid')
+    .all(since) as (OccurrenceKey & { summary: string; all_day: number; start_ms: number; ics: string; source: string })[]
+  const inGoogle = rows.filter((row) => kindOf({ id: row.calendar, source: row.source }) === 'google')
+  const booked = inGoogle.flatMap((row) => {
     const titled = titledBooking({ summary: row.summary, allDay: Boolean(row.all_day) })
     const [event] = calendarOf(row.ics)?.events ?? []
     return titled && event ? [{ row, event, same: `${row.calendar} ${titled.kind} ${titled.name} ${row.start_ms}` }] : []

@@ -14,6 +14,7 @@ import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
 import * as inCalendar from '../bookings/inCalendar.ts'
+import * as links from './links.ts'
 import { writerOf } from './sources.ts'
 import { keptBy } from './reminders.ts'
 import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/invitations.ts'
@@ -783,6 +784,17 @@ describe('accounts’ calendars', () => {
     } finally {
       updateSettings({ identities: undefined })
     }
+  })
+
+  it('leaves an event made from a mail beside one a CalDAV invitation says Gmail made', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const flight = (uid, lines) => [`UID:${uid}`, `DTSTART:${stamp(soon + 2 * HOUR)}`, `DTEND:${stamp(soon + 9 * HOUR)}`, 'SUMMARY:Flight to Oslo (SK 926)', ...lines]
+    const ours = flight('ours', ['URL:mid:trip%40example.com', `CREATED:${stamp(soon - HOUR)}`, `LAST-MODIFIED:${stamp(soon - HOUR)}`])
+    const invited = flight('invited', ['X-DISPATCH-FROM-GMAIL:TRUE', 'ORGANIZER:mailto:someone@example.com'])
+    changes = () => ({ cursor: 'invited', all: [ours, invited].map((e, i) => ({ href: `/f${i}.ics`, ics: ics([e], []) })) })
+    await calendars.refreshNow()
+    expect(links.replacedByGmail(soon - HOUR)).toEqual([])
   })
 
   it('finds the flights Gmail put in the calendar, not those called off', async () => {
