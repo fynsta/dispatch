@@ -78,7 +78,7 @@ export function stop() {
 }
 
 function settleSoon() {
-  if (store) setTimeout(settle, 0).unref?.()
+  if (store) scheduler.after(0, settle)
 }
 
 export function settle() {

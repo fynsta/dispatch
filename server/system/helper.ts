@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams, SpawnOptions } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { helperPath } from '../platform.ts'
+import { after, type Loop } from '../scheduler.ts'
 import { byLine } from '../text/lines.ts'
 
 export type HelperWords = { unreachable: (error: string) => string; slow: string; silent: string }
@@ -25,10 +26,10 @@ export function jsonLines(onLine: (line: any) => void) {
 }
 
 function stopWhenQuiet(child: ChildProcessWithoutNullStreams, silence: number) {
-  let timer: NodeJS.Timeout
-  const heard = () => (clearTimeout(timer), (timer = setTimeout(() => child.kill(), silence)))
+  let timer: Loop
+  const heard = () => (timer?.stop(), (timer = after(silence, () => child.kill())))
   heard()
-  return { heard, stop: () => clearTimeout(timer) }
+  return { heard, stop: () => timer.stop() }
 }
 
 export function helper(name: string, variable: string, words: () => HelperWords, longestSilence: number) {
