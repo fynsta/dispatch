@@ -479,6 +479,25 @@ describe('flightsOf, from text', () => {
     )
     expect(flightsOf({ html, date: '2025-11-10T10:00:00Z' })).toEqual([])
   })
+
+  const boardingPass = (...flights) =>
+    cells('We have issued the boarding pass for your upcoming flight. Please check in early.', 'Group', '3', 'Seat', '41L', ...flights)
+
+  it('reads the seat of a mail with one flight', () => {
+    expect(flightsOf({ html: boardingPass('KL 606', 'SEA', 'AMS', '14.01.2027 13:20'), date: sent })).toMatchObject([{ number: '606', seat: '41L' }])
+  })
+
+  it('reads no seat from a sentence that names seats', () => {
+    const html = cells('KL 606', 'SEA', 'AMS', '14.01.2027 13:20', 'Please check in early. Note that seats 26D and 26E have less legroom than other seats.')
+    expect(flightsOf({ html, date: sent })).toMatchObject([{ number: '606' }])
+    expect(flightsOf({ html, date: sent })[0].seat).toBeUndefined()
+  })
+
+  it('reads no seat for one of several flights', () => {
+    const flights = flightsOf({ html: boardingPass('KL 606', 'SEA', 'AMS', '14.01.2027 13:20', 'KL 1143', 'AMS', 'OSL', '15.01.2027 13:00'), date: sent })
+    expect(flights).toHaveLength(2)
+    expect(flights.map((f) => f.seat)).toEqual([undefined, undefined])
+  })
 })
 
 describe('flightsIn', () => {

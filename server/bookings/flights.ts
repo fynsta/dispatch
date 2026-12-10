@@ -13,6 +13,7 @@ import type { Flight } from '../api/mail.js'
 const CODE = new RegExp(`^(?:${AIRLINE})$`)
 const NUMBER = /^\d{1,4}$/
 const AIRPORT = /^[A-Z]{3}$/
+const SEAT = /^\d{1,3}[A-L]$/
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const LONGEST_NAME = 80
 
@@ -31,7 +32,7 @@ export function flightsRead({ passes = [], events = [], ...mail }: Read): { book
     fill: filledFrom,
   })
   const fromPasses = passes.flatMap((pass) => fromPass(pass, mail.date ?? Date.now())).flatMap((found) => clean(found) ?? [])
-  const finished = (flights: Flight[]) => withReference(dedupe(flights), mail).map((flight) => timedBy(flight, events))
+  const finished = (flights: Flight[]) => withSeat(withReference(dedupe(flights), mail), mail).map((flight) => timedBy(flight, events))
   return { booked: finished([...fromPasses, ...booked]), cancelled: finished(cancelled) }
 }
 
@@ -42,6 +43,19 @@ const numberOf = (f: Found) => flightNumber({ airline: String(f.airline).toUpper
 function filledFrom(marked: Found, read: Found[]) {
   const textFlight = String(marked.departs ?? '').length < 16 && read.find((r) => numberOf(r) === numberOf(marked) && String(r.departs).startsWith(marked.departs ?? ''))
   return textFlight ? merge(marked, textFlight) : marked
+}
+
+function withSeat(flights: Flight[], mail: Pick<Mail, 'html' | 'text'>) {
+  const [only] = flights
+  const seat = flights.length === 1 && !only.seat && seatIn(mail)
+  return seat ? [{ ...only, seat }] : flights
+}
+
+function seatIn({ html, text }: Pick<Mail, 'html' | 'text'>): string {
+  const lines = linesOf(html, text)
+  const labeled = wordsFor('seat', languagesOf({ html, text: lines.join('\n') }))
+  const seats = lines.map((line, i) => `${line}\n${lines[i + 1] ?? ''}`.match(labeled)).filter((m) => m?.index === 0)
+  return seats.map((m) => m?.[1] ?? '').find((seat) => SEAT.test(seat)) ?? ''
 }
 
 function withReference(flights: Flight[], mail: Pick<Mail, 'html' | 'text'>) {
@@ -176,7 +190,7 @@ function clean(flight: Found): Flight | null {
     ...(lands && { arrives: lands }),
     ...(minutes && { minutes }),
     ...(/^[A-Z0-9]{5,8}$/.test(reference) && { reference }),
-    ...(/^\d{1,3}[A-K]$/.test(seat) && { seat }),
+    ...(SEAT.test(seat) && { seat }),
   }
 }
 
