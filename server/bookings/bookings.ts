@@ -109,13 +109,13 @@ export function linked<B>(bookings: B[], date: Mail['date'], eventsFor: EventsFo
   const sent = sentOf(date).getTime()
   const events = eventsFor(sent - BEFORE, sent + AFTER, bookings)
   return bookings.map((booking) => {
-    const found = events.filter((e) => matches(booking, e.name, e.event))
-    const chosen = found.length === 1 ? found[0] : onlyGmails(found)
+    const chosen = chosenOf(events.filter((e) => matches(booking, e.name, e.event)))
     return chosen ? { ...booking, event: eventOf(chosen.event) } : (booking as B & { event?: BookedEvent })
   })
 }
 
-function onlyGmails<F extends { event: BookingEvent }>(found: F[]) {
+export function chosenOf<F extends { event: BookingEvent }>(found: F[]): F | null {
+  if (found.length === 1) return found[0]
   const made = found.filter((e) => e.event.fromGmail)
   return made.length === 1 ? made[0] : null
 }

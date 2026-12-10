@@ -788,30 +788,33 @@ describe('accounts’ calendars', () => {
   it('finds the flights Gmail put in the calendar, not those called off', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
-    const flight = (uid, summary, h, cancelled = false) => [
+    const flight = (uid, summary, h, { cancelled = false, booking = 'K4WNP8' } = {}) => [
       `UID:${uid}`,
       `DTSTART:${stamp(soon + h * HOUR)}`,
       `DTEND:${stamp(soon + (h + 7) * HOUR)}`,
       `SUMMARY:${summary}`,
       'LOCATION:Zürich ZRH',
+      `DESCRIPTION:Booking ${booking}`,
       ...(cancelled ? ['STATUS:CANCELLED'] : []),
     ]
     const events = [
       flight('qr124', 'Flight to Doha (QR 124)', 2),
-      flight('qr306', 'Flight to Hongkong (QR 306)', 10, true),
+      flight('qr306', 'Flight to Hongkong (QR 306)', 10, { cancelled: true }),
       flight('lx', 'Lunch with LX (LX 1902) team', 4),
-      flight('cx', 'Flight to Hong Kong (CX 0288)', 30),
+      flight('cx', 'Flight to Hong Kong (CX 0288)', 30, { booking: 'MW4PZT' }),
     ]
     changes = () => ({ cursor: 'flights', all: events.map((e, i) => ({ href: `/f${i}.ics`, ics: ics([e], []) })) })
     await calendars.refreshNow()
-    const found = (numbers, from = soon, to = soon + 48 * HOUR) =>
-      inCalendar.flightEvents(numbers, from, to).map((f) => [f.number, f.event.summary, f.event.location])
+    const found = (numbers, reference = null, from = soon, to = soon + 48 * HOUR) =>
+      inCalendar.flightEvents({ numbers, reference }, from, to).map((f) => [f.number, f.event.summary, f.event.location])
     expect(found(['QR124', 'QR 306', 'CX288', 'LX1902'])).toEqual([
       ['QR124', 'Flight to Doha (QR 124)', 'Zürich ZRH'],
       ['CX288', 'Flight to Hong Kong (CX 0288)', 'Zürich ZRH'],
     ])
-    expect(found(['CX288'], soon, soon + 24 * HOUR)).toEqual([])
+    expect(found(['CX288'], null, soon, soon + 24 * HOUR)).toEqual([])
     expect(found([])).toEqual([])
+    expect(found([], 'MW4PZT')).toEqual([['CX288', 'Flight to Hong Kong (CX 0288)', 'Zürich ZRH']])
+    expect(found([], 'K4WNP')).toEqual([])
   })
 
   it('finds the hotel stays Gmail put in the calendar, not those called off', async () => {

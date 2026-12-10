@@ -1,5 +1,5 @@
 import { instantOf, localTimeIn } from '../text/zones.ts'
-import { AFTER, calledOff, callsOff, completedBy, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
+import { AFTER, calledOff, callsOff, chosenOf, completedBy, eventOf, sentOf, short, valueAfter, withCancelled, type BookingEvent, type Mail } from './bookings.ts'
 import { flightsNamed, fromText, numbersIn } from './itineraries.ts'
 import { AIRLINE, airlines, airports, airportZone, flightNumber } from './airports.ts'
 import { DAY_MS } from '../text/dates.ts'
@@ -14,7 +14,7 @@ const CODE = new RegExp(`^(?:${AIRLINE})$`)
 const NUMBER = /^\d{1,4}$/
 const AIRPORT = /^[A-Z]{3}$/
 const DAY = /^\d{4}-\d{2}-\d{2}/
-const LONGEST = 80
+const LONGEST_NAME = 80
 
 export type Found = { airline?: any; number?: any; name?: any; from?: { code?: any; name?: any }; to?: { code?: any; name?: any }; departs?: any; arrives?: any; reference?: any; seat?: any }
 
@@ -23,7 +23,7 @@ export type Attached = { method: string; summary: string; description: string; s
 type Read = Pick<Mail, 'html' | 'text' | 'subject' | 'date' | 'sender'> & { passes?: any[]; events?: Attached[] }
 
 export function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
-  const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
+  const markup = reservationsIn(html)
   const fromPasses = passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))
   const read = fromText({ html, text, date: sentOf(date), sender })
   const markedKeys = new Set([...markup.flatMap((r) => r.flights), ...fromPasses].map(numberOf))
@@ -65,7 +65,7 @@ const cancels = ({ html, text, subject }: Pick<Mail, 'html' | 'text' | 'subject'
   callsOff(markup.map((r) => r.cancelled), subject, languagesOf({ html, text, subject }))
 
 export function cancelledIn({ html, text, subject, date, sender }: Mail): { airline: string; number: string; departs: string | null }[] {
-  const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
+  const markup = reservationsIn(html)
   if (markup.length)
     return markup
       .filter((r) => r.cancelled)
@@ -79,24 +79,18 @@ export function cancelledIn({ html, text, subject, date, sender }: Mail): { airl
 
 export type FlightEvent = { number: string; event: BookingEvent }
 
-export type FlightEventsFor = (numbers: string[], from: number, to: number) => FlightEvent[]
+export type FlightsWanted = { numbers: string[]; reference: string | null }
 
-export function flightsIn(
-  { html, text, subject, date, sender, passes, events: attached }: Read,
-  eventsFor: FlightEventsFor = () => [],
-  inFull: (made: Flight[]) => Flight[] = (made) => made,
-): Flight[] {
-  const sent = sentOf(date).getTime()
-  const { booked, cancelled } = flightsRead({ html, text, subject, date, sender, passes, events: attached })
-  const read: Flight[] = [...booked, ...cancelled.map(calledOffFlight)]
-  const numbers = [...new Set([...read.map(flightNumber), ...numbersIn({ html, text, subject, sender })])]
-  const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
+export type FlightEventsFor = (wanted: FlightsWanted, from: number, to: number) => FlightEvent[]
+
+export function flightsIn(mail: Read, eventsFor: FlightEventsFor, inFull: (made: Flight[]) => Flight[] = (made) => made): Flight[] {
+  const sent = sentOf(mail.date).getTime()
+  const read: Flight[] = withCancelled(flightsRead(mail))
+  const wanted = wantedBy(mail, read)
+  const events = wanted ? eventsFor(wanted, sent - BEFORE, sent + AFTER) : []
   const used: Set<FlightEvent> = new Set()
   const linked = read.map((flight) => {
-    const matches = events.filter(
-      (e) => !used.has(e) && e.number === flightNumber(flight) && sameDay(flight, e.event),
-    )
-    const found = matches.find((e) => e.event.fromGmail) ?? matches[0]
+    const found = chosenOf(events.filter((e) => !used.has(e) && e.number === flightNumber(flight) && departsOnDayOf(flight, e.event.start)))
     if (!found) return flight
     used.add(found)
     return { ...flight, event: eventOf(found.event) }
@@ -105,37 +99,41 @@ export function flightsIn(
   const seenKeys = new Set()
   const fromEvents = events
     .filter((e) => !used.has(e) && !readNumbers.has(e.number) && Date.parse(e.event.end ?? e.event.start) >= sent)
-    .flatMap((e) => flightOfEvent(e) ?? [])
+    .flatMap((e) => flightOfEvent(e.event) ?? [])
     .filter((f) => !seenKeys.has(keyOf(f)) && seenKeys.add(keyOf(f)))
   if (!fromEvents.length) return linked
-  const called = new Set(cancelledIn({ html, text, subject, date, sender }).map(numberOf))
-  return [...linked, ...inFull(fromEvents).map((f) => (called.has(numberOf(f)) ? calledOffFlight(f) : f))]
+  const called = new Set(cancelledIn(mail).map(numberOf))
+  return [...linked, ...inFull(fromEvents).map((f) => (called.has(numberOf(f)) ? { ...f, cancelled: true as const } : f))]
 }
 
-const calledOffFlight = (flight: Flight): Flight => ({ ...flight, cancelled: true })
+function wantedBy(mail: Read, read: Flight[]): FlightsWanted | null {
+  const numbers = [...new Set([...read.map(flightNumber), ...numbersIn(mail)])]
+  if (numbers.length) return { numbers, reference: null }
+  const reference = referenceIn(mail)
+  return reference ? { numbers, reference } : null
+}
 
-function sameDay(flight: Flight, event: BookingEvent) {
+export function titledFlight(summary: string | null | undefined) {
+  const match = String(summary ?? '').match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
+  return match ? { airline: match[1], number: match[2] } : null
+}
+
+function departsOnDayOf(flight: Flight, start: string) {
   const zone = airportZone(flight.from.code)
-  if (zone) return localTimeIn(event.start, zone).slice(0, 10) === flight.departs.slice(0, 10)
-  return Math.abs(Date.parse(event.start) - Date.parse(`${flight.departs.slice(0, 10)}T12:00Z`)) <= 1.5 * DAY_MS
+  const day = flight.departs.slice(0, 10)
+  if (zone) return localTimeIn(start, zone).slice(0, 10) === day
+  return Math.abs(Date.parse(start) - Date.parse(`${day}T12:00Z`)) <= DAY_MS
 }
 
-function flightOfEvent({ number, event }: FlightEvent): Flight | null {
-  const [, airline, digits] = (number.match(/^([A-Z0-9]{2})(\d+)$/) as RegExpMatchArray)
-  const code = event.location.match(/(?:^|\s)([A-Z]{3})$/)?.[1]
+function flightOfEvent(event: BookingEvent): Flight | null {
+  const [, name, code] = event.location.match(/^(.*?)\s*(?<!\S)([A-Z]{3})$/) ?? []
   const zone = airportZone(code)
-  if (!zone || event.allDay) return null
-  const languages = languagesOf({ text: event.summary })
-  const to = patternsFor('flightTo', languages)
+  const titled = titledFlight(event.summary)
+  if (!zone || !titled || event.allDay) return null
+  const to = patternsFor('flightTo', languagesOf({ text: event.summary }))
     .map((p) => event.summary.match(p)?.[1])
     .find(Boolean)
-  const flight = clean({
-    airline,
-    number: digits,
-    from: { code, name: event.location.replace(/\s*[A-Z]{3}$/, '') },
-    to: { name: to },
-    departs: localTimeIn(event.start, zone),
-  })
+  const flight = clean({ ...titled, from: { code, name }, to: { name: to }, departs: localTimeIn(event.start, zone) })
   return flight && { ...flight, event: eventOf(event) }
 }
 
@@ -170,7 +168,7 @@ function clean(flight: Found): Flight | null {
   const from = place(flight.from)
   const to = place(flight.to)
   const lands = arrives && arrives >= departs.slice(0, 10) ? arrives : null
-  const name = short(flight.name, LONGEST) || airlines[airline]
+  const name = short(flight.name, LONGEST_NAME) || airlines[airline]
   const minutes = lands && duration(departs, from.code, lands, to.code)
   const reference = short(flight.reference)
   const seat = short(flight.seat)
@@ -192,7 +190,7 @@ function place(value: Found['from'] = {}) {
   const code = String(value.code ?? '')
     .trim()
     .toUpperCase()
-  const name = short(value.name, LONGEST)
+  const name = short(value.name, LONGEST_NAME)
   const city = AIRPORT.test(code) && airports[code]?.[1]
   return {
     ...(AIRPORT.test(code) && { code }),
@@ -218,16 +216,15 @@ export function spanned(flight: Flight): Flight {
 }
 
 function isEventOf(flight: Flight, event: Attached) {
-  const zone = airportZone(flight.from.code)
   const said = `${event.summary} ${event.description}`
   const names = (code?: string) => Boolean(code) && new RegExp(`(?<![A-Z])${code}(?![A-Z])`).test(said)
   return (
     event.method === 'PUBLISH' &&
     !event.allDay &&
-    Boolean(zone) &&
+    Boolean(airportZone(flight.from.code)) &&
     names(flight.from.code) &&
     names(flight.to.code) &&
-    Math.abs(Date.parse(localTimeIn(event.start, zone as string).slice(0, 10)) - Date.parse(flight.departs.slice(0, 10))) <= DAY_MS
+    departsOnDayOf(flight, event.start)
   )
 }
 
@@ -244,11 +241,8 @@ function timedBy(flight: Flight, events: Attached[]): Flight {
 
 export const attachedFor = (invite: Attached, flights: Flight[]) => flights.some((f) => isEventOf(f, invite))
 
-const reservationsIn = (html: string): Reservation[] =>
-  itemsOf(html, 'FlightReservation').map((item) => ({
-    flights: reservation(item),
-    cancelled: calledOff(item),
-  }))
+const reservationsIn = (html: Mail['html']): Reservation[] =>
+  html && /FlightReservation/i.test(html) ? itemsOf(html, 'FlightReservation').map((item) => ({ flights: reservation(item), cancelled: calledOff(item) })) : []
 
 function reservation(item: Item): Found[] {
   const reference = referenceOf(item)
