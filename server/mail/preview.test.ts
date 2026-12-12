@@ -28,6 +28,11 @@ describe('previewOf', () => {
     expect(previewOf('Your data\r\n\r\n<!--[if !mso]><!-->\r\n\r\nYou signed in. Write to <help@example.com>.')).toBe('Your data You signed in. Write to <help@example.com>.')
   })
 
+  it('reads long text of marks never closed at once', () => {
+    expect(previewOf(`= a${' \t'.repeat(100_000)}x`)).toBe('= a x')
+    expect(previewOf('<!--'.repeat(50_000))).toHaveLength(240)
+  })
+
   it('keeps the plain text for HTML without any', () => {
     expect(previewOf('Plain words.', '<img src="x.gif">')).toBe('Plain words.')
   })

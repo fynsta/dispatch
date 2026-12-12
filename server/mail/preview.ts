@@ -8,10 +8,10 @@ const HIDDEN = /<(div|span|p|td)\b[^>]*(?:display\s*:\s*none|class\s*=\s*["']?[^
 const TAG = /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi
 
 // Mail senders write their HTML's links into its plain text as `<https://…>`, and its headings as `= Heading =`.
-const MARKUP = /<(?:https?|mailto):[^\s<>]*>|<!--[\s\S]*?-->/gi
-const HEADING = /^[ \t]*=+[ \t]+(.*?)[ \t]+=+[ \t]*$/gm
+const MARKUP = /<(?:https?|mailto):[^\s<>]*>|<!--[\s\S]{0,100}?-->/gi
+const unmarked = (line: string) => line.trim().match(/^=+\s(.*)\s=+$/)?.[1] ?? line
 
-const plainOf = (text: string) => text.replace(TAG, ' ').replace(MARKUP, ' ').replace(HEADING, '$1')
+const plainOf = (text: string) => text.replace(TAG, ' ').replace(MARKUP, ' ').split('\n').map(unmarked).join('\n')
 
 const READ_MOST = 200 * 1024
 
