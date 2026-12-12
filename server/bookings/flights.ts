@@ -198,7 +198,7 @@ function clean(flight: Found): Flight | null {
   const from = place(flight.from)
   const to = place(flight.to)
   const lands = arrives && arrives >= departs.slice(0, 10) ? arrives : null
-  const name = short(flight.name, LONGEST_NAME) || airlines[airline]
+  const name = airlineName(airline, short(flight.name, LONGEST_NAME))
   const minutes = lands && duration(departs, from.code, lands, to.code)
   const reference = short(flight.reference)
   const seat = short(flight.seat)
@@ -214,6 +214,11 @@ function clean(flight: Found): Flight | null {
     ...(/^[A-Z0-9]{5,8}$/.test(reference) && { reference }),
     ...(SEAT.test(seat) && { seat }),
   }
+}
+
+function airlineName(code: string, said: string) {
+  const known = airlines[code]
+  return said && said.toUpperCase() !== known?.toUpperCase() ? said : known
 }
 
 function place(value: Found['from'] = {}) {

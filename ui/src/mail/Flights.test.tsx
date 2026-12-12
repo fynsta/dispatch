@@ -22,13 +22,24 @@ describe('the flights a message books', () => {
     render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
     expect(screen.getByRole('region')).toHaveAccessibleName('2 flights')
     const first = screen.getByLabelText('Flight QR 124, Zurich to Doha')
-    expect(first).toHaveTextContent(/^ZRH3:10 PM5 h 40DOH10:50 PM/)
+    expect(first).toHaveTextContent(/^ZRHZurich3:10 PM5 h 40DOHDoha10:50 PM/)
     expect(first).toHaveTextContent('QR 124Qatar Airways')
     expect(screen.getByLabelText('Flight QR 306, Doha to Hong Kong')).toHaveTextContent('QR 306Qatar Airways · Seat 31A')
     expect(screen.getByRole('region')).toHaveTextContent('Change in Doha · 3 h 05')
     expect(screen.getByRole('region')).toHaveTextContent('Booking HBRWDK')
-    fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flight QR 124, Zurich to Doha' }))
     expect(shown).toHaveBeenCalledWith(event)
+  })
+
+  it('sums up a trip whose flights connect', () => {
+    const flights = [
+      { ...doha, span: { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } },
+      { ...hongKong, span: { start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' } },
+    ]
+    const { rerender } = render(<FlightsCard message={message(flights)} summary={mail({ accountId: 'a1' })} version={0} />)
+    expect(screen.getByRole('region')).toHaveTextContent(/^Zurich → Hong Kong1 stop · 16 h 40/)
+    rerender(<FlightsCard message={message([doha, lisbon])} summary={mail({ accountId: 'a1' })} version={0} />)
+    expect(screen.getByRole('region')).not.toHaveTextContent('stop')
   })
 
   it('shows a day once for the flights on it', () => {
@@ -41,16 +52,18 @@ describe('the flights a message books', () => {
   it('shows in the calendar only the flights it holds', () => {
     const shown = vi.fn()
     render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
-    fireEvent.click(within(screen.getByLabelText('Flight QR 124, Zurich to Doha')).getByRole('button', { name: 'Show in calendar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flight QR 124, Zurich to Doha' }))
     expect(shown).toHaveBeenCalledWith(event)
-    expect(within(screen.getByLabelText('Flight QR 306, Doha to Hong Kong')).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Flight QR 306, Doha to Hong Kong'))
+    expect(shown).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Flight QR 306, Doha to Hong Kong' })).toBeNull()
   })
 
   it('says a landing on a later day', () => {
     render(<FlightsCard message={message([lisbon])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} />)
     expect(screen.getByRole('region')).toHaveAccessibleName('Flight')
-    expect(screen.getByLabelText('Flight TP 350, San Francisco to Lisbon')).toHaveTextContent('SFO4:35 PMLisbon11:30 AM +1')
-    expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
+    expect(screen.getByLabelText('Flight TP 350, San Francisco to Lisbon')).toHaveTextContent('SFOSan Francisco4:35 PMLisbon11:30 AM +1')
+    expect(screen.queryByRole('button', { name: /^Flight/ })).toBeNull()
     expect(screen.getByRole('region')).not.toHaveTextContent('Booking')
   })
 
@@ -59,9 +72,9 @@ describe('the flights a message books', () => {
     server.on('GET bookings', () => ({ flights: [{ ...doha, event }] }))
     const summary = mail({ accountId: 'a1', folder: 'INBOX' })
     const { rerender } = render(<FlightsCard message={message([doha])} summary={summary} version={0} onShowEvent={() => {}} />)
-    expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Flight QR 124, Zurich to Doha' })).toBeNull()
     rerender(<FlightsCard message={message([doha])} summary={summary} version={1} onShowEvent={() => {}} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Flight QR 124, Zurich to Doha' })).toBeInTheDocument())
     expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
@@ -117,12 +130,19 @@ describe('the flights a message books', () => {
     const first = screen.getByLabelText('Flight QR 98, Zurich to Doha')
     expect(first.querySelectorAll('s')).toHaveLength(2)
     expect(first.querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM 11:30 PM')
-    expect(first).toHaveTextContent('ZRH3:10 PM6 h 20DOH10:50 PM 11:30 PM')
+    expect(first).toHaveTextContent('ZRHZurich3:10 PM6 h 20DOHDoha10:50 PM 11:30 PM')
     expect(first).toHaveTextContent('QR 124 QR 98')
     expect(screen.getByRole('region')).toHaveTextContent('Changed since')
     fireEvent.click(screen.getByRole('button', { name: 'later mail ›' }))
     expect(open).toHaveBeenCalledWith('<moved@gotogate.test>')
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
+  })
+
+  it('marks a later day beside each time a flight moved between', () => {
+    const moved = { messageId: '<moved@gotogate.test>', accountId: 'a1', subject: 'Your Flight Schedule Has Changed', from: 'Gotogate', date: '2026-10-15T07:39:12.000Z' }
+    render(<FlightsCard message={message([{ ...lisbon, change: { mail: moved, departs: '2026-12-09T17:20', arrives: '2026-12-10T12:10' } }])} summary={mail({ accountId: 'a1' })} version={0} />)
+    const arrival = screen.getByLabelText('Flight TP 350, San Francisco to Lisbon').querySelector('.flight-stub-to .flight-stub-moved')
+    expect([...arrival!.children].map((time) => time.textContent)).toEqual(['11:30 AM +1', '12:10 PM +1'])
   })
 
   it('strikes the day a flight moved from', () => {
@@ -132,7 +152,7 @@ describe('the flights a message books', () => {
     render(<FlightsCard message={message([{ ...doha, span, change: { mail: moved, departs: '2026-11-12T09:00', arrives: '2026-11-12T16:40' } }])} summary={mail({ accountId: 'a1' })} version={0} />)
     expect(screen.getByText('Wed, Nov 11').tagName).toBe('S')
     expect(screen.getByText('Thu, Nov 12')).toBeInTheDocument()
-    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha')).toHaveTextContent(/^ZRH3:10 PM 9:00 AM5 h 40DOH10:50 PM 4:40 PM QR 124/)
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha')).toHaveTextContent(/^ZRHZurich3:10 PM 9:00 AM5 h 40DOHDoha10:50 PM 4:40 PMQR 124/)
     vi.useRealTimers()
   })
 

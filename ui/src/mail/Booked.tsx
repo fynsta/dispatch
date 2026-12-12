@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Clock } from 'lucide-react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
 import { messageAsked } from '../api'
@@ -117,7 +118,14 @@ export function ChangedValue({ was, now }: { was?: string; now: string }) {
 
 export const BookedBetween = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>
 
-export const ChangeOver = ({ city, minutes }: { city: string; minutes: number }) => <div className="booked-change">{t('Change in {city} · {length}', { city, length: lengthText(minutes) })}</div>
+export const ChangeOver = ({ city, minutes }: { city: string; minutes: number }) => (
+  <div className="booked-change">
+    <span>
+      <Clock size={12} aria-hidden="true" />
+      {t('Change in {city} · {length}', { city, length: lengthText(minutes) })}
+    </span>
+  </div>
+)
 
 function AddToCalendar({ gmailAdds, onAdd }: { gmailAdds?: string; onAdd: () => void }) {
   const [asking, setAsking] = useState(false)

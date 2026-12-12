@@ -44,6 +44,11 @@ describe('flightsOf, from markup', () => {
     ])
   })
 
+  it('spells an airline written in capitals as its code’s name', () => {
+    const [flight] = flightsOf({ html: bookingJson.replace('"Qatar Airways"', '"QATAR AIRWAYS"'), from: 'noreply@booking.com', date: sent })
+    expect(flight.name).toBe('Qatar Airways')
+  })
+
   it('reads one in microdata, with the times its text gives', () => {
     expect(
       flightsOf({ html: swissPass, from: 'service@boardingpass.swiss.com', date: '2026-04-02T11:00:00Z' }),
