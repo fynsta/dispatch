@@ -378,6 +378,7 @@
   background: var(--accent);
   color: var(--accent-fg);
   font-weight: 600;
+  line-height: normal;
 }
 
 .compose:hover {

@@ -146,6 +146,8 @@ export type Settings = {
   searches?: SavedSearch[]
   /** Recently typed searches, newest first, suggested below the search field. */
   recentSearches?: string[]
+  /** Recently typed searches in Feeds, newest first, kept apart from mail's. */
+  recentFeedSearches?: string[]
   /** Where inbox splits show: as tabs above the list unless 'sidebar' (under Inbox in the sidebar). */
   splitsShown?: 'tabs' | 'sidebar'
 }

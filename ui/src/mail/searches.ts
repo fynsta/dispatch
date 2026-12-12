@@ -40,4 +40,6 @@ export function recentOf(recent: string[], typed: string, searches: SavedSearch[
   return recent.filter((q) => q.toLowerCase() !== text.toLowerCase() && (!text || has(q, text)) && !searches.some((s) => s.query === q)).slice(0, 5)
 }
 
+export const recentKey = (inFeeds: boolean) => (inFeeds ? 'recentFeedSearches' : 'recentSearches')
+
 export const withRecent = (recent: string[], query: string) => [query, ...recent.filter((q) => q !== query)].slice(0, 8)

@@ -137,9 +137,9 @@ function windowBar(scope: AppLayoutScope) {
 }
 
 function searchBox(scope: AppLayoutScope) {
-  const { k, settings } = scope.data
+  const { k } = scope.data
   const { view, search, searchText, setSearchText } = scope.looking
-  const { searches, shownSaved, openSaved, saveSearch, splitOff, forgetRecent, removeSaved } = scope.saved
+  const { searches, recent, shownSaved, openSaved, saveSearch, splitOff, forgetRecent, removeSaved } = scope.saved
   const { asking, submitSearch, closeSearch } = scope.nav
   const { lone, inFeeds, inContacts, results } = scope
   if (lone) return <span />
@@ -155,8 +155,8 @@ function searchBox(scope: AppLayoutScope) {
       found={scope.foundWhileTyping}
       onForget={forgetRecent}
       onRemove={removeSaved}
-      searches={searches}
-      recent={settings.recentSearches ?? []}
+      searches={inFeeds ? [] : searches}
+      recent={recent}
       shown={shownSaved}
       savable={!shownSaved && !inFeeds && !inContacts && searching}
       saveKey={k('save-search')}

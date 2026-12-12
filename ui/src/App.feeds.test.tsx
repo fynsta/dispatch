@@ -77,6 +77,22 @@ describe('feeds', () => {
     expect(screen.getByRole('heading', { name: 'New post' })).toBeInTheDocument()
   })
 
+  it('suggests only searches made in Feeds', async () => {
+    const server = withFeed()
+    server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
+    server.settings.recentSearches = ['numbers']
+    await start(server)
+    openFeed('A Blog')
+    press('/')
+    expect(document.querySelector('.search-saved')).toBeNull()
+    await userEvent.type(searchField()!, 'post{Enter}')
+    await waitFor(() => expect(server.settings.recentFeedSearches).toEqual(['post']))
+    expect(server.settings.recentSearches).toEqual(['numbers'])
+    press('Escape')
+    press('/')
+    expect([...document.querySelectorAll('.search-saved [role=option]')].map((o) => o.textContent)).toEqual(['post'])
+  })
+
   it('opens the message of a notification clicked while Feeds show', async () => {
     const server = await start(withFeed())
     openFeed('A Blog')

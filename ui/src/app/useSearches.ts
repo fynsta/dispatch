@@ -4,7 +4,7 @@ import { accountName } from '../../../server/accounts/names.ts'
 import { folderAt, folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { savedOf, savedShown, splitsIn, splittable, unreadIn, viewOf } from '../mail/searches'
+import { recentKey, savedOf, savedShown, splitsIn, splittable, unreadIn, viewOf } from '../mail/searches'
 import type { View } from './view'
 import { threadsOf, type Thread } from '../mail/threads'
 import { inOrder, moved } from '../order'
@@ -110,8 +110,9 @@ export function useSearches({
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 
-  const recent = settings.recentSearches ?? []
-  const forgetRecent = (query: string) => saveSettings({ recentSearches: recent.filter((q) => q !== query) })
+  const recentIn = recentKey(inFeeds)
+  const recent = settings[recentIn] ?? []
+  const forgetRecent = (query: string) => saveSettings({ [recentIn]: recent.filter((q) => q !== query) })
 
   function removeSaved(saved: SavedSearch) {
     saveSearches(searches.filter((s) => s.id !== saved.id))
@@ -136,7 +137,7 @@ export function useSearches({
 
   const recentsMenu = (): Command[] =>
     recent.length
-      ? [{ id: 'clear-recent-searches', label: t('Clear recent searches'), group: t('Searches'), run: () => (saveSettings({ recentSearches: [] }), notify(t('Cleared recent searches'))) }]
+      ? [{ id: 'clear-recent-searches', label: t('Clear recent searches'), group: t('Searches'), run: () => (saveSettings({ [recentIn]: [] }), notify(t('Cleared recent searches'))) }]
       : []
 
   const savedMenu = (saved: SavedSearch): Command[] => [
@@ -188,6 +189,7 @@ export function useSearches({
     doneWithAll,
     saveSearch,
     openSaved,
+    recent,
     forgetRecent,
     removeSaved,
     recentMenu,

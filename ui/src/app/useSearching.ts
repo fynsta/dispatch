@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { blurFocused } from '../focusBack'
 import { questionIn } from '../search/results'
-import { withRecent } from '../mail/searches'
+import { recentKey, withRecent } from '../mail/searches'
 import { listOf } from './sections'
 import { useData } from './data'
 import { useList } from './listing'
@@ -12,7 +12,7 @@ export const blurSearch = () => document.activeElement?.closest('.search-field')
 
 export function useSearching({ besideList }: { besideList: boolean }) {
   const { settings, saveSettings, notify } = useData()
-  const { section, inContacts, setView, search, setSearch, setSearchText } = useView()
+  const { section, inFeeds, inContacts, setView, search, setSearch, setSearchText } = useView()
   const { openThread, keepOpen } = useList()
   const [asking, setAsking] = useState(false)
   const [leavingSearch, setLeavingSearch] = useState(false)
@@ -61,7 +61,8 @@ export function useSearching({ besideList }: { besideList: boolean }) {
   function searchTyped(query: string) {
     leaveContacts()
     showSearch(query)
-    if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
+    const key = recentKey(inFeeds)
+    if (query) saveSettings({ [key]: withRecent(settings[key] ?? [], query) })
   }
 
   function submitSearch(text: string) {

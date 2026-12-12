@@ -105,6 +105,7 @@
   background: none;
   color: var(--fg);
   font: inherit;
+  line-height: normal;
   text-overflow: ellipsis;
 }
 
