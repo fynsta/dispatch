@@ -23,6 +23,11 @@ describe('previewOf', () => {
     expect(previewOf('', `<div style="display:none">${deep}</div>`)).toBe('Hello & welcome')
   })
 
+  it('leaves out the links, comments and heading marks of plain text', () => {
+    expect(previewOf(' <https://example.com>= Welcome aboard! =\r\n\r\nGet started <https://app.example.com/>now.')).toBe('Welcome aboard! Get started now.')
+    expect(previewOf('Your data\r\n\r\n<!--[if !mso]><!-->\r\n\r\nYou signed in. Write to <help@example.com>.')).toBe('Your data You signed in. Write to <help@example.com>.')
+  })
+
   it('keeps the plain text for HTML without any', () => {
     expect(previewOf('Plain words.', '<img src="x.gif">')).toBe('Plain words.')
   })
