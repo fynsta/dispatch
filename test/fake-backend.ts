@@ -734,6 +734,14 @@ export class FakeServer {
       this.occurrences = this.occurrences.filter((o) => o.id !== body.id)
       return {}
     },
+    'POST plan': ({ body }) => {
+      this.changed.push({ planned: body })
+      return { id: null }
+    },
+    'POST plan/done': ({ body }) => {
+      this.changed.push({ ticked: body })
+      return {}
+    },
     'POST event/answer': ({ body }) => {
       this.changed.push({ answered: body.id, answer: body.answer, ...(body.which === 'one' && { which: 'one' }) })
       this.occurrences = this.occurrences.map((o) => (o.id === body.id ? o.with({ answer: body.answer }) : o))

@@ -18,4 +18,10 @@ export default {
   'None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.':
     'Noch keine. Ein Abonnement ist die .ics-Adresse eines Kalenders, etwa eines mit Feiertagen oder dem eines Teams.',
   'Not shown': 'Nicht eingeblendet',
+  Plan: 'Plan',
+  'Plan calendar': 'Plan-Kalender',
+  'Events in the plan calendar can be ticked, and a new event typed without a time joins the day’s quick tasks.':
+    'Ereignisse im Plan-Kalender lassen sich abhaken, und ein neues Ereignis ohne Uhrzeit kommt zu den kurzen Aufgaben des Tages.',
+  'Quick tasks start at': 'Kurze Aufgaben beginnen um',
+  'Batch {n}': 'Block {n}',
 } satisfies Record<string, string>

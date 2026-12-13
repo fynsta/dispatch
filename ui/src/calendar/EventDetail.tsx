@@ -1,5 +1,8 @@
-import { AlignLeft, Cake, ChevronRight, Mail, MapPin, Paperclip, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
+import { AlignLeft, Cake, ChevronRight, Circle, CircleCheck, ListChecks, Mail, MapPin, Paperclip, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
 import { splitNotes } from '../../../server/calendar/notes.ts'
+import { checklist, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
+import { Checkbox } from '../components/Controls'
+import { shownSummary } from './calendar'
 import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meetings.ts'
 import { NotesEditor } from '../compose/NotesEditor'
 import { useCopied } from '../clipboard'
@@ -17,7 +20,7 @@ import { JoinMeeting } from './JoinMeeting'
 import { notesOf } from './eventDrafts'
 import { dayText, spanWithinDay } from '../times'
 import { type EventActions } from './Events'
-import { EVENT_ICONS, actionsOn, type EventActionId } from './EventMenu'
+import { EVENT_ICONS, TICK, actionsOn, type EventActionId } from './EventMenu'
 import { t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
 import { MailCard } from '../mail/MailCard'
@@ -158,7 +161,9 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
   const attendees = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
   const listed = attendees.some(organizes)
-  const { notes, block } = splitNotes(event ? notesOf(event, booking) : '')
+  const { notes: written, block } = splitNotes(event ? notesOf(event, booking) : '')
+  const todo = occurrence?.todo && actions ? occurrence : null
+  const { lines, rest: notes } = todo ? checklist(written) : { lines: [], rest: written }
   const dialIn = block && dialInOf(block)
   const birthday = occurrence?.kind === 'birthday' || Boolean(event?.birthday)
   const age = event?.birthday && turns(event.birthday.born, at.getFullYear())
@@ -171,6 +176,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
           Object.entries(actionsOn(event, actions)).map(
             ([id, action]) => action.available && <Action key={id} icon={EVENT_ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} draggable={Boolean(action.onDragStart)} onDragStart={action.onDragStart} />,
           )}
+        {todo && <Action icon={todo.todo === 'done' ? <CircleCheck size={16} /> : <Circle size={16} />} label={t(TICK[todo.todo!])} onClick={() => actions!.tick(todo)} />}
         <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
       </div>
       {error && <p className="error">{error}</p>}
@@ -178,7 +184,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
         <header className="event-detail-head">
           {event?.cancelled && <p className="event-detail-state">{t('Canceled')}</p>}
           <h2 className={event?.cancelled ? 'cancelled' : undefined}>
-            {birthday ? <BirthdayPerson name={head.summary} address={event?.birthday?.of ?? null} onPerson={onPerson} /> : head.summary || t('Untitled event')}
+            {birthday ? <BirthdayPerson name={head.summary} address={event?.birthday?.of ?? null} onPerson={onPerson} /> : shownSummary({ summary: head.summary, todo: occurrence?.todo }) || t('Untitled event')}
           </h2>
           <p className="event-detail-day">{dayText(at)}</p>
           <p className="event-detail-time">
@@ -250,6 +256,21 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
               <Fact icon={<Mail size={15} />} label={t('From the conversation')} className="event-detail-mails">
                 <MailCard mail={mail} onOpen={onOpenMail} />
                 {booking.changed && <MailCard mail={booking.changed} onOpen={onOpenMail} />}
+              </Fact>
+            )}
+            {todo && lines.length > 0 && (
+              <Fact icon={<ListChecks size={15} />} label={t('To do')}>
+                <ul className="event-lines">
+                  {lines.map((line, at) => (
+                    <li key={at}>
+                      <Checkbox
+                        label={line.minutes === QUICK_MINUTES ? line.title : t('{title} · {n} min', { title: line.title, n: line.minutes })}
+                        checked={line.done}
+                        onChange={(done) => actions!.tickLine(todo.id, at, done)}
+                      />
+                    </li>
+                  ))}
+                </ul>
               </Fact>
             )}
             {notes && (

@@ -1,0 +1,147 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { account, FakeServer, mail, occurrence } from '../../test/fake-backend'
+import { firstShown } from '../../test/app'
+import { App } from './App'
+
+const me = account('a1', 'me@example.com', 'Me')
+
+let today = new Date()
+beforeEach(() => (today = new Date()))
+const at = (days: number, hour: number, minute = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, hour, minute).toISOString()
+const dayOf = (days: number) => {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const calendar = (id: string, name: string) => ({ id, source: 'a1', name, color: null, writable: true, hidden: false, error: null, checked: null })
+
+function withPlan() {
+  const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'Hello' })] })
+  server.calendars = [calendar('home', 'Home'), calendar('plan', 'Plan')]
+  server.settings = { planCalendar: 'plan' }
+  return server
+}
+
+async function start(server: FakeServer) {
+  server.install()
+  render(<App />)
+  await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
+  return server
+}
+
+const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
+const showCalendar = async () => {
+  press('g')
+  press('c')
+  await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
+}
+
+describe('the line that makes an event, with a plan calendar', () => {
+  const typed = async (text: string) => {
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: text } })
+    return input
+  }
+  const read = () => document.querySelector('.quick-event .quick-line-read')!.textContent
+
+  it('adds a line without a time to the quick tasks of its day', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Call grandma tomorrow')
+    expect(read()).toContain('To-do')
+    expect(read()).toContain('with the quick tasks')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ planned: { title: 'Call grandma', day: dayOf(1) } }]))
+    expect(await screen.findByText(/Planned “Call grandma”/)).toBeTruthy()
+  })
+
+  it('plans a line without a day today', async () => {
+    const server = await start(withPlan())
+    fireEvent.keyDown(await typed('Vitamin D 2m'), { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ planned: { title: 'Vitamin D', day: dayOf(0), minutes: 2 } }]))
+  })
+
+  it('gives a line with a length but no time to the day’s first free time', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Study 2h tomorrow')
+    expect(read()).toContain('at the first free time')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ planned: { title: 'Study', day: dayOf(1), minutes: 120 } }]))
+  })
+
+  it('makes a line with a time a to-do in the plan calendar', async () => {
+    const server = await start(withPlan())
+    fireEvent.keyDown(await typed('Study tomorrow 9:00'), { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ made: { calendar: 'plan', summary: 'Study', location: '', allDay: false, start: at(1, 9), end: at(1, 10) } }]))
+  })
+
+  it('makes what repeats at a time or names a place an event in another calendar', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Lunch tomorrow 12:30 at Café Rosa')
+    expect(read()).toContain('Event')
+    expect(read()).not.toContain('To-do')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'home', summary: 'Lunch' } }]))
+  })
+
+  it('says neither without a plan calendar', async () => {
+    const server = withPlan()
+    server.settings = {}
+    await start(server)
+    await typed('Call grandma tomorrow')
+    expect(read()).not.toContain('To-do')
+    expect(read()).not.toContain('Event')
+  })
+})
+
+describe('what there is to do, in the calendar', () => {
+  function withTodos() {
+    const server = withPlan()
+    server.occurrences = [
+      occurrence('Study', at(0, 10), at(0, 12), { calendar: 'plan', todo: 'open' }),
+      occurrence('✓ Essay', at(0, 13), at(0, 14), { calendar: 'plan', todo: 'done' }),
+      occurrence('Quick tasks · 2', at(0, 15), at(0, 15, 10), { calendar: 'plan', todo: 'open' }),
+      occurrence('Dentist', at(0, 16), at(0, 17), { calendar: 'home' }),
+    ]
+    server.eventDetails[server.occurrences[2].id] = { description: '- ☐ Call grandma\n- ☑ Vitamin D · 2m\n- ☐ Pay rent\n\nBring the folder.' }
+    return server
+  }
+
+  it('is ticked on its block', async () => {
+    const server = await start(withTodos())
+    await showCalendar()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Done: Study' }))
+    await waitFor(() => expect(server.changed).toEqual([{ ticked: { id: server.occurrences[0].id, done: true } }]))
+  })
+
+  it('shows what is done without its mark, and unticks it', async () => {
+    const server = await start(withTodos())
+    await showCalendar()
+    const tick = await screen.findByRole('checkbox', { name: 'Not done: Essay' })
+    expect(tick).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: /^Essay/ })).toHaveClass('done')
+    fireEvent.click(tick)
+    await waitFor(() => expect(server.changed).toEqual([{ ticked: { id: server.occurrences[1].id, done: false } }]))
+  })
+
+  it('has no tick outside the plan calendar', async () => {
+    await start(withTodos())
+    await showCalendar()
+    await screen.findByRole('checkbox', { name: 'Done: Study' })
+    expect(screen.queryByRole('checkbox', { name: /Dentist/ })).toBeNull()
+  })
+
+  it('lists a batch’s lines in its card, each to tick', async () => {
+    const server = await start(withTodos())
+    await showCalendar()
+    fireEvent.click(await screen.findByRole('button', { name: /^Quick tasks · 2/ }))
+    const card = await screen.findByRole('complementary', { name: 'Event' })
+    const line = (name: string) => within(card).getByRole('checkbox', { name })
+    await waitFor(() => expect(line('Call grandma')).not.toBeChecked())
+    expect(line('Vitamin D · 2 min')).toBeChecked()
+    expect(within(card).getByText('Bring the folder.')).toBeTruthy()
+    fireEvent.click(line('Pay rent'))
+    await waitFor(() => expect(server.changed).toEqual([{ ticked: { id: server.occurrences[2].id, line: 2, done: true } }]))
+  })
+})

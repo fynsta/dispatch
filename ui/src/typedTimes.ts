@@ -56,6 +56,7 @@ function compile(tongue: Language) {
     part: new RegExp(` (?:(?:${words.beforePart}) )?(${anyOf(Object.keys(words.parts))}) `, 'u'),
     filler: new RegExp(`(?<!\\p{L})(?:${words.filler})(?!\\p{L})`, 'gu'),
     length: new RegExp(` (?:${words.for}) (\\d+(?:[.,]\\d+)?|${words.half}|${words.one}) ?(${unit})\\.?(?= |$)`, 'u'),
+    lengthOnNumber: new RegExp(`(?<! (?:${words.in})) (?:(\\d(?:[.,]\\d+)?)(${words.hour})|(\\d{1,3})(${words.minute}))(?= |$)`, 'u'),
     allDay: new RegExp(` (?:${words.allDay})(?= |$)`, 'u'),
     range: new RegExp(` (?:(${words.from}) )?(${clock}) ?(?:${words.through}|${DASH}) ?(${clock})(?= |$)`, 'u'),
     through: whole(`${words.through}|${DASH}`),
@@ -158,7 +159,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   return result > now || past ? { at: result, timed: hour !== null } : null
 }
 
-export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }
+export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null; length: number | null }
 
 export function parseEvent(input: string, now = new Date()): EventLine {
   const here = wordsHere()
@@ -172,10 +173,11 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   const lower = () => text.toLowerCase()
   const cut = (match: RegExpMatchArray, keep = ' ') => (text = text.slice(0, match.index!) + keep + text.slice(match.index! + match[0].length))
 
-  const lasts = lower().match(here.length)
+  const lasts = lower().match(here.length) ?? lower().match(here.lengthOnNumber)
   if (lasts) {
-    const count = here.half.test(lasts[1]) ? 0.5 : here.one.test(lasts[1]) ? 1 : Number(lasts[1].replace(',', '.'))
-    length = count * here.units.find(([pattern]) => pattern.test(lasts[2]))![1]
+    const [amount, unit] = lasts.slice(1).filter(Boolean)
+    const count = here.half.test(amount) ? 0.5 : here.one.test(amount) ? 1 : Number(amount.replace(',', '.'))
+    length = count * here.units.find(([pattern]) => pattern.test(unit))![1]
     cut(lasts)
   }
   const wholeDay = lower().match(here.allDay)
@@ -213,7 +215,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   const placeIndex = rest.findLastIndex((w, i) => i > 0 && (here.place.test(w.toLowerCase()) || w === '@' || (w.startsWith('@') && w.length > 1)))
   const place = placeIndex < 0 ? [] : rest[placeIndex].length > 1 && rest[placeIndex].startsWith('@') ? [rest[placeIndex].slice(1), ...rest.slice(placeIndex + 1)] : rest.slice(placeIndex + 1)
   const what = placeIndex < 0 ? rest : rest.slice(0, placeIndex)
-  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat }
+  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat, length }
 }
 
 function timeIn(words: string[], now: Date, range = false): { at: Date; timed: boolean; rest: string[] } | null {

@@ -4,5 +4,8 @@ export default {
     'Gib dem Ereignis eine Zeit, etwa „morgen 12:30“ oder „Fr 15 Uhr“, oder drücke Tab für alle Angaben.',
   'New event… “Lunch with Anna tomorrow 12:30 for 1h at Café Rosa”': 'Neues Ereignis … „Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa“',
   'No time yet': 'Noch keine Zeit',
+  'To-do': 'Aufgabe',
+  '{day}, with the quick tasks': '{day}, bei den kurzen Aufgaben',
+  '{day}, at the first free time': '{day}, zur ersten freien Zeit',
   '{enter} in {calendar} · {tab} for the calendar, guests and more': '{enter} in {calendar} · {tab} für Kalender, Teilnehmer und mehr',
 } satisfies Record<string, string>

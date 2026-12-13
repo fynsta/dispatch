@@ -3,7 +3,7 @@ import { store, stored } from '../stored'
 import { clamp } from '../../../server/numbers.ts'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
-import { eventClass, HOUR_LINES, movableIn, useCalendarLooks, withStayTimes } from './calendar'
+import { eventClass, HOUR_LINES, movableIn, shownSummary, useCalendarLooks, withStayTimes } from './calendar'
 import type { ZoneHours } from './zones'
 import { spanWithinDay } from '../times'
 import { zoneName } from '../dates'
@@ -138,7 +138,7 @@ export type ShownEvents = {
   onMenu?: EventMenuAt
 }
 
-export const eventTip = (o: Occurrence) => [o.summary || t('Untitled event'), spanWithinDay(o), o.location].filter(Boolean).join('\n')
+export const eventTip = (o: Occurrence) => [shownSummary(o) || t('Untitled event'), spanWithinDay(o), o.location].filter(Boolean).join('\n')
 
 export const menuOn = (o: Occurrence, onMenu?: EventMenuAt) => onMenu && ((e: MouseEvent) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))
 

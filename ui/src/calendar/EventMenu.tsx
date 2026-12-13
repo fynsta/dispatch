@@ -15,6 +15,7 @@ import { ContextMenu } from '../components/ContextMenu'
 import { named, type Command } from '../components/Palette'
 import { labelOf, useKey } from '../keys'
 import type { CalendarEvent, Occurrence } from '../../../server/api/calendar.ts'
+import { phrase } from '../../../server/text/i18n.ts'
 
 export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-color' | 'calendar-duplicate' | 'calendar-save' | 'calendar-delete'
 
@@ -26,6 +27,8 @@ export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
   'calendar-save': <Download size={16} />,
   'calendar-delete': <Trash2 size={16} />,
 }
+
+export const TICK = { open: phrase('Mark done'), done: phrase('Mark not done') }
 
 export function actionsOn(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void; onDragStart?: (e: DragEvent) => void }> {
   return {
@@ -64,6 +67,7 @@ function EventMenu({
   const item = (id: EventActionId, more?: Partial<Command>): Command[] => (on[id].available ? [{ id, label: on[id].label, group: 'Event', keys: keys(id), run: on[id].run, ...more }] : [])
   const items: Command[] = [
     { id: 'event-open', label: t('Open'), group: 'Event', keys: keys('calendar-open'), run: () => onOpen(occurrence) },
+    ...(occurrence.todo ? [{ id: 'event-tick', label: t(TICK[occurrence.todo]), group: 'Event', run: () => actions.tick(occurrence) }] : []),
     ...(event.meeting ? [{ id: 'event-join', ...named('Join {meeting}', { meeting: meetingName(event.meeting) }), group: 'Event', run: () => browse(event.meeting!) }] : []),
     ...item('calendar-edit'),
     ...item('calendar-move'),

@@ -4,6 +4,7 @@ import type { Account } from '../../../server/api/accounts.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { addDays, addMonths, MINUTE_MS, minutesOfDay, monthWeeks, sameDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
 import { meetingService } from '../../../server/calendar/meetings.ts'
+import { unmarked } from '../../../server/calendar/plan.ts'
 import { locale, t } from '../i18n'
 import { spanText, type Span } from '../times'
 import { stepped } from '../listKeys'
@@ -48,7 +49,9 @@ function stateOf(o: Occurrence) {
 }
 
 export const eventClass = (o: Occurrence, selected: string | null | undefined, ...kinds: (string | false | null | undefined)[]) =>
-  classes(...kinds, o.id === selected && 'selected', ...stateOf(o))
+  classes(...kinds, o.id === selected && 'selected', o.todo && 'todo', o.todo === 'done' && 'done', ...stateOf(o))
+
+export const shownSummary = (o: Pick<Occurrence, 'summary' | 'todo'>) => (o.todo ? unmarked(o.summary) : o.summary)
 
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 

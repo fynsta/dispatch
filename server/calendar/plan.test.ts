@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+import { markdownToHtml } from '../mail/markdown.ts'
+import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
+import { batchMinutes, batchStart, batchTitle, checklist, firstFree, isAppointment, isDone, marked, unmarked, withLines } from './plan.ts'
+
+const at = (hour, minute = 0) => Date.UTC(2026, 11, 14, hour, minute)
+const MINUTE = 60_000
+
+describe('where a new batch goes', () => {
+  const slots = [at(9), at(13, 30)]
+  const midnight = at(24)
+
+  it('is the first batch time still ahead', () => {
+    expect(batchStart(slots, at(7), midnight)).toBe(at(9))
+    expect(batchStart(slots, at(9, 1), midnight)).toBe(at(13, 30))
+  })
+
+  it('is the next quarter hour once the day’s batch times have passed', () => {
+    expect(batchStart(slots, at(16, 4), midnight)).toBe(at(16, 15))
+  })
+
+  it('is the first batch time on a day already over', () => {
+    expect(batchStart(slots, at(30), midnight)).toBe(at(9))
+  })
+})
+
+describe('where a to-do with a length goes', () => {
+  const busy = [
+    { start: at(9), end: at(10) },
+    { start: at(10, 30), end: at(11) },
+  ]
+
+  it('is the first time that long that nothing else takes', () => {
+    expect(firstFree(busy, at(9), at(22), 30 * MINUTE)).toBe(at(10))
+    expect(firstFree(busy, at(9), at(22), 60 * MINUTE)).toBe(at(11))
+  })
+
+  it('is where the search began when the day has no room', () => {
+    expect(firstFree([{ start: at(9), end: at(22) }], at(9), at(22), 60 * MINUTE)).toBe(at(9))
+  })
+})
+
+describe('what a typed line makes', () => {
+  it('is an appointment when it repeats at a time of day or names a place', () => {
+    expect(isAppointment({ repeat: 'FREQ=WEEKLY', timed: true, location: '' })).toBe(true)
+    expect(isAppointment({ repeat: null, timed: true, location: 'Café Rosa' })).toBe(true)
+  })
+
+  it('is a to-do otherwise', () => {
+    expect(isAppointment({ repeat: null, timed: true, location: '' })).toBe(false)
+    expect(isAppointment({ repeat: 'FREQ=DAILY;INTERVAL=3', timed: false, location: '' })).toBe(false)
+  })
+})
+
+describe('a batch’s checklist', () => {
+  const notes = '- ☐ Call grandma\n- ☑ Vitamin D · 2m\n- ☐ Pay rent · 3m'
+  const lines = [
+    { title: 'Call grandma', minutes: 5, done: false },
+    { title: 'Vitamin D', minutes: 2, done: true },
+    { title: 'Pay rent', minutes: 3, done: false },
+  ]
+
+  it('is read from the list in the notes, five minutes a line unless it says', () => {
+    expect(checklist(notes)).toEqual({ lines, rest: '' })
+  })
+
+  it('is written back as it was read', () => {
+    expect(withLines(lines, '')).toBe(notes)
+  })
+
+  it('keeps what else the notes say below it', () => {
+    const { lines: read, rest } = checklist(`${notes}\n\nBring the folder.`)
+    expect(read).toEqual(lines)
+    expect(rest).toBe('Bring the folder.')
+    expect(withLines(read, rest)).toBe(`${notes}\n\nBring the folder.`)
+  })
+
+  it('finds none in notes that are no checklist', () => {
+    expect(checklist('- milk\n- eggs').lines).toEqual([])
+    expect(checklist('').lines).toEqual([])
+  })
+
+  it('comes back the same from the HTML Google and Outlook keep notes in', () => {
+    expect(checklist(notesToMarkdown(markdownToHtml(notes))).lines).toEqual(lines)
+  })
+
+  it('takes as long as its open lines, in steps of five minutes', () => {
+    expect(batchMinutes(lines)).toBe(10)
+    expect(batchMinutes([{ title: 'One', minutes: 1, done: false }])).toBe(5)
+    expect(batchMinutes(lines.map((line) => ({ ...line, done: true })))).toBe(5)
+  })
+
+  it('is titled with how many lines are open, and ticked once none is', () => {
+    expect(batchTitle('Quick tasks', lines)).toBe('Quick tasks · 2')
+    expect(batchTitle('Quick tasks · 7', lines)).toBe('Quick tasks · 2')
+    expect(batchTitle('Quick tasks · 2', lines.map((line) => ({ ...line, done: true })))).toBe('✓ Quick tasks')
+    expect(batchTitle('✓ Quick tasks', lines)).toBe('Quick tasks · 2')
+  })
+})
+
+describe('the done mark', () => {
+  it('is a tick at the start of the title', () => {
+    expect(isDone('✓ Study signals')).toBe(true)
+    expect(isDone('Study signals')).toBe(false)
+    expect(isDone('Check ✓ marks')).toBe(false)
+  })
+
+  it('goes on and comes off without touching the rest of the title', () => {
+    expect(marked('Study signals', true)).toBe('✓ Study signals')
+    expect(marked('✓ Study signals', true)).toBe('✓ Study signals')
+    expect(marked('✓ Study signals', false)).toBe('Study signals')
+    expect(marked('✓Study signals', false)).toBe('Study signals')
+  })
+
+  it('is left out of the title shown', () => {
+    expect(unmarked('✓ Study signals')).toBe('Study signals')
+    expect(unmarked('Study signals')).toBe('Study signals')
+  })
+})

@@ -33,7 +33,8 @@
 
 .booking-ranges,
 .booking-range,
-.booking-day-off-add {
+.booking-day-off-add,
+.plan-batches {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

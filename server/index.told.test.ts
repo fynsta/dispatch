@@ -11,6 +11,7 @@ import { doer, settled as peopleSettled } from './contacts/writing.ts'
 import * as kept from './mail/kept.ts'
 import * as writing from './calendar/writing.ts'
 import * as sources from './calendar/sources.ts'
+import { updateSettings } from './settings.ts'
 
 vi.mock('./mail/categories.ts', { spy: true })
 
@@ -92,6 +93,10 @@ async function withCalendar() {
   })
   await calendars.refreshNow()
 }
+async function withPlanCalendar() {
+  await withCalendar()
+  updateSettings({ planCalendar: home() })
+}
 
 let one
 const item = { folder: 'INBOX', uid: 1, messageId: '<1@x>' }
@@ -134,6 +139,8 @@ const TELLS = {
   'DELETE /api/categories': () => [{ accountId: one.id, name: 'Travel' }, 'folders'],
   'POST /api/event': async () => (await withCalendar(), [{ calendar: home(), summary: 'Dentist', start: soon.toISOString(), end: new Date(+soon + HOUR).toISOString() }, 'calendar']),
   'PATCH /api/event': async () => (await withCalendar(), [{ id: occurrence(), summary: 'Brunch' }, 'calendar']),
+  'POST /api/plan': async () => (await withPlanCalendar(), [{ title: 'Call grandma', day: soon.toISOString().slice(0, 10) }, 'calendar']),
+  'POST /api/plan/done': async () => (await withPlanCalendar(), [{ id: occurrence(), done: true }, 'calendar']),
   'DELETE /api/event': async () => (await withCalendar(), [{ id: occurrence() }, 'calendar']),
   'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
   'POST /api/rsvp': () => {

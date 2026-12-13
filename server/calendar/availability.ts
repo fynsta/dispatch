@@ -46,7 +46,7 @@ export function withDefaults(given: Settings = {}) {
   }
 }
 
-const isWall = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v)
+export const isWall = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v)
 
 export function instantAt(day: string, wall: string, zone: string, { forward = false } = {}) {
   const wanted = `${day.replace(/-/g, '')}T${wall.replace(':', '')}00`

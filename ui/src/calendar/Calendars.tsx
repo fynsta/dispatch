@@ -14,6 +14,10 @@ import { SubscribeForm } from '../components/SubscribeForm'
 import { shortDate, weekdayName } from '../times'
 import { useWork } from '../useWork'
 import { colorOf } from '../placing'
+import { TimePicker } from '../components/TimePicker'
+import { calendarName } from './calendar'
+import { writableOf } from './eventDrafts'
+import { BATCH_TIMES } from '../../../server/calendar/plan.ts'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
@@ -25,6 +29,7 @@ export const calendarsSection: SectionEntry = {
   icon: CalendarDays,
   find: [
     { label: phrase('Calendar'), also: 'calendars subscriptions ics turn off' },
+    { label: phrase('Plan calendar'), also: 'to-do todo tasks tick done quick batch timeboxing time blocking' },
     { label: phrase('Hide declined events'), also: 'rejected no invitations' },
     { label: phrase('Hide done tasks'), also: 'completed finished ticked' },
     { label: phrase('Second time zone'), also: 'world clock timezone hours' },
@@ -62,6 +67,10 @@ export function CalendarSettings({
   onZone,
   weekStart,
   onWeekStart,
+  plan,
+  onPlan,
+  batches = BATCH_TIMES,
+  onBatches,
   onSubscribe,
   onChanged,
 }: {
@@ -71,6 +80,10 @@ export function CalendarSettings({
   onZone: (zone: string) => void
   weekStart: number
   onWeekStart: (day: number) => void
+  plan?: string
+  onPlan?: (calendar: string) => void
+  batches?: string[]
+  onBatches?: (times: string[]) => void
   doneHidden: boolean
   onDoneHidden?: (hidden: boolean) => void
   declinedHidden: boolean
@@ -126,6 +139,8 @@ export function CalendarSettings({
   )
 
   const subscriptions = calendars?.filter((c) => c.source === 'subscription') ?? []
+  const writable = writableOf(calendars ?? [])
+  const planned = writable.find((c) => c.id === plan)
   const access = (account: Account) => (
     <button className="ghost" disabled={busy} onClick={() => (account.kind === 'password' && setAsking({ id: account.id, url: '' }), showFor(account))}>
       <CalendarDays size={15} /> {t('Access its calendars')}
@@ -191,6 +206,22 @@ export function CalendarSettings({
           <Plus size={15} /> {t('Subscribe to a calendar…')}
         </button>
       </Group>
+
+      {onPlan && onBatches && (
+        <Group title={t('Plan')} hint={t('Events in the plan calendar can be ticked, and a new event typed without a time joins the day’s quick tasks.')}>
+          <Choice label={t('Plan calendar')} value={planned?.id ?? ''} options={[['', t('None')], ...writable.map((c): [string, string] => [c.id, calendarName(c, accounts)])]} onChange={onPlan} />
+          {planned && (
+            <div className="stacked inline">
+              <span>{t('Quick tasks start at')}</span>
+              <div className="plan-batches">
+                {batches.map((time, i) => (
+                  <TimePicker key={i} label={t('Batch {n}', { n: i + 1 })} value={time} onChange={(at) => onBatches(batches.with(i, at))} />
+                ))}
+              </div>
+            </div>
+          )}
+        </Group>
+      )}
 
       <Group title={t('Display')}>
         <Choice label={t('Second time zone')} value={zone} options={[['', t('Off')], ...zoneChoices(zone || undefined)]} onChange={onZone} />

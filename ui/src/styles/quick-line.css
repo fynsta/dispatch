@@ -9,6 +9,13 @@
   font-weight: 600;
 }
 
+.quick-kind {
+  padding: 0 var(--s2);
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  font-size: var(--text-sm);
+}
+
 .quick-line-read svg {
   vertical-align: -2px;
 }

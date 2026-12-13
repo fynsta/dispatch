@@ -60,6 +60,7 @@ export function useCalendar() {
   const eventDialogs = useEventActions({
     calendars,
     accounts: accounts ?? [],
+    plan: settings.planCalendar,
     notify: (text) => notify(text, false, 6 * SECOND_MS),
     choose: (commands, placeholder) => setOverlay({ name: 'palette', commands, placeholder }),
   })

@@ -1,6 +1,7 @@
 // Settings' routes (server/routes/settings.ts): reading and changing settings, and settings as a file.
 import * as v from 'valibot'
 import { AI_OFF, AiState } from './ai.ts'
+import { BATCH_TIMES } from '../calendar/plan.ts'
 import { elsewhere, type Contracts } from './contract.ts'
 import { ListOrder, SearchOrder } from './mail.ts'
 import { VoiceState } from './voice.ts'
@@ -195,6 +196,10 @@ export const Settings = v.object({
   calendarDeclinedHidden: v.optional(v.boolean(), true),
   /** A second time zone (IANA name) whose hours the week view shows beside this Mac's (Settings → Calendars). None unless set. */
   calendarZone: v.optional(v.string()),
+  /** The ID of the calendar that holds what there is to do: its events can be ticked, and quick lines gather in its batches (Settings → Calendar). None unless set. */
+  planCalendar: v.optional(v.string()),
+  /** The times of day (HH:MM) a day's batches of quick lines start at (Settings → Calendar). */
+  planBatches: v.optional(v.array(v.string()), BATCH_TIMES),
   /** The day weeks start on in the calendar and date pickers, 0 for Sunday to 6 for Saturday (Settings → Calendars). */
   weekStart: v.optional(v.number(), 1),
   /** The hour mornings start at: when “Tomorrow” and “Monday morning” snooze, send and remind, and the time of a typed day without one (Settings → General). */

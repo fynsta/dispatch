@@ -24,6 +24,7 @@ import { hasCalendars, list, writableCalendars } from '../calendar/sources.ts'
 import { routes } from '../api/calendar.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
+import { plan, tick, withTodos } from '../calendar/planning.ts'
 
 export function calendarRoutes(server: Express, { broadcast, openExternal }: Context) {
   const app = serving(server, routes)
@@ -85,10 +86,10 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
   app.get('/api/occurrences', (req, res) => {
     const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
     if (!(from < to)) throw refusal(400, t('That is not a span of time.'))
-    res.json(withBookings(reading.onePerEvent(calendars.between(from, to))))
+    res.json(withTodos(withBookings(reading.onePerEvent(calendars.between(from, to)))))
   })
 
-  app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withBookings(reading.search(req.query.q)) : []))
+  app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withTodos(withBookings(reading.search(req.query.q))) : []))
 
   app.post('/api/maps', (req, res) => {
     const place = req.body.place.trim()
@@ -170,5 +171,16 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     const { id, answer, tell, which } = req.body
     await writing.respond(id, answer, { tell, which })
     res.json({ answer })
+  })
+
+  app.post('/api/plan', async (req, res) => {
+    const { id } = await plan(req.body)
+    res.json({ id })
+  })
+
+  app.post('/api/plan/done', async (req, res) => {
+    const { id, done, line } = req.body
+    await tick(id, done, line)
+    res.json({})
   })
 }

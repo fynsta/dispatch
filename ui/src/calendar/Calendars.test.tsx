@@ -28,6 +28,37 @@ describe('a calendar’s color in Settings', () => {
   })
 })
 
+describe('the plan calendar in Settings', () => {
+  const accounts = [{ id: 'work', label: 'Work', email: 'ana@example.com', kind: 'google', color: 145, calendar: true }] as unknown as Account[]
+  const calendars = [
+    { id: 'work:plan', source: 'work', name: 'Plan', color: null, writable: true, hidden: false },
+    { id: 'team', source: 'subscription', name: 'Team', color: null, writable: false, hidden: false },
+  ] as CalendarInfo[]
+  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches'>) =>
+    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} {...props} />)
+
+  it('is picked among the calendars Dispatch can change', () => {
+    const onPlan = vi.fn()
+    shown({ onPlan })
+    const choice = screen.getByRole('radiogroup', { name: 'Plan calendar' })
+    expect([...choice.querySelectorAll('[role=radio]')].map((option) => option.textContent)).toEqual(['None', 'Work · Plan'])
+    expect(screen.queryByRole('combobox', { name: 'Batch 1' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Work · Plan' }))
+    expect(onPlan).toHaveBeenCalledWith('work:plan')
+  })
+
+  it('sets when the day’s batches start once one is picked', () => {
+    const onBatches = vi.fn()
+    shown({ plan: 'work:plan', onBatches })
+    expect(screen.getByRole('combobox', { name: 'Batch 1' })).toHaveAttribute('data-value', '09:00')
+    const second = screen.getByRole('combobox', { name: 'Batch 2' })
+    fireEvent.focus(second)
+    fireEvent.change(second, { target: { value: '14:00' } })
+    fireEvent.keyDown(second, { key: 'Enter' })
+    expect(onBatches).toHaveBeenCalledWith(['09:00', '14:00'])
+  })
+})
+
 describe('a calendar’s name beside other accounts’', () => {
   const accounts = [{ id: 'work', label: 'Work', email: 'ana@example.com' }] as Account[]
 

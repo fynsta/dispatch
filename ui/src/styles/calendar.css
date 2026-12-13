@@ -271,13 +271,48 @@
   border-left-color: var(--faint);
 }
 
+.event.done {
+  color: var(--muted);
+}
+
+.event.done:not(.timed) {
+  background: color-mix(in srgb, var(--event) 7%, var(--bg));
+}
+
 .event.declined .event-title,
 .event.cancelled .event-title,
+.event.done .event-title,
 .all-day-event.declined,
 .all-day-event.cancelled,
+.all-day-event.done,
 .agenda-row.declined .agenda-what,
-.agenda-row.cancelled .agenda-what {
+.agenda-row.cancelled .agenda-what,
+.agenda-row.done .agenda-what {
   text-decoration: line-through;
+}
+
+.day-column .event.todo {
+  padding-left: 25px;
+}
+
+.event-tick {
+  --accent: var(--event);
+  position: absolute;
+  z-index: 1;
+  margin: 3px 0 0 8px;
+  line-height: 0;
+}
+
+.event-tick.short {
+  margin-top: 0;
+}
+
+.event-lines {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .event.declined .event-title {

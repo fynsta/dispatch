@@ -13,6 +13,7 @@ import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.ts'
+import type { All } from '../../../server/api/routes.ts'
 import { dayKey, SECOND_MS } from '../../../server/text/dates.ts'
 import { openEvent } from './openEvent'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -32,7 +33,11 @@ export type EventActions = {
   colorTo: (id: string) => void
   makeAll: (drafts: Partial<EventDraft>[], account: string) => void
   importEvents: (files: string[]) => void
+  tick: (o: Pick<Occurrence, 'id' | 'todo'>) => void
+  tickLine: (id: string, line: number, done: boolean) => void
 }
+
+export type Todo = All['POST /api/plan']['body']
 
 const ASKS = {
   delete: phrase('Delete {event}?'),
@@ -90,7 +95,7 @@ type Dialog =
   | { name: 'which'; title: string; question: string; offered?: Which[]; onPick: (which: Which) => void; onCancel: () => void }
   | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
 
-export function useEventActions({ calendars, accounts, notify, choose }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void; choose: (commands: Command[], placeholder: string) => void }) {
+export function useEventActions({ calendars, accounts, plan, notify, choose }: { calendars: CalendarInfo[]; accounts: Account[]; plan?: string; notify: (text: string) => void; choose: (commands: Command[], placeholder: string) => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   useEffect(() => {
@@ -127,9 +132,14 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
   const make = async (calendar: string, draft: Partial<EventDraft>) => {
     await call('POST /api/event', { calendar, ...draft })
     setPending((p) => p && { ...p, made: true })
-    remember(calendar)
+    if (calendar !== plan) remember(calendar)
     const made = calendars.find((c) => c.id === calendar)
     if (made) notify(madeIn(made, [draft]))
+  }
+
+  const planTodo = async (todo: Todo) => {
+    await call('POST /api/plan', todo)
+    notify(t('Planned {event}', { event: named({ summary: todo.title }) }))
   }
 
   const copyOf = ({ event, booked }: Opened): Partial<EventDraft> & { calendar?: string } => ({
@@ -277,11 +287,13 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .then(() => notify(madeIn(calendar, drafts)))
         .catch(failed(t('The events were not made')))
     },
+    tick: (o) => void call('POST /api/plan/done', { id: o.id, done: o.todo !== 'done' }).catch(failed(t('It was not ticked'))),
+    tickLine: (id, line, done) => void call('POST /api/plan/done', { id, line, done }).catch(failed(t('It was not ticked'))),
   }
 
   const element =
     dialog?.name === 'quick' ? (
-      <QuickEvent calendars={calendars} accounts={accounts} onMake={make} onEditor={(draft) => setDialog({ name: 'editor', event: null, draft })} onClose={close} />
+      <QuickEvent calendars={calendars} accounts={accounts} plan={plan} onMake={make} onPlan={planTodo} onEditor={(draft) => setDialog({ name: 'editor', event: null, draft })} onClose={close} />
     ) : dialog?.name === 'editor' ? (
       <EventEditor
         event={dialog.event}

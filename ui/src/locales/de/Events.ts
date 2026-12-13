@@ -56,4 +56,9 @@ export default {
   'The event Gmail made was not deleted': 'Das von Gmail angelegte Ereignis wurde nicht gelöscht',
   'New event at {time}…': 'Neues Ereignis um {time} …',
   'New all-day event…': 'Neues ganztägiges Ereignis …',
+  'Planned {event}': '{event} eingeplant',
+  'It was not ticked': 'Es wurde nicht abgehakt',
+  'Mark not done': 'Als nicht erledigt markieren',
+  'To do': 'Zu erledigen',
+  '{title} · {n} min': '{title} · {n} Min.',
 } satisfies Record<string, string>

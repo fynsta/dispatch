@@ -1,6 +1,7 @@
 // Calendar's routes (server/routes/calendar.ts): calendars and events (showing, creating, changing) and invitations.
 import * as v from 'valibot'
 import { addDays, msOf, startOfDay } from '../text/dates.ts'
+import { LONGEST_TODO } from '../calendar/plan.ts'
 import { Account } from './accounts.ts'
 import { Appointment, BOOKED, Flight, Hotel, Journey, Restaurant, Ticket } from './bookings.ts'
 import { elsewhere, holding, made, nothing, type Contracts } from './contract.ts'
@@ -73,6 +74,8 @@ const OccurrenceFields = v.object({
   part: v.optional(v.picklist(['checkIn', 'checkOut'])),
   /** The other shown calendars that hold the same event (by UID and start), which the views show once, as this calendar's. */
   alsoIn: v.optional(v.array(v.string())),
+  /** In the plan calendar (Settings → Calendar): something to do, `done` once its title starts with ✓ (plan.ts). */
+  todo: v.optional(v.picklist(['open', 'done'])),
 })
 export type OccurrenceFields = v.InferOutput<typeof OccurrenceFields>
 
@@ -434,4 +437,11 @@ export const routes = {
   'PATCH /api/event': { body: v.object({ ...EventChange, id: v.string(), which: v.optional(Which), calendar: v.optional(v.string()) }), answer: nothing },
   'DELETE /api/event': { body: v.object({ id: v.string(), which: v.optional(Which), done: v.optional(v.boolean()) }), answer: nothing },
   'POST /api/event/answer': { body: v.object({ id: v.string(), answer: Rsvp, tell: v.optional(v.boolean()), which: v.optional(Answering) }), answer: v.object({ answer: Rsvp }) },
+  // Something to do on `day` (YYYY-MM-DD), in the plan calendar: up to five `minutes` a line of the day's batch, longer an event at the day's first free time.
+  'POST /api/plan': {
+    body: v.object({ title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)), day: v.pipe(v.string(), v.isoDate()), minutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(LONGEST_TODO))) }),
+    answer: v.object({ id: v.nullable(v.string()) }),
+  },
+  // Ticks an event of the plan calendar or takes its tick away; `line`, one line of a batch's checklist.
+  'POST /api/plan/done': { body: v.object({ id: v.string(), done: v.boolean(), line: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) }), answer: nothing },
 } satisfies Contracts

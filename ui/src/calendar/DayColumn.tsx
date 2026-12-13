@@ -1,5 +1,7 @@
 import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { DAY_MINUTES, eventClass, HOUR_LINES, layoutDay, minuteOn } from './calendar'
+import { DAY_MINUTES, eventClass, HOUR_LINES, layoutDay, minuteOn, shownSummary } from './calendar'
+import { Tick } from '../tasks/TaskPage'
+import { classes } from '../classes'
 import { clamp } from '../../../server/numbers.ts'
 import { daysBetween, MINUTE_MS, minutesOfDay, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
@@ -89,7 +91,7 @@ export function DayColumn({
 }: ShownEvents & {
   day: Date
   proposed?: { start: string; end: string; summary: string } | null
-  actions?: Pick<EventActions, 'move' | 'resize' | 'copy'>
+  actions?: Pick<EventActions, 'move' | 'resize' | 'copy' | 'tick'>
   onSlot?: (at: Date) => void
   onRange?: (start: Date, end: Date) => void
   onEmptyMenu?: EmptyMenu
@@ -270,6 +272,11 @@ export function DayColumn({
               {!short && <span className="event-when">{when && moving?.resize ? clockSpan(when[0], when[1]) : spanWithinDay(o)}</span>}
               {draggable && <span className="event-resize" aria-hidden />}
             </button>
+            {o.todo && actions && !moving && (
+              <span className={classes('event-tick', short && 'short')} style={{ ...styleOf(o), top: box.top, left: box.left }}>
+                <Tick task={{ done: o.todo === 'done', title: shownSummary(o) }} onToggle={() => actions.tick(o)} size="step" keyed={false} />
+              </span>
+            )}
             {moving && !moving.resize && when && (
               <Block
                 className={moving.copy ? 'ghost copying' : 'ghost'}

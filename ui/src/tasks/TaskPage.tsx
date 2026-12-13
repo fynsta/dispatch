@@ -24,7 +24,7 @@ import { colorOf } from '../placing'
 
 export const listStyle = (color: string) => ({ '--list': color }) as CSSProperties
 
-export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'title'>; onToggle: () => void; size?: 'row' | 'page' | 'step' }) {
+export function Tick({ task, onToggle, size = 'row', keyed = true }: { task: Pick<Task, 'title'> & { done: Task['done'] | boolean }; onToggle: () => void; size?: 'row' | 'page' | 'step'; keyed?: boolean }) {
   const key = useKey()
   const ticked = useRising(task.done ? 1 : 0)
   return (
@@ -34,7 +34,7 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
       role="checkbox"
       aria-checked={Boolean(task.done)}
       aria-label={task.done ? t('Not done: {title}', { title: task.title }) : t('Done: {title}', { title: task.title })}
-      title={titled(task.done ? t('Not done') : t('Done'), key('task-done'))}
+      title={titled(task.done ? t('Not done') : t('Done'), keyed ? key('task-done') : undefined)}
       onClick={(e) => (e.stopPropagation(), onToggle())}
     >
       <Check size={size === 'page' ? 13 : size === 'step' ? 9 : 10} strokeWidth={3} />

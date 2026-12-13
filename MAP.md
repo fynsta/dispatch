@@ -45,7 +45,7 @@ Use these rather than writing another:
 | `server/accounts/` | Accounts, signing in to Google and Microsoft, requests to their APIs |
 | `server/mail/` | IMAP, the copy of mail (mail.db), sync, sending, drafts, the outbox, filters, folders, quoting, threading |
 | `server/bookings/` | What mail books (flights, hotels, trains, buses, reservations) and its data |
-| `server/calendar/` | Calendars, CalDAV and Graph, iCalendar and importing it, invitations, repeats, availability, booking pages |
+| `server/calendar/` | Calendars, CalDAV and Graph, iCalendar and importing it, invitations, repeats, availability, booking pages, what there is to do in the plan calendar |
 | `server/tasks/` | Task lists: CalDAV, Google, To Do, Apple's Reminders |
 | `server/contacts/` | Address books, CardDAV, LDAP, importing vCards, groups, pictures, duplicates |
 | `server/feeds/` | Feeds: following, fetching, OPML, articles |

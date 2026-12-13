@@ -7,7 +7,7 @@ This README is for working on it. Electron (`main.ts`) runs a local server (`ser
 [Nodemailer](https://nodemailer.com), [mailparser](https://github.com/nodemailer/mailparser)) behind a React UI (`ui/`).
 [MAP.md](MAP.md) lays out how the code is organised, [AGENTS.md](AGENTS.md) how to work here, and the files in `docs/`
 are designs: [CACHE.md](docs/CACHE.md) the copy of mail on the Mac, [AI.md](docs/AI.md), [CALENDAR.md](docs/CALENDAR.md),
-[TASKS.md](docs/TASKS.md), [VOICE.md](docs/VOICE.md), [PERSON.md](docs/PERSON.md), [AVAILABILITY.md](docs/AVAILABILITY.md),
+[PLAN.md](docs/PLAN.md), [TASKS.md](docs/TASKS.md), [VOICE.md](docs/VOICE.md), [PERSON.md](docs/PERSON.md), [AVAILABILITY.md](docs/AVAILABILITY.md),
 [SERVER-SIGN-IN.md](docs/SERVER-SIGN-IN.md), and [PLANS.md](docs/PLANS.md) for what is next.
 
 ## License
