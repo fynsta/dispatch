@@ -1,4 +1,4 @@
-import { addDays, dayKey } from '../../server/text/dates.ts'
+import { addDays, dayKey, startOfDay, startOfWeek } from '../../server/text/dates.ts'
 import { cn, stamp } from '../../server/calendar/ical.ts'
 import { escapeText } from '../../server/text/contentlines.ts'
 import { personIn } from '../../server/text/addresses.ts'
@@ -24,7 +24,9 @@ export async function retry(attempt, { tries = 40, wait = 1000 } = {}) {
 
 export const DOVECOT = { host: 'localhost', port: Number(process.env.DEMO_IMAP) }
 
-export const dayZero = (seed) => addDays(new Date(), seed.midweek ? 3 - new Date().getDay() : 0)
+const DAYS_TO_WEDNESDAY = 2
+
+export const dayZero = (seed) => (seed.midweek ? addDays(startOfWeek(new Date()), DAYS_TO_WEDNESDAY) : startOfDay(new Date()))
 
 export function dayAt(zero, day, at = '00:00') {
   const [h, m] = at.split(':').map(Number)

@@ -131,6 +131,10 @@ function mimeOf(entity, headers) {
   return { contentType: null, headers: [...headers, ...entity.slice(0, blank).split(/\r?\n/)], body: entity.slice(blank).replace(/^\r?\n\r?\n/, '') }
 }
 
+async function syncEveryFolder() {
+  for (const { id } of await api('accounts', undefined, 'GET')) await api('refresh', { accountId: id })
+}
+
 const ids = {}
 const made = new Set()
 for (const m of seed.messages ?? []) {
@@ -149,5 +153,6 @@ for (const m of seed.messages ?? []) {
   await client.append(m.folder ?? 'INBOX', rawMessage({ ...fields, ...content }), flagsOf(m), sent)
 }
 for (const client of Object.values(clients)) await client.logout()
+if (made.size) await syncEveryFolder()
 if (seed.welcome) await api(`accounts/${account.id}`, undefined, 'DELETE')
 console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s), ${seed.calendars?.length ?? 0} calendar(s) and ${seed.feeds?.length ?? 0} feed(s)${seed.welcome ? ', then took the account out of Dispatch' : ''}.`)
