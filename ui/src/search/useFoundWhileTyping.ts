@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useData } from '../app/data'
 import { useCalled } from '../useCalled'
 import { useNow } from '../useNow'
 import { threadsOf } from '../mail/threads'
@@ -13,6 +14,7 @@ const OTHERS = 4
 const PAUSE = 250
 
 export function useFoundWhileTyping({ typed, findIn, scope, order }: { typed: string; findIn: FindIn; scope: SearchScope; order: SearchOrder }): Entry[] {
+  const { isOwn } = useData()
   const now = useNow()
   const [mail, setMail] = useState<Summary[]>([])
   const found = useFound({ ...findIn, searched: typed, delay: PAUSE })
@@ -20,7 +22,7 @@ export function useFoundWhileTyping({ typed, findIn, scope, order }: { typed: st
   useCalled('GET /api/messages', asked ? [{ q: asked, order }] : null, [asked, order], (page) => setMail(page.messages), { delay: PAUSE, failed: () => setMail([]) })
   return useMemo(() => {
     if (!typed || isQuestion(typed)) return []
-    const threads = asked ? ranked(threadsOf(mail).map(mailEntry), typed, order, now).slice(0, MAIL) : []
-    return [...threads, ...ranked(foundEntries(found).filter((e) => inScope(scope, e.kind)), typed, order, now).slice(0, OTHERS)]
-  }, [typed, asked, mail, found, scope, order, now])
+    const threads = asked ? ranked(threadsOf(mail).map(mailEntry), typed, order, now, isOwn).slice(0, MAIL) : []
+    return [...threads, ...ranked(foundEntries(found).filter((e) => inScope(scope, e.kind)), typed, order, now, isOwn).slice(0, OTHERS)]
+  }, [typed, asked, mail, found, scope, order, now, isOwn])
 }

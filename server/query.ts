@@ -181,7 +181,11 @@ export function serversOnly(text: string, { labels = null }: { labels?: string |
 
 export const gmailLabel = (name: string) => name.toLowerCase().replace(/[\s/]/g, '-')
 
-const named = (people: Person | Person[] | null | undefined) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
+const named = (...people: (Person | Person[] | null | undefined)[]) =>
+  people
+    .flat()
+    .flatMap((p) => (p ? [`${p.name ?? ''} <${p.address ?? ''}>`] : []))
+    .join(', ')
 
 const has = (haystack: string | null | undefined, needle: string) => hasText(haystack, needle.replace(/^"|"$/g, ''))
 
@@ -250,32 +254,39 @@ function placed(text: string, names: (string | null | undefined)[]) {
 
 const timeOf = (at: string, allDay = at.length === 10) => (allDay ? dayOf(at.slice(0, 10)) : new Date(msOf(at)))
 
-export type Ranked = { title?: string | null; people?: string; date: string | null; known?: number }
+export type Ranked = { title?: string | null; people?: string; date: string | null; known?: number; starred?: boolean }
+
+type Conversation = { subject?: string | null; date: string; messages: { from?: Person | null; to?: Person[]; known?: number; starred?: boolean }[] }
 
 const FADES_OVER = 90 * DAY_MS
 
 export const knownOf = ({ bulk, wrote }: { bulk?: boolean; wrote: boolean }) => (bulk ? -1 : wrote ? 1 : 0)
 
-export const rankedMail = (m: { subject?: string | null; from?: Person | null; date: string; known?: number }): Ranked => ({ title: m.subject, people: named(m.from), date: m.date, known: m.known })
+export const rankedMail = ({ subject, date, messages }: Conversation, isOwn: (p: Person) => boolean): Ranked => ({
+  title: subject,
+  people: named(messages.flatMap((m) => [m.from ?? [], m.to ?? []].flat()).filter((p) => !isOwn(p))),
+  date,
+  known: Math.max(...messages.map((m) => m.known ?? 0)),
+  starred: messages.some((m) => m.starred),
+})
 
-export function relevance(text: string, { title, people, date, known = 0 }: Ranked, now: Date) {
+export function relevance(text: string, { title, people, date, known = 0, starred = false }: Ranked, now: Date) {
   const age = date ? Math.max(0, now.getTime() - msOf(date)) : Infinity
-  return 2 * strengthOf(plainWords(text), title ?? '', people ?? '') + known + Math.exp(-age / FADES_OVER)
+  return 2 * strengthOf(plainWords(text), `${title ?? ''} ${people ?? ''}`) + known + Number(starred) + Math.exp(-age / FADES_OVER)
 }
 
-function strengthOf(words: string, title: string, people: string) {
+function strengthOf(words: string, named: string) {
   if (!words) return 0
   const parts = tokens(words)
   const plain = parts.every((t) => !t.negated && t.raw !== 'OR')
-  if (plain && matchesWords(title, `"${parts.map((t) => t.value).join(' ')}"`)) return 4
-  if (plain && matchesWords(title, parts.map((t) => `"${t.value}"`).join(' '))) return 3
-  if (matchesWords(title, words)) return 2
-  return matchesWords(people, words) ? 1 : 0
+  if (plain && matchesWords(named, `"${parts.map((t) => t.value).join(' ')}"`)) return 3
+  if (plain && matchesWords(named, parts.map((t) => `"${t.value}"`).join(' '))) return 2
+  return matchesWords(named, words) ? 1 : 0
 }
 
 export function matches(text: string, message: Matched, now: Date = new Date(), own: string[] = []) {
   const lists: Record<'from' | 'to' | 'cc' | 'bcc' | 'with', (Person | Person[] | null | undefined)[]> = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
-  const people = { from: named(message.from), to: named((lists.to.flat().filter(Boolean) as Person[])), cc: named(message.cc), bcc: named(message.bcc) }
+  const people = { from: named(message.from), to: named(...lists.to), cc: named(message.cc), bcc: named(message.bcc) }
   const isOwn = ownBy(own)
   const isMine = (key: keyof typeof lists) => lists[key].flat().some((p) => p && isOwn(p))
   const who = (key: keyof typeof lists, within: string) => (value: string) => (isMe(value) && own.length ? isMine(key) : has(within, value))
@@ -299,8 +310,8 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
 }
 
 export function matchesEvent(text: string, event: MatchedEvent, now: Date = new Date()) {
-  const organizer = named(event.organizer ? [event.organizer] : [])
-  const attendees = named(event.attendees ?? [])
+  const organizer = named(event.organizer)
+  const attendees = named(event.attendees)
   const words = wordsIn([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
   return placed(text, [event.calendar]) && reading(text, words, event.start ? timeOf(event.start, Boolean(event.allDay)) : null, {
     from: (value) => has(organizer, value),

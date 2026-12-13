@@ -36,7 +36,7 @@ function refreshed(list: Summary[], page: Page, { loadedTo, byOrder, below, keep
 }
 
 export function useMailList(view: View, search: string, shown: boolean) {
-  const { accounts, accountIds, settings, notify, notifyEach, conversations } = useData()
+  const { accounts, accountIds, settings, notify, notifyEach, conversations, isOwn } = useData()
   const { scope } = useView()
   const now = useNow()
   const ofFeeds = sectionOf(view) === 'feeds'
@@ -87,12 +87,12 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
   const threads = useMemo(() => {
     const inOrder = oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)
-    return order === 'best' ? threadsIn(ranked(inOrder.map(mailEntry), search, 'best', new Date())) : inOrder
-  }, [messages, oldestOnTop, order, search])
+    return order === 'best' ? threadsIn(ranked(inOrder.map(mailEntry), search, 'best', new Date(), isOwn)) : inOrder
+  }, [messages, oldestOnTop, order, search, isOwn])
   const entries = useMemo(() => {
     const mail = threads.map(mailEntry)
-    return found ? ranked([...mail, ...foundEntries(found)].filter((e) => inScope(scope, e.kind)), search, order ?? 'newest', now) : mail
-  }, [threads, found, scope, search, order, now])
+    return found ? ranked([...mail, ...foundEntries(found)].filter((e) => inScope(scope, e.kind)), search, order ?? 'newest', now, isOwn) : mail
+  }, [threads, found, scope, search, order, now, isOwn])
   const aloneId = alone ? mailId(alone.thread) : undefined
   const selection = useEntries(entries, { unlisted: aloneId })
   const { selected, selectedId, select, checked, setChecked } = selection

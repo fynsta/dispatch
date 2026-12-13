@@ -52,7 +52,7 @@ export type Summary = {
   forwarded?: boolean
   /** Whether it came through a mailing list or was sent by a machine. */
   bulk?: boolean
-  /** In search results, how well the user knows its sender: 1 written to, 0 not, -1 bulk. Search ranks by it. */
+  /** In search results, how well the user knows its sender: 1 written to or the user themself, 0 not, -1 bulk. Search ranks by it. */
   known?: number
   /** On Gmail, the user's own labels on it, as their folder paths. */
   labels?: string[]

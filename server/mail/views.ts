@@ -9,7 +9,7 @@ import { roleSearch } from './foldernames.ts'
 import * as identities from './identities.ts'
 import type { MailAccount } from './imap.ts'
 import { EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
-import { withKnownSender } from './relevant.ts'
+import { knowingSenders } from './relevant.ts'
 import * as schedule from './schedule.ts'
 import { everyFound, sourceOf, type Source } from './sources.ts'
 import { inboxOf, isInbox } from './splits.ts'
@@ -66,7 +66,7 @@ export async function pageOf(view: View & { order?: SearchOrder; deep?: string; 
   const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
   const messages = results.flatMap((r) => r.messages ?? [])
   return {
-    messages: (view.q ? messages.map((m) => withKnownSender(m)) : messages).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
+    messages: (view.q ? messages.map(knowingSenders()) : messages).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
     cursor: Object.keys(next).length ? next : null,
     ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
     errors: results.filter((r) => r.error),
