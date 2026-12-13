@@ -882,7 +882,7 @@ describe('news from the server', () => {
     await waitFor(() => expect(reading()).toBeTruthy())
     await waitFor(() => expect(document.querySelector('.flight-stubs')).toBeTruthy())
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Flight QR 124, ZRH to Doha' })).toHaveAccessibleDescription('Show in calendar')
   })
 
   it('shows new mail as it arrives', async () => {
