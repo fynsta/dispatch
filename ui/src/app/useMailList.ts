@@ -1,90 +1,56 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
-import { listKey, useView, type View } from './view'
+import { listKey, searchedView, useView, type View } from './view'
 import { hideSplash } from '../splash'
 import { number, t } from '../i18n'
-import { idsOf, sameMessage, sizeKey, threadsOf, type Thread } from '../mail/threads'
-import { EVERY, newestFirst } from '../../../server/mail/listed.ts'
-import { isFeed } from '../mail/threadFacts'
+import { sameMessage, threadsOf, type Thread } from '../mail/threads'
+import { EVERY } from '../../../server/mail/listed.ts'
 import { sectionOf } from './sections'
 import { withListed } from '../mail/conversations'
 import { useData } from './data'
-import { useAsked } from '../useCalled'
-import { mailEntry, mailId, ranked, tasksIn, threadsIn, type Entry } from '../list/entries'
+import { mailEntry, mailId, tasksIn, threadsIn } from '../list/entries'
 import { useEntries } from '../list/useEntries'
+import { ranked } from '../search/ranked'
 import { foundEntries, inScope, type SearchFound } from '../search/results'
 import { useNow } from '../useNow'
-import type { Cursor, Page, Summary } from '../../../server/api/mail.js'
-
-type Hold =(ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
+import { useConversationSizes } from './useConversationSizes'
+import { useHeldChanges } from './useHeldChanges'
+import { useMailPages } from './useMailPages'
+import type { Summary } from '../../../server/api/mail.js'
 
 const AHEAD = 10
 
-type Order = (a: Summary, b: Summary) => number
-
-const appended = (list: Summary[], more: Summary[], by: Order) => [...list, ...more.filter((m) => !list.some((l) => sameMessage(l, m)))].sort(by)
-
-function refreshed(list: Summary[], page: Page, { loadedTo, byOrder, below, keeps }: { loadedTo: Cursor | null; byOrder: Order; below: Order; keeps: (m: Summary) => boolean }) {
-  const pastLoaded = (m: Summary) => {
-    const last = loadedTo?.[m.accountId] && list.findLast((l) => l.accountId === m.accountId)
-    return Boolean(last && byOrder(last, m) < 0)
-  }
-  const fresh = page.messages.filter((m) => !pastLoaded(m))
-  const end = fresh.at(-1)
-  const unpaged = (m: Summary) => Boolean(end && below(end, m) < 0 && page.cursor?.[m.accountId] != null)
-  return [...fresh, ...list.filter((m) => (unpaged(m) || keeps(m)) && !fresh.some((p) => sameMessage(p, m)))].sort(byOrder)
-}
-
 export function useMailList(view: View, search: string, shown: boolean) {
-  const { accounts, accountIds, settings, notify, notifyEach, conversations, isOwn } = useData()
+  const { accountIds, settings, notify, notifyEach, conversations, isOwn } = useData()
   const { scope } = useView()
   const now = useNow()
   const ofFeeds = sectionOf(view) === 'feeds'
   const [seen, setSeen] = useState(shown)
-  const [messages, setMessages] = useState<Summary[]>([])
-  const [hasMore, setHasMore] = useState(false)
-  const [unloaded, setUnloaded] = useState(0)
-  const [loading, setLoading] = useState(false)
   const [found, setFound] = useState<SearchFound | null>(null)
   const [reading, setReading] = useState(false)
   const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
   const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
   const [conversationAsked, setConversationAsked] = useState(0)
-  const [everything, setEverything] = useState<Thread[] | null>(null)
-  const [gathering, setGathering] = useState(false)
   const listBeside = useRef(false)
   const shownAt = useRef(0)
-  const cursor = useRef<Cursor | null>(null)
-  const deeperCursor = useRef<Cursor | null>(null)
-  const left = useRef({ copy: 0, deeper: 0 })
-  const loadId = useRef(0)
-  const replacing = useRef<Promise<void> | null>(null)
-  const ticks = useRef(0)
-  const held = useRef(new Map<string, { change: ((m: Summary) => Summary) | null; done: number | null }>())
-  const hold: Hold = (ids, change, request) => {
-    const doing = { change, done: null as number | null }
-    for (const id of ids) held.current.set(id, doing)
-    const done = () => void (doing.done = ++ticks.current)
-    request.then(done, done)
-  }
-  const asLeft = (page: Summary[], started: number) => {
-    for (const [id, h] of held.current) if (h.done !== null && h.done < started) held.current.delete(id)
-    if (!held.current.size) return page
-    return page.flatMap((m) => {
-      const h = held.current.get(m.id)
-      return !h ? [m] : h.change ? [h.change(m)] : []
-    })
-  }
   const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string } | null>(null)
   const [alone, setAlone] = useState<{ thread: Thread; back: () => void } | null>(null)
   const where = listKey(view, search)
-  const loadedFor = useRef<string | null>(null)
-  const lastShown = useRef(new Map<string, Summary[]>())
   const keepOpen = useRef<Summary | null>(null)
+  const read = useRef<Thread | null>(null)
+
+  function reopenKept(loaded: Summary[], where: string) {
+    const kept = keepOpen.current
+    keepOpen.current = null
+    const again = kept && loaded.find((m) => sameMessage(m, kept))
+    if (again) pendingOpen.current = { id: again.id, where }
+  }
 
   const order = search && !ofFeeds ? (settings.searchOrder ?? 'best') : ofFeeds ? settings.feedOrder : settings.listOrder
   const oldestOnTop = order === 'oldest'
-  const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
+  const held = useHeldChanges()
+  const isOpen = (m: Summary) => Boolean(read.current?.messages.some((o) => o.id === m.id))
+  const { messages, setMessages, hasMore, unloaded, loading, stale, reload, refresh, latest, loadMore, showLastListed } = useMailPages({ view, search, order, held, isOpen, onLoaded: reopenKept })
   const threads = useMemo(() => {
     const inOrder = oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)
     return order === 'best' ? threadsIn(ranked(inOrder.map(mailEntry), search, 'best', new Date(), isOwn)) : inOrder
@@ -111,20 +77,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }, [threads])
   const isChecked = (thread: Thread) => checked.has(mailId(thread))
 
-  const [sizes, setSizes] = useState<Record<string, number>>({})
-  const [sizesAsked, askSizes] = useState(0)
-  const sized = threads.slice(0, 200).filter((t) => !isFeed(t))
-  useAsked(
-    sized.length ? () => call('POST /api/sizes', { conversations: sized.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) })) }) : null,
-    [threads, sizesAsked],
-    (r) => setSizes(r.sizes),
-    { delay: 200 },
-  )
+  const { sizes, askSizes } = useConversationSizes(threads)
   const index = selectedThread ? threads.indexOf(selectedThread) : -1
   const aloneOpen = reading && aloneId !== undefined && selectedId === aloneId ? alone : null
   const opened = reading && selectedThread ? selectedThread : (aloneOpen?.thread ?? null)
   const openThread = shown ? opened : null
-  const read = useRef<Thread | null>(null)
   read.current = opened
   const openConversation = useMemo(() => {
     if (!openThread) return null
@@ -132,119 +89,6 @@ export function useMailList(view: View, search: string, shown: boolean) {
     return found ? withListed(openThread, found) : null
   }, [openThread, conversation])
   const current = openThread ?? selectedThread
-
-  const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
-
-  const fetchPage = useCallback(
-    async (asked: { oldest?: boolean; deep?: boolean; cursor?: Cursor | null }, started: number) => {
-      const page = await call('GET /api/messages', {
-        account: view.account,
-        folder: view.folder,
-        role: view.role,
-        split: view.split,
-        label: view.label,
-        q: search || undefined,
-        order: (asked.oldest ?? oldestOnTop) ? 'oldest' : order === 'best' ? 'best' : undefined,
-        deep: asked.deep ? '1' : undefined,
-        cursor: asked.cursor ? JSON.stringify(asked.cursor) : undefined,
-      })
-      return { ...page, messages: asLeft(page.messages, started) }
-    },
-    [view, search, splitsKey, oldestOnTop, order],
-  )
-
-  const counted = () => {
-    setHasMore(Boolean(cursor.current || deeperCursor.current))
-    setUnloaded((cursor.current ? left.current.copy : 0) + (deeperCursor.current ? left.current.deeper : 0))
-  }
-  const takeCopy = (page: Page) => ((cursor.current = page.cursor), (left.current.copy = page.left ?? 0), counted())
-  const takeDeeper = (page: Page) => ((deeperCursor.current = page.cursor), (left.current.deeper = page.left ?? 0), counted())
-
-  const whileLoading = useCallback(
-    async (work: (current: () => boolean, started: number) => Promise<void>, failed?: () => void) => {
-      const id = ++loadId.current
-      const current = () => id === loadId.current
-      setLoading(true)
-      try {
-        await work(current, ++ticks.current)
-      } catch (e) {
-        if (!current()) return
-        notify((e as Error).message)
-        failed?.()
-      } finally {
-        if (current()) setLoading(false)
-      }
-    },
-    [notify],
-  )
-
-  const loadFirst = useCallback(() => {
-    const where = listKey(view, search)
-    return whileLoading(
-      async (current, started) => {
-        const page = await fetchPage({}, started)
-        if (!current()) return
-        const kept = keepOpen.current
-        if (kept) {
-          keepOpen.current = null
-          const again = page.messages.find((m) => sameMessage(m, kept))
-          if (again) pendingOpen.current = { id: again.id, where }
-        }
-        loadedFor.current = where
-        setMessages(page.messages)
-        deeperCursor.current = null
-        takeCopy(page)
-        notifyEach(page.errors)
-        if (!page.deeper) return
-        const deeper = await fetchPage({ deep: true }, started)
-        if (!current()) return
-        setMessages((list) => appended(list, deeper.messages, newestFirst))
-        takeDeeper(deeper)
-        notifyEach(deeper.errors)
-      },
-      () => void (loadedFor.current = where),
-    )
-  }, [whileLoading, fetchPage, notifyEach, view, search])
-
-  const loadNext = useCallback(() => {
-    const deep = !cursor.current && Boolean(deeperCursor.current)
-    return whileLoading(async (current, started) => {
-      const page = await fetchPage(deep ? { deep, cursor: deeperCursor.current } : { cursor: cursor.current }, started)
-      if (!current()) return
-      setMessages((list) => appended(list, page.messages, deep ? newestFirst : byOrder))
-      ;(deep ? takeDeeper : takeCopy)(page)
-      notifyEach(page.errors)
-    })
-  }, [whileLoading, fetchPage, notifyEach, byOrder])
-
-  const refreshPage = useCallback(() => {
-    const newestEnd = oldestOnTop && !cursor.current
-    const keeps = (m: Summary) => (ofFeeds && view.folder === 'unread' && m.seen) || Boolean(read.current?.messages.some((o) => o.id === m.id))
-    return whileLoading(async (current, started) => {
-      const page = await fetchPage({ oldest: oldestOnTop && !newestEnd }, started)
-      if (!current()) return
-      setMessages((list) => refreshed(list, page, { loadedTo: cursor.current, byOrder, below: newestEnd ? newestFirst : byOrder, keeps }))
-      notifyEach(page.errors)
-    })
-  }, [whileLoading, fetchPage, notifyEach, byOrder, oldestOnTop, ofFeeds, view])
-
-  const reload = useCallback(async () => {
-    const loading = loadFirst()
-    replacing.current = loading
-    await loading
-    if (replacing.current === loading) replacing.current = null
-  }, [loadFirst])
-  const refresh = useCallback(async (): Promise<void> => {
-    if (!replacing.current) return refreshPage()
-    while (replacing.current) await replacing.current
-    return latest.current.refresh()
-  }, [refreshPage])
-  const latest = useRef({ reload, refresh })
-  latest.current = { reload, refresh }
-
-  const loadMore = useCallback(() => {
-    if (!loading) loadNext()
-  }, [loadNext, loading])
 
   useEffect(() => {
     if (ofFeeds) call('POST /api/feeds/open', { path: view.folder || 'INBOX' }).catch(() => {})
@@ -259,14 +103,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     selection.reset()
     setReading(false)
     shownAt.current++
-    const before = loadedFor.current
-    setMessages((list) => {
-      if (before) lastShown.current.set(before, list)
-      return lastShown.current.get(where) ?? []
-    })
-    setHasMore(false)
-    cursor.current = null
-    deeperCursor.current = null
+    showLastListed()
     if (pendingOpen.current && pendingOpen.current.where !== where) pendingOpen.current = null
     reload().then(hideSplash)
   }, [accountIds, view, search, reload, seen])
@@ -281,7 +118,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
 
   useEffect(() => {
     const pending = pendingOpen.current
-    if (!pending || pending.where !== where || loadedFor.current !== where) return
+    if (!pending || pending.where !== where || stale) return
     const matches = (m: Summary) => sameMessage(m, pending)
     const thread = threads.find((t) => t.messages.some(matches))
     const message = thread?.messages.find(matches)
@@ -354,6 +191,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
     if (reading && !opened) setReading(false)
   }, [reading, opened])
 
+  const [everything, setEverything] = useState<Thread[] | null>(null)
+  const [gathering, setGathering] = useState(false)
   const allPicked = threads.length > 0 && threads.every(isChecked)
   const more = (hasMore || Boolean(search)) && threads.length > 0
   const all = allPicked ? everything : null
@@ -373,13 +212,13 @@ export function useMailList(view: View, search: string, shown: boolean) {
     selection.checkAll()
     if (!more || all || gathering) return
     const at = shownAt.current
-    const started = ++ticks.current
+    const started = held.tick()
     setGathering(true)
     try {
-      const found = await call('GET /api/every', { account: view.account, folder: view.folder, role: view.role, split: view.split, label: view.label, q: search || undefined })
+      const found = await call('GET /api/every', searchedView(view, search))
       if (at !== shownAt.current) return
       covered.current = new Set(listed.current.map((t) => t.id))
-      setEverything(threadsOf(asLeft(found.messages, started)))
+      setEverything(threadsOf(held.asLeft(found.messages, started)))
       notifyEach(found.errors)
       if (found.more) notify(t('Selected the newest {n} of each account', { n: number(EVERY) }))
     } catch (e) {
@@ -420,7 +259,6 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }
 
   const pickedWith = (row: Thread) => (isChecked(row) ? threads.filter(isChecked) : [row])
-  const stale = loadedFor.current !== where
 
   return {
     messages,
@@ -465,7 +303,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     current,
     selectedLeftAt: selection.selectedLeftAt,
     listBeside,
-    hold,
+    hold: held.hold,
     takeOut,
     settled,
     reload,

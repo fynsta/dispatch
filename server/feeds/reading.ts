@@ -1,7 +1,7 @@
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
-import { clauses, isAnywhere, isTerm, KEYS, placeClauses, type Token } from '../query.ts'
+import { clauses, flagOf, isAnywhere, KEYS, placeClauses, type Token } from '../query.ts'
 import { ALWAYS, contains, containsAny, dated, fullTextIn, matchingBy, NEVER, type Condition } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
 import { withEmbedsLinked } from './pages.ts'
@@ -77,8 +77,8 @@ function term({ key, value, raw }: Token, now: Date): Condition {
     case 'subject':
       return contains('items.title', value)
     case 'is': {
-      const is = isTerm(value)
-      return is && is.field !== 'bulk' ? { sql: `${is.field} = ?`, params: [is.value ? 1 : 0] } : NEVER
+      const flag = flagOf(value)
+      return flag && flag.field !== 'bulk' ? { sql: `${flag.field} = ?`, params: [flag.value ? 1 : 0] } : NEVER
     }
   }
   return dated({ key, value }, now) ?? (KEYS.has(key) ? NEVER : words(raw))

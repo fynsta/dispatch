@@ -34,5 +34,9 @@ export const withFiles = (files: NonNullable<Summary['files']>) => (files.length
 
 export const newestFirst = (a: Summary, b: Summary): number => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 
+const newestLast = (a: Summary, b: Summary): number => newestFirst(b, a)
+
+export const dateOrder = (oldestOnTop: boolean) => (oldestOnTop ? newestLast : newestFirst)
+
 export const newestAcross = <A>(results: { account: A; messages: Summary[] }[]) =>
   results.flatMap(({ account, messages }) => messages.map((message) => ({ ...message, account }))).sort(newestFirst)

@@ -9,11 +9,11 @@ export type Token = { negated: boolean; key: string | null; value: string; raw: 
 
 export type Matched = { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string | null; snippet?: string | null; date: string; seen?: boolean; starred?: boolean; bulk?: boolean; attachment?: boolean | number; labels?: string[]; files?: { name: string }[] | null; messageId?: string | null }
 
-type MatchedEvent ={ summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start?: string; allDay?: boolean; calendar?: string | null }
+type MatchedEvent = { summary?: string | null; location?: string | null; description?: string | null; organizer?: Person | null; attendees?: Person[]; start?: string; allDay?: boolean; calendar?: string | null }
 
-type MatchedTask ={ title: string; notes?: string | null; due?: string | null; done?: string | boolean | null; list?: string | null }
+type MatchedTask = { title: string; notes?: string | null; due?: string | null; done?: string | boolean | null; list?: string | null }
 
-type MatchedPerson ={ name?: string | null; address: string; addresses?: string[]; organization?: string | null; domain?: string | null }
+type MatchedPerson = { name?: string | null; address: string; addresses?: string[]; organization?: string | null; domain?: string | null }
 
 export const SYNONYMS: Record<string, string> = { title: 'subject' }
 
@@ -77,8 +77,8 @@ export function tokens(text: string) {
     const [raw, minus, key, quoted, bare] = match
     const value = quoted ?? bare ?? ''
     if (!value && !key) continue
-    const named = key?.toLowerCase()
-    found.push({ negated: Boolean(minus), key: named ? (SYNONYMS[named] ?? named) : null, value, raw })
+    const term = key?.toLowerCase()
+    found.push({ negated: Boolean(minus), key: term ? (SYNONYMS[term] ?? term) : null, value, raw })
   }
   return found
 }
@@ -158,7 +158,7 @@ export function bytes(value: string) {
 
 export const isMe = (value: string) => value.toLowerCase() === 'me'
 
-const IS = new Map<string, { field: 'seen' | 'starred' | 'bulk'; value: boolean }>([
+const FLAGS = new Map<string, { field: 'seen' | 'starred' | 'bulk'; value: boolean }>([
   ['unread', { field: 'seen', value: false }],
   ['read', { field: 'seen', value: true }],
   ['starred', { field: 'starred', value: true }],
@@ -166,14 +166,15 @@ const IS = new Map<string, { field: 'seen' | 'starred' | 'bulk'; value: boolean 
   ['bulk', { field: 'bulk', value: true }],
 ])
 
-export const isTerm = (value: string) => IS.get(value.toLowerCase())
+export const flagOf = (value: string) => FLAGS.get(value.toLowerCase())
+
 const SERVERS = new Set(['larger', 'smaller', 'size', 'category', 'list', 'deliveredto'])
 
 export function serversOnly(text: string, { labels = null }: { labels?: string | null } = {}) {
   return tokens(text).some(({ key, value }) => {
     if (!value || !key) return false
     if (SERVERS.has(key)) return true
-    if (key === 'is') return !isTerm(value)
+    if (key === 'is') return !flagOf(value)
     if (key === 'has') return !/^(attachments?|tasks?)$/i.test(value)
     return key === 'label' && !labels
   })
@@ -181,10 +182,10 @@ export function serversOnly(text: string, { labels = null }: { labels?: string |
 
 export const gmailLabel = (name: string) => name.toLowerCase().replace(/[\s/]/g, '-')
 
-const named = (...people: (Person | Person[] | null | undefined)[]) =>
-  people
+export const named = (people: Person | Person[] | null | undefined) =>
+  [people ?? []]
     .flat()
-    .flatMap((p) => (p ? [`${p.name ?? ''} <${p.address ?? ''}>`] : []))
+    .map((p) => `${p.name ?? ''} <${p.address ?? ''}>`)
     .join(', ')
 
 const has = (haystack: string | null | undefined, needle: string) => hasText(haystack, needle.replace(/^"|"$/g, ''))
@@ -221,15 +222,21 @@ export function matchesWords(text: string, query: string) {
 export const withinDates = (text: string, at: Date, now: Date = new Date()) =>
   holds(text, (token) => (token.key && DATED.has(token.key) ? (onSide(token, at, now) ?? !token.negated) : !token.negated))
 
-export const PEOPLE_KEYS = ['from', 'to', 'cc', 'bcc', 'with']
+export const PEOPLE_HEADERS = { from: ['from'], to: ['to', 'cc', 'bcc'], cc: ['cc'], bcc: ['bcc'], with: ['from', 'to', 'cc', 'bcc'] } as const
 
-export const peopleNamed = (text: string) => new Set(tokens(text).filter((t) => !t.negated && t.key && PEOPLE_KEYS.includes(t.key)).map((t) => t.value.toLowerCase()))
+type PeopleKey = keyof typeof PEOPLE_HEADERS
+
+export const PEOPLE_KEYS = Object.keys(PEOPLE_HEADERS) as PeopleKey[]
+
+export const isPeopleKey = (key: string | null): key is PeopleKey => key !== null && Object.hasOwn(PEOPLE_HEADERS, key)
+
+export const peopleNamed = (text: string) => new Set(tokens(text).filter((t) => !t.negated && isPeopleKey(t.key)).map((t) => t.value.toLowerCase()))
 
 export const KEYS = new Set([...PEOPLE_KEYS, 'subject', 'has', 'is', 'in', 'rfc822msgid', 'label', 'filename', ...DATED, ...SERVERS])
 
 type Reads = Partial<Record<string, (value: string) => boolean>>
 
-function reading(text: string, words: (raw: string) => boolean, at: Date | null, reads: Reads, now: Date) {
+function holdsFor(text: string, words: (raw: string) => boolean, at: Date | null, reads: Reads, now: Date) {
   return holds(text, (token) => {
     const { key, value, raw } = token
     if (!key || !value) return words(raw)
@@ -242,9 +249,9 @@ function reading(text: string, words: (raw: string) => boolean, at: Date | null,
 export const isAnywhere = (place: string) => PLACES[place.toLowerCase()] === 'anywhere'
 
 export function placeClauses(text: string) {
-  const named = tokens(text).filter((t) => t.key === 'in' && t.value)
-  const wanted = named.filter((t) => !t.negated)
-  return [...(wanted.length ? [wanted] : []), ...named.filter((t) => t.negated).map((t) => [t])]
+  const places = tokens(text).filter((t) => t.key === 'in' && t.value)
+  const wanted = places.filter((t) => !t.negated)
+  return [...(wanted.length ? [wanted] : []), ...places.filter((t) => t.negated).map((t) => [t])]
 }
 
 function placed(text: string, names: (string | null | undefined)[]) {
@@ -254,57 +261,21 @@ function placed(text: string, names: (string | null | undefined)[]) {
 
 const timeOf = (at: string, allDay = at.length === 10) => (allDay ? dayOf(at.slice(0, 10)) : new Date(msOf(at)))
 
-export type Ranked = { title?: string | null; people?: string; date: string | null; known?: number; starred?: boolean }
-
-type Conversation = { subject?: string | null; date: string; messages: { from?: Person | null; to?: Person[]; known?: number; starred?: boolean }[] }
-
-const FADES_OVER = 90 * DAY_MS
-
-export const knownOf = ({ bulk, wrote }: { bulk?: boolean; wrote: boolean }) => (bulk ? -1 : wrote ? 1 : 0)
-
-export const rankedMail = ({ subject, date, messages }: Conversation, isOwn: (p: Person) => boolean): Ranked => ({
-  title: subject,
-  people: named(messages.flatMap((m) => [m.from ?? [], m.to ?? []].flat()).filter((p) => !isOwn(p))),
-  date,
-  known: Math.max(...messages.map((m) => m.known ?? 0)),
-  starred: messages.some((m) => m.starred),
-})
-
-export function relevance(text: string, { title, people, date, known = 0, starred = false }: Ranked, now: Date) {
-  const age = date ? Math.max(0, now.getTime() - msOf(date)) : Infinity
-  return 2 * strengthOf(plainWords(text), `${title ?? ''} ${people ?? ''}`) + known + Number(starred) + Math.exp(-age / FADES_OVER)
-}
-
-function strengthOf(words: string, named: string) {
-  if (!words) return 0
-  const parts = tokens(words)
-  const plain = parts.every((t) => !t.negated && t.raw !== 'OR')
-  if (plain && matchesWords(named, `"${parts.map((t) => t.value).join(' ')}"`)) return 3
-  if (plain && matchesWords(named, parts.map((t) => `"${t.value}"`).join(' '))) return 2
-  return matchesWords(named, words) ? 1 : 0
-}
-
 export function matches(text: string, message: Matched, now: Date = new Date(), own: string[] = []) {
-  const lists: Record<'from' | 'to' | 'cc' | 'bcc' | 'with', (Person | Person[] | null | undefined)[]> = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
-  const people = { from: named(message.from), to: named(...lists.to), cc: named(message.cc), bcc: named(message.bcc) }
   const isOwn = ownBy(own)
-  const isMine = (key: keyof typeof lists) => lists[key].flat().some((p) => p && isOwn(p))
-  const who = (key: keyof typeof lists, within: string) => (value: string) => (isMe(value) && own.length ? isMine(key) : has(within, value))
-  const words = wordsIn(`${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`)
-  return reading(text, words, new Date(message.date), {
-    from: who('from', people.from),
-    to: who('to', people.to),
-    cc: who('cc', people.cc),
-    bcc: who('bcc', people.bcc),
-    with: who('with', `${people.from} ${people.to}`),
+  const people = (key: PeopleKey) => PEOPLE_HEADERS[key].flatMap((header) => message[header] ?? [])
+  const who = (key: PeopleKey) => (value: string) => (isMe(value) && own.length ? people(key).some(isOwn) : has(named(people(key)), value))
+  const words = wordsIn(`${message.subject ?? ''} ${message.snippet ?? ''} ${named(people('with'))}`)
+  return holdsFor(text, words, new Date(message.date), {
+    ...Object.fromEntries(PEOPLE_KEYS.map((key) => [key, who(key)])),
     subject: (value) => has(message.subject, value),
     has: (value) => (/^attachments?$/i.test(value) ? Boolean(message.attachment) : words(`has:${value}`)),
     rfc822msgid: (value) => message.messageId === bracketed(value),
     label: (value) => (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value)),
     filename: (value) => (message.files ?? []).some((f) => has(f.name, value)),
     is: (value) => {
-      const is = isTerm(value)
-      return is ? Boolean(message[is.field]) === is.value : words(`is:${value}`)
+      const flag = flagOf(value)
+      return flag ? Boolean(message[flag.field]) === flag.value : words(`is:${value}`)
     },
   }, now)
 }
@@ -313,7 +284,7 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
   const organizer = named(event.organizer)
   const attendees = named(event.attendees)
   const words = wordsIn([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
-  return placed(text, [event.calendar]) && reading(text, words, event.start ? timeOf(event.start, Boolean(event.allDay)) : null, {
+  return placed(text, [event.calendar]) && holdsFor(text, words, event.start ? timeOf(event.start, Boolean(event.allDay)) : null, {
     from: (value) => has(organizer, value),
     to: (value) => has(attendees, value),
     with: (value) => has(`${organizer} ${attendees}`, value),
@@ -323,7 +294,7 @@ export function matchesEvent(text: string, event: MatchedEvent, now: Date = new 
 
 export function matchesTask(text: string, task: MatchedTask, now: Date = new Date()) {
   const states: Record<string, boolean> = { done: Boolean(task.done), open: !task.done }
-  return placed(text, [task.list]) && reading(text, wordsIn(`${task.title} ${task.notes ?? ''}`), task.due ? timeOf(task.due) : null, {
+  return placed(text, [task.list]) && holdsFor(text, wordsIn(`${task.title} ${task.notes ?? ''}`), task.due ? timeOf(task.due) : null, {
     subject: (value) => has(task.title, value),
     is: (value) => states[value.toLowerCase()] ?? false,
   }, now)
@@ -331,7 +302,7 @@ export function matchesTask(text: string, task: MatchedTask, now: Date = new Dat
 
 export function matchesPerson(text: string, person: MatchedPerson) {
   const known = [person.name, person.address, ...(person.addresses ?? [])].join(' ')
-  return placed(text, []) && reading(text, wordsIn(`${known} ${person.organization ?? ''} ${person.domain ?? ''}`), null, {
+  return placed(text, []) && holdsFor(text, wordsIn(`${known} ${person.organization ?? ''} ${person.domain ?? ''}`), null, {
     with: (value) => has(known, value),
   }, new Date())
 }

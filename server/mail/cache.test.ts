@@ -678,6 +678,11 @@ describe('search in the copy', () => {
     expect(search('budget -with:ben')).toEqual(['Budget for Q2', 'Budget for Q3'])
   })
 
+  it('counts a blind copy as mail with someone', () => {
+    cache.put('a', 'INBOX', [record({ uid: 300, subject: 'Quietly', bcc: [{ name: 'Erin', address: 'erin@example.com' }] })])
+    expect(search('with:erin')).toEqual(['Quietly'])
+  })
+
   it('reads me as the account’s own addresses, not letters in someone else’s', () => {
     cache.put('a', 'INBOX', [
       record({ subject: 'From James', from: { name: 'James Hale', address: 'james@example.com' } }),

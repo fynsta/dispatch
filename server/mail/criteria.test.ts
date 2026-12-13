@@ -36,8 +36,8 @@ describe('criteria', () => {
     expect(criteria('to:ben invoice')).toEqual({ not: { not: to }, or: [{ text: 'invoice' }] })
   })
 
-  it('finds mail with someone: from, to or copied to them', () => {
-    expect(criteria('with:anna')).toEqual({ or: [{ from: 'anna' }, { to: 'anna' }, { cc: 'anna' }] })
+  it('finds mail with someone: from, to or copied to them, blind too', () => {
+    expect(criteria('with:anna')).toEqual({ or: [{ from: 'anna' }, { to: 'anna' }, { cc: 'anna' }, { bcc: 'anna' }] })
   })
 
   it('reads dates and ages, as the days IMAP names', () => {
@@ -97,8 +97,8 @@ describe('criteria', () => {
 
 describe('forGmail', () => {
   it('says with: as Gmail does', () => {
-    expect(forGmail('with:anna@acme.de has:attachment')).toBe('{from:anna@acme.de to:anna@acme.de cc:anna@acme.de} has:attachment')
-    expect(forGmail('budget -with:ben')).toBe('budget -{from:ben to:ben cc:ben}')
+    expect(forGmail('with:anna@acme.de has:attachment')).toBe('{from:anna@acme.de to:anna@acme.de cc:anna@acme.de bcc:anna@acme.de} has:attachment')
+    expect(forGmail('budget -with:ben')).toBe('budget -{from:ben to:ben cc:ben bcc:ben}')
     expect(forGmail('withdrawal from:anna')).toBe('withdrawal from:anna')
   })
 

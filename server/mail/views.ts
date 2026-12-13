@@ -8,8 +8,8 @@ import * as mailFolders from './folders.ts'
 import { roleSearch } from './foldernames.ts'
 import * as identities from './identities.ts'
 import type { MailAccount } from './imap.ts'
-import { EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
-import { knowingSenders } from './relevant.ts'
+import { dateOrder, EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
+import { withKnownSenders } from './relevant.ts'
 import * as schedule from './schedule.ts'
 import { everyFound, sourceOf, type Source } from './sources.ts'
 import { inboxOf, isInbox } from './splits.ts'
@@ -43,9 +43,10 @@ async function sourcesOf({ account, folder, role, split, label, q }: View, withS
 
 const onceEach = (messages: Summary[]) => oncePerMessage(messages, (m) => m.messageId ?? m.id)
 
-const notSnoozedHere =(q: string | undefined) => {
-  const snoozedHere = q ? () => false : schedule.snoozedHere()
-  return (m: Parameters<typeof snoozedHere>[0]) => !snoozedHere(m)
+function withoutSnoozedHere(messages: Summary[], q: string | undefined) {
+  if (q) return messages
+  const snoozedHere = schedule.snoozedHere()
+  return messages.filter((m) => !snoozedHere(m))
 }
 
 export async function pageOf(view: View & { order?: SearchOrder; deep?: string; cursor?: string }, { expand, withSplitMail }: { expand: Expand; withSplitMail: Splitting }): Promise<Page> {
@@ -66,7 +67,7 @@ export async function pageOf(view: View & { order?: SearchOrder; deep?: string; 
   const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
   const messages = results.flatMap((r) => r.messages ?? [])
   return {
-    messages: (view.q ? messages.map(knowingSenders()) : messages).filter(notSnoozedHere(view.q)).sort(oldest ? (a, b) => newestFirst(b, a) : newestFirst),
+    messages: withoutSnoozedHere(view.q ? withKnownSenders(messages) : messages, view.q).sort(dateOrder(oldest)),
     cursor: Object.keys(next).length ? next : null,
     ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
     errors: results.filter((r) => r.error),
@@ -90,7 +91,7 @@ export async function every(view: View, { expand, withSplitMail }: { expand: Exp
     return { messages: messages.slice(0, EVERY), more: at != null }
   })
   return {
-    messages: results.flatMap((r) => r.messages ?? []).filter(notSnoozedHere(view.q)).sort(newestFirst),
+    messages: withoutSnoozedHere(results.flatMap((r) => r.messages ?? []), view.q).sort(newestFirst),
     ...(results.some((r) => r.more) && { more: true }),
     errors: results.filter((r) => r.error),
   }

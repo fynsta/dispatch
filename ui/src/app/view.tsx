@@ -11,6 +11,8 @@ export type View = Omit<MailView, 'q'>
 
 export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, view.label ?? null, search])
 
+export const searchedView = (view: View, search: string): MailView => ({ account: view.account, folder: view.folder, role: view.role, split: view.split, label: view.label, q: search || undefined })
+
 export type Looking = {
   section: SectionId
   inFeeds: boolean

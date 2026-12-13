@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ownBy } from '../../../server/text/addresses.ts'
-import { eventEntry, mailEntry, personEntry, ranked, taskEntry, type Entry } from './entries'
+import { eventEntry, mailEntry, personEntry, taskEntry, type Entry } from '../list/entries'
+import { ranked } from './ranked'
 import type { Correspondent } from '../../../server/api/people.js'
 import type { Summary } from '../../../server/api/mail.js'
 import type { Thread } from '../mail/threads'
@@ -16,7 +17,7 @@ const message = (date: string, from: string, to: string, starred = false) => ({ 
 const conversation = (subject: string, messages: Summary[]) => mailEntry({ id: subject, subject, date: messages.at(-1)!.date, latest: messages.at(-1)!, messages } as Thread)
 const mail = (subject: string, date: string) => conversation(subject, [message(date, 'someone@example.com', ME)])
 const person = (name: string, last: string, fromYou: number, saved = false) => personEntry({ name, address: `${name}@example.com`, last, fromYou, saved } as Correspondent)
-const titles =(entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))
+const titles = (entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))
 
 describe('ranked', () => {
   it('puts title matches first, then the newest, with what is still to come counting as now', () => {

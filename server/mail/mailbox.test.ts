@@ -296,7 +296,7 @@ describe('filters', () => {
     routes['GET settings/filters'] = { filter: [] }
     await mailbox.saveFilter(account('google', 'me@gmail.com'), { when: { search: 'with:anna is:bulk', unless: 'draft "old copy"' }, then: { label: 'Receipts', read: true } })
     expect(calls.find((c) => c.key === 'POST settings/filters').body).toEqual({
-      criteria: { query: '{from:anna to:anna cc:anna} {category:promotions category:updates category:forums}', negatedQuery: '{draft "old copy"}' },
+      criteria: { query: '{from:anna to:anna cc:anna bcc:anna} {category:promotions category:updates category:forums}', negatedQuery: '{draft "old copy"}' },
       action: { addLabelIds: ['Label_1'], removeLabelIds: ['UNREAD'] },
     })
   })

@@ -1,6 +1,6 @@
 import { fold as folded, variants } from '../text/fold.ts'
 import { bracketed } from '../text/addresses.ts'
-import { ago, clauses, day, isMe, isTerm, type Token } from '../query.ts'
+import { ago, clauses, day, flagOf, isMe, isPeopleKey, PEOPLE_HEADERS, type Token } from '../query.ts'
 
 export type Condition = { sql: string; params: (string | number)[] }
 
@@ -45,23 +45,18 @@ export const fullTextIn = (table: string, key: string) => (raw: string): Conditi
 
 const words = fullTextIn('text', 'rowid')
 
-const whom = (columns: string[], value: string, own: string[]): Condition => containsAny(columns, isMe(value) && own.length ? own.map((address) => `<${address}>`) : [value])
+const whom = (headers: readonly string[], value: string, own: string[]): Condition =>
+  containsAny(
+    headers.map((header) => `${header}_text`),
+    isMe(value) && own.length ? own.map((address) => `<${address}>`) : [value],
+  )
 
 function term({ key, value }: Token, now: Date, own: string[] = []): Condition | null {
   if (!value) return null
+  if (isPeopleKey(key)) return whom(PEOPLE_HEADERS[key], value, own)
   switch (key) {
-    case 'from':
-      return whom(['from_text'], value, own)
-    case 'cc':
-      return whom(['cc_text'], value, own)
-    case 'bcc':
-      return whom(['bcc_text'], value, own)
     case 'subject':
       return contains('subject', value)
-    case 'to':
-      return whom(['to_text', 'cc_text', 'bcc_text'], value, own)
-    case 'with':
-      return whom(['from_text', 'to_text', 'cc_text'], value, own)
     case 'label':
       return {
         sql: "EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE fold(value) = ? OR replace(replace(fold(value), '/', '-'), ' ', '-') = ?)",
@@ -77,8 +72,8 @@ function term({ key, value }: Token, now: Date, own: string[] = []): Condition |
     case 'rfc822msgid':
       return { sql: 'message_id IS ?', params: [bracketed(value)] }
     case 'is': {
-      const is = isTerm(value)
-      return is ? { sql: `${is.field} = ?`, params: [is.value ? 1 : 0] } : null
+      const flag = flagOf(value)
+      return flag ? { sql: `${flag.field} = ?`, params: [flag.value ? 1 : 0] } : null
     }
   }
   return dated({ key, value }, now)

@@ -1,4 +1,4 @@
-import { ago, bytes, clauses, day, gmailLabel, isMe, isTerm, SYNONYMS, type Token } from '../query.ts'
+import { ago, bytes, clauses, day, flagOf, gmailLabel, isMe, isPeopleKey, PEOPLE_HEADERS, SYNONYMS, type Token } from '../query.ts'
 import { ATTACHED, BULK_HEADERS } from './messages.ts'
 import { bareId } from '../text/addresses.ts'
 import { addDays } from '../text/dates.ts'
@@ -8,20 +8,13 @@ export const anyOf = (list: SearchObject[]): SearchObject => (list.length > 1 ? 
 
 function criterion({ key, value }: Token, now: Date, own: string[] = []): SearchObject | null {
   if (!value) return null
-  const whom: (field: 'from' | 'to' | 'cc' | 'bcc') => SearchObject = (field): SearchObject => (isMe(value) && own.length ? anyOf(own.map((address) => ({ [field]: address }))) : { [field]: value })
+  const whom = (header: string): SearchObject => (isMe(value) && own.length ? anyOf(own.map((address) => ({ [header]: address }))) : { [header]: value })
+  if (isPeopleKey(key)) return anyOf(PEOPLE_HEADERS[key].map(whom))
   switch (key) {
     case null:
       return { text: value }
-    case 'from':
-    case 'cc':
-    case 'bcc':
-      return whom(key)
     case 'subject':
       return { [key]: value }
-    case 'to':
-      return { or: [whom('to'), whom('cc'), whom('bcc')] }
-    case 'with':
-      return { or: [whom('from'), whom('to'), whom('cc')] }
     case 'larger':
     case 'size':
     case 'smaller': {
@@ -42,14 +35,14 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
     case 'rfc822msgid':
       return { header: { 'message-id': bareId(value) } }
     case 'is': {
-      const is = isTerm(value)
-      if (is?.field === 'bulk')
+      const flag = flagOf(value)
+      if (flag?.field === 'bulk')
         return {
           or: BULK_HEADERS.flatMap(({ name, values, not }): SearchObject[] =>
             values ? values.map((v) => ({ header: { [name]: v } })) : [{ header: { [name]: true }, ...(not && { not: { header: { [name]: not } } }) }],
           ),
         }
-      return is ? { [is.field === 'starred' ? 'flagged' : is.field]: is.value } : null
+      return flag ? { [flag.field === 'starred' ? 'flagged' : flag.field]: flag.value } : null
     }
     case 'before':
     case 'after':
@@ -95,7 +88,7 @@ export function criteria(text: string, now: Date = new Date(), own: string[] = [
 export function forGmail(text: string) {
   return text
     .replace(/(^|\s)(-?)([a-z_]+):/gi, (all, space, minus, key) => (SYNONYMS[key.toLowerCase()] ? `${space}${minus}${SYNONYMS[key.toLowerCase()]}:` : all))
-    .replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
+    .replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{${PEOPLE_HEADERS.with.map((header) => `${header}:${value}`).join(' ')}}`)
     .replace(/(^|\s)(-?)is:bulk\b/gi, (all, space, minus) => `${space}${minus}{category:promotions category:updates category:forums}`)
     .replace(/(^|\s)(-?)label:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}label:${gmailLabel(value.replace(/^"|"$/g, ''))}`)
 }

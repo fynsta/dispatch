@@ -28,7 +28,8 @@ Use these rather than writing another:
 - Reading a message: `readMessage` in `server/mail/reading.ts`; what the copy of mail answers: `mail/cacheReading.ts`.
 - Requests to other servers: `fetchFrom` in `server/net/reach.ts`; to Google's and Graph's APIs: `askGoogle` and
   `askGraph` in `server/accounts/apis.ts`.
-- The search language every section searches with: `server/query.ts`.
+- The search language every section searches with: `server/query.ts`; how well what it finds answers a search:
+  `server/relevance.ts`.
 - The server's own text: `server/text/words.ts`; text both sides say is marked with `phrase` (`server/text/i18n.ts`).
 
 ## The app
