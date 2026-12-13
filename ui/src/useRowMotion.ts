@@ -7,6 +7,10 @@ type Placed = { row: HTMLElement; top: number; left: number; width: number }
 
 const moves = () => typeof Element.prototype.animate === 'function' && motionAllowed()
 
+export function fadeIn(row: HTMLElement) {
+  if (moves()) row.animate([{ opacity: 0 }, { opacity: 1 }], GLIDE)
+}
+
 export function useRowMotion(box: RefObject<HTMLElement | null>, ghosts: RefObject<HTMLElement | null>, list: unknown) {
   const placed = useRef(new Map<string, Placed>())
   const listed = useRef(list)
@@ -25,7 +29,7 @@ export function useRowMotion(box: RefObject<HTMLElement | null>, ghosts: RefObje
       if (was && Math.abs(was.top - top) >= 1 && (shown(was.top) || shown(top))) row.animate([{ translate: `0 ${was.top - top + gliding(row).y}px` }, { translate: 'none' }], GLIDE)
     }
     const arrived = [...now].filter(([id, { top }]) => !before.has(id) && shown(top))
-    if (arrived.length <= 5) for (const [, { row }] of arrived) row.animate([{ opacity: 0 }, { opacity: 1 }], GLIDE)
+    if (arrived.length <= 5) for (const [, { row }] of arrived) fadeIn(row)
     for (const [id, gone] of before) if (!now.has(id) && shown(gone.top)) slideAway(gone, ghosts.current)
   })
 }

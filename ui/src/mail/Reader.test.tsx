@@ -30,18 +30,24 @@ function open(messages: Summary[], { always = false, imagesFrom = [], own = [], 
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
-  const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
+  let [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
     const images = useImages(always, imagesFrom, inOrganisationOf(own), actions.onTrust)
     return <Reader thread={thread} conversation={thread.messages} isOwn={ownBy([me.email])} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
-  render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
-  return { server, thread, ...actions }
+  const { rerender } = render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
+  function arrive(message: Summary) {
+    server.mail.push(message)
+    ;[thread] = threadsOf([...thread.messages, message])
+    rerender(<WithImages />)
+  }
+  return { server, thread, arrive, ...actions }
 }
 
 const opened = () => [...document.querySelectorAll('.reader-message:not(.folded)')]
 const folded = () => [...document.querySelectorAll<HTMLElement>('.reader-message.folded')]
+const markedNew = () => [...document.querySelectorAll('.reader-message')].map((m) => m.querySelector('.reader-new-tag')?.textContent ?? null)
 const fetched = (server: FakeServer) => server.requests('GET message').map((c) => Number(c.params.get('uid')))
 const frame = () => screen.getByTitle('Message') as HTMLIFrameElement
 
@@ -69,6 +75,31 @@ describe('the conversation', () => {
     expect(folded()[0]).toHaveTextContent('Anna Schmidt')
     expect(folded()[0]).toHaveTextContent('Do you have time?')
     await waitFor(() => expect(fetched(server).sort()).toEqual([messages[1].uid, messages[2].uid]))
+  })
+
+  it('marks the messages that were unread as New', () => {
+    open(conversation())
+    expect(markedNew()).toEqual([null, 'New', null])
+  })
+
+  it('keeps a New message marked once folded', () => {
+    open(conversation())
+    fireEvent.click(opened()[0].querySelector('.meta')!)
+    expect(folded()).toHaveLength(2)
+    expect(markedNew()).toEqual([null, 'New', null])
+  })
+
+  it('marks none where every message is new', () => {
+    open(conversation().map((m) => ({ ...m, seen: false })))
+    expect(markedNew()).toEqual([null, null, null])
+  })
+
+  it('marks mail that arrives while it shows as New, and keeps it open', () => {
+    const { arrive } = open(conversation().map((m) => ({ ...m, seen: true })))
+    arrive(mail({ subject: 'Re: Lunch?', messageId: '<4@test>', parents: ['<3@test>'], from: ben, date: day(4) }))
+    arrive(mail({ subject: 'Re: Lunch?', messageId: '<5@test>', parents: ['<4@test>'], from: anna, date: day(5) }))
+    expect(markedNew()).toEqual([null, null, null, 'New', 'New'])
+    expect(opened()).toHaveLength(3)
   })
 
   it('says on a folded message how many files it holds', async () => {
@@ -193,6 +224,45 @@ describe('the conversation', () => {
 
     it('stays at the top where it shows high enough beneath the subject', () => {
       expect(openWithNewestAt(216)).toEqual([])
+    })
+  })
+
+  describe('with mail arriving while it shows, in a pane 600 high', () => {
+    const animate = vi.fn()
+    const jump = () => screen.queryByRole('button', { name: '1 new message' })
+    function arriveAt(top: number) {
+      Element.prototype.animate = animate
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: no-preference)', addEventListener() {}, removeEventListener() {} }))
+      const late = mail({ subject: 'Re: Lunch?', messageId: '<4@test>', parents: ['<3@test>'], from: ben, date: day(4) })
+      const scroller = document.createElement('main')
+      const at = { top }
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return { top: this instanceof HTMLElement && this.dataset.id === late.id ? at.top : 0, bottom: this === scroller ? 600 : 0 } as DOMRect
+      })
+      const { arrive } = open(conversation().map((m) => ({ ...m, seen: true })), { scroller })
+      arrive(late)
+      return { scroller, at, row: document.querySelector(`[data-id="${late.id}"]`)! }
+    }
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).animate
+      animate.mockClear()
+    })
+
+    it('fades it in where it shows', () => {
+      const { row } = arriveAt(300)
+      expect(animate.mock.contexts).toEqual([row])
+      expect(jump()).toBeNull()
+    })
+
+    it('offers to jump to it below the pane, until it is scrolled to', () => {
+      const { scroller, at, row } = arriveAt(900)
+      expect(animate).not.toHaveBeenCalled()
+      const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+      fireEvent.click(jump()!)
+      expect(scrolled.mock.contexts).toEqual([row])
+      at.top = 300
+      fireEvent.scroll(scroller)
+      expect(jump()).toBeNull()
     })
   })
 

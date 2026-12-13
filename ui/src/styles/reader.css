@@ -190,8 +190,39 @@
   cursor: help;
 }
 
-.reader-message.folded .quoted-tag {
+.reader-new-tag {
+  margin-left: var(--s2);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.reader-message.folded .quoted-tag,
+.reader-message.folded .reader-new-tag {
   margin-left: 0;
+}
+
+.reader-arrivals {
+  position: sticky;
+  bottom: var(--s5);
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 0;
+}
+
+.reader-arrivals button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4);
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  animation: rise var(--slow) var(--ease-out);
 }
 
 .reader-message .mail-frame,

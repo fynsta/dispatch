@@ -1,0 +1,52 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "from": "Stadtwerke <service@stadtwerke.test>",
+      "subject": "Your meter reading is due",
+      "text": "Please send us your meter reading by the end of the month.",
+      "minutesAgo": 1400,
+      "seen": true
+    },
+    {
+      "id": "venue",
+      "messageId": "<venue-1@test.local>",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Offsite venue",
+      "text": "Three venues for the offsite: Seehaus Eltville, Kloster Eberbach and Villa Rothschild. Which one shall I book?\n\nLena",
+      "minutesAgo": 900,
+      "seen": true
+    },
+    {
+      "id": "venue-2",
+      "messageId": "<venue-2@test.local>",
+      "replyTo": "venue",
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Re: Offsite venue",
+      "text": "Seehaus gets my vote. I can stretch the budget a little for the boat if the weather holds.\n\nJonas",
+      "minutesAgo": 300,
+      "seen": true
+    },
+    {
+      "id": "venue-3",
+      "messageId": "<venue-3@test.local>",
+      "replyTo": "venue-2",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Re: Offsite venue",
+      "text": "Great, then I'll hold Seehaus for the 14th. Mila, can you confirm the budget by Friday?\n\nWhat they offer:\n\n- the large room with the terrace, from nine to six\n- lunch for thirty, with a vegetarian option\n- coffee and cake in the afternoon\n- the boat for two hours, if we book it by Monday\n\nThey need the final number of people a week ahead. I have twenty-six so far and am still waiting for the Mainz team.\n\nLena",
+      "minutesAgo": 60
+    },
+    {
+      "id": "venue-4",
+      "messageId": "<venue-4@test.local>",
+      "replyTo": "venue-3",
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Re: Offsite venue",
+      "text": "The boat is free on the 14th, I asked. Shall I book it for the afternoon?\n\nTwo things to decide before I do:\n\n- from two or from three o'clock: at two we would have to cut lunch short\n- with or without the stop in Rüdesheim, which adds forty minutes\n\nThe price is the same either way. If the weather turns, they move us to the covered deck, so there is no risk in booking now.\n\nI would also bring the projector, in case we want to show the roadmap on board.\n\nJonas",
+      "minutesAgo": 20
+    }
+  ]
+}

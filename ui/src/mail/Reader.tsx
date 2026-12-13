@@ -1,4 +1,4 @@
-import { CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, Trash2 } from 'lucide-react'
+import { ArrowDown, CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { isFeed } from './threadFacts'
 import { displayName } from '../../../server/text/addresses.ts'
@@ -21,10 +21,11 @@ import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label } from '../components/Label'
 import { fromOthers, newestFromOthers, subjectOf, type Thread } from './threads'
-import { t, tx } from '../i18n'
+import { t, tn, tx } from '../i18n'
 import { describe, fullDate, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
+import { useArrivals } from './useArrivals'
 import { titled, useKey } from '../keys'
 import { stepped } from '../listKeys'
 import { isScroll, scrollBox, type Scroll } from '../scrolling'
@@ -150,9 +151,12 @@ export function Reader(props: Props) {
       lanes: layout === 'lanes' ? lanesOf(byTime) : new Map<string, number>(),
     }
   }, [byTime, layout])
-  const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
+  const wasUnread = useRef(new Set<string>())
+  for (const m of thread.messages) if (!m.seen) wasUnread.current.add(m.id)
+  const isNew = (m: Summary) => wasUnread.current.has(m.id)
+  const someRead = !list.every(isNew)
   const [toggled, setToggled] = useState(new Map<string, boolean>())
-  const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m.id === start.current || m === newest)
+  const isOpen = (m: Summary) => toggled.get(m.id) ?? (isNew(m) || m.id === start.current || m === newest)
   const [focusId, setFocusId] = useState(() => startAt ?? (thread.messages.find((m) => !m.seen) ?? thread.latest).id)
   const start = useRef(focusId)
   const [picked, setPicked] = useState(false)
@@ -160,6 +164,9 @@ export function Reader(props: Props) {
   const focused = found >= 0 ? found : list.indexOf(newest)
   const root = useRef<HTMLDivElement>(null)
   const scroller = () => root.current?.parentElement
+  const rowOf = (id: string) => root.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
+  const below = useArrivals(thread, scroller, rowOf)
+  const arrivedBelow = list.filter((m) => below.includes(m.id))
   const revealing = useRef<string | null>(null)
   const [asking, setAsking] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
@@ -284,7 +291,7 @@ export function Reader(props: Props) {
     if (!conversation || placed.current) return
     placed.current = true
     const pane = scroller()
-    const message = root.current?.querySelector(`[data-id="${CSS.escape(start.current)}"]`)
+    const message = rowOf(start.current)
     if (pane && message && message.getBoundingClientRect().top - pane.getBoundingClientRect().top > pane.clientHeight / 2) message.scrollIntoView({ block: 'start' })
   }, [conversation])
 
@@ -292,7 +299,7 @@ export function Reader(props: Props) {
     const id = revealing.current
     if (!id) return
     revealing.current = null
-    root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    rowOf(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || newestFromOthers(conversation, isOwn) || newest
@@ -364,6 +371,7 @@ export function Reader(props: Props) {
             )
             const folder = !m.draft && !isQuoted(m) && folderOf?.(m)
             const folderTag = folder && <span className="tag">{folder}</span>
+            const newTag = someRead && isNew(m) && <span className="tag reader-new-tag">{t('New')}</span>
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
             const quoteTag = isQuoted(m) && (
@@ -385,6 +393,7 @@ export function Reader(props: Props) {
                       told={told.get(m.id)}
                       tag={m.draft ? tag : null}
                       quoteTag={quoteTag}
+                      newTag={newTag}
                       folderTag={folderTag}
                       onToggle={list.length > 1 ? () => toggle(m) : undefined}
                       unfolded={(field) => unfolded.has(`${m.id} ${field}`)}
@@ -423,7 +432,7 @@ export function Reader(props: Props) {
                     )}
                   </section>
                 ) : (
-                  <FoldedMessage m={m} isOwn={isOwn} avatar={sender(m, true)} quoteTag={quoteTag} folderTag={folderTag} snippet={m.draft ? tag : snippetOf(m)} marks={marks} onOpen={() => toggle(m)} />
+                  <FoldedMessage m={m} isOwn={isOwn} avatar={sender(m, true)} quoteTag={quoteTag} newTag={newTag} folderTag={folderTag} snippet={m.draft ? tag : snippetOf(m)} marks={marks} onOpen={() => toggle(m)} />
                 )}
               </Fragment>
             )
@@ -438,6 +447,14 @@ export function Reader(props: Props) {
           </button>
         )}
       </article>
+      {arrivedBelow.length > 0 && (
+        <div className="reader-arrivals" role="status">
+          <button onClick={() => show(arrivedBelow[0])}>
+            <ArrowDown size={14} aria-hidden />
+            {tn(arrivedBelow.length, '{n} new message', '{n} new messages')}
+          </button>
+        </div>
+      )}
       {menu}
     </div>
   )
@@ -451,6 +468,7 @@ type MessageHeadProps = {
   told?: Told
   tag: string | null
   quoteTag: ReactNode
+  newTag: ReactNode
   folderTag: ReactNode
   onToggle?: () => void
   unfolded: (field: Field) => boolean
@@ -458,7 +476,7 @@ type MessageHeadProps = {
   onReply?: (kind: ReplyKind) => void
 } & Pick<Props, 'bodies' | 'safetyVersion' | 'onPerson' | 'onPersonMenu' | 'onUnsubscribe'>
 
-function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, folderTag, onToggle, unfolded, onToggleField, onReply, bodies, safetyVersion, onPerson, onPersonMenu, onUnsubscribe }: MessageHeadProps) {
+function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, newTag, folderTag, onToggle, unfolded, onToggleField, onReply, bodies, safetyVersion, onPerson, onPersonMenu, onUnsubscribe }: MessageHeadProps) {
   const key = useKey()
   const by = told?.by
   return (
@@ -512,6 +530,7 @@ function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, folderTa
           )}
           {tag && <span className="draft-tag">{tag}</span>}
           {quoteTag}
+          {newTag}
         </div>
         {!isFeed(m) && <Recipients summary={m} bodies={bodies} version={safetyVersion} unfolded={unfolded} onToggle={onToggleField} onPerson={onPerson} onPersonMenu={onPersonMenu} isOwn={isOwn} />}
       </div>
@@ -528,12 +547,13 @@ function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, folderTa
   )
 }
 
-function FoldedMessage({ m, isOwn, avatar, quoteTag, folderTag, snippet, marks, onOpen }: { m: Summary; isOwn: (p: Person) => boolean; avatar: ReactNode; quoteTag: ReactNode; folderTag: ReactNode; snippet: ReactNode; marks: ReturnType<typeof marksOf>; onOpen: () => void }) {
+function FoldedMessage({ m, isOwn, avatar, quoteTag, newTag, folderTag, snippet, marks, onOpen }: { m: Summary; isOwn: (p: Person) => boolean; avatar: ReactNode; quoteTag: ReactNode; newTag: ReactNode; folderTag: ReactNode; snippet: ReactNode; marks: ReturnType<typeof marksOf>; onOpen: () => void }) {
   return (
     <button className={isQuoted(m) ? 'reader-message folded is-quoted' : 'reader-message folded'} aria-expanded={false} onClick={onOpen} {...marks}>
       {avatar}
       <strong>{senderName(m.from, isOwn)}</strong>
       {quoteTag}
+      {newTag}
       <span className="snippet" title="">{snippet}</span>
       {!!m.files?.length && <FileCount n={m.files.length} />}
       {folderTag}
