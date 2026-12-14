@@ -3,8 +3,8 @@ import { apiLines } from '../api'
 import { accountName } from '../../../server/accounts/names.ts'
 import { Back, Checkbox, Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
-import type { ExportLine as Line } from '../../../server/api/files.js'
-import type { Account } from '../../../server/api/accounts.js'
+import type { ExportLine as Line } from '../../../server/api/files.ts'
+import type { Account } from '../../../server/api/accounts.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const INCLUDED = [

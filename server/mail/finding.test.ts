@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
+import { Folders } from '../api/mail.ts'
 import * as folders from './folders.ts'
 import { searchFolders } from './finding.ts'
 
@@ -9,14 +10,14 @@ const account = { id: 'a', kind: 'password', email: 'me@example.com', imap: { ho
 
 beforeEach(() => {
   standIn(folders, {
-    knownFolders: async () => [
+    knownFolders: async () => new Folders([
       { path: 'INBOX', name: 'INBOX', role: 'inbox' },
       { path: 'Trash', name: 'Trash', role: 'trash' },
       { path: 'Work', name: 'Work', role: null },
       { path: 'Shared/anna/Trash', name: 'Trash', role: null, shared: { owner: 'anna', inbox: false, role: 'trash' } },
       { path: 'Shared/anna/Junk', name: 'Junk', role: null, shared: { owner: 'anna', inbox: false, role: 'spam' } },
       { path: 'Shared/anna/Work', name: 'Work', role: null, shared: { owner: 'anna', inbox: false, role: null } },
-    ],
+    ]),
   })
 })
 

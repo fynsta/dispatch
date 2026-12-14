@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
+import { Folders } from '../api/mail.ts'
 import * as cache from './cache.ts'
 import * as changes from './changes.ts'
 import * as connections from './connections.ts'
@@ -78,7 +79,7 @@ beforeEach(() => {
   standIn(folders, {
     folderFor: async (a, role) => (role === 'snoozed' ? 'Snoozed' : null),
     isShared: async () => false,
-    knownFolders: async () => [{ path: 'INBOX', role: 'inbox' }, { path: 'Junk', role: 'spam' }],
+    knownFolders: async () => new Folders([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Junk', name: 'Junk', role: 'spam' }]),
     shownFolders: async () => ['INBOX', 'Archive', 'Snoozed'].map((path) => ({ path, name: path, role: null })),
   })
   standIn(connections, { reconnect: async () => {} })

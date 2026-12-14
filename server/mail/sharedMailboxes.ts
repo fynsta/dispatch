@@ -32,8 +32,8 @@ export async function addShared(parentId: string, email: string, name = '') {
   }
   const saved = saveAccount(account)
   if (!known) {
-    const { notifications = {} } = settings()
-    updateSettings({ notifications: { ...notifications, left: [...new Set([...(notifications.left ?? []), saved.id])] } })
+    const { notifications } = settings()
+    updateSettings({ notifications: { ...notifications, left: [...new Set([...notifications.left, saved.id])] } })
   }
   log.info('shared: added a shared mailbox', { account: saved.id, via: parent.id })
   return saved

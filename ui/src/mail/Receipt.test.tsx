@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail, Refusal } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
-import type { Message, Receipt } from '../../../server/api/mail.js'
+import type { Message, Receipt } from '../../../server/api/mail.ts'
 
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 

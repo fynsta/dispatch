@@ -6,7 +6,8 @@ import { subjectOf } from './threads'
 import { MAIL_COLOURS, quoteStyle } from './mailColours'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
 import { keptTime } from '../times'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 export type Printed = { summary: Summary; message: Message; images: boolean }
 

@@ -6,7 +6,7 @@ import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { Suggestions } from '../components/Suggestions'
-import type { AiCatalog } from '../../../server/api/ai.js'
+import type { AiCatalog } from '../../../server/api/ai.ts'
 import type { Provider } from '../../../server/ai/providers.ts'
 import { hasWords } from '../../../server/text/fold.ts'
 

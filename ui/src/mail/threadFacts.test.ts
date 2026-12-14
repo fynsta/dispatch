@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { threadFacts, type Known } from './threadFacts'
 import { threadsOf, type Thread } from './threads'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, Summary } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import { Folders, type Folder, type Summary } from '../../../server/api/mail.ts'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {
@@ -34,9 +34,9 @@ const mail: Account = { id: 'a', kind: 'password', name: 'Me', email: 'me@exampl
 const gmail: Account = { id: 'g', kind: 'google', name: 'Me', email: 'me@gmail.com' }
 const known = (more: Partial<Known> = {}): Known => ({
   folders: {
-    a: [folder('INBOX', { role: 'inbox' }), folder('Sent', { role: 'sent' }), folder('Drafts', { role: 'drafts' }), folder('Projects')],
-    g: [folder('INBOX', { role: 'inbox' }), folder('Work'), folder('[Gmail]/Starred', { role: 'starred' })],
-    s: [folder('Shared/Team', { shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' })],
+    a: new Folders([folder('INBOX', { role: 'inbox' }), folder('Sent', { role: 'sent' }), folder('Drafts', { role: 'drafts' }), folder('Projects')]),
+    g: new Folders([folder('INBOX', { role: 'inbox' }), folder('Work'), folder('[Gmail]/Starred', { role: 'starred' })]),
+    s: new Folders([folder('Shared/Team', { shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' })]),
   },
   accounts: [mail, gmail],
   viewRole: 'inbox',

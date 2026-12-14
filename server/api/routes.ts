@@ -1,44 +1,42 @@
 /**
  * The API's route types, defined once for the server and the window. Each area's file in this folder lists its routes
  * by method and path as the server has them ('PATCH /api/tasks/:id'), with the body or query each takes and the answer
- * it returns. The server's route files type `app` as that area's `App`, which checks what they read and return
- * (npm run typecheck); the window calls routes by the same name through `call` (ui/src/api.ts), which checks what it
- * sends and types the response.
+ * it returns. The server's route files register their routes through `serving` (routes/serving.ts), which parses what
+ * they are sent and types what they read and return; the window calls routes by the same name through `call`
+ * (ui/src/api.ts), which types what it sends and parses the answer.
  */
-import type { Routes as Accounts } from './accounts.js'
-import type { Routes as Ai } from './ai.js'
-import type { Routes as Calendar } from './calendar.js'
-import type { Routes as Compose } from './compose.js'
-import type { Routes as Desktop } from './desktop.js'
-import type { Routes as Extensions } from './extensions.js'
-import type { Routes as Feeds } from './feeds.js'
-import type { Routes as Files } from './files.js'
-import type { Routes as Later } from './later.js'
-import type { Routes as Link } from './link.js'
-import type { Routes as Mail } from './mail.js'
-import type { Routes as People } from './people.js'
-import type { Routes as Session } from './session.js'
-import type { Routes as Settings } from './settings.js'
-import type { Routes as Tasks } from './tasks.js'
-import type { Routes as Trust } from './trust.js'
-import type { Routes as Voice } from './voice.js'
+import { routes as accounts } from './accounts.ts'
+import { routes as ai } from './ai.ts'
+import { routes as calendar } from './calendar.ts'
+import { routes as compose } from './compose.ts'
+import { routes as desktop } from './desktop.ts'
+import { routes as extensions } from './extensions.ts'
+import { routes as feeds } from './feeds.ts'
+import { routes as files } from './files.ts'
+import { routes as later } from './later.ts'
+import { routes as link } from './link.ts'
+import { routes as mail } from './mail.ts'
+import { routes as people } from './people.ts'
+import { routes as session } from './session.ts'
+import { routes as settings } from './settings.ts'
+import { routes as tasks } from './tasks.ts'
+import { routes as trust } from './trust.ts'
+import { routes as voice } from './voice.ts'
+import type { Called, Contracts, Elsewhere } from './contract.ts'
+
+const all = { ...accounts, ...ai, ...calendar, ...compose, ...desktop, ...extensions, ...feeds, ...files, ...later, ...link, ...mail, ...people, ...session, ...settings, ...tasks, ...trust, ...voice }
+
+/** Every route's contract by name, which `call` parses answers with. */
+export const contracts: Contracts = all
 
 /** Every route of the API. */
-export type All = Accounts & Ai & Calendar & Compose & Desktop & Extensions & Feeds & Files & Later & Link & Mail & People & Session & Settings & Tasks & Trust & Voice
+export type All = Called<typeof all>
 
-/**
- * A route: `body` is the JSON posted to it; `query` is a GET's query string, each value a string (other methods take a
- * body, except routes posted as raw bytes such as POST /api/import); `answer` is its JSON response, or `Elsewhere` for
- * a response `call` can't read (a file, a stream); `lines` is the type of each JSON line for routes that stream them
- * (read by `apiStream` and `apiLines`).
- */
-export type Route = { body?: unknown; query?: unknown; answer: unknown; lines?: unknown }
-/** The answer of a route that isn't JSON (a file or stream); the window fetches it in its own way. */
-export type Elsewhere = { elsewhere: true }
+type Route = { body?: unknown; query?: unknown; answer: unknown; lines?: unknown }
 
-export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 /** The names of a path's variable parts (':id' and the like). */
-export type Names<P> = P extends `${string}:${infer N}/${infer R}` ? N | Names<R> : P extends `${string}:${infer N}` ? N : never
+type Names<P> = P extends `${string}:${infer N}/${infer R}` ? N | Names<R> : P extends `${string}:${infer N}` ? N : never
 /** A path's variable parts, by name. */
 export type Params<P> = { [K in Names<P>]: string }
 
@@ -46,7 +44,7 @@ type PathsOf<R, M extends Method> = { [K in keyof R]: K extends `${M} ${infer P}
 type Of<R, M extends Method, P> = R[`${M} ${P & string}` & keyof R] extends infer T extends Route ? T : never
 
 /** A request as a route's handler sees it. */
-export type Req<P, T extends Route> = {
+type Req<P, T extends Route> = {
   params: Params<P>
   body: [T] extends [never] ? any : T extends { body: infer B } ? B : Record<string, never>
   query: [T] extends [never] ? any : T extends { query: infer Q } ? Q : Record<string, never>

@@ -11,8 +11,8 @@ import type { EventActions } from './Events'
 import type { EmptyMenu } from './EventMenu'
 import type { DayDrag } from './useDayDrag'
 import { DayTasks, type CalendarTasks } from '../tasks/DayTasks'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 export function WeekView({
   days,

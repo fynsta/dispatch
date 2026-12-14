@@ -13,7 +13,7 @@ import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 import { fetchFrom } from '../net/reach.ts'
 import { refusal } from '../refusal.ts'
-import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.js'
+import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.ts'
 import { GMAIL_SCOPE, GMAIL_SETTINGS_SCOPE, GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE, GOOGLE_DRIVE_SCOPE, GOOGLE_FREE_BUSY_SCOPE, GOOGLE_TASKS_SCOPE, GOOGLE_UPLOAD_SCOPE } from './google.ts'
 
 export type Provider = 'google' | 'microsoft'

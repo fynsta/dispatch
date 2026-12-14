@@ -1,15 +1,15 @@
 import { FEEDS } from '../../../server/mail/listed.ts'
-import { folderAt } from './folders'
-import { newestFromOthers, type Thread } from './threads'
-import type { Account } from '../../../server/api/accounts.js'
-import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
+import type { Thread } from './threads'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { DraftReply, Folders, MailingList, Muted } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 import { keepsLabelWhenDone, providerOf } from '../../../server/mail/providers.ts'
 import { mutes } from '../../../server/mail/muting.ts'
 import { mayIn, roleIn } from '../../../server/mail/foldernames.ts'
 import type { Destination } from '../app/useTriage'
 
 export type Known = {
-  folders: Record<string, Folder[]>
+  folders: Record<string, Folders>
   accounts: Account[] | null
   viewRole: string | null
   draftReplies: Record<string, DraftReply[]>
@@ -26,7 +26,7 @@ export function feedsCannot(list: { accountId: string }[], saying: string, notif
 }
 
 export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn }: Known) {
-  const folderOf = (m: { accountId: string; folder: string }) => folderAt(folders, { account: m.accountId, folder: m.folder })
+  const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.at(m.folder)
   const roleOf = (m: { accountId: string; folder: string }) => roleIn(folderOf(m))
   const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
   const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
@@ -57,8 +57,8 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
         (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
       ))
 
-  const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t.messages, isOwn)?.answered)
-  const hasForward = (t: Thread) => Boolean(newestFromOthers(t.messages, isOwn)?.forwarded)
+  const hasAnswer = (t: Thread) => Boolean(t.newestFromOthers(isOwn)?.answered)
+  const hasForward = (t: Thread) => Boolean(t.newestFromOthers(isOwn)?.forwarded)
 
   const isMuted = (t: Thread) => {
     const ids = t.messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id))

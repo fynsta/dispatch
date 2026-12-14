@@ -3,7 +3,7 @@ import { oneEditApart } from '../../../server/text/typos.ts'
 import { entriesIn, formatPerson, isRoleAddress, isTitle, localOf, personIn } from '../../../server/text/addresses.ts'
 import { languagesOf } from '../../../server/text/languages.ts'
 import { peopleQuoted } from '../../../server/mail/quotedmail.ts'
-import type { VoiceLanguage } from '../../../server/api/voice.js'
+import type { VoiceLanguage } from '../../../server/api/voice.ts'
 
 export type Command = 'line' | 'paragraph' | 'bullet' | 'quote' | 'delete' | 'stop'
 

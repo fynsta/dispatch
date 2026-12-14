@@ -5,7 +5,7 @@ import { TOURS } from './tours'
 import { translatableOf } from '../ai/Translation'
 import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
-import { feedName, folderName, hasRole, roleName, TOGETHER, withRole } from '../mail/folders'
+import { feedName, folderName, hasRole, NO_FOLDERS, roleName, TOGETHER, viewOf } from '../mail/folders'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { computer } from '../platform'
 import { CALENDAR_VIEWING, offer, TASK_VIEWS, type ActionScope } from './actions'
@@ -16,8 +16,8 @@ import { withWords } from './commandWords'
 import { SECTIONS } from './sections'
 import type { AppScope } from './scope'
 import { sectionOn } from '../../../server/sections.ts'
-import type { Folder, ListOrder, Summary } from '../../../server/api/mail.js'
-import type { Favorite } from '../../../server/api/settings.js'
+import type { Folder, ListOrder, Summary } from '../../../server/api/mail.ts'
+import type { Favorite } from '../../../server/api/settings.ts'
 import { favoriteOf } from '../mail/favorites'
 
 type CommandsScope = ActionScope &
@@ -98,7 +98,7 @@ function planningCommands(scope: CommandsScope): Command[] {
     ...(tasks.tasksOn
       ? [
           ...offer(scope, 'new-task', 'task', ...TASK_VIEWS),
-          ...tasks.commands(openThread && mailOnly && settings.ai?.ready ? () => void reader.current?.act('ai-tasks') : undefined),
+          ...tasks.commands(openThread && mailOnly && settings.ai.ready ? () => void reader.current?.act('ai-tasks') : undefined),
         ]
       : [turnOn(scope, 'tasks', t('Turn on Tasks'), t('Tasks'))]),
     ...(peopleOn ? [] : [turnOn(scope, 'people', t('Turn on People'), t('People'))]),
@@ -171,7 +171,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
     ...(openThread && translatableOf(settings).translates()
       ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this conversation'), group: t('Actions'), run: () => reader.current?.act('translate') }]
       : []),
-    settings.ai?.on ? settingsPage(scope, 'ai-settings', t('AI settings'), 'ai') : settingsPage(scope, 'ai-on', t('Turn on AI'), 'ai'),
+    settings.ai.on ? settingsPage(scope, 'ai-settings', t('AI settings'), 'ai') : settingsPage(scope, 'ai-on', t('Turn on AI'), 'ai'),
   ]
 }
 
@@ -291,7 +291,7 @@ function goToCommands(scope: CommandsScope): Command[] {
   const { folders, labels } = scope.data
   const { setView, show } = scope.looking
   const { accounts, together } = scope
-  const openFolder = (account: string, f: Folder) => () => setView(f.role === 'inbox' ? { account } : { account, folder: f.path })
+  const openFolder = (account: string, f: Folder) => () => setView(viewOf(account, f))
   return [
     { id: 'all:inbox', label: t('Inbox'), group: t('All accounts'), run: () => setView({}) },
     ...(together
@@ -304,7 +304,7 @@ function goToCommands(scope: CommandsScope): Command[] {
       : []),
     ...offer(scope, ...scope.sections.filter((s) => s.id !== 'mail').map((s) => s.shortcut)),
     ...accounts.flatMap((a) => [
-      ...(folders[a.id] ?? []).map((f) => ({
+      ...(folders[a.id] ?? NO_FOLDERS).all.map((f) => ({
         id: `${a.id}:${f.path}`,
         label: folderName(f),
         group: accountName(a),
@@ -316,11 +316,11 @@ function goToCommands(scope: CommandsScope): Command[] {
         group: accountName(a),
         run: () => setView({ account: a.id, label: l.name }),
       })),
-      ...(folders[a.id] && !withRole(folders[a.id], 'starred').length
+      ...(folders[a.id] && !folders[a.id].byRole('starred')
         ? [{ id: `${a.id}:role:starred`, label: roleName('starred'), group: accountName(a), run: () => show({ account: a.id, role: 'starred' }) }]
         : []),
     ]),
-    ...(folders[FEEDS] ?? []).map((f) => ({
+    ...(folders[FEEDS] ?? NO_FOLDERS).all.map((f) => ({
       id: `${FEEDS}:${f.path}`,
       label: feedName(f),
       group: t('Feeds'),

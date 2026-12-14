@@ -6,7 +6,6 @@ import { number, t } from '../i18n'
 import { sameMessage, threadsOf, type Thread } from '../mail/threads'
 import { EVERY } from '../../../server/mail/listed.ts'
 import { sectionOf } from './sections'
-import { withListed } from '../mail/conversations'
 import { useData } from './data'
 import { mailEntry, mailId, tasksIn, threadsIn } from '../list/entries'
 import { useEntries } from '../list/useEntries'
@@ -16,7 +15,7 @@ import { useNow } from '../useNow'
 import { useConversationSizes } from './useConversationSizes'
 import { useHeldChanges } from './useHeldChanges'
 import { useMailPages } from './useMailPages'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.ts'
 
 const AHEAD = 10
 
@@ -46,7 +45,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     if (again) pendingOpen.current = { id: again.id, where }
   }
 
-  const order = search && !ofFeeds ? (settings.searchOrder ?? 'best') : ofFeeds ? settings.feedOrder : settings.listOrder
+  const order = search && !ofFeeds ? settings.searchOrder : ofFeeds ? settings.feedOrder : settings.listOrder
   const oldestOnTop = order === 'oldest'
   const held = useHeldChanges()
   const isOpen = (m: Summary) => Boolean(read.current?.messages.some((o) => o.id === m.id))
@@ -86,7 +85,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const openConversation = useMemo(() => {
     if (!openThread) return null
     const found = conversation?.threadId === openThread.id ? conversation.messages : conversations.ready(openThread)
-    return found ? withListed(openThread, found) : null
+    return found ? openThread.listedWith(found) : null
   }, [openThread, conversation])
   const current = openThread ?? selectedThread
 

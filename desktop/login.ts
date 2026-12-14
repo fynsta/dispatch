@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { Abilities } from '../server/api/desktop.js'
+import type { Abilities } from '../server/api/desktop.ts'
 
 type Login = NonNullable<Abilities['login']>
 

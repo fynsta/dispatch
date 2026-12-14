@@ -14,8 +14,8 @@ import { useListKeys } from '../listKeys'
 import { fadesOut } from '../fadesOut'
 import { recentOf, suggested } from './searches'
 import { completions, wantsPeople, type Completion } from '../search/completions'
-import type { Contact } from '../../../server/api/people.js'
-import type { SavedSearch, SearchScope } from '../../../server/api/settings.js'
+import type { Contact } from '../../../server/api/people.ts'
+import type { SavedSearch, SearchScope } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 type Props = {

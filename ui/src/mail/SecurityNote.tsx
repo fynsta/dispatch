@@ -1,6 +1,6 @@
 import { Lock, ShieldAlert } from 'lucide-react'
 import { t } from '../i18n'
-import type { Security } from '../../../server/api/trust.js'
+import type { Security } from '../../../server/api/mail.ts'
 
 export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
   const problems = [

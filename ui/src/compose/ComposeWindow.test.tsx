@@ -5,7 +5,7 @@ import { account, emit, FakeEvents, FakeServer } from '../../../test/fake-backen
 import type { RichText } from './Editor'
 import { ComposeWindow } from './ComposeWindow'
 import { parse } from '../typedTimes'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const draft: Draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Lunch?', text: 'Friday?', attachments: [], saved: { accountId: 'a1', folder: 'Drafts', uid: 7 } }

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { ownBy } from '../../../server/text/addresses.ts'
 import { eventEntry, mailEntry, personEntry, taskEntry, type Entry } from '../list/entries'
 import { ranked } from './ranked'
-import type { Correspondent } from '../../../server/api/people.js'
-import type { Summary } from '../../../server/api/mail.js'
-import type { Thread } from '../mail/threads'
-import type { Occurrence } from '../../../server/api/calendar.js'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Correspondent } from '../../../server/api/people.ts'
+import type { Summary } from '../../../server/api/mail.ts'
+import { Thread } from '../mail/threads'
+import type { Occurrence } from '../../../server/api/calendar.ts'
+import type { Task } from '../../../server/api/tasks.ts'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 const event = (summary: string, start: string) => eventEntry({ id: summary, summary, start, end: start, allDay: false } as Occurrence)
@@ -14,7 +14,7 @@ const task = (title: string, due: string | null, created = '2026-11-01T00:00:00Z
 const ME = 'me@home.example'
 const isOwn = ownBy([ME])
 const message = (date: string, from: string, to: string, starred = false) => ({ date, from: { name: '', address: from }, to: [{ name: '', address: to }], starred }) as Summary
-const conversation = (subject: string, messages: Summary[]) => mailEntry({ id: subject, subject, date: messages.at(-1)!.date, latest: messages.at(-1)!, messages } as Thread)
+const conversation = (subject: string, messages: Summary[]) => mailEntry(new Thread([{ ...messages[0], subject }, ...messages.slice(1)], subject))
 const mail = (subject: string, date: string) => conversation(subject, [message(date, 'someone@example.com', ME)])
 const person = (name: string, last: string, fromYou: number, saved = false) => personEntry({ name, address: `${name}@example.com`, last, fromYou, saved } as Correspondent)
 const titles = (entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))

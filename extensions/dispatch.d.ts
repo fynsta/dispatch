@@ -1,7 +1,7 @@
 // What an extension's main.js is given: `export default (dispatch: Dispatch) => { … }`. The window builds it in
 // ui/src/extensions/extensionApi.ts. It may change with any version of Dispatch until the first release.
-import type { Account } from '../server/api/accounts.js'
-import type { Folder, Summary } from '../server/api/mail.js'
+import type { Account } from '../server/api/accounts.ts'
+import type { Folder, Summary } from '../server/api/mail.ts'
 
 export type Command = { id: string; label: string; run: () => void | Promise<void> }
 

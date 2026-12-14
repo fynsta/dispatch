@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call, itemOf, messageAsked } from '../api'
 import { blankDraft, forwardAllDraft, identityFor, replyAs, sentAs, withFirstName, type ReplyKind } from '../compose/drafts'
 import { signatureOf } from '../compose/signatures'
-import { folderAt } from '../mail/folders'
 import { addressesIn } from '../../../server/text/addresses.ts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../../../server/mail/mailto.ts'
@@ -17,8 +16,8 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import type { Undo } from './screen'
-import type { Draft, Saved, Sent, TemplateInfo } from '../../../server/api/compose.js'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Draft, Saved, Sent, TemplateInfo } from '../../../server/api/compose.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 import { type Attaching } from '../compose/useComposerFiles'
 import { readFile } from '../files'
 import type { Stored } from '../compose/useDraftSaving'
@@ -114,11 +113,11 @@ export function useCompose({
       const found = await Promise.all(going.map((g) => call('GET /api/group-members', { address: g.address! }).catch(() => ({ members: null }))))
       const members = new Set(found.flatMap((f) => (f.members ?? []).map((m) => m.address.toLowerCase())))
       const draft = withQuoteImages(
-        replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
+        replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures, to?.part, {
           group: group && { name: group.name, address: group.address },
           members,
           isOwn,
-        }, folderAt(folders, { account: account.id, folder: target.folder })?.shared?.owner ?? undefined),
+        }, folders[account.id]?.at(target.folder)?.shared?.owner ?? undefined),
         [[target, message]],
       )
       if (begun) {
@@ -151,7 +150,7 @@ export function useCompose({
       const messages = await Promise.all(list.map((m) => bodies.get(m)))
       const from = identityFor(messages.at(-1)!, account, identities[account.id] ?? [])
       const draft = withQuoteImages(
-        forwardAllDraft(messages, account, signatureOf(settings.signatures ?? {}, account.id, from), from),
+        forwardAllDraft(messages, account, signatureOf(settings.signatures, account.id, from), from),
         list.map((m, i) => [m, messages[i]]),
       )
       const names = messages.flatMap((m) => m.attachments.map((a) => a.filename))
@@ -162,7 +161,7 @@ export function useCompose({
     }
   }
 
-  const newDraft = (accountId: string, from?: string): Draft => ({ ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) })
+  const newDraft = (accountId: string, from?: string): Draft => ({ ...blankDraft(accountId, signatureOf(settings.signatures, accountId, from)), ...(from && { from }) })
 
   const writeFrom = (accountId: string, to = '') => showDraft({ draft: { ...newDraft(accountId), to } })
 
@@ -272,7 +271,7 @@ export function useCompose({
     if (!account) return
     try {
       const message = await call('GET /api/message', messageAsked(item))
-      const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {}, undefined, { isOwn })
+      const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures, undefined, { isOwn })
       send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })
       await call('POST /api/flag', { items: [item], flag: 'seen', value: true })
     } catch (e) {
@@ -281,7 +280,7 @@ export function useCompose({
   }
 
   function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error }), saving?: Promise<Saved | undefined>) {
-    const delay = (settings.undoSend ?? 5) * 1000
+    const delay = settings.undoSend * 1000
     const started = Date.now()
     // Gmail's All Mail holds a copy of a reply draft while Drafts has another.
     const { saved, inReplyTo } = draft

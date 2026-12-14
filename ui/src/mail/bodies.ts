@@ -1,8 +1,8 @@
 import { call, messageAsked } from '../api'
 import { queued, touched } from './prefetch'
 import { isQuoted, quotedMessage } from './quoted'
-import { BOOKED } from '../../../server/bookings/kinds.ts'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import { BOOKED } from '../../../server/api/bookings.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 
 export type Bodies = {
   ready: (m: Summary) => Message | undefined

@@ -83,18 +83,18 @@ describe('reading', () => {
   describe('the agenda', () => {
     const site = createServer((req, res) =>
       res.writeHead(200, { 'content-type': 'text/calendar' }).end(
-        ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', 'DTSTART:20261022T080000Z', 'DTEND:20261022T090000Z', 'SUMMARY:Planning', 'LOCATION:Room 4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:offsite', 'DTSTART;VALUE=DATE:20261023', 'DTEND;VALUE=DATE:20261024', 'SUMMARY:Offsite', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:party', 'DTSTART:20261023T200000Z', 'DTEND:20261024T000000Z', 'SUMMARY:Party', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+        ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', 'DTSTART:20261022T080000Z', 'DTEND:20261022T090000Z', 'SUMMARY:Planning', 'LOCATION:Room 4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:offsite', 'DTSTART;VALUE=DATE:20261023', 'DTEND;VALUE=DATE:20261024', 'SUMMARY:Offsite', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:late', 'DTSTART:20261022T223000Z', 'DTEND:20261022T233000Z', 'SUMMARY:Late', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:party', 'DTSTART:20261023T200000Z', 'DTEND:20261024T000000Z', 'SUMMARY:Party', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
       ),
     )
     beforeAll(() => new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve)))
     afterAll(() => void site.close())
     beforeEach(() => copy.close())
 
-    it('lists the events of the days asked for', async () => {
+    it('lists the events of the days asked for in the order they start', async () => {
       await api('calendars', { url: `http://127.0.0.1:${(site.address() as { port: number }).port}/team.ics` })
       expect((await dispatch(['agenda'])).out).toBe('  10:00–11:00  Planning  · Room 4\n')
-      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n  22:00–02:00  Party\n\nSat 24 Oct\n  22:00–02:00  Party\n')
-      expect(JSON.parse((await dispatch(['agenda', '--days', '2', '--json'])).out).map((e) => e.summary)).toEqual(['Planning', 'Offsite', 'Party'])
+      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n  00:30–01:30  Late\n  22:00–02:00  Party\n\nSat 24 Oct\n  22:00–02:00  Party\n')
+      expect(JSON.parse((await dispatch(['agenda', '--days', '2', '--json'])).out).map((e) => e.summary)).toEqual(['Planning', 'Offsite', 'Late', 'Party'])
     })
   })
 })

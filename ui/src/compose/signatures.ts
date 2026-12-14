@@ -1,4 +1,4 @@
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 export const signatureBlock = (signature?: string) => (signature?.trim() ? `\n\n-- \n${signature.trim()}` : '')
 

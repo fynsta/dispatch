@@ -6,12 +6,13 @@ import { languageName, t } from '../i18n'
 import { shown, useKey } from '../keys'
 import { describe } from '../times'
 import { SetAside } from './SetAside'
+import { translatableOf } from '../ai/Translation'
 import type { SectionEntry } from './sections'
-import type { LinkSafety } from '../../../server/api/trust.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { LinkSafety } from '../../../server/api/trust.ts'
+import type { Settings, SettingsChange, ShownSettings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-const imagesAllowedFrom = (settings: Settings) => ((settings.images ?? 'ask') === 'ask' ? (settings.imagesFrom ?? []) : [])
+const imagesAllowedFrom = (settings: Settings) => (settings.images === 'ask' ? settings.imagesFrom : [])
 
 export const readingSection: SectionEntry = {
   id: 'reading',
@@ -22,8 +23,8 @@ export const readingSection: SectionEntry = {
     { label: phrase('List mail'), also: 'order sort oldest newest first reverse' },
     { label: phrase('Done in the person panel'), also: 'archive answered' },
     { label: phrase('Translate with'), also: 'translate translation apple ai on device' },
-    { label: phrase('Not offered to translate'), also: 'translate translation languages read', when: (s) => Boolean(s.untranslated?.length) },
-    { label: phrase('Always translated'), also: 'translate translation languages automatic', when: (s) => Boolean(s.alwaysTranslated?.length) },
+    { label: phrase('Not offered to translate'), also: 'translate translation languages read', when: (s) => Boolean(s.untranslated.length) },
+    { label: phrase('Always translated'), also: 'translate translation languages automatic', when: (s) => Boolean(s.alwaysTranslated.length) },
     { label: phrase('Images in mail'), also: 'privacy remote pictures load show block tracking pixels trackers' },
     { label: phrase('Images always shown from'), also: 'privacy allowed senders domains remote pictures', when: (s) => imagesAllowedFrom(s).length > 0 },
     { label: phrase('Read receipts'), also: 'privacy receipt disposition notification mdn return opened' },
@@ -31,7 +32,7 @@ export const readingSection: SectionEntry = {
   ],
 }
 
-export function ReadingSettings({ settings, onSave }: { settings: Settings; onSave: (changes: Partial<Settings>) => void }) {
+export function ReadingSettings({ settings, onSave }: { settings: ShownSettings; onSave: (changes: SettingsChange) => void }) {
   const readKey = useKey()('read')
   const allowed = imagesAllowedFrom(settings)
   return (
@@ -41,7 +42,7 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
       <Group>
         <Choice
           label={t('Mark mail read')}
-          value={settings.markRead ?? 'open'}
+          value={settings.markRead}
           options={[
             ['open', t('When it opens')],
             ['later', t('After 3 seconds')],
@@ -51,7 +52,7 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
         />
         <Choice
           label={t('List mail')}
-          value={settings.listOrder ?? 'newest'}
+          value={settings.listOrder}
           options={[
             ['newest', t('Newest first')],
             ['oldest', t('Oldest first')],
@@ -60,7 +61,7 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
         />
         <Choice
           label={t('Done in the person panel')}
-          value={settings.answerDone ?? 'keep'}
+          value={settings.answerDone}
           options={[
             ['keep', t('Leaves the message in the inbox')],
             ['archive', t('Archives it')],
@@ -69,25 +70,25 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
         />
       </Group>
 
-      {Boolean(settings.appleTranslates?.length || settings.untranslated?.length || settings.alwaysTranslated?.length) && (
+      {Boolean(settings.appleTranslates.length || settings.untranslated.length || settings.alwaysTranslated.length) && (
         <Group title={t('Translation')}>
-          {Boolean(settings.appleTranslates?.length) && (
+          {Boolean(settings.appleTranslates.length) && (
             <>
-              <Choice label={t('Translate with')} value={settings.translator ?? 'apple'} options={[['apple', t('Apple')], ['ai', t('AI')]]} onChange={(translator) => onSave({ translator })} />
-              {settings.translator === 'ai' && !settings.ai?.ready && <Hint>{t('Set up AI in Settings → AI to translate with it.')}</Hint>}
+              <Choice label={t('Translate with')} value={translatableOf(settings).by} options={[['apple', t('Apple')], ['ai', t('AI')]]} onChange={(translator) => onSave({ translator })} />
+              {settings.translator === 'ai' && !settings.ai.ready && <Hint>{t('Set up AI in Settings → AI to translate with it.')}</Hint>}
             </>
           )}
           <SetAside
             label={t('Not offered to translate')}
-            items={(settings.untranslated ?? []).map((tag) => [tag, languageName(tag)])}
+            items={settings.untranslated.map((tag) => [tag, languageName(tag)])}
             undo={t('Offer again')}
-            onUndo={(tag) => onSave({ untranslated: settings.untranslated?.filter((one) => one !== tag) })}
+            onUndo={(tag) => onSave({ untranslated: settings.untranslated.filter((one) => one !== tag) })}
           />
           <SetAside
             label={t('Always translated')}
-            items={(settings.alwaysTranslated ?? []).map((tag) => [tag, languageName(tag)])}
+            items={settings.alwaysTranslated.map((tag) => [tag, languageName(tag)])}
             undo={t('Stop')}
-            onUndo={(tag) => onSave({ alwaysTranslated: settings.alwaysTranslated?.filter((one) => one !== tag) })}
+            onUndo={(tag) => onSave({ alwaysTranslated: settings.alwaysTranslated.filter((one) => one !== tag) })}
           />
         </Group>
       )}
@@ -95,7 +96,7 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
       <Group title={t('Privacy')}>
         <Choice
           label={t('Images in mail')}
-          value={settings.images ?? 'ask'}
+          value={settings.images}
           options={[
             ['ask', t('Ask first')],
             ['always', t('Always show')],
@@ -110,7 +111,7 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
         />
         <Choice
           label={t('Read receipts')}
-          value={settings.receipts ?? 'ask'}
+          value={settings.receipts}
           options={[
             ['ask', t('Ask each time')],
             ['always', t('Always send')],
@@ -118,13 +119,13 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
           ]}
           onChange={(receipts) => onSave({ receipts })}
         />
-        <LinkSafetySetting enabled={settings.linkSafety === true} onSave={onSave} />
+        <LinkSafetySetting enabled={settings.linkSafety} onSave={onSave} />
       </Group>
     </div>
   )
 }
 
-function LinkSafetySetting({ enabled, onSave }: { enabled: boolean; onSave: (changes: Partial<Settings>) => void }) {
+function LinkSafetySetting({ enabled, onSave }: { enabled: boolean; onSave: (changes: SettingsChange) => void }) {
   const [status, setStatus] = useState<Pick<LinkSafety, 'current' | 'error' | 'checked' | 'expires'> | null>(null)
   useCalled('GET /api/link-safety', enabled ? [] : null, [enabled], setStatus, {
     every: 15_000,

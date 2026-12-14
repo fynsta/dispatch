@@ -15,14 +15,17 @@ import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
-import type { App, MoveTo } from '../api/mail.js'
 import * as folderEdits from '../mail/folderedits.ts'
 import * as categories from '../mail/categories.ts'
 import * as finding from '../mail/finding.ts'
+import { routes, MoveRole } from '../api/mail.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-const ROLES = ['archive', 'trash', 'spam', 'inbox'] as const satisfies MoveTo[]
+const ROLES = MoveRole.options
 
-export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
+export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
+  const app = serving(server, routes)
   app.get('/api/folders', async (req, res) => {
     res.json(
       await perAccount('folders', shownSources(), async (source) => {
@@ -100,8 +103,8 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
     res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1' }))
   })
 
-  const itemOf = (id: unknown) => {
-    const at = listedAt(String(id ?? ''))
+  const itemOf = (id: string) => {
+    const at = listedAt(id)
     if (!at) throw refusal(400, t('That isn’t a message ID.'))
     return at
   }
@@ -112,9 +115,9 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   })
 
   app.post('/api/cli/move', async (req, res) => {
-    const to = String(req.body.to ?? '')
-    if (!Array.isArray(req.body.ids) || !req.body.ids.length || !to) throw misfit()
-    const items = req.body.ids.map(itemOf)
+    const { ids, to } = req.body
+    if (!ids.length || !to) throw misfit()
+    const items = ids.map(itemOf)
     const role = ROLES.find((r) => r === to)
     if (!role)
       for (const accountId of new Set(items.map((item) => item.accountId)))
@@ -132,11 +135,11 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
 
   app.post('/api/receipt', async (req, res) => {
     const { accountId, folder, uid, send, automatically = false } = req.body
-    await answerReceipt(getAccount(accountId), { folder, uid }, { send: Boolean(send), automatically })
-    res.json({ sent: Boolean(send) })
+    await answerReceipt(getAccount(accountId), { folder, uid }, { send, automatically })
+    res.json({ sent: send })
   })
 
-  app.post('/api/sizes', async (req, res) => res.json({ sizes: await conversationSizes(req.body.conversations ?? []) }))
+  app.post('/api/sizes', async (req, res) => res.json({ sizes: await conversationSizes(req.body.conversations) }))
 
   app.post('/api/conversation', async (req, res) => {
     const { accountId, folder, threadId, ids } = req.body
@@ -166,31 +169,27 @@ export function mailRoutes(app: App, { withSplitMail, withTaskMail, withdrawRead
   })
   app.post('/api/refresh', async (req, res) => {
     const { accountId, folder } = req.body
-    if (folder !== undefined && typeof folder !== 'string') throw misfit()
     await sourceOf(accountId).refresh(folder)
     res.json({})
   })
-  app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to, req.body.forGood === true) }))
+  app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to, req.body.forGood) }))
 
   app.post('/api/labels', async (req, res) => {
-    await labelMail(getAccount(req.body.accountId), req.body.conversations ?? [], { add: req.body.add, remove: req.body.remove })
+    await labelMail(getAccount(req.body.accountId), req.body.conversations, { add: req.body.add, remove: req.body.remove })
     res.json({})
   })
 
   app.get('/api/muted', (req, res) => res.json(mute.muted()))
 
   app.post('/api/mute', async (req, res) => {
-    if (!Array.isArray(req.body.threads)) throw misfit()
     res.json({ undo: await mute.mute(await withRest(req.body.threads)) })
   })
 
   app.post('/api/mute-list', async (req, res) => {
-    if (!Array.isArray(req.body.threads)) throw misfit()
     res.json({ undo: await mute.muteList(req.body.list, await withRest(req.body.threads)) })
   })
 
   app.post('/api/unmute', (req, res) => {
-    if (!Array.isArray(req.body.threads)) throw misfit()
     mute.unmute(req.body.threads)
     res.json({})
   })

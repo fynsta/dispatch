@@ -15,7 +15,7 @@ import { below, menuPlace } from '../components/ContextMenu'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { SectionHead } from '../components/SectionHead'
-import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
+import type { ContactGroup, Correspondent } from '../../../server/api/people.ts'
 import type { ContactRow, ContactsShown } from './contactList'
 
 function headingOf(shown: ContactsShown) {

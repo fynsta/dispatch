@@ -4,29 +4,27 @@ import { discover } from '../accounts/discover.ts'
 import { notice } from '../accounts/notice.ts'
 import { forgetAccount } from '../removing.ts'
 import * as log from '../log.ts'
-import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
+import { finishSignIn, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
 import { addShared, onAccountsChanged } from '../mail/sharedMailboxes.ts'
 import * as smtp from '../mail/send.ts'
 import { t } from '../text/words.ts'
-import { identitiesByAccount, misfit, shown, type Context } from './shared.ts'
-import type { App } from '../api/accounts.js'
+import { identitiesByAccount, shown, type Context } from './shared.ts'
+import { routes } from '../api/accounts.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function accountsRoutes(app: App, { broadcast, listening, openExternal }: Context) {
+export function accountsRoutes(server: Express, { broadcast, listening, openExternal }: Context) {
+  const app = serving(server, routes)
   const accountsChanged = () => broadcast({ type: 'accounts' })
 
   app.get('/api/accounts', (req, res) => res.json(listAccounts().map(shown)))
 
   app.get('/api/identities', async (req, res) => res.json(await identitiesByAccount()))
 
-  app.post('/api/discover', async (req, res) => {
-    if (typeof req.body.email !== 'string') throw misfit()
-    res.json(await discover(req.body.email))
-  })
+  app.post('/api/discover', async (req, res) => res.json(await discover(req.body.email)))
 
   app.post('/api/accounts', async (req, res) => {
-    if (typeof req.body.email !== 'string') throw misfit()
-    const { id: _, ...fields } = req.body
-    const saved = await addPasswordAccount(fields)
+    const saved = await addPasswordAccount(req.body)
     accountsChanged()
     res.json(shown(saved))
   })
@@ -57,7 +55,6 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal }:
   })
 
   app.post('/api/oauth', (req, res) => {
-    if (!Object.hasOwn(PERMISSIONS, req.body.provider)) throw misfit()
     const { state, url } = startSignIn(req.body.provider, req.body.email, listening() as number, req.body.ask)
     openExternal?.(url)
     res.json({ state, url })

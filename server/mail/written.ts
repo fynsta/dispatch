@@ -5,7 +5,7 @@ let written: Map<string, string> | null = null
 
 export function writtenTo(): ReadonlyMap<string, string> {
   if (!cached.isOpen()) return new Map()
-  written ??= cached.recipients(listAccounts().flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => folder.role === 'sent').map((folder) => ({ account: account.id, path: folder.path }))))
+  written ??= cached.recipients(listAccounts().flatMap((account) => (cached.folderList(account.id)?.withRole('sent') ?? []).map((folder) => ({ account: account.id, path: folder.path }))))
   return written
 }
 

@@ -1,9 +1,9 @@
 import { phrase } from '../../../server/text/i18n.ts'
 import { eventEntry, personEntry, taskEntry, type Entry } from '../list/entries'
-import type { Occurrence } from '../../../server/api/calendar.js'
-import type { Correspondent } from '../../../server/api/people.js'
-import type { SearchScope } from '../../../server/api/settings.js'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Occurrence } from '../../../server/api/calendar.ts'
+import type { Correspondent } from '../../../server/api/people.ts'
+import type { SearchScope } from '../../../server/api/settings.ts'
+import type { Task } from '../../../server/api/tasks.ts'
 
 export type SearchFound = { events: Occurrence[]; tasks: Task[]; people: Correspondent[] }
 

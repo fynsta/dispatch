@@ -6,9 +6,9 @@ import { useCalendarLooks } from '../calendar/calendar'
 import { accountName } from '../../../server/accounts/names.ts'
 import { firstNameOf } from '../../../server/text/addresses.ts'
 import { listed, t } from '../i18n'
-import type { Occurrence, CalendarInfo } from '../../../server/api/calendar.js'
-import type { Account } from '../../../server/api/accounts.js'
-import type { ContactGroup, PersonInfo } from '../../../server/api/people.js'
+import type { Occurrence, CalendarInfo } from '../../../server/api/calendar.ts'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { ContactGroup, PersonInfo } from '../../../server/api/people.ts'
 
 export function PersonInPeople({ info, calendars, accounts, onEvent, onSave, onAddToContact, copyTo, onCopy, onKeepApart }: {
   info: PersonInfo

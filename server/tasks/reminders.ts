@@ -1,7 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { bracketed, messageOfLink } from '../text/addresses.ts'
 import { repeatOf } from '../calendar/rrule.ts'
-import { settings } from '../settings.ts'
+import { storedSetting } from '../settings.ts'
 import { helper } from '../system/helper.ts'
 import { t } from '../text/words.ts'
 import { byLine } from '../text/lines.ts'
@@ -28,7 +28,7 @@ const reminders = helper(
 
 export const available = reminders.available
 
-export const shown = () => settings().reminders === true && available()
+export const shown = () => storedSetting<boolean>('reminders') === true && available()
 
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'reminders' && account.tasks === true
 

@@ -12,7 +12,7 @@ import { useKey } from '../keys'
 import { Action } from '../components/Action'
 import { size } from '../../../server/text/sizes.ts'
 import type { QuickLook } from './FileViewer'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 
 type File = Message['attachments'][number]
 

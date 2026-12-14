@@ -1,7 +1,7 @@
 import { apiBytes, apiLines, call, type ServerError } from '../api'
 import { t } from '../i18n'
 import worklet from './pcm-worklet.js?url&no-inline'
-import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceSession } from '../../../server/api/voice.js'
+import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceSession } from '../../../server/api/voice.ts'
 
 export type Listening = {
   engine: VoiceEngine

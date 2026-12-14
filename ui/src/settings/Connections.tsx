@@ -5,7 +5,7 @@ import { AccountMark } from '../components/AccountMark'
 import { Action } from '../components/Action'
 import { Confirm } from '../components/Confirm'
 import { t } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 export const AccountTitle = ({ account }: { account: Account }) => (
   <>

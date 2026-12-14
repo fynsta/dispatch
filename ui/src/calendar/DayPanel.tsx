@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { isAllDay, openingHour } from './calendar'
-import { addDays, onDay, startOfDay } from '../../../server/text/dates.ts'
+import { openingHour } from './calendar'
+import { addDays, startOfDay } from '../../../server/text/dates.ts'
 import { NO_CALENDAR, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
@@ -14,9 +14,9 @@ import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
 import { useEventMenus } from './EventMenu'
 import { useZoneHours } from './zones'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
-import type { TaskMail } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
 export function DayPanel({
   day,
@@ -58,7 +58,7 @@ export function DayPanel({
   const { list, styleOf, cardOf, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
   const open = list.find((o) => o.id === openId)
   const setOpen = (o: Occurrence | null) => setOpenId(o?.id ?? null)
-  const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
+  const allDay = list.filter((o) => o.onDay(day) && o.isAllDay(day))
   const hours = useRef<HTMLDivElement>(null)
   const second = useZoneHours([day])
   const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: setOpen })
@@ -99,7 +99,7 @@ export function DayPanel({
               day={day}
               occurrences={list}
               styleOf={styleOf}
-              proposed={proposed && onDay(proposed, day) ? proposed : null}
+              proposed={proposed}
               onOpen={setOpen}
               actions={actions}
               movable={movable}

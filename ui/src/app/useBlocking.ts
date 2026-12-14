@@ -4,7 +4,7 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { everything } from '../mail/everything'
-import type { Moved } from '../../../server/api/mail.js'
+import type { Moved } from '../../../server/api/mail.ts'
 
 export function useBlocking({ listAgain }: { listAgain: () => void }) {
   const { openThread, setMessages, close, latest } = useList()

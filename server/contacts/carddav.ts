@@ -4,7 +4,7 @@ import { loginOf } from '../accounts/names.ts'
 import { getSecret } from '../secrets.ts'
 import { absolute, discover, collectionName, etagsOf, hrefIn, isResource, multiget, request as davRequest, responses, syncCollection, syncedOrByEtags, writable, xml, type RequestOptions } from '../net/dav.ts'
 import { readCards, readGroups, withContact, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
-import type { AddressBook } from '../api/people.js'
+import type { AddressBook } from '../api/people.ts'
 
 export type CardDavContact = Card & Kept
 export type CardDavGroup = { uid: string | null; name: string; members: ({ address: string } | { uid: string })[] } & Kept

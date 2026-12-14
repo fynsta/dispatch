@@ -1,4 +1,4 @@
-import type { Account } from '../../server/api/accounts.js'
+import type { Account } from '../../server/api/accounts.ts'
 import { ownedColor } from '../../server/colors.ts'
 
 export const colorOf = (owned: Parameters<typeof ownedColor>[0], accounts: Account[] | null) => ownedColor(owned, accounts) ?? 'var(--accent)'

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
-import { dueText, late } from './tasks'
+import { dueText } from './tasks'
 import type { TaskActions } from './taskActions'
 import { TaskMenu } from './TaskMenu'
 import { Tick } from './TaskPage'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
+import type { Task, TaskList } from '../../../server/api/tasks.ts'
 
 export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists: TaskList[]; actions: TaskActions; onOpen: () => void }) {
   const key = useKey()
@@ -17,7 +17,7 @@ export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists:
       <Tick task={task} onToggle={() => actions.toggleDone(task)} />
       <span className="what">
         <strong>{task.title}</strong>
-        {task.due && <span className={late(task, now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { inSentence: true }) })}</span>}
+        {task.due && <span className={task.isLate(now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { inSentence: true }) })}</span>}
       </span>
       <button className="ghost" title={titled(t('Open in Tasks'), key('tasks'))} onClick={onOpen}>
         {t('Open in Tasks')}

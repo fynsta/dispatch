@@ -24,9 +24,10 @@ import { size } from '../../../server/text/sizes.ts'
 import { Action } from '../components/Action'
 import { menuPlace } from '../components/ContextMenu'
 import { HeadActions } from '../components/SectionHead'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Person, Summary } from '../../../server/api/mail.js'
-import type { PersonFile, PersonInfo, Whereabouts } from '../../../server/api/people.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { Summary } from '../../../server/api/mail.ts'
+import type { PersonFile, PersonInfo, Whereabouts } from '../../../server/api/people.ts'
 
 type ConversationRow = { kind: 'conversation'; summary: Summary; open?: boolean }
 type FileRow = { kind: 'file'; file: PersonFile }

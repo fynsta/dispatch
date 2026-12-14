@@ -8,10 +8,10 @@ import { folding, NavFolder, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { FeedIcon } from '../components/FeedIcon'
 import type { View } from '../app/view'
-import type { Folder } from '../../../server/api/mail.js'
+import type { Folder, Folders } from '../../../server/api/mail.ts'
 import { foldKey } from '../../../server/mail/foldernames.ts'
 import { inOrder, moved, useDropInto, useReorder, type Spot } from '../order'
-import { feedName, withRole } from './folders'
+import { feedName } from './folders'
 
 type FeedSpot = Spot & { feed?: Folder }
 
@@ -31,7 +31,7 @@ export function FeedsSidebar({
   onOrder,
   feedMenu,
 }: {
-  folders?: Folder[]
+  folders?: Folders
   unread: Record<string, number>
   view: View
   collapsed: string[]
@@ -44,10 +44,10 @@ export function FeedsSidebar({
   onOrder: (paths: string[]) => void
   feedMenu?: (path?: string) => Command[]
 }) {
-  const all = folders ?? []
+  const all = folders?.all ?? []
   const { open, menu } = useContextMenu()
   const ordered = inOrder(all, (f) => f.path, order)
-  const feedFolders = withRole(ordered, 'folder')
+  const feedFolders = inOrder(folders?.withRole('folder') ?? [], (f) => f.path, order)
   const feedsIn = (parent: string) => ordered.filter((f) => !f.role && (f.parent ?? '') === parent)
   const reorder = useReorder<FeedSpot>((from, to, after) =>
     onOrder(moved([...feedFolders, ...feedFolders.flatMap((g) => feedsIn(g.path)), ...feedsIn('')].map((f) => f.path), from.key, to.key, after)),
@@ -68,7 +68,7 @@ export function FeedsSidebar({
       title={title}
       after={alert && <CircleAlert size={13} className="alert" aria-label={t('Couldn’t be fetched')} />}
       onClick={() => onView(folder ? { account: FEEDS, folder } : { account: FEEDS })}
-      onContextMenu={(e) => openMenu(e, folder ?? withRole(all, 'inbox')[0]?.path)}
+      onContextMenu={(e) => openMenu(e, folder ?? folders?.byRole('inbox')?.path)}
     />
   )
   const feed = (f: Folder, depth: number) =>
@@ -81,7 +81,7 @@ export function FeedsSidebar({
     const moveInto = () => {
       const feed = moving()!
       reorder.end()
-      onMoveFeed(feed.path, path && all.find((g) => g.path === path)!.name)
+      onMoveFeed(feed.path, path && folders!.at(path)!.name)
     }
     const target = dropInto(path, () => (moving()!.parent ?? '') !== path, moveInto)
     const holdingFeed = (handle: (e: DragEvent<HTMLElement>) => void) => (e: DragEvent<HTMLElement>) => moving() && (e.stopPropagation(), handle(e))

@@ -6,9 +6,9 @@ import { locale, t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import { describe } from '../times'
 import { minuteOn } from './calendar'
-import type { Account } from '../../../server/api/accounts.js'
-import type { FreeBusy, Span } from '../../../server/api/calendar.js'
-import type { Person } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import { Timed, type FreeBusy, type Span } from '../../../server/api/calendar.ts'
+import type { Person } from '../../../server/api/person.ts'
 import { clamp } from '../../../server/numbers.ts'
 import { addDays, dayKey, msOf, startOfDay } from '../../../server/text/dates.ts'
 
@@ -19,7 +19,7 @@ const LAST = 19
 
 type Row = { key: string; name: string; spans: (Span & { allDay?: boolean })[] | null | undefined }
 
-const overlaps = (spans: Span[], from: number, to: number) => spans.some((s) => msOf(s.start) < to && msOf(s.end) > from)
+const overlaps = (spans: Span[], from: number, to: number) => spans.some((s) => new Timed(s).overlaps(from, to))
 
 export function GuestTimes({
   calendar,

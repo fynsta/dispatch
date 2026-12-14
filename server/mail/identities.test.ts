@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
+import { Folders } from '../api/mail.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { addressedAs, addressesOf, everyOwnAddress, forget, identities, pushSignatures, sender } from './identities.ts'
@@ -9,7 +10,7 @@ import * as oauth from '../accounts/oauth.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./cacheReading.ts', { spy: true })
-const folders = new Map<string, unknown[]>()
+const folders = new Map<string, any[]>()
 
 let sendAs
 let patched
@@ -34,7 +35,7 @@ beforeEach(() => {
   patched = []
   folders.clear()
   standIn(oauth, { accessToken: async (account) => `token-${account.email}`, hasScope: async () => true })
-  standIn(cached, { folderList: (id: string) => folders.get(id) ?? null })
+  standIn(cached, { folderList: (id: string) => (folders.has(id) ? new Folders(folders.get(id)!) : null) })
   vi.stubGlobal('fetch', fetch)
 })
 

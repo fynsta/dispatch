@@ -4,7 +4,7 @@ import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
 import { useKey } from '../keys'
 import { Kbd } from '../components/Kbd'
-import type { Person } from '../../../server/api/mail.js'
+import type { Person } from '../../../server/api/person.ts'
 
 const LISTED = 12
 

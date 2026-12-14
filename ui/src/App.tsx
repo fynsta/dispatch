@@ -4,12 +4,12 @@ import { t } from './i18n'
 import { call, poppedOut } from './api'
 import { FEEDS } from '../../server/mail/listed.ts'
 import { isFeed } from './mail/threadFacts'
-import { folderAt } from './mail/folders'
+import { viewedFolder } from './mail/folders'
 import { focusBack } from './focusBack'
 import type { ReaderControl } from './mail/Reader'
 import { useImages } from './mail/reading'
 import { Kbd } from './components/Kbd'
-import { sizeKey, subjectOf, type Thread } from './mail/threads'
+import { subjectOf, type Thread } from './mail/threads'
 import { feedActions } from './app/feeds'
 import { folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
@@ -51,8 +51,8 @@ import { useLinks } from './app/useLinks'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
-import type { Draft, Saved } from '../../server/api/compose.js'
-import type { Invite } from '../../server/api/calendar.js'
+import type { Draft, Saved } from '../../server/api/compose.ts'
+import type { Invite } from '../../server/api/calendar.ts'
 import { useFileDrop } from './app/useFileDrop'
 import { useTour } from './app/useTour'
 
@@ -77,13 +77,13 @@ function Main() {
   const screen = useScreen()
   const looking = useView()
   const {
-    accounts, defaultSendingAccount, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings,
+    accounts, defaultSendingAccount, refreshAccounts, folders, refreshFolders, nameOf, bodies, conversations, settings,
     saveSettings, k, desktop, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
   const { section, inFeeds, inContacts, view, setView, show, showSection, search } = looking
   const shared = useShared()
-  const pane = settings.appearance?.readingPane ?? 'off'
+  const pane = settings.appearance.readingPane
   const listKept = pane !== 'off'
   const room = useRoom({ pane, settings, saveSettings })
   const [safetyVersion, setSafetyVersion] = useState(0)
@@ -98,7 +98,7 @@ function Main() {
   }
   const hovered = useRef<Thread | null>(null)
   const reader = useRef<ReaderControl | null>(null)
-  const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.inOwnOrganisation, trust)
+  const images = useImages(settings.images === 'always', settings.imagesFrom, data.inOwnOrganisation, trust)
 
   const lists = useLists()
   const list = lists[listOf(section)]
@@ -106,12 +106,12 @@ function Main() {
     selectThread, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
     current, listBeside, reload, refresh: refreshList,
   } = list
-  const appearance = settings.appearance ?? {}
+  const { appearance } = settings
   const openedOut = useOpenedOut({
     on: appearance.listing === 'messages',
     threads,
     selected: current,
-    many: (t) => Math.max(sizes[sizeKey(t)] ?? 0, t.messages.length) > 1,
+    many: (t) => t.count(sizes[t.sizeKey]) > 1,
   })
 
   const calendar = useCalendar()
@@ -120,7 +120,7 @@ function Main() {
   const extensions = useExtensions({ settings, saveSettings, notify, remember: screen.remember, keymap: data.keymap })
   const { dayShown } = calendar
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
-  const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
+  const feedIcons = useMemo(() => new Map((folders[FEEDS]?.all ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
   const elsewhere = section === 'calendar' || section === 'tasks'
   const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !poppedOut
   listBeside.current = besideList
@@ -128,7 +128,7 @@ function Main() {
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = sectionOn(settings, 'people')
   const sections = sectionsOn(settings)
-  const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
+  const together = (accounts?.length ?? 0) > 1 && settings.appearance.allAccounts
   const writingAccount = () => mailAccountOf(view) ?? defaultSendingAccount
 
   const nav = useNavigation({ together, sections, besideList, openSection: history.openSection })
@@ -181,7 +181,7 @@ function Main() {
 
   useEffect(() => {
     const list = folders[FEEDS]
-    if (inFeeds && list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
+    if (inFeeds && list && view.folder && !list.at(view.folder)) setView({ account: FEEDS })
   }, [folders, view])
 
   useEffect(() => {
@@ -221,7 +221,7 @@ function Main() {
     if (messageId && openThread?.id === thread.id) return void reader.current?.show(messageId)
     setStartAt(messageId ? { thread: thread.id, message: messageId } : undefined)
     selectThread(thread)
-    if (thread.latest.draft || roleOf(thread.accountId, thread.folder) === 'drafts') return editDraft(thread.latest)
+    if (thread.latest.draft || folders[thread.accountId]?.roleOf(thread.folder) === 'drafts') return editDraft(thread.latest)
     setReading(true)
   }
 
@@ -314,10 +314,10 @@ function Main() {
   const openEntry = (e: Entry) =>
     e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? calendar.showEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
-  const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder ?? 'best' })
+  const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder })
   const foundWhileTyping = { entries: typedEntries, context: { lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
-  const folderOfView = view.folder ? folderAt(folders, view) : undefined
+  const folderOfView = view.folder ? viewedFolder(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, label: view.label, role: view.role, split: splitShown?.name })
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title

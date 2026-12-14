@@ -5,10 +5,14 @@ import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
 import { privacyPane } from '../system/privacy.ts'
 import { failsWith, linesOf, streamed, type Context } from './shared.ts'
-import type { App, Routes } from '../api/voice.js'
-import type { Handler } from '../api/routes.js'
+import { routes } from '../api/voice.ts'
+import { serving } from './serving.ts'
+import type { Served } from '../api/contract.ts'
+import type { Handler } from '../api/routes.ts'
+import type { Express } from 'express'
 
-export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
+export function voiceRoutes(server: Express, { desktop, openExternal }: Context) {
+  const app = serving(server, routes)
   app.get('/api/voice', async (req, res) => {
     await voice.appleStatus()
     res.json(voice.state())
@@ -29,7 +33,7 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
   })
 
   app.post('/api/voice/system-settings', (req, res) => {
-    const pane = privacyPane(req.body?.what === 'recognition' ? 'recognition' : 'microphone')
+    const pane = privacyPane(req.body.what ?? 'microphone')
     if (pane) openExternal?.(pane)
     res.json({})
   })
@@ -42,14 +46,14 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
   app.post('/api/voice/download', (req, res) =>
     streamed(res, 'voice: could not download', async (say, signal) => {
       let last = 0
-      await voice.download(req.body ?? {}, (progress) => progress - last >= 0.01 && say({ progress: (last = progress) }), signal)
+      await voice.download(req.body, (progress) => progress - last >= 0.01 && say({ progress: (last = progress) }), signal)
       say({ done: true })
     }),
   )
 
   app.post('/api/voice/listen', async (req, res) => {
     const say = linesOf(res)
-    const started = voice.listen(req.body ?? {}, say)
+    const started = voice.listen(req.body, say)
     res.type('application/x-ndjson')
     res.on('close', () => started.session.abort())
     say({ id: started.id, engine: started.engine, language: started.language })
@@ -59,7 +63,7 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
   })
 
   // Express's body parser is typed for Express's own request type.
-  const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as Handler<'/api/voice/:id/audio', Routes['POST /api/voice/:id/audio']>
+  const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as Handler<'/api/voice/:id/audio', Served<typeof routes>['POST /api/voice/:id/audio']>
   app.post('/api/voice/:id/audio', audioBody, (req, res) => {
     const session = voice.sessionOf(req.params.id)
     if (!session) throw refusal(404, t('Dictation has stopped.'))
@@ -68,7 +72,7 @@ export function voiceRoutes(app: App, { desktop, openExternal }: Context) {
   })
 
   app.post('/api/voice/:id/stop', (req, res) => {
-    voice.sessionOf(req.params.id)?.end(req.body?.reason === 'silence' ? 'silence' : 'stopped')
+    voice.sessionOf(req.params.id)?.end(req.body.reason ?? 'stopped')
     res.json({})
   })
 }

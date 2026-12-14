@@ -1,6 +1,6 @@
 import { matchesWords, named, tokens } from './query.ts'
 import { DAY_MS, msOf } from './text/dates.ts'
-import type { Person } from './api/mail.js'
+import type { Person } from './api/person.ts'
 
 export type Ranked = { title?: string | null; people?: string; date: string | null; known?: number; starred?: boolean }
 

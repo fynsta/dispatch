@@ -14,7 +14,7 @@ import { VideoPlayer } from '../components/VideoPlayer'
 import { lookOf, type Look } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { Action } from '../components/Action'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 
 type File = Message['attachments'][number]
 

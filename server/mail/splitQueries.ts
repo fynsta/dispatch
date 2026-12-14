@@ -5,7 +5,7 @@ import { idQuery } from '../text/addresses.ts'
 import { serversOnly } from '../query.ts'
 import { splitsOf, type Split } from './splits.ts'
 import type { MailAccount } from './imap.ts'
-import type { SavedSearch } from '../api/settings.js'
+import type { SavedSearch } from '../api/settings.ts'
 
 const SPLIT_MOST = 500
 const NOTHING = 'rfc822msgid:none@dispatch.invalid'

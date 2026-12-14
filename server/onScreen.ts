@@ -1,5 +1,5 @@
 import { showsArrival } from './mail/splits.ts'
-import type { View } from './api/mail.js'
+import type { View } from './api/mail.ts'
 
 const QUIET_AFTER = 5 * 60_000
 const QUIET_EVERY = 30 * 60_000

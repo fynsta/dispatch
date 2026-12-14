@@ -2,7 +2,7 @@ import { Rss } from 'lucide-react'
 import { call } from '../api'
 import { SubscribeForm } from '../components/SubscribeForm'
 import { t } from '../i18n'
-import type { Feed } from '../../../server/api/feeds.js'
+import type { Feed } from '../../../server/api/feeds.ts'
 
 export function Subscribe({ onDone, onClose }: { onDone: (feed: Feed) => void; onClose: () => void }) {
   return (

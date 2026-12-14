@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import { reordered, type TaskMode } from './tasks'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Task } from '../../../server/api/tasks.ts'
 
 export function useReorderDrag(order: (ids: string[]) => void) {
   const [dragging, setDragging] = useState<{ id: string; group: string; over: string | null } | null>(null)

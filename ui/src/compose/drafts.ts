@@ -6,9 +6,10 @@ import { t } from '../i18n'
 import { keptTime } from '../times'
 import { plainAsMarkdown } from './rich'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Draft } from '../../../server/api/compose.js'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 export type ReplyKind = 'reply' | 'all' | 'list' | 'forward'
 

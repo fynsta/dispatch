@@ -5,7 +5,7 @@ import { AddressInput } from './AddressInput'
 import { t } from '../i18n'
 import { COMPOSING } from '../../../server/keys.ts'
 import type { senderChoices } from './senders'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 type Field = 'to' | 'cc' | 'bcc'
 

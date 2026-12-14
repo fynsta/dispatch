@@ -8,7 +8,7 @@ import { t } from '../text/words.ts'
 import { ALWAYS, type Condition } from '../mail/cacheQuery.ts'
 import { FOLDER, spansAll } from './spanning.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import type { Feed } from '../api/feeds.js'
+import type { Feed } from '../api/feeds.ts'
 
 export const FEEDS: Kind = { area: 'feeds', table: 'feeds', one: 'feed', many: 'feeds' }
 const ITEM_TEXT = `

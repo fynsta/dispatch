@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, FakeServer, mail, Refusal, type Call } from '../../../test/fake-backend'
+import { account, FakeServer, mail, message, Refusal, type Call } from '../../../test/fake-backend'
 import { bodyStore } from './bodies'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -11,7 +11,7 @@ function slowServer(messages = [mail(), mail(), mail()]) {
   server.on('GET message', async ({ params }: Call) => {
     const uid = Number(params.get('uid'))
     await new Promise<void>((resolve) => waiting.set(uid, resolve))
-    return { subject: `Message ${uid}`, html: null, text: `Text of ${uid}`, attachments: [] }
+    return message({ subject: `Message ${uid}`, text: `Text of ${uid}` })
   })
   const answer = (uid: number) => waiting.get(uid)!()
   const asked = () => server.requests('GET message').map((c) => Number(c.params.get('uid')))
@@ -28,9 +28,9 @@ describe('a body', () => {
     const server = new FakeServer({ accounts: [me], mail: [item] }).install()
     let arrive = () => {}
     server.on('GET message', async ({ params }: Call) => {
-      if (!params.get('whole')) return { subject: '', html: '<p>What the feed sent</p>', text: '', attachments: [], fetching: true }
+      if (!params.get('whole')) return message({ html: '<p>What the feed sent</p>', fetching: true })
       await new Promise<void>((resolve) => (arrive = resolve))
-      return { subject: '', html: '<p>The article</p>', text: 'The article', attachments: [] }
+      return message({ html: '<p>The article</p>', text: 'The article' })
     })
     const bodies = bodyStore()
     bodies.ahead([item])
@@ -46,7 +46,7 @@ describe('a body', () => {
     const item = { ...mail(), feed: 'f1' }
     const server = new FakeServer({ accounts: [me], mail: [item] }).install()
     let said = '<p>As first posted</p>'
-    server.on('GET message', () => ({ subject: '', html: said, text: '', attachments: [] }))
+    server.on('GET message', () => message({ html: said }))
     const bodies = bodyStore()
     expect((await bodies.get(item)).html).toBe('<p>As first posted</p>')
     said = '<p>As corrected</p>'
@@ -73,11 +73,11 @@ describe('a body', () => {
   it('of an invitation is let go only when mail moves its meeting', async () => {
     const [invitation, other, update] = [mail(), mail(), mail()]
     const server = new FakeServer({ accounts: [me], mail: [invitation, other, update] }).install()
-    const meeting = (uid: string, moved = false) => ({ uid, ...(moved && { was: { start: '', end: null, mail: { messageId: '<m1@test>', accountId: 'a1', subject: null, from: null, date: null } } }) })
+    const meeting = (uid: string, moved = false) => ({ method: 'REQUEST', uid, summary: '', location: '', description: '', start: '', end: null, allDay: false, repeat: null, lastEnds: null, cancelled: false, organizer: null, attendees: [], files: [], answer: null, ...(moved && { was: { start: '', end: null, mail: { messageId: '<m1@test>', accountId: 'a1', subject: null, from: null, date: null } } }) })
     server.on('GET message', ({ params }: Call) => {
       const uid = Number(params.get('uid'))
       const invite = uid === invitation.uid ? meeting('call') : uid === other.uid ? meeting('lunch') : meeting('call', true)
-      return { subject: '', html: null, text: '', attachments: [], invite }
+      return message({ invite })
     })
     const bodies = bodyStore()
     await Promise.all([bodies.get(invitation), bodies.get(other)])

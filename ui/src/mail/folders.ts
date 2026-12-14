@@ -2,8 +2,8 @@ import { t } from '../i18n'
 import { inOrder } from '../order'
 import { EXCHANGE_NAMES, GMAIL_OWN, ROLE_NAMES, roleSearch } from '../../../server/mail/foldernames.ts'
 import { spansAll } from '../../../server/feeds/spanning.ts'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, Label, View } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import { Folders, type Folder, type Label, type View } from '../../../server/api/mail.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { inNameOrder } from '../../../server/text/fold.ts'
 
@@ -11,9 +11,9 @@ export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
 
-export const withRole = (list: Folder[] | undefined, role: string) => (list ?? []).filter((f) => f.role === role)
+export const NO_FOLDERS = new Folders([])
 
-export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) => roleSearch(account, role) !== null || withRole(list, role).length > 0
+export const hasRole = (account: Account | undefined, list: Folders | undefined, role: string) => roleSearch(account, role) !== null || Boolean(list?.byRole(role))
 
 export const folderName = (f: Folder) =>
   f.role && ROLE_NAMES[f.role]
@@ -38,18 +38,20 @@ export const isGmailLabel = (account: Account, f: Folder) => labelsAreFolders(ac
 
 export const labelView =(account: Account, name: string): View => (labelsAreFolders(account) ? { account: account.id, folder: name } : { account: account.id, label: name })
 
-export const labelsIn = (list: Folder[]): Label[] => list.filter(isLabelFolder).map((f) => ({ name: f.path, color: f.color ?? null }))
+export const labelsIn = (list: Folders): Label[] => list.all.filter(isLabelFolder).map((f) => ({ name: f.path, color: f.color ?? null }))
 
-export const folderAt = (folders: Record<string, Folder[]>, { account, folder }: { account?: string; folder?: string }) =>
-  (folders[account ?? ''] ?? []).find((f) => (folder ? f.path === folder : f.role === 'inbox'))
+export const viewedFolder = (folders: Record<string, Folders>, { account, folder }: { account?: string; folder?: string }) =>
+  folder ? folders[account ?? '']?.at(folder) : folders[account ?? '']?.byRole('inbox')
 
-export function sidebarFolders(list: Folder[], order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
+export const viewOf = (account: string, folder: Folder): View => (folder.role === 'inbox' ? { account } : { account, folder: folder.path })
+
+export function sidebarFolders(folders: Folders, order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
   const pinned = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
-  const roles = ROLE_ORDER.flatMap((role) => withRole(list, role))
+  const roles = ROLE_ORDER.flatMap((role) => folders.withRole(role))
   const byName = (a: Folder, b: Folder) => inNameOrder(folderName(a), folderName(b))
-  const treeOf = (folders: Folder[], first: Folder[]) => {
-    const paths = new Set(folders.map((f) => f.path))
-    const children = (parent: string | null) => folders.filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent)).sort(byName)
+  const treeOf = (members: Folder[], first: Folder[]) => {
+    const paths = new Set(members.map((f) => f.path))
+    const children = (parent: string | null) => members.filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent)).sort(byName)
     const tree = (siblings: Folder[], depth: number, parent: string | null): { folder: Folder; depth: number; parent: string | null }[] =>
       inOrder(siblings, (f) => f.path, order).flatMap((folder) => [
         { folder, depth, parent },
@@ -57,7 +59,7 @@ export function sidebarFolders(list: Folder[], order?: string[]): { folder: Fold
       ])
     return tree([...first, ...children(null)], 0, null)
   }
-  return [...treeOf(list.filter((f) => !pinned(f) && !f.shared), roles), ...treeOf(list.filter((f) => f.shared), [])]
+  return [...treeOf(folders.all.filter((f) => !pinned(f) && !f.shared), roles), ...treeOf(folders.all.filter((f) => f.shared), [])]
 }
 
 export function unfoldedFolders(rows: ReturnType<typeof sidebarFolders>, folded: (path: string) => boolean) {

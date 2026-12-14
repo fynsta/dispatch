@@ -1,4 +1,4 @@
-import type { Broadcast, ServerEvent, Tell, WindowEvent } from './events.js'
+import type { Broadcast, ServerEvent, Tell, WindowEvent } from './events.ts'
 
 type Listener = { write(chunk: string): unknown }
 

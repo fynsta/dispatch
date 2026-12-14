@@ -5,8 +5,8 @@ import { perAccount } from './accounts/peraccount.ts'
 import { badgeOf, isQuiet } from './system/notifications.ts'
 import * as cached from './mail/cacheReading.ts'
 import { inboxOf, noisyOf, notifies, splitOf, splitsOf } from './mail/splits.ts'
-import type { Unread } from './api/desktop.js'
-import type { SavedSearch } from './api/settings.js'
+import type { Unread } from './api/desktop.ts'
+import type { SavedSearch } from './api/settings.ts'
 import type { Matched } from './query.ts'
 import * as reading from './feeds/reading.ts'
 import * as cachePages from './mail/cachePages.ts'
@@ -17,24 +17,24 @@ import { answerableSplits } from './mail/splitQueries.ts'
 
 const sharedUnseen = (account: Account) =>
   Object.fromEntries(
-    (cached.folderList(account.id) ?? [])
+    (cached.folderList(account.id)?.all ?? [])
       .filter((f) => f.shared)
       .map((f) => [f.path, cachePages.unseen(account.id, f.path)] as const)
       .filter(([, n]) => n > 0),
   )
 
 export async function loudIn(account: Account, searches: SavedSearch[]) {
-  if (isQuiet(settings(), account)) return () => false
+  if (isQuiet(settings().notifications, account)) return () => false
   const answerable = await answerableSplits(account, searches)
   const own = identities.addressesOf(account)
   return (m: Matched) => notifies(splitOf(answerable, account.id, m, undefined, own))
 }
 
-export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches?: any[]) => Promise<any[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<Unread> {
+export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches: SavedSearch[]) => Promise<SavedSearch[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<Unread> {
   const searches = await withSplitMail(settings().searches)
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
     const unread = await finding.unread(account)
-    const loudOf = (n: number) => (isQuiet(settings(), account) ? 0 : n)
+    const loudOf = (n: number) => (isQuiet(settings().notifications, account) ? 0 : n)
     if (!cached.isCopied(account.id) ||!splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: loudOf(unread) }
     const own = identities.addressesOf(account)
     const answerable = await answerableSplits(account, searches)
@@ -45,7 +45,7 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
     return { accountId: account.id, unread, splits, loud: loudOf(noisy ? cachePages.unseen(account.id, 'INBOX', noisy) : unread) }
   })
   const total = counts.reduce((sum, c) => sum + (c.loud ?? 0), 0)
-  onBadge?.(badgeOf(settings(), total))
+  onBadge?.(badgeOf(settings().badge, total))
   withdrawRead()
   const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mailDrafts.draftCount(a).catch(() => 0)])))
   const replies = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mailDrafts.draftReplies(a).catch(() => [])])))

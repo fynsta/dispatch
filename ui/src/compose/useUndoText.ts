@@ -1,6 +1,6 @@
 import type * as React from 'react'
 import { useRef } from 'react'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 export function useUndoText(text: string, setDraft: React.Dispatch<React.SetStateAction<Draft>>) {
   const change = useRef<{ before: string; after: string } | null>(null)

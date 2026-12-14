@@ -1,9 +1,12 @@
 import { CircleAlert, CloudOff } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import { sectionBadges } from './badges'
-import type { Task } from '../../../server/api/tasks.js'
+import { Task, type TaskFields } from '../../../server/api/tasks.ts'
 
-const scope = ({ unread = {}, feeds = 0, offline = [] as string[], tasks = [] as Partial<Task>[], failing = false }) =>
+const task = (fields: Pick<TaskFields, 'id' | 'title' | 'due' | 'done'> & Partial<TaskFields>) =>
+  new Task({ list: 'local', notes: '', remind: null, repeat: null, important: false, parent: null, created: '2026-10-01T00:00:00.000Z', attachments: [], mail: null, ...fields })
+
+const scope = ({ unread = {}, feeds = 0, offline = [] as string[], tasks = [] as Task[], failing = false }) =>
   ({
     data: { unread, feedUnread: { INBOX: feeds }, outbox: { offline } },
     tasks: { taskData: { tasks, lists: [] } },
@@ -25,14 +28,14 @@ describe('the sections’ badges', () => {
   })
 
   it('turns a count red only for tasks overdue', () => {
-    const badges = sectionBadges(scope({ tasks: [{ id: 't1', title: 'Late', due: day(-1), done: null }] }))
+    const badges = sectionBadges(scope({ tasks: [task({ id: 't1', title: 'Late', due: day(-1), done: null })] }))
     expect(badges.tasks).toEqual({ count: 1, alert: true, label: '1 due today or overdue' })
   })
 
   it('turns red only for a task it counts', () => {
     const tasks = [
-      { id: 't1', title: 'Today', due: day(0), done: null, parent: null },
-      { id: 't2', title: 'Late step', due: day(-1), done: null, parent: 'gone' },
+      task({ id: 't1', title: 'Today', due: day(0), done: null }),
+      task({ id: 't2', title: 'Late step', due: day(-1), done: null, parent: 'gone' }),
     ]
     expect(sectionBadges(scope({ tasks })).tasks).toEqual({ count: 1, alert: false, label: '1 due today or overdue' })
   })

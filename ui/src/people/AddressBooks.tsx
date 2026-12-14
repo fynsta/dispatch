@@ -11,14 +11,14 @@ import { t, tn } from '../i18n'
 import { shortDate } from '../times'
 import { useWork } from '../useWork'
 import type { SectionEntry } from '../settings/sections'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.ts'
+import type { Settings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
-const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {})
+const blockedOf = (settings: Settings) => Object.keys(settings.blocked)
 
 export const addressBooksSection: SectionEntry = {
   id: 'address-books',

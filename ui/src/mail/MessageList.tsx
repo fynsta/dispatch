@@ -2,12 +2,12 @@ import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, Gi
 import { classes } from '../classes'
 import type { DragEvent, ReactNode } from 'react'
 import { isFeed } from './threadFacts'
-import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
+import { firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { t } from '../i18n'
 import { fullDate, shortDate } from '../times'
-import { filesOf, newestFromOthers, newestWith, subjectOf, writtenTo, type Thread } from './threads'
+import { subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
@@ -18,9 +18,10 @@ import { Label } from '../components/Label'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 import { mailEntry, type Entry } from '../list/entries'
 import { EntryList, ListRow } from '../list/EntryList'
-import type { GroupAddress } from '../../../server/api/people.js'
-import type { Person, Summary } from '../../../server/api/mail.js'
-import type { Account } from '../../../server/api/accounts.js'
+import type { GroupAddress } from '../../../server/api/people.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { Summary } from '../../../server/api/mail.ts'
+import type { Account } from '../../../server/api/accounts.ts'
 
 type Props = {
   threads: Thread[]
@@ -71,13 +72,13 @@ type QuickActions = Record<'done' | 'read' | 'delete' | 'star', { label: string;
 
 type AccountTag = { label: string; account: Account }
 
-type Files = ReturnType<typeof filesOf>
+type Files = Thread['files']
 
 type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files }
 
 export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
-  const { density = 'comfortable', listing = 'row' } = useAppearance()
+  const { density, listing } = useAppearance()
   const roomy = density === 'comfortable'
 
   const shown = entries ?? threads.map(mailEntry)
@@ -92,14 +93,14 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
     answered: answered?.(thread),
     forwarded: forwarded?.(thread),
     task: task?.(thread),
-    files: filesOf(thread),
+    files: thread.files,
   })
   const current = shown.find((e) => e.id === selectedId)
 
   function conversationRow(thread: Thread, id: string) {
     const i = indexOf.get(thread.id)!
     const marks = marksOf(thread)
-    const opens = listing === 'messages' && !!openedOut && messageCount(thread, marks.size) > 1
+    const opens = listing === 'messages' && !!openedOut && thread.count(marks.size) > 1
     const open = opens && openedOut.isOpen(thread)
     const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
     return (
@@ -120,7 +121,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
           onDragStart={onDrag && ((e) => onDrag(i, e))}
           onDragEnd={onDragEnd}
         >
-          {roomy && <SenderAvatar person={face(thread, isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
+          {roomy && <SenderAvatar person={thread.face(isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
           <span className="sender">
             {marks.answered && <TitledIcon icon={Reply} className="answered" size={12} label={t('Answered')} />}
             {marks.forwarded && <TitledIcon icon={Forward} className="answered" size={12} label={t('Forwarded')} />}
@@ -195,7 +196,7 @@ function ForwardedFrom({ origin, isOwn }: { origin: Person; isOwn: (person: Pers
 
 function RowAction({ thread }: { thread: Thread }) {
   const key = useKey()
-  const action = newestWith(thread, (m) => m.action)
+  const action = thread.newestWith((m) => m.action)
   if (!action) return null
   return (
     <a className="row-action" href={action.url} target="_blank" rel="noopener noreferrer" title={titled(action.url, key('browser'))} draggable={false} onClick={(e) => e.stopPropagation()}>
@@ -293,38 +294,14 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActio
   )
 }
 
-function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
-  const names: string[] = []
-  for (const m of thread.messages) {
-    const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? firstNameOf(m.from) : displayName(m.from)
-    if (!names.includes(name)) names.push(name)
-  }
-  return names
-}
-
-function recipientsOf(thread: Thread, isOwn: (person: Person) => boolean) {
-  const people = new Map<string, Person>()
-  for (const m of thread.messages) if (isOwn(m.from)) for (const p of m.to) if (!isOwn(p)) people.set(p.address?.toLowerCase() ?? p.name ?? '', p)
-  return [...people.values()].map((p) => (people.size > 1 ? firstNameOf(p) : displayName(p)))
-}
-
-function whoOf(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean) {
-  const to = sent ? recipientsOf(thread, isOwn) : []
-  return to.length ? { to: true, names: to } : { to: false, names: namesOf(thread, isOwn) }
-}
-
 const whoLine = (to: boolean, names: string) => (to ? t('To {names}', { names }) : names)
 
-const draftedTo = (thread: Thread) => thread.latest.to.map(displayName).join(', ')
-
-const messageCount = (thread: Thread, size?: number) => Math.max(size ?? 0, thread.messages.length)
-
 function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
-  const count = messageCount(thread, size)
-  const who = whoOf(thread, isOwn, sent)
+  const count = thread.count(size)
+  const who = thread.who(isOwn, sent)
   return [
     !thread.seen && t('Unread'),
-    thread.latest.draft ? `${t('Draft')} ${draftedTo(thread)}` : whoLine(who.to, who.names.join(', ')),
+    thread.latest.draft ? `${t('Draft')} ${thread.draftedTo}` : whoLine(who.to, who.names.join(', ')),
     !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
     drafted && t('Draft'),
     subjectOf(thread.subject),
@@ -362,12 +339,12 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
   if (thread.latest.draft) {
     return (
       <>
-        <span className="draft-tag">{t('Draft')}</span> {draftedTo(thread)}
+        <span className="draft-tag">{t('Draft')}</span> {thread.draftedTo}
       </>
     )
   }
-  const count = messageCount(thread, size)
-  const { to, names } = whoOf(thread, isOwn, sent)
+  const count = thread.count(size)
+  const { to, names } = thread.who(isOwn, sent)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
   const group = !to && groupOf(thread.latest.to, isOwn, groups)
   return (
@@ -377,12 +354,4 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
       {count > 1 && <span className="number">{count}</span>}
     </>
   )
-}
-
-function face(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean): Person {
-  if (thread.latest.draft) return thread.latest.to[0] ?? thread.latest.from
-  const mine = sent && thread.messages.findLast((m) => isOwn(m.from))
-  const wroteTo = mine && writtenTo(mine, isOwn)
-  if (wroteTo) return wroteTo
-  return newestFromOthers(thread.messages, isOwn)?.from ?? thread.latest.from
 }

@@ -7,7 +7,7 @@ import * as mstodo from './mstodo.ts'
 import * as reminders from './reminders.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 import type { Fields } from './tasks.ts'
-import type { TaskList } from '../api/tasks.js'
+import type { TaskList } from '../api/tasks.ts'
 
 export const REMINDERS = 'reminders'
 

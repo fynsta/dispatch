@@ -147,7 +147,7 @@ export function MailFrame({
   const off = useMemo(() => (images ? null : imagesOff(html, shown)), [html, images, shown])
   // The last referrer meta in a page wins, so the mail's own would override the frame's.
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
-  const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
+  const size = FRAME_TEXT[useAppearance().textSize]
   const policy = off ? nothingRemote(off.allowed) : WEB_ONLY
   const source = '<!doctype html>' + policy + frameStyle(dark, size) + page
 

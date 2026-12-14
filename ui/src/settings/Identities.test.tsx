@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { IdentitySettings } from './Identities'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import { DEFAULT_SETTINGS, type Settings } from '../../../server/api/settings.ts'
 
 const accounts: Account[] = [
   { id: 'g', kind: 'google', name: 'Gina', email: 'gina@gmail.com' },
@@ -16,7 +16,8 @@ const found: Record<string, Identity[]> = {
   ],
 }
 
-function setup(settings: Settings = {}) {
+function setup(set: Partial<Settings> = {}) {
+  const settings = { ...DEFAULT_SETTINGS, ...set }
   const onSave = vi.fn()
   const view = render(<IdentitySettings accounts={accounts} identities={found} settings={settings} onSave={onSave} />)
   return { onSave, close: () => view.unmount(), user: userEvent.setup() }

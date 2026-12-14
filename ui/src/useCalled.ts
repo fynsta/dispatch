@@ -1,5 +1,5 @@
 import { useEffect, type DependencyList } from 'react'
-import type { All, Answer, Args } from '../../server/api/routes.js'
+import type { All, Answer, Args } from '../../server/api/routes.ts'
 import { call } from './api'
 
 type Asking = {

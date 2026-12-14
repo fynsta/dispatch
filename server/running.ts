@@ -43,8 +43,8 @@ import { t } from './text/words.ts'
 import { draftName } from './mail/sending.ts'
 import { reputation } from './trust/reputation.ts'
 import { resumeEvery } from './queue.ts'
-import type { SavedSearch, Settings } from './api/settings.js'
-import type { Broadcast, ServerEvent, Tell } from './events.js'
+import type { SavedSearch, SettingsChange } from './api/settings.ts'
+import type { Broadcast, ServerEvent, Tell } from './events.ts'
 
 type Arrivals = Parameters<typeof startArrivals>[0]
 type Reminders = Parameters<typeof startReminding>[0]
@@ -88,7 +88,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const birthdayNews = () => isOn('calendar') && fetchedOrLogged(calendars.refreshBirthdays())
 
   const fetchFeeds = () => (isOn('feeds') ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
-  const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
+  const fetchReputation = () => reputation().start(settings().linkSafety, () => broadcast({ type: 'link-safety' }))
   const fetchCalendars = () => (isOn('calendar') ? (calendars.start(), tidyBookings()) : calendars.stop())
 
   const fetchTasks = () => {
@@ -97,7 +97,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     syncing.showReminders(isOn('tasks') && appleReminders.shown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
   }
 
-  const restart = (changes: Partial<Settings>) => {
+  const restart = (changes: SettingsChange) => {
     if ('keepMail' in changes) (trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
     if ('keepOriginals' in changes) (trimOriginals(), listAccounts().forEach(sync.everything))
     if ('spotlight' in changes) spotlight.update()
@@ -109,7 +109,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
 
   const withTaskMail = async (query: string) => withGroups(withTasks(query, isOn('tasks') ? reading.mailWithTasks() : []), await contactGroups().catch(() => []))
-  const withSplitMail = (searches: SavedSearch[] = []) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
+  const withSplitMail = (searches: SavedSearch[]) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
 
   function startCalendar() {
     calendars.onCalendarsChanged({ changed: calendarChanged })

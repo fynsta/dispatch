@@ -3,8 +3,8 @@ import { clock, dayText, keptDay } from '../times'
 import { fold } from '../../../server/text/fold.ts'
 import { dayOf, hereZone } from '../../../server/text/dates.ts'
 import { instantOf } from '../../../server/text/zones.ts'
-import type { Appointment, Flight, Hotel, Journey, Restaurant, Stop, Ticket } from '../../../server/api/mail.js'
-import type { Booking } from '../../../server/api/calendar.js'
+import { flightNumber, type Appointment, type Flight, type Hotel, type Journey, type Restaurant, type Stop, type Ticket } from '../../../server/api/bookings.ts'
+import type { Booking } from '../../../server/api/calendar.ts'
 
 export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
 
@@ -32,8 +32,6 @@ const said = (...paragraphs: (string | number | false | null | undefined)[][]) =
 export const city = (p: Flight['from']) => p.city ?? p.name ?? p.code ?? '?'
 
 const airport = (p: Flight['from']) => [p.name ?? city(p), p.code && p.code !== (p.name ?? city(p)) && `(${p.code})`].filter(Boolean).join(' ')
-
-export const flightNumber = (flight: Flight, number = flight.number) => `${flight.airline} ${number}`
 
 export const flightText = (flight: Flight) =>
   said(

@@ -9,10 +9,10 @@ import { Confirm } from '../components/Confirm'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { TextArea } from '../components/TextBox'
 import type { SectionEntry } from './sections'
-import type { Settings, Snippet } from '../../../server/api/settings.js'
-import type { TemplateInfo } from '../../../server/api/compose.js'
-import type { VoiceState } from '../../../server/api/voice.js'
-import type { Account } from '../../../server/api/accounts.js'
+import type { SettingsChange, ShownSettings, Snippet } from '../../../server/api/settings.ts'
+import type { TemplateInfo } from '../../../server/api/compose.ts'
+import type { VoiceState } from '../../../server/api/voice.ts'
+import type { Account } from '../../../server/api/accounts.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
@@ -38,17 +38,17 @@ const cleaned = (snippets: Snippet[]): Snippet[] =>
   snippets.map((s) => ({ name: snippetName(s.name), text: s.text })).filter((s) => s.name && s.text.trim())
 
 type Props = {
-  settings: Settings
+  settings: ShownSettings
   accounts: Account[]
   defaultSendingAccount: string | undefined
   templates: TemplateInfo[]
-  onSave: (changes: Partial<Settings>) => void
+  onSave: (changes: SettingsChange) => void
   onTemplates: (templates: TemplateInfo[]) => void
   onVoice?: (voice: VoiceState) => void
 }
 
 export function WritingSettings({ settings, accounts, defaultSendingAccount, templates, onSave, onTemplates, onVoice }: Props) {
-  const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
+  const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets)
   useSavedOnClose(snippets, cleaned, (after) => onSave({ snippets: after }))
 
   const edit = (i: number, change: Partial<Snippet>) => setSnippets((list) => list.map((s, j) => (j === i ? { ...s, ...change } : s)))
@@ -66,11 +66,11 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
             onChange={(defaultSendingAccount) => onSave({ defaultSendingAccount })}
           />
         )}
-        <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={(spellcheck) => onSave({ spellcheck })} />
-        <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={(nudges) => onSave({ nudges })} />
+        <Switch label={t('Check spelling as you type')} checked={settings.spellcheck} onChange={(spellcheck) => onSave({ spellcheck })} />
+        <Switch label={t('Check recipients before sending')} checked={settings.nudges} onChange={(nudges) => onSave({ nudges })} />
         <Choice
           label={t('Undo send')}
-          value={settings.undoSend ?? 5}
+          value={settings.undoSend}
           options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
           onChange={(undoSend) => onSave({ undoSend })}
         />

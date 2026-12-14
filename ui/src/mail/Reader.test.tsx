@@ -5,6 +5,7 @@ import { account, day, FakeServer, mail, Refusal, type Call } from '../../../tes
 import { framed } from '../../../test/frames'
 import { highlights } from '../../../test/highlights'
 import { applyAppearance } from '../appearance'
+import { DEFAULT_SETTINGS } from '../../../server/api/settings.ts'
 import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderAction, type ReaderControl } from './Reader'
 import { useImages } from './reading'
@@ -14,7 +15,7 @@ import { hasRemoteContent } from './images'
 import { frameStyle, keepSizes, opensOutside, readOnly } from './MailFrame'
 import { linkText } from './links'
 import { keyOf } from '../keys'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 import { ownBy } from '../../../server/text/addresses.ts'
 import { inOrganisationOf } from '../../../server/net/hosts.ts'
 
@@ -1297,18 +1298,18 @@ describe('HTML mail', () => {
 
   it('shows mail dark in the dark theme set in Dispatch, whatever the system shows', async () => {
     const scheme = prefersDark(true)
-    act(() => applyAppearance({ theme: 'light' }))
+    act(() => applyAppearance({ ...DEFAULT_SETTINGS.appearance, theme: 'light' }))
     const { message, bodies } = html('<p style="background: white">Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(framed(frame())).toContain('background: white')
-    act(() => (scheme.set(false), applyAppearance({ theme: 'dark' })))
+    act(() => (scheme.set(false), applyAppearance({ ...DEFAULT_SETTINGS.appearance, theme: 'dark' })))
     expect(framed(frame())).toContain('background: #12171b')
   })
 
   it('shows mail as sent in the dark scheme when set to', async () => {
     prefersDark(true)
-    applyAppearance({ darkMail: false })
+    applyAppearance({ ...DEFAULT_SETTINGS.appearance, darkMail: false })
     const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td>Sale</td></tr></table>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
@@ -1319,7 +1320,7 @@ describe('HTML mail', () => {
 
   it('shows text-only mail dark without a choice of colors', async () => {
     prefersDark(true)
-    applyAppearance({ darkMail: false })
+    applyAppearance({ ...DEFAULT_SETTINGS.appearance, darkMail: false })
     const { message, bodies } = html('<div dir="ltr">Hi Mila,<div><br></div><div>see you tonight.</div></div>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
@@ -1328,7 +1329,7 @@ describe('HTML mail', () => {
   })
 
   it("sizes mail's text with the app's", async () => {
-    applyAppearance({ textSize: 'large' })
+    applyAppearance({ ...DEFAULT_SETTINGS.appearance, textSize: 'large' })
     const { message, bodies } = html('<p>Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())

@@ -4,7 +4,7 @@ import { accountName } from '../../../server/accounts/names.ts'
 import { useWindowLooks } from '../appearance'
 import { bodyStore, type Bodies } from '../mail/bodies'
 import { conversationStore, type Conversations } from '../mail/conversations'
-import { folderAt, folderName, labelsIn } from '../mail/folders'
+import { folderName, labelsIn, NO_FOLDERS } from '../mail/folders'
 import { inNameOrder } from '../../../server/text/fold.ts'
 import { inOrder } from '../order'
 import { t } from '../i18n'
@@ -13,16 +13,17 @@ import type { Keymap } from '../../../server/keys.ts'
 import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
 import { useToasting, type Toasting } from './toast'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { DraftReply, Folder, Label, Muted, Person, Summary } from '../../../server/api/mail.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { DraftReply, Folders, Label, Muted, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { useOwnAddresses } from './useOwnAddresses'
-import type { KeptDraft, Outbox } from '../../../server/api/compose.js'
-import type { Reminder, Scheduled } from '../../../server/api/later.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { KeptDraft, Outbox } from '../../../server/api/compose.ts'
+import type { Reminder, Scheduled } from '../../../server/api/later.ts'
+import { DEFAULT_SHOWN_SETTINGS, type Settings, type SettingsChange, type ShownSettings } from '../../../server/api/settings.ts'
 import type { Language } from '../../../server/text/i18n.ts'
 import { defaultSendingAccountOf } from '../../../server/accounts/sending.ts'
-import type { Desktop } from '../../../server/api/desktop.js'
+import type { Desktop } from '../../../server/api/desktop.ts'
 
 export type Counts = {
   unread: Record<string, number>
@@ -40,24 +41,23 @@ export type Data = Counts & {
   defaultSendingAccount: string | undefined
   setAccounts: Dispatch<SetStateAction<Account[] | null>>
   refreshAccounts: () => Promise<void>
-  folders: Record<string, Folder[]>
+  folders: Record<string, Folders>
   labels: Record<string, Label[]>
   foldersLoaded: boolean
-  refreshFolders: () => Promise<Record<string, Folder[]>>
-  makeFolder: (accountId: string, name: string, parent?: string | null) => Promise<{ path: string; folders: Record<string, Folder[]> }>
+  refreshFolders: () => Promise<Record<string, Folders>>
+  makeFolder: (accountId: string, name: string, parent?: string | null) => Promise<{ path: string; folders: Record<string, Folders> }>
   nameOf: (id?: string) => string
-  roleOf: (accountId: string, path: string) => string | null
   folderLabelOf: (accountId: string, path: string) => string
   isOwn: (p: Person) => boolean
   inOwnOrganisation: (address: string) => boolean
   bodies: Bodies
   conversations: Conversations
-  settings: Settings
+  settings: ShownSettings
   settingsLoaded: boolean
   language: Language
-  setSettings: Dispatch<SetStateAction<Settings>>
-  saveSettings: (changes: Partial<Settings>, saved?: () => void) => void
-  refreshSettings: (...keys: (keyof Settings)[]) => Promise<void>
+  setSettings: Dispatch<SetStateAction<ShownSettings>>
+  saveSettings: (changes: SettingsChange, saved?: () => void) => void
+  refreshSettings: (...keys: (keyof ShownSettings)[]) => Promise<void>
   keymap: Keymap
   k: (id: string) => string | undefined
   desktop: Desktop
@@ -79,7 +79,7 @@ export type Data = Counts & {
   notifyEach: (errors: { email: string; error: string }[]) => void
 } & Toasting
 
-type ListSetting = { [K in keyof Settings]-?: NonNullable<Settings[K]> extends string[] ? K : never }[keyof Settings]
+type ListSetting = { [K in keyof Settings]-?: Settings[K] extends string[] ? K : never }[keyof Settings]
 
 const DataContext = createContext<Data | null>(null)
 
@@ -93,7 +93,7 @@ export function useData(): Data {
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [unordered, setAccounts] = useState<Account[] | null>(null)
-  const [folders, setFolders] = useState<Record<string, Folder[]>>({})
+  const [folders, setFolders] = useState<Record<string, Folders>>({})
   const [categories, setCategories] = useState<Record<string, Label[]>>({})
   const [foldersLoaded, setFoldersLoaded] = useState(false)
   const [unread, setUnread] = useState<Record<string, number>>({})
@@ -102,7 +102,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [draftReplies, setDraftReplies] = useState<Record<string, DraftReply[]>>({})
   const [splitUnread, setSplitUnread] = useState<Record<string, Record<string, number>>>({})
   const [sharedUnread, setSharedUnread] = useState<Record<string, Record<string, number>>>({})
-  const [settings, setSettings] = useState<Settings>({})
+  const [settings, setSettings] = useState(DEFAULT_SHOWN_SETTINGS)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
@@ -117,7 +117,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
   const k = useCallback((id: string) => keymap[id]?.[0], [keymap])
-  const accountOrder = settings.sidebar?.accounts
+  const accountOrder = settings.sidebar.accounts
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const defaultSendingAccount = defaultSendingAccountOf(unordered ?? [], settings.defaultSendingAccount)?.id
   const language = useWindowLooks(settings)
@@ -131,10 +131,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     [accountOf],
   )
-  const roleOf = useCallback((accountId: string, path: string) => folderAt(folders, { account: accountId, folder: path })?.role ?? null, [folders])
   const folderLabelOf = useCallback(
     (accountId: string, path: string) => {
-      const folder = folderAt(folders, { account: accountId, folder: path })
+      const folder = folders[accountId]?.at(path)
       return folder ? folderName(folder) : path
     },
     [folders],
@@ -142,24 +141,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const { isOwn, inOwnOrganisation } = useOwnAddresses(accounts ?? NO_ACCOUNTS, identities)
 
   const saveSettings = useCallback(
-    (changes: Partial<Settings>, saved?: () => void) => {
+    (changes: SettingsChange, saved?: () => void) => {
       setSettings((s) => ({ ...s, ...changes }))
       call('POST /api/settings', changes).then(saved, (e) => notify(e.message))
     },
     [notify],
   )
   const addToSetting = useCallback(
-    (key: ListSetting, value: string, saved?: () => void) => saveSettings({ [key]: [...new Set([...(settings[key] ?? []), value])] }, saved),
+    (key: ListSetting, value: string, saved?: () => void) => saveSettings({ [key]: [...new Set([...settings[key], value])] }, saved),
     [settings, saveSettings],
   )
   const notifyEach = useCallback((errors: { email: string; error: string }[]) => errors.forEach((e) => notify(`${e.email}: ${e.error}`)), [notify])
-  const refreshSettings = useCallback(async (...keys: (keyof Settings)[]) => {
+  const refreshSettings = useCallback(async (...keys: (keyof ShownSettings)[]) => {
     const fresh = await call('GET /api/settings')
     setSettings((before) => ({ ...before, ...Object.fromEntries(keys.map((key) => [key, fresh[key]])) }))
   }, [])
 
   const labels = useMemo(
-    () => Object.fromEntries((accounts ?? []).map((a) => [a.id, labelsAreFolders(a) ? labelsIn(folders[a.id] ?? []) : (categories[a.id] ?? []).toSorted((x, y) => inNameOrder(x.name, y.name))])),
+    () => Object.fromEntries((accounts ?? []).map((a) => [a.id, labelsAreFolders(a) ? labelsIn(folders[a.id] ?? NO_FOLDERS) : (categories[a.id] ?? []).toSorted((x, y) => inNameOrder(x.name, y.name))])),
     [accounts, folders, categories],
   )
 
@@ -251,7 +250,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const uncountDrafts = useCallback(
     (gone: Summary[]) => {
-      const inDrafts = gone.filter((m) => roleOf(m.accountId, m.folder) === 'drafts')
+      const inDrafts = gone.filter((m) => folders[m.accountId]?.roleOf(m.folder) === 'drafts')
       const answers = (d: DraftReply, m: Summary) => d.threadId === m.threadId && d.ids.join() === m.parents.join()
       setDraftCounts((counts) => inDrafts.reduce((c, m) => ({ ...c, [m.accountId]: Math.max(0, (c[m.accountId] ?? 0) - 1) }), counts))
       setDraftReplies((replies) =>
@@ -262,7 +261,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }, replies),
       )
     },
-    [roleOf],
+    [folders],
   )
 
   useEffect(() => {
@@ -281,20 +280,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
 
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
-  const sharingIds = Object.values(folders).flatMap((list) => list.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
+  const sharingIds = Object.values(folders).flatMap((list) => list.all.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
   useEffect(() => {
     if (accountIds) refreshIdentities()
   }, [accountIds, sharingIds, refreshIdentities])
 
   const data: Data = useMemo(
     () => ({
-      accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, inOwnOrganisation,
+      accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, folderLabelOf, isOwn, inOwnOrganisation,
       bodies, conversations, settings, settingsLoaded, language, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts,
       scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
     }),
     [
-      accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, roleOf, folderLabelOf, isOwn, inOwnOrganisation, bodies, conversations, settings,
+      accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, folderLabelOf, isOwn, inOwnOrganisation, bodies, conversations, settings,
       settingsLoaded, language, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
       refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,

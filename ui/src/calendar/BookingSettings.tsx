@@ -16,9 +16,9 @@ import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey, dayOf } from '../../../server/text/dates.ts'
 import { countsAsBusy, DEFAULTS } from '../../../server/calendar/availability.ts'
-import type { Account } from '../../../server/api/accounts.js'
-import type { BookingChanges, BookingState } from '../../../server/api/link.js'
-import type { CalendarInfo } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { BookingChange, BookingState } from '../../../server/api/link.ts'
+import type { CalendarInfo } from '../../../server/api/calendar.ts'
 
 export const NEEDS_SERVER = phrase('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.')
 
@@ -96,7 +96,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     )
 
   const s = state.settings
-  async function save(changes: BookingChanges) {
+  async function save(changes: BookingChange) {
     setError(null)
     setState((st) => (st?.available ? { ...st, settings: { ...st.settings, ...changes }, ...(changes.personal && { personal: { ...st.personal, ...changes.personal } }) } : st))
     try {

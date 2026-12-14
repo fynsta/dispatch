@@ -9,8 +9,8 @@ import * as log from '../log.ts'
 import { addressKey, domainOf, isAddress } from '../text/addresses.ts'
 import { refusal } from '../refusal.ts'
 import { locale, t } from '../text/words.ts'
-import type { BookingLink, BookingLinkFields, BookingSettings } from '../api/link.js'
-import type { EventDraft } from '../api/calendar.js'
+import type { BookingLink, BookingLinkFields, BookingSettings } from '../api/link.ts'
+import type { EventDraft } from '../api/calendar.ts'
 import type { Form } from './bookpage.ts'
 
 export type Link = { id: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null; booked: null | { at: string; start: string; uid: string | null } }

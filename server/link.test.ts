@@ -9,7 +9,7 @@ import { saveCalendarChoices } from './calendar/choices.ts'
 import { saveLocalRules } from './mail/rules.ts'
 import { saveMuted } from './mail/mute.ts'
 import { setSecret } from './secrets.ts'
-import { settings, updateSettings } from './settings.ts'
+import { settings, storedSetting, updateSettings } from './settings.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as link from './link.ts'
 import * as handedJobs from './mail/handedJobs.ts'
@@ -178,7 +178,7 @@ describe('linked', () => {
     expect(held.jobs.map((j) => j.id)).toEqual(['send-1', 'snooze-12'])
     expect(jobs().map((j) => j.id)).toEqual(['snooze--5'])
     expect(status).toMatchObject({ linked: true, url, reachable: true, accounts: 1, jobs: 2, waiting: 0 })
-    expect(settings().server).toEqual({ url })
+    expect(storedSetting('server')).toEqual({ url })
     expect(JSON.stringify(settings())).not.toContain('tok')
   })
 
@@ -292,7 +292,7 @@ describe('linked', () => {
     expect(jobs().map((j) => j.id).sort()).toEqual(['send-1', 'snooze-12'])
     expect(held).toMatchObject({ accounts: {}, muted: [], rules: {}, jobs: [] })
     expect(link.linked()).toBe(false)
-    expect(settings().server).toBeUndefined()
+    expect(storedSetting('server')).toBeUndefined()
   })
 
   it('unlinks anyway without the server, or not at all', async () => {
@@ -310,7 +310,7 @@ describe('linked', () => {
     expect(held.calendars).toMatchObject({ hidden: ['cal-1'] })
     expect(held.booking).toEqual({ settings: null })
     expect(link.bookable()).toBe(false)
-    updateSettings({ server: { ...settings().server, public: 'https://book.example.com' } })
+    updateSettings({ server: { ...storedSetting('server'), public: 'https://book.example.com' } })
     await handedOver()
     expect(link.bookable()).toBe(true)
     expect(held.booking.address).toBe('https://book.example.com')
@@ -347,11 +347,11 @@ describe('the public address', () => {
   it('is the address linked to when people outside reach its booking pages', async () => {
     process.env.DISPATCH_LOCAL_BOOKING = '1'
     await link.link(url, 'tok')
-    expect(settings().server).toEqual({ url, public: url })
+    expect(storedSetting('server')).toEqual({ url, public: url })
     await link.unlink({ anyway: false })
     pages = false
     await link.link(url, 'tok')
-    expect(settings().server).toEqual({ url })
+    expect(storedSetting('server')).toEqual({ url })
   })
 
   it('takes only an https:// address that people outside reach', () => {

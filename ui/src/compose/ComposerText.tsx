@@ -13,8 +13,8 @@ import type { useComposerFiles } from './useComposerFiles'
 import type { useClosedLinks } from './useClosedLinks'
 import type { useSnippets } from './snippets'
 import type { useFind } from './useFind'
-import type { Draft } from '../../../server/api/compose.js'
-import type { Person } from '../../../server/api/mail.js'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 type Props = {
   draft: Draft

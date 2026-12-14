@@ -5,8 +5,9 @@ import * as appleTranslation from './apple.ts'
 import * as cache from '../mail/cache.ts'
 import { settings } from '../settings.ts'
 import { t } from '../text/words.ts'
-import { translatorOf, type Piece, type Translating, type Translator } from './translators.ts'
-import type { StreamPart } from '../api/ai.js'
+import type { Translator } from '../api/settings.ts'
+import { translatorOf, type Piece, type Translating } from './translators.ts'
+import type { StreamPart } from '../api/ai.ts'
 
 const MAX_CHARS = 40_000
 

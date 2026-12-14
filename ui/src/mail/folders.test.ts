@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { folderName, namedInReader, sidebarFolders, unfoldedFolders } from './folders'
 import { mayIn } from '../../../server/mail/foldernames.ts'
 import { setLanguage } from '../i18n'
-import type { Folder } from '../../../server/api/mail.js'
+import { Folders, type Folder } from '../../../server/api/mail.ts'
 
 const folder = (path: string, role: string | null = null, parent: string | null = null): Folder => ({ path, name: path.split(/[/.]/).at(-1)!, role, parent })
-const listed = (list: Folder[], order?: string[]) => sidebarFolders(list, order).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)
+const listed = (list: Folder[], order?: string[]) => sidebarFolders(new Folders(list), order).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)
 
 describe('sidebarFolders', () => {
   it('lists the folders with a role first', () => {
@@ -73,7 +73,7 @@ describe('unfoldedFolders', () => {
       folder('Projects/Pitch Night/Venue', null, 'Projects/Pitch Night'),
       folder('Receipts'),
     ]
-    const shown = (folded: string[]) => unfoldedFolders(sidebarFolders(list), (path) => folded.includes(path)).map(({ folder, holds }) => `${folderName(folder)}${holds ? ' ›' : ''}`)
+    const shown = (folded: string[]) => unfoldedFolders(sidebarFolders(new Folders(list)), (path) => folded.includes(path)).map(({ folder, holds }) => `${folderName(folder)}${holds ? ' ›' : ''}`)
     expect(shown([])).toEqual(['Inbox', 'Projects ›', 'Pitch Night ›', 'Venue', 'Receipts'])
     expect(shown(['Projects/Pitch Night'])).toEqual(['Inbox', 'Projects ›', 'Pitch Night ›', 'Receipts'])
     expect(shown(['Projects'])).toEqual(['Inbox', 'Projects ›', 'Receipts'])

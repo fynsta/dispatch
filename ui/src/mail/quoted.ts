@@ -1,6 +1,7 @@
 import { quotedMails, sentAt, type QuotedMail } from '../../../server/mail/quotedmail.ts'
 import { answeringMissing } from '../../../server/mail/answering.ts'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 export type QuotedSummary = Summary & { quoted: { in: Summary; index: number; date: string | null; cc: Person[] } }
 

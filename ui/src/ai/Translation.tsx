@@ -4,16 +4,17 @@ import { apiStream, call } from '../api'
 import { languageName, readingLanguage, t } from '../i18n'
 import { Strip } from '../components/Strip'
 import { LinkTip } from '../mail/LinkTip'
-import { canTranslate, sameLanguage, translatorOf, type Translator } from '../../../server/translation/translators.ts'
-import type { Settings } from '../../../server/api/settings.js'
-import type { StreamPart } from '../../../server/api/ai.js'
+import type { Translator } from '../../../server/api/settings.ts'
+import { canTranslate, sameLanguage, translatorOf } from '../../../server/translation/translators.ts'
+import type { ShownSettings } from '../../../server/api/settings.ts'
+import type { StreamPart } from '../../../server/api/ai.ts'
 
 const remembered = new Map<string, (string | undefined)[]>()
 
 export type Translatable = { by: Translator; translates: (from?: string) => boolean }
 
-export function translatableOf(settings: Settings): Translatable {
-  const here = { apple: settings.appleTranslates ?? [], ai: settings.ai?.ready === true }
+export function translatableOf(settings: ShownSettings): Translatable {
+  const here = { apple: settings.appleTranslates, ai: settings.ai.ready }
   return { by: translatorOf(settings.translator, here), translates: (from) => canTranslate(settings.translator, here, readingLanguage(), from) }
 }
 

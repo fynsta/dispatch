@@ -16,7 +16,7 @@ import { WelcomeArt } from './Welcome'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
 import { isAddress } from '../../../server/text/addresses.ts'
-import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.js'
+import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.ts'
 
 export const accountsSection: SectionEntry = {
   id: 'accounts',

@@ -4,8 +4,8 @@ import { ownBy } from '../../../server/text/addresses.ts'
 import { blankDraft, forwardAllDraft, identityFor, replyAs, replyDraft, withFirstName } from './drafts'
 import { signatureBlock, signatureOf, swapSignature } from './signatures'
 import { keptTime } from '../times'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Message } from '../../../server/api/mail.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { Message } from '../../../server/api/mail.ts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }

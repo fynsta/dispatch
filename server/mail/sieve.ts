@@ -7,7 +7,7 @@ import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
 import { loginOf } from '../accounts/names.ts'
 import type { MailAccount } from './imap.ts'
-import type { Server } from '../api/accounts.js'
+import type { Server } from '../api/accounts.ts'
 import { isLoopback } from '../net/public-only.ts'
 
 const PORT = 4190

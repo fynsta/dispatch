@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
+import { Folders } from '../api/mail.ts'
 import { jobs } from './schedule.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
@@ -86,7 +87,7 @@ beforeEach(() => {
     isShared: async () => false,
     destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
     listFolders: async () => undefined,
-    knownFolders: async () => [],
+    knownFolders: async () => new Folders([]),
     roleOf: async (a, path) => (path === 'INBOX' ? 'inbox' : null),
   })
   standIn(folderEdits, {

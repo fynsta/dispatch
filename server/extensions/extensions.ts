@@ -4,13 +4,13 @@ import { readData, writeData } from '../files.ts'
 import { appFile, dataDir } from '../platform.ts'
 import { settings } from '../settings.ts'
 import * as log from '../log.ts'
-import type { Extension } from '../api/extensions.js'
+import type { Extension } from '../api/extensions.ts'
 
 const DATA = 'extension-data.json'
 const ID = /^[a-z0-9][a-z0-9-]*$/
 
 function found(): Map<string, Extension & { dir: string }> {
-  const on = settings().extensions ?? []
+  const on = settings().extensions
   const all = new Map<string, Extension & { dir: string }>()
   for (const [i, root] of [appFile('extensions'), join(dataDir(), 'extensions')].entries()) {
     if (!existsSync(root)) continue

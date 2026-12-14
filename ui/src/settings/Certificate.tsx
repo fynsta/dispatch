@@ -11,7 +11,7 @@ import { shown } from '../keys'
 import { mac } from '../platform'
 import { Confirm } from '../components/Confirm'
 import { FilePassword, SigningKey } from './SigningKey'
-import type { Account, Certificate, KeychainIdentity } from '../../../server/api/accounts.js'
+import type { Account, Certificate, KeychainIdentity } from '../../../server/api/accounts.ts'
 
 function validity({ issuer, expires }: { issuer?: string | null; expires: string }) {
   const date = dayText(new Date(expires), new Date(), { inSentence: true })

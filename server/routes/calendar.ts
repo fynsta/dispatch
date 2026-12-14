@@ -15,12 +15,15 @@ import { t } from '../text/words.ts'
 import { misfit, needsTime, shown, type Context } from './shared.ts'
 import { refusal } from '../refusal.ts'
 import { bookingOf } from '../bookings/booked.ts'
-import type { App, Which } from '../api/calendar.js'
 import * as writing from '../calendar/writing.ts'
 import * as reading from '../calendar/reading.ts'
 import { hasCalendars, list, writableCalendars } from '../calendar/sources.ts'
+import { routes } from '../api/calendar.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
+export function calendarRoutes(server: Express, { broadcast, openExternal }: Context) {
+  const app = serving(server, routes)
   app.post('/api/rsvp', async (req, res) => {
     const { accountId, folder, uid, answer, tell = true } = req.body
     res.json(await answerInvitation(getAccount(accountId), { folder, uid }, answer, { tell }))
@@ -30,7 +33,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.post('/api/rsvp/propose', async (req, res) => {
     const { accountId, folder, uid, start, end, comment = '' } = req.body
     needsTime(start, end)
-    if (Date.parse(end) <= Date.parse(start) || typeof comment !== 'string') throw misfit()
+    if (Date.parse(end) <= Date.parse(start)) throw misfit()
     const proposed = { start: new Date(start).toISOString(), end: new Date(end).toISOString() }
     res.json(await proposeTime(getAccount(accountId), { folder, uid }, proposed, comment.slice(0, 2000)))
     broadcast({ type: 'calendar' })
@@ -38,12 +41,12 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.post('/api/proposal', async (req, res) => {
     const { accountId, folder, uid, move } = req.body
-    res.json({ outcome: await answerProposal(getAccount(accountId), { folder, uid }, Boolean(move)) })
+    res.json({ outcome: await answerProposal(getAccount(accountId), { folder, uid }, move) })
     broadcast({ type: 'calendar' })
   })
 
   app.post('/api/accounts/:id/calendar', async (req, res) =>
-    res.json(shown(await showCalendars(getAccount(req.params.id), String(req.body.url ?? '').trim() || undefined))),
+    res.json(shown(await showCalendars(getAccount(req.params.id), req.body.url?.trim() || undefined))),
   )
 
   app.delete('/api/accounts/:id/calendar', (req, res) => res.json(shown(hideCalendars(req.params.id))))
@@ -73,7 +76,6 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   })
 
   app.post('/api/calendars/refresh', async (req, res) => {
-    if (req.body.id != null && typeof req.body.id !== 'string') throw misfit()
     res.json({ changed: req.body.id ? await calendars.fetchNow(req.body.id) : await calendars.refreshNow() })
   })
 
@@ -83,16 +85,16 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(withBookings(reading.onePerEvent(calendars.between(from, to))))
   })
 
-  app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withBookings(reading.search(String(req.query.q ?? ''))) : []))
+  app.get('/api/occurrences/search', (req, res) => res.json(isOn('calendar') ? withBookings(reading.search(req.query.q)) : []))
 
   app.post('/api/maps', (req, res) => {
-    const place = typeof req.body.place === 'string' ? req.body.place.trim() : ''
+    const place = req.body.place.trim()
     if (!place) throw refusal(400, t('There is no place to show.'))
     openExternal?.(mapsLink(place))
     res.json({})
   })
 
-  app.get('/api/places', async (req, res) => res.json(await places(String(req.query.q ?? '')).catch(() => [])))
+  app.get('/api/places', async (req, res) => res.json(await places(req.query.q).catch(() => [])))
 
   app.get('/api/event', (req, res) => {
     const event = reading.event(req.query.id)
@@ -100,7 +102,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     res.json(event)
   })
 
-  app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(String(req.query.id))))
+  app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(req.query.id)))
 
   app.get('/api/meeting', async (req, res) => {
     const { account, uid, start, subject, topic, organizer, name, messageId } = req.query
@@ -113,17 +115,16 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.get('/api/free-times', (req, res) => {
     const { start, end, uid } = req.query
     needsTime(start, end)
-    res.json(timesToPropose({ start: String(start), end: String(end), uid: uid ? String(uid) : undefined }))
+    res.json(timesToPropose({ start, end, uid }))
   })
 
   app.post('/api/free-busy', async (req, res) => {
     const { calendar, guests, start, end, uid } = req.body
     needsTime(start, end)
-    if (!Array.isArray(guests) || !guests.every((guest) => typeof guest === 'string')) throw misfit()
-    res.json(await freeBusy({ calendar: String(calendar), guests, start, end, uid: uid ? String(uid) : undefined }))
+    res.json(await freeBusy({ calendar, guests, start, end, uid }))
   })
 
-  app.get('/api/clashes',(req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
+  app.get('/api/clashes',(req, res) => res.json(calendars.clashes(req.query.start, req.query.end, { uid: req.query.uid })))
 
   app.get('/api/calendars/writable', (req, res) => res.json(writableCalendars()))
 
@@ -136,16 +137,16 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.patch('/api/event', async (req, res) => {
     const { id, which, calendar, ...fields } = req.body
     const draft = draftOf(fields)
-    if (typeof calendar === 'string') writing.mayMove(id, calendar)
-    if (Object.keys(draft).length) await writing.change(id, draft, { which: whichOf(which) })
-    if (typeof calendar === 'string') await writing.move(id, calendar)
+    if (calendar !== undefined) writing.mayMove(id, calendar)
+    if (Object.keys(draft).length) await writing.change(id, draft, { which })
+    if (calendar !== undefined) await writing.move(id, calendar)
     res.json({})
   })
 
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
-    const calling = done ? await cancellationOf(String(id)) : null
-    await writing.remove(String(id), { which: whichOf(which) })
+    const calling = done ? await cancellationOf(id) : null
+    await writing.remove(id, { which })
     if (calling) {
       await moveMail([calling], 'archive')
       broadcast({ type: 'mail', accountId: calling.accountId })
@@ -155,9 +156,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.post('/api/event/answer', async (req, res) => {
     const { id, answer, tell, which } = req.body
-    await writing.respond(id, answer, { tell: tell !== false, which: which === 'one' ? 'one' : 'all' })
+    await writing.respond(id, answer, { tell, which })
     res.json({ answer })
   })
 }
-
-const whichOf = (which: unknown): Which => (which === 'one' || which === 'following' ? which : 'all')

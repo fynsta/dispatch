@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { setLanguage } from './i18n'
 import { parseLink, resolveLink, type AppLink } from './links'
-import type { Account, Identity } from '../../server/api/accounts.js'
-import type { Folder } from '../../server/api/mail.js'
+import type { Account, Identity } from '../../server/api/accounts.ts'
+import { Folders, type Folder } from '../../server/api/mail.ts'
 
 const mail = { to: '', cc: '', bcc: '', subject: '', body: '' }
 
@@ -90,8 +90,8 @@ describe('where a link goes', () => {
   ]
   const folder = (path: string, role: string | null = null): Folder => ({ path, name: path.split('/').pop()!, role })
   const folders = {
-    a1: [folder('INBOX', 'inbox'), folder('Sent', 'sent'), folder('Archive', 'archive'), folder('Receipts')],
-    a2: [folder('INBOX', 'inbox'), folder('[Gmail]/Sent Mail', 'sent'), folder('Projects/Acme'), folder('Receipts')],
+    a1: new Folders([folder('INBOX', 'inbox'), folder('Sent', 'sent'), folder('Archive', 'archive'), folder('Receipts')]),
+    a2: new Folders([folder('INBOX', 'inbox'), folder('[Gmail]/Sent Mail', 'sent'), folder('Projects/Acme'), folder('Receipts')]),
   }
   const identities: Record<string, Identity[]> = { a2: [{ name: 'Team', email: 'team@work.com', source: 'google' }] }
   const resolve = (url: string, writingAccount = 'a1') => resolveLink(parseLink(url) as AppLink, { accounts, folders, identities, writingAccount })

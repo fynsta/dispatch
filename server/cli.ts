@@ -4,14 +4,14 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { addDays, dayKey, isDay, onDay, startOfDay } from './text/dates.ts'
+import { addDays, dayKey, isDay, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
 import { serverCaller, type Caller } from './net/serverCall.ts'
-import type { All as Routes } from './api/routes.js'
-import type { Occurrence } from './api/calendar.js'
-import type { Message } from './api/mail.js'
-import type { ShortcutsMessage } from './api/desktop.js'
+import type { All as Routes } from './api/routes.ts'
+import { Occurrence } from './api/calendar.ts'
+import type { Message } from './api/mail.ts'
+import type { ShortcutsMessage } from './api/desktop.ts'
 
 export type Terminal = { out: (text: string) => void; err: (text: string) => void; stdin: () => Promise<string>; env: Record<string, string | undefined>; now?: () => Date; columns?: number }
 
@@ -183,7 +183,7 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   const from = one(options, 'account')
   const draft = { ...(from && { from }), to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
   if (one(options, 'now')) return report(await call('POST /api/cli/send', draft), out, err, one(options, 'json'))
-  const seconds = (await call('GET /api/settings')).undoSend ?? 5
+  const { undoSend: seconds } = await call('GET /api/settings')
   const id = randomUUID()
   const waiting = new AbortController()
   const takeBack = () => call('POST /api/unschedule', { id }).then(() => err('Sending undone.\n'), () => err('It has gone already.\n'))
@@ -236,11 +236,11 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
   const today = now?.() ?? new Date()
   const from = startOfDay(today)
   const to = addDays(today, days)
-  const events: Occurrence[] = (await call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })).sort((a, b) => a.start.localeCompare(b.start))
+  const events = (await call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })).map((o) => new Occurrence(o)).sort(Occurrence.byStart)
   if (one(options, 'json')) return out(`${JSON.stringify(events, null, 2)}\n`)
   for (let day = 0; day < days; day++) {
     const start = addDays(from, day)
-    const shown = events.filter((event) => onDay(event, start))
+    const shown = events.filter((event) => event.onDay(start))
     if (days > 1) out(`${day ? '\n' : ''}${dayName(start)}\n`)
     if (!shown.length) out(days === 1 ? 'Nothing today.\n' : '  Nothing\n')
     for (const event of shown) out(`  ${event.allDay ? 'all day    ' : `${clock(new Date(event.start))}–${clock(new Date(event.end))}`}  ${event.summary || '(no title)'}${event.location ? `  · ${event.location}` : ''}\n`)

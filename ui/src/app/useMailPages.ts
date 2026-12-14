@@ -6,8 +6,8 @@ import { useData } from './data'
 import { sectionOf } from './sections'
 import type { HeldChanges } from './useHeldChanges'
 import { listKey, searchedView, type View } from './view'
-import type { Cursor, Page, Summary } from '../../../server/api/mail.js'
-import type { SearchOrder } from '../../../server/api/settings.js'
+import type { Cursor, Page, Summary } from '../../../server/api/mail.ts'
+import type { SearchOrder } from '../../../server/api/mail.ts'
 
 type Order = (a: Summary, b: Summary) => number
 type Rest = { cursor: Cursor | null; left: number }
@@ -44,7 +44,7 @@ export function useMailPages({ view, search, order, held, isOpen, onLoaded }: Li
   const oldestOnTop = order === 'oldest'
   const byOrder = dateOrder(oldestOnTop)
   const readStay = sectionOf(view) === 'feeds' && view.folder === 'unread'
-  const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
+  const splitsKey = JSON.stringify(settings.searches.filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
 
   const fetchPage = useCallback(
     async (asked: { oldest?: boolean; deep?: boolean; cursor?: Cursor | null }, started: number) => {

@@ -10,7 +10,7 @@ import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import { askGraph, graphPages } from '../accounts/apis.ts'
 import { mayUse } from '../accounts/oauth.ts'
-import type { GroupAddress } from '../api/people.js'
+import type { GroupAddress } from '../api/people.ts'
 
 type Member = { name: string; address: string }
 type FoundGroup = GroupAddress & { account?: string }

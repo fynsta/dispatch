@@ -5,7 +5,7 @@ import { moved } from '../order'
 import { sectionOrder } from './sections'
 import type { SectionId, Switched } from '../../../server/sections.ts'
 import type { AccountChanges } from '../settings/AccountSettings'
-import type { Appearance, Settings } from '../../../server/api/settings.js'
+import type { Appearance, Settings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { useData } from './data'
 

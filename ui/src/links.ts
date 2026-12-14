@@ -1,7 +1,7 @@
 import { PEOPLE } from './app/sections'
 import { FEEDS } from '../../server/mail/listed.ts'
 import type { Mode } from './calendar/calendar'
-import { roleName, TOGETHER, withRole } from './mail/folders'
+import { NO_FOLDERS, roleName, TOGETHER, viewOf } from './mail/folders'
 import { bareId, bracketed } from '../../server/text/addresses.ts'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from '../../server/mail/mailto.ts'
@@ -9,9 +9,9 @@ import { decodedUri } from '../../server/net/hosts.ts'
 import { sameName } from '../../server/text/fold.ts'
 import type { View } from './app/view'
 import { isTaskMode, type TaskMode } from './tasks/tasks'
-import type { Account, Identity } from '../../server/api/accounts.js'
-import type { EventDraft } from '../../server/api/calendar.js'
-import type { Folder } from '../../server/api/mail.js'
+import type { Account, Identity } from '../../server/api/accounts.ts'
+import type { EventDraft } from '../../server/api/calendar.ts'
+import type { Folders } from '../../server/api/mail.ts'
 import { dayOf, isDay, nextDay, startOfDay } from '../../server/text/dates.ts'
 import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
 import { accountNamed, senderNamed } from '../../server/system/dispatchLinks.ts'
@@ -106,19 +106,19 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
 
 const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameName(r, name) || sameName(ROLE_NAMES[r], name) || sameName(roleName(r), name))
 
-function foldersNamed(folders: Folder[], name: string) {
+function foldersNamed(folders: Folders, name: string) {
   const role = roleNamed(name)
   if (role) {
-    const found = withRole(folders, role)
+    const found = folders.withRole(role)
     if (found.length) return found
   }
-  const byPath = folders.filter((f) => sameName(f.path, name))
-  return byPath.length ? byPath : folders.filter((f) => sameName(f.name, name))
+  const byPath = folders.all.filter((f) => sameName(f.path, name))
+  return byPath.length ? byPath : folders.all.filter((f) => sameName(f.name, name))
 }
 
 export function resolveLink(
   link: AppLink,
-  { accounts, folders, identities, writingAccount }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; writingAccount?: string },
+  { accounts, folders, identities, writingAccount }: { accounts: Account[]; folders: Record<string, Folders>; identities: Record<string, Identity[]>; writingAccount?: string },
 ): LinkTarget {
   if (link.action === 'calendar' || link.action === 'event') return { calendar: link }
   if (link.action === 'tasks' || link.action === 'task') return { tasks: link }
@@ -138,7 +138,7 @@ export function resolveLink(
   if (!link.folder || (!account && sameName(link.folder, 'inbox'))) return { view: inAccount }
   const together = account ? undefined : roleNamed(link.folder)
   if (together && TOGETHER.includes(together)) return { view: { role: together } }
-  const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? [], link.folder).map((f) => ({ account: a.id, folder: f })))
+  const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? NO_FOLDERS, link.folder).map((f) => ({ account: a.id, folder: f })))
   if (!found.length) return {
       error: account
         ? t('There is no folder {folder} in {account}.', { folder: link.folder, account: accountName(account) })
@@ -146,5 +146,5 @@ export function resolveLink(
     }
   if (found.length > 1) return { pick: found[0].folder.role ? roleName(found[0].folder.role) : link.folder }
   const [{ account: id, folder }] = found
-  return { view: folder.role === 'inbox' ? { account: id } : { account: id, folder: folder.path } }
+  return { view: viewOf(id, folder) }
 }

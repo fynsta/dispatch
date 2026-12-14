@@ -3,15 +3,16 @@ import { locale, t } from '../server/text/words.ts'
 import { clock } from '../server/text/days.ts'
 import { startText, type Glance } from '../server/system/glance.ts'
 import { ONE_BY_ONE } from '../server/system/notifications.ts'
+import type { Reminder } from '../server/system/reminding.ts'
 import { timed } from '../server/tasks/due.ts'
 import { accountName } from '../server/accounts/names.ts'
 import { iconMaker } from './icons.ts'
-import type { Summary } from '../server/api/mail.js'
-import type { Occurrence } from '../server/api/calendar.js'
-import type { Task } from '../server/api/tasks.js'
-import type { ServerEvent } from '../server/events.js'
-import type { Conversation } from '../server/api/mail.js'
-import type { Account } from '../server/api/accounts.js'
+import type { Summary } from '../server/api/mail.ts'
+import type { Occurrence } from '../server/api/calendar.ts'
+import type { TaskFields } from '../server/api/tasks.ts'
+import type { ServerEvent } from '../server/events.ts'
+import type { Conversation } from '../server/api/mail.ts'
+import type { Account } from '../server/api/accounts.ts'
 
 const mac = process.platform === 'darwin'
 
@@ -33,8 +34,7 @@ const AWAY = 120
 type Sound = { sound?: boolean; tone?: string }
 type Arrived = Summary & Partial<Glance> & { vip?: boolean; split?: string; onScreen?: boolean }
 type Button = { text: string; run: () => void }
-type Reminded = Occurrence & { meeting?: string | null; color?: string | null }
-type RemindedTask = Task & { color?: string | null }
+type RemindedTask = TaskFields & { color?: string | null }
 
 export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
   const minutes = Math.round((Date.parse(start) - now.getTime()) / 60_000)
@@ -60,7 +60,7 @@ export function notifier({
   const mailNotifications: Map<string, Notification> = new Map()
   const coming: Set<string> = new Set()
   const drawn = iconMaker((address) => server().pictureOf(address))
-  const missed: Map<string, { notification: Notification; occurrence: Reminded; sound: Sound }> = new Map()
+  const missed: Map<string, { notification: Notification; occurrence: Reminder; sound: Sound }> = new Map()
   let waiting: NodeJS.Timeout | null = null
 
   async function notify(account: Account, arrived: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
@@ -142,7 +142,7 @@ export function notifier({
     }
   }
 
-  async function remind(occurrence: Reminded, { sound = true, tone }: Sound = {}) {
+  async function remind(occurrence: Reminder, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
     missed.get(occurrence.id)?.notification.close()
     missed.delete(occurrence.id)
@@ -182,7 +182,7 @@ export function notifier({
 
   async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
-    const due = timed(task) ? clock(new Date(task.due!), { locale }) : null
+    const due = timed(task.due) ? clock(new Date(task.due!), { locale }) : null
     const icon = await drawn.task(task)
     const notification = put(
       {

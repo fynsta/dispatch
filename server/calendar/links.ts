@@ -5,7 +5,7 @@ import { calendarOf, first, text, time } from './ical.ts'
 import { kindOf } from './sources.ts'
 import { remove } from './writing.ts'
 import type { Component } from '../text/contentlines.ts'
-import type { EventKind, Occurrence } from '../api/calendar.js'
+import type { EventKind, Occurrence } from '../api/calendar.ts'
 
 export function keepLinks(accountId: string, messageId: string | null | undefined, kind: string, bookings: { event?: { id: string } | null }[]) {
   if (!messageId) return
@@ -66,6 +66,6 @@ export function withBookings(occurrences: Occurrence[]): Occurrence[] {
     const kind = o.kind ?? (row?.kind as EventKind | undefined) ?? titled?.kind ?? null
     const times = kind === 'hotels' && o.allDay && row && timesOf(JSON.parse(row.booking))
     const stay = times ? { ...times, hotel: (titled?.kind === 'hotels' && titled.name) || o.summary } : null
-    return kind ? { ...o, kind, ...(stay && { stay }) } : o
+    return kind ? o.with({ kind, ...(stay && { stay }) }) : o
   })
 }

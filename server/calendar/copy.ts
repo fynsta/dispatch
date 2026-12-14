@@ -2,7 +2,6 @@ import { join } from 'node:path'
 import { findAccount } from '../accounts/accounts.ts'
 import { ownAddresses, ownAnswer } from './answers.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
-import { CalendarEvent } from './calendarEvent.ts'
 import { alarmsIn, calendarOf, colorIn, first, text, time } from './ical.ts'
 import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
@@ -13,7 +12,7 @@ import { applyChanges, fetched, rowId, type Changes, type Kind } from '../syncin
 import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { Occurrence } from '../api/calendar.js'
+import { CalendarEvent, Occurrence } from '../api/calendar.ts'
 
 const VERSION = 19
 const SCHEMA = `
@@ -208,24 +207,25 @@ export function fromId(id: unknown): OccurrenceKey | null {
 
 export const { current, renamed } = standIns()
 
-export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean; color?: string | null }): Occurrence => ({
-  id: idOf(o),
-  calendar: o.calendar,
-  uid: o.uid,
-  start: o.start,
-  end: o.end,
-  allDay: Boolean(o.all_day ?? o.allDay),
-  summary: o.summary,
-  location: o.location,
-  status: o.status,
-  busy: Boolean(o.busy),
-  answer: o.answer ?? null,
-  repeats: Boolean(o.repeats),
-  mine: Boolean(o.mine ?? true),
-  reschedulable: Boolean(o.reschedulable ?? true),
-  color: o.color ?? null,
-  ...(isBirthdays(o.calendar) && { kind: 'birthday' as const }),
-})
+export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean; color?: string | null }) =>
+  new Occurrence({
+    id: idOf(o),
+    calendar: o.calendar,
+    uid: o.uid,
+    start: o.start,
+    end: o.end,
+    allDay: Boolean(o.all_day ?? o.allDay),
+    summary: o.summary,
+    location: o.location,
+    status: o.status,
+    busy: Boolean(o.busy),
+    answer: o.answer ?? null,
+    repeats: Boolean(o.repeats),
+    mine: Boolean(o.mine ?? true),
+    reschedulable: Boolean(o.reschedulable ?? true),
+    color: o.color ?? null,
+    ...(isBirthdays(o.calendar) && { kind: 'birthday' as const }),
+  })
 
 function unkeep(calendarId: string, href: string) {
   data().prepare('DELETE FROM resources WHERE calendar = ? AND href = ?').run(calendarId, href)

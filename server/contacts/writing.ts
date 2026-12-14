@@ -2,7 +2,7 @@ import { CALLED_OFF, queue, standIns } from '../queue.ts'
 import { t } from '../text/words.ts'
 import { hookable } from '../hookable.ts'
 import * as db from './db.ts'
-import type { Broadcast } from '../events.js'
+import type { Broadcast } from '../events.ts'
 
 const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
 const { hooks } = written

@@ -191,7 +191,7 @@ describe('settings', () => {
   it('merges changes into the settings', () => {
     updateSettings({ imagesFrom: ['a@example.com'] })
     updateSettings({ snippets: [{ name: 'hi', text: 'Hello' }] })
-    expect(settings()).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
+    expect(settings()).toMatchObject({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
   })
 })
 

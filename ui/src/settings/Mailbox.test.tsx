@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AutoReplyState, Filters, Folder } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import { Folders, type AutoReplyState, type Filters, type Folder } from '../../../server/api/mail.ts'
 
 const gmail: Account = { id: 'g', kind: 'google', name: 'Gina', email: 'gina@gmail.com' }
 const imap: Account = { id: 'p', kind: 'password', name: 'Pat', email: 'pat@example.com' }
@@ -85,7 +85,7 @@ describe('AutoReplySheet', () => {
   it('offers to sign in again where Google has not allowed it', async () => {
     answers['GET autoreply'] = replyState()
     answers['PUT autoreply'] = Object.assign(new Error('Google hasn’t allowed Dispatch to change this account’s Gmail settings.'), { access: 'google', permission: 'settings' })
-    answers['POST oauth'] = { state: 's1' }
+    answers['POST oauth'] = { state: 's1', url: 'https://accounts.example.com/sign-in' }
     answers['GET oauth/s1'] = { status: 'waiting' }
     render(<AutoReplySheet accounts={[gmail]} onSaved={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
@@ -111,7 +111,7 @@ describe('FiltersSheet', () => {
   it('changes a filter in place', async () => {
     answers['GET filters'] = filters([{ id: 'r1', when: { from: 'shop.com' }, then: { read: true } }])
     answers['PUT filters/r1'] = ({ rule }: { rule: Omit<Filters['rules'][0], 'id'> }) => filters([{ id: 'r1', ...rule }])
-    render(<FiltersSheet accounts={[imap]} folders={{ p: folders }} onNew={() => {}} onClose={() => {}} />)
+    render(<FiltersSheet accounts={[imap]} folders={{ p: new Folders(folders) }} onNew={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Change filter: Mail from shop.com → mark read' }))
     expect(within(screen.getByLabelText('Move it to')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Leave it where it is', 'Receipts'])
@@ -123,7 +123,7 @@ describe('FiltersSheet', () => {
   it('deletes filters, also those made elsewhere, once asked', async () => {
     answers['GET filters'] = { ...filters([], [{ id: 'f9', description: 'from: x → forward to y' }]), where: 'google' }
     answers['DELETE filters/f9'] = { ...filters(), where: 'google' }
-    render(<FiltersSheet accounts={[gmail]} folders={{ g: folders }} onNew={() => {}} onClose={() => {}} />)
+    render(<FiltersSheet accounts={[gmail]} folders={{ g: new Folders(folders) }} onNew={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
     expect(await screen.findByText('made in Gmail')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Delete filter: from: x → forward to y' }))
@@ -156,7 +156,7 @@ describe('NewFilterSheet', () => {
       return new Response(JSON.stringify(caps('dispatch', [])))
     })
     const onSaved = vi.fn()
-    render(<NewFilterSheet accounts={[imap, outlook]} folders={{ p: folders, m: [...folders, { path: 'Other', name: 'Other', role: null }] }} onSaved={onSaved} onClose={() => {}} />)
+    render(<NewFilterSheet accounts={[imap, outlook]} folders={{ p: new Folders(folders), m: new Folders([...folders, { path: 'Other', name: 'Other', role: null }]) }} onSaved={onSaved} onClose={() => {}} />)
     const user = userEvent.setup()
     expect(await screen.findByRole('heading', { name: 'New filter for all accounts' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Star it')).toBeNull()
@@ -173,8 +173,9 @@ describe('NewFilterSheet', () => {
 
   it('keeps a whole search where the host filters by one, and labels mail', async () => {
     answers['GET filters'] = { where: 'google', when: ['from', 'to', 'subject', 'search', 'unless', 'attachment'], then: ['folder', 'label', 'archive', 'read', 'star', 'trash'], rules: [], foreign: [] }
+    answers['POST filters'] = caps('google', [])
     const onSaved = vi.fn()
-    render(<NewFilterSheet accounts={[gmail]} folders={{ g: folders }} query="from:shop OR from:store -draft in:inbox" onSaved={onSaved} onClose={() => {}} />)
+    render(<NewFilterSheet accounts={[gmail]} folders={{ g: new Folders(folders) }} query="from:shop OR from:store -draft in:inbox" onSaved={onSaved} onClose={() => {}} />)
     expect(await screen.findByLabelText('Matches the search')).toHaveValue('from:shop OR from:store -draft')
     expect(screen.getByText('From the search “from:shop OR from:store -draft in:inbox”. A filter can’t be for in:inbox, so it leaves that out.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Doesn’t have any of'), { target: { value: 'refund' } })
@@ -189,7 +190,7 @@ describe('NewFilterSheet', () => {
     answers['GET filters'] = { ...caps('microsoft', ['folder', 'read', 'forward']) }
     answers['POST filters'] = caps('microsoft', [])
     const onSaved = vi.fn()
-    const { unmount } = render(<NewFilterSheet accounts={[outlook]} folders={{ m: folders }} onSaved={onSaved} onClose={() => {}} />)
+    const { unmount } = render(<NewFilterSheet accounts={[outlook]} folders={{ m: new Folders(folders) }} onSaved={onSaved} onClose={() => {}} />)
     fireEvent.change(await screen.findByLabelText('From'), { target: { value: 'boss' } })
     fireEvent.change(screen.getByLabelText('Forward it to'), { target: { value: 'phone@example.com' } })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add filter' }))
@@ -198,24 +199,24 @@ describe('NewFilterSheet', () => {
     unmount()
 
     answers['GET filters'] = { ...caps('google', ['folder', 'forward']), forwardsTo: ['phone@example.com'] }
-    render(<NewFilterSheet accounts={[gmail]} folders={{ g: folders }} onSaved={() => {}} onClose={() => {}} />)
+    render(<NewFilterSheet accounts={[gmail]} folders={{ g: new Folders(folders) }} onSaved={() => {}} onClose={() => {}} />)
     expect(within(await screen.findByLabelText('Forward it to')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Don’t forward it', 'phone@example.com'])
   })
 
   it('says where forwarding can be set up where it can’t be yet', async () => {
     answers['GET filters'] = { ...caps('google', ['folder', 'forward']), forwardsTo: [] }
-    const { unmount } = render(<NewFilterSheet accounts={[gmail]} folders={{ g: folders }} onSaved={() => {}} onClose={() => {}} />)
+    const { unmount } = render(<NewFilterSheet accounts={[gmail]} folders={{ g: new Folders(folders) }} onSaved={() => {}} onClose={() => {}} />)
     expect(await screen.findByText('To forward, add an address under Forwarding in Gmail’s settings first.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Forward it to')).toBeNull()
     unmount()
     answers['GET filters'] = caps('dispatch', ['folder', 'read'])
-    render(<NewFilterSheet accounts={[imap]} folders={{ p: folders }} onSaved={() => {}} onClose={() => {}} />)
+    render(<NewFilterSheet accounts={[imap]} folders={{ p: new Folders(folders) }} onSaved={() => {}} onClose={() => {}} />)
     expect(await screen.findByText('Forwarding needs a Dispatch server of your own.')).toBeInTheDocument()
   })
 
   it('takes the words a search leaves out as what mail must not have', async () => {
     answers['GET filters'] = { ...caps('microsoft', ['folder', 'read']), when: ['from', 'to', 'subject', 'words', 'unless', 'attachment'] }
-    render(<NewFilterSheet accounts={[imap]} folders={{ p: folders }} query="budget -draft" onSaved={() => {}} onClose={() => {}} />)
+    render(<NewFilterSheet accounts={[imap]} folders={{ p: new Folders(folders) }} query="budget -draft" onSaved={() => {}} onClose={() => {}} />)
     expect(await screen.findByLabelText('Has the words')).toHaveValue('budget')
     expect(screen.getByLabelText('Doesn’t have any of')).toHaveValue('draft')
   })

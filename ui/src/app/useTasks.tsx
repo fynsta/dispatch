@@ -7,10 +7,10 @@ import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
-import { listName, movableTo, ownName, tasksByMail, type TaskMode } from '../tasks/tasks'
+import { listName, ownName, tasksByMail, type TaskMode } from '../tasks/tasks'
 import { colorOf } from '../placing'
 import type { TasksHandle } from '../tasks/TasksView'
-import { mailOf, type Thread } from '../mail/threads'
+import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useScreen } from './screen'
 import { useView } from './view'
@@ -21,8 +21,8 @@ import { bareSubject } from '../../../server/mail/subjects.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import { TaskStrip } from '../tasks/TaskStrip'
 import { shownInCalendar } from '../tasks/DayTasks'
-import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
-import type { TaskSuggestion } from '../../../server/api/ai.js'
+import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.ts'
+import type { TaskSuggestion } from '../../../server/api/ai.ts'
 
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
@@ -35,7 +35,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const setTaskFocus = (list: string | null) => setPlace((p) => ({ ...p, list }))
   const [draggedTasks, setDraggedTasks] = useState<Task[] | null>(null)
   const [fetched, setTaskData] = useState<TaskData | null>(null)
-  const listOrder = settings.sidebar?.order?.taskLists
+  const listOrder = settings.sidebar.order.taskLists
   const taskData = useMemo(() => fetched && { ...fetched, lists: inOrder(fetched.lists, (l) => l.id, listOrder) }, [fetched, listOrder])
   const tasksView = useRef<TasksHandle | null>(null)
   const tasksOn = sectionOn(settings, 'tasks')
@@ -79,7 +79,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     onShow: showTask,
   })
   const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: chooseTaskList, openMail: openTaskMail }
-  const calendarData = useMemo(() => taskData && shownInCalendar(taskData, settings), [taskData, settings.calendarTasksHidden?.join(), settings.calendarDoneHidden])
+  const calendarData = useMemo(() => taskData && shownInCalendar(taskData, settings), [taskData, settings.calendarTasksHidden.join(), settings.calendarDoneHidden])
   const calendarTasks = tasksOn ? { data: calendarData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (thread: Thread): Task | undefined => thread.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
@@ -88,14 +88,14 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     return task && <TaskStrip task={task} lists={taskData?.lists ?? []} actions={taskActions} onOpen={() => showTask(task.id)} />
   }
   const suggestedFor = (thread: Thread) =>
-    tasksOn && settings.ai?.ready && !isFeed(thread)
+    tasksOn && settings.ai.ready && !isFeed(thread)
       ? {
-          make: async (s: TaskSuggestion) => void (await taskActions.make({ title: s.title, due: s.due }, mailOf(thread))),
-          edit: (s: TaskSuggestion) => taskActions.create({ text: s.title, due: s.due, mail: mailOf(thread) }),
+          make: async (s: TaskSuggestion) => void (await taskActions.make({ title: s.title, due: s.due }, thread.taskMail())),
+          edit: (s: TaskSuggestion) => taskActions.create({ text: s.title, due: s.due, mail: thread.taskMail() }),
         }
       : undefined
 
-  const ownLists = () => (taskData?.lists ?? []).filter((l) => l.source === 'local')
+  const ownLists = () => (taskData?.lists ?? []).filter((l) => l.isLocal())
 
   const listPick = (id: string, list: TaskList, run: () => void): Command => ({ id, label: listName(list, all), group: t('Lists'), swatch: colorOf(list, all), run })
 
@@ -137,7 +137,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const confirmDeleteTaskList = (list: TaskList) =>
     refreshAfter(call('DELETE /api/tasks/lists/:id', { id: list.id }), () => notify(t('Deleted {list}', { list: listName(list, all) })))
 
-  const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.parent).length
+  const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.isStep()).length
 
   function taskListMenu(list: TaskList): Command[] {
     const [adding, changing] = listCommands(list)
@@ -146,7 +146,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
       { id: 'menu:new', label: t('New list…'), group: '', run: newTaskList },
       ...changing,
       { id: 'menu:hide', label: list.hidden ? t('Show') : t('Hide'), group: '', run: () => hideTaskList(list, !list.hidden) },
-      ...(list.source === 'local' && ownLists().length > 1 ? [{ id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => deleteTaskList(list) }] : []),
+      ...(list.isLocal() && ownLists().length > 1 ? [{ id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => deleteTaskList(list) }] : []),
     ]
   }
 
@@ -175,14 +175,14 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   function taskFrom(thread: Thread | undefined, markDone: (list: Thread[]) => void) {
     if (!tasksOn || !thread || isFeed(thread)) return false
-    const mail = mailOf(thread)
+    const mail = thread.taskMail()
     if (!mail) return notify(t('That message has no Message-ID to link a task to.')), true
     taskActions.create({ text: bareSubject(thread.subject || ''), mail, andDone: { label: t('and mark the conversation done'), run: () => markDone([thread]) } })
     return true
   }
 
   function chooseTaskList(tasks: Task[]) {
-    const lists = (taskData?.lists ?? []).filter((l) => movableTo(tasks, l))
+    const lists = (taskData?.lists ?? []).filter((l) => l.canMoveInto(tasks))
     if (!lists.length) return notify(t('There is no other list to move it to.'))
     setOverlay({
       name: 'palette',

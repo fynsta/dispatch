@@ -4,7 +4,7 @@ import { nextDay } from '../text/dates.ts'
 import { CLOCK, datesIn, timesOn, type Day } from '../text/maildates.ts'
 import { wall } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
-import type { Journey } from '../api/mail.js'
+import type { Journey } from '../api/bookings.ts'
 
 const TRAIN =
   /(?<![\p{L}\p{N}])(ICE|ICN|IC|ECE|EC|EN|NJ|RJX|RJ|IRE|IR|RE|RB|TGV|FR|FA|FB|ES|EST|WB|FLX|Frecciarossa|Frecciargento|Frecciabianca|Italo|Intercity|InterCity|EuroCity|Railjet|Nightjet|Eurostar|Thalys) ?(\d{1,5})(?![\p{L}\p{N}])/u

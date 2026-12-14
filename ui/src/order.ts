@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { classes } from './classes'
-import type { SidebarOrder } from '../../server/api/settings.js'
+import type { SidebarOrder } from '../../server/api/settings.ts'
 
 export type Spot = { group: string; key: string }
 

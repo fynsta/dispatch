@@ -8,7 +8,7 @@ import { destinationFor, folderFor, noFolder, roleOf } from './folders.ts'
 import { about, expand, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import { labelsAreFolders } from './providers.ts'
 import type { ImapFlow, SearchObject } from 'imapflow'
-import type { Moved } from '../api/mail.js'
+import type { Moved } from '../api/mail.ts'
 import type { To } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 

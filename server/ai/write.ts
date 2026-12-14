@@ -4,23 +4,23 @@ import * as cached from '../mail/cacheReading.ts'
 import { sourceOf } from '../mail/sources.ts'
 import * as ai from './ai.ts'
 import { textOf, user, type Me } from './summary.ts'
-import type { WriteRequest } from '../api/ai.js'
+import type { WriteRequest } from '../api/ai.ts'
 
 const QUOTE_MAX_CHARS = 60_000
 
-export async function writingFor(draft: Partial<WriteRequest>) {
-  const account = getAccount(String(draft.accountId))
+export async function writingFor(draft: WriteRequest) {
+  const account = getAccount(draft.accountId)
   ai.allow(account.id)
   const left = new Set(ai.state().left)
   for (const id of [draft.inReplyTo, draft.forwarding]) {
-    const holders = id ? cached.accountsWith(String(id)) : []
+    const holders = id ? cached.accountsWith(id) : []
     if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
   }
   const id = draft.inReplyTo || draft.forwarding
   let original = draft.original
   if (id && !draft.quote && !original) {
-    const holder = cached.accountsWith(String(id)).find((candidate) => !left.has(candidate))
-    const found = holder && cached.withMessageId(holder, String(id))
+    const holder = cached.accountsWith(id).find((candidate) => !left.has(candidate))
+    const found = holder && cached.withMessageId(holder, id)
     if (found) original = await textOf(sourceOf(holder), { accountId: holder, folder: found.folder, uid: found.uid }, 20_000).catch(() => '')
   }
   return writing({ ...draft, original }, { name: account.name, email: draft.from || account.email }, ai.state().style)
@@ -28,7 +28,7 @@ export async function writingFor(draft: Partial<WriteRequest>) {
 
 export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<WriteRequest>, me: Me, style = '') {
   const request = instruction.trim()
-  const mail = quote ? htmlToText(quote).trim() : String(plain).replace(/^[ \t]*>[ \t]?/gm, '').trim()
+  const mail = quote ? htmlToText(quote).trim() : plain.replace(/^[ \t]*>[ \t]?/gm, '').trim()
   const original = mail && `<mail>\n${mail.length > QUOTE_MAX_CHARS ? `${mail.slice(0, QUOTE_MAX_CHARS)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
   const heading = [to && `To: ${to}`, cc && `Cc: ${cc}`, subject && `Subject: ${subject}`].filter(Boolean).join('\n')
   const ask = request ? `<instruction>\n${request}\n</instruction>` : ''

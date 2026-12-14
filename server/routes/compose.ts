@@ -16,23 +16,25 @@ import { identitiesByAccount, misfit, needsTime, type Context } from './shared.t
 import { defaultSendingAccountOf } from '../accounts/sending.ts'
 import { senderNamed } from '../system/dispatchLinks.ts'
 import { settings } from '../settings.ts'
-import type { Res } from '../api/routes.js'
-import type { App, Draft, Saved, Sent } from '../api/compose.js'
+import { routes, type Draft, type Saved, type Sent } from '../api/compose.ts'
+import { serving } from './serving.ts'
+import type { Res } from '../api/routes.ts'
+import type { Express } from 'express'
 
-export function composeRoutes(app: App, { broadcast }: Context) {
+export function composeRoutes(server: Express, { broadcast }: Context) {
+  const app = serving(server, routes)
   app.get('/api/links/name', async (req, res) => {
-    res.json({ name: await documentName(String(req.query.url ?? ''), firstOf(listAccounts(), req.query.account)) })
+    res.json({ name: await documentName(req.query.url, firstOf(listAccounts(), req.query.account)) })
   })
 
   app.post('/api/links/access', async (req, res) => {
-    const links = (req.body.links ?? []).map(String)
-    const recipients = (req.body.recipients ?? []).map(String)
-    res.json({ closed: await closedTo(links, recipients, firstOf(listAccounts(), req.body.account)) })
+    const { links, recipients, account } = req.body
+    res.json({ closed: await closedTo(links, recipients, firstOf(listAccounts(), account)) })
   })
 
   app.post('/api/cloud/upload', async (req, res) => {
-    const { filename, contentType, content } = req.body
-    res.json(await upload(getAccount(String(req.body.account)), { filename: String(filename), contentType: fileType(contentType), content: Buffer.from(String(content), 'base64') }))
+    const { account, filename, contentType, content } = req.body
+    res.json(await upload(getAccount(account), { filename, contentType: fileType(contentType), content: Buffer.from(content, 'base64') }))
   })
 
   app.get('/api/draft', async (req, res) => {
@@ -50,7 +52,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
   app.post('/api/kept', (req, res) => {
     const { id, draft, open } = req.body
     if (schedule.holds(id)) return res.json({})
-    kept.keep(id, { ...draft, kept: id }, { open: open !== false })
+    kept.keep(id, { ...draft, kept: id }, { open })
     if (open === false) broadcast({ type: 'kept' })
     res.json({})
   })
@@ -75,7 +77,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
     res.json({})
   })
 
-  app.post('/api/drafts/delete', async (req, res) => res.json({ undo: await deleteDrafts(req.body.items ?? []) }))
+  app.post('/api/drafts/delete', async (req, res) => res.json({ undo: await deleteDrafts(req.body.items) }))
   app.post('/api/drafts/undelete', async (req, res) => {
     const restored = await undeleteDrafts(req.body.undo)
     if (!restored) throw refusal(404, t('That can’t be undone.'))
@@ -89,27 +91,27 @@ export function composeRoutes(app: App, { broadcast }: Context) {
     if (!template) throw refusal(404, t('That template no longer exists.'))
     res.json(template)
   })
-  app.post('/api/templates', (req, res) => res.json(templates.save(req.body.name, req.body.draft ?? {})))
+  app.post('/api/templates', (req, res) => res.json(templates.save(req.body.name, req.body.draft)))
   app.patch('/api/templates/:id', (req, res) => (templates.rename(req.params.id, req.body.name), res.json(templates.list())))
   app.delete('/api/templates/:id', (req, res) => (templates.remove(req.params.id), res.json(templates.list())))
 
-  const senderOf = async (name: unknown) => {
+  const senderOf = async (name: string | undefined) => {
     const accounts = listAccounts()
     if (!name) {
       const account = defaultSendingAccountOf(accounts, settings().defaultSendingAccount)
       if (!account) throw refusal(404, t('Dispatch has no account to send from.'))
       return { account }
     }
-    const sender = senderNamed(accounts, await identitiesByAccount(), String(name))
-    if (!sender) throw refusal(404, t('Dispatch has no account or address {name} to send from.', { name: String(name) }))
+    const sender = senderNamed(accounts, await identitiesByAccount(), name)
+    if (!sender) throw refusal(404, t('Dispatch has no account or address {name} to send from.', { name }))
     return sender
   }
 
-  const send = async (draft: Draft, id: unknown, after: unknown, res: Res<Sent>) => {
+  const send = async (draft: Draft, id: string | undefined, after: number | undefined, res: Res<Sent>) => {
     if (draft.remind) needsTime(draft.remind)
     getAccount(draft.accountId)
     if (after === undefined) return res.json(await sendNow(draft))
-    if (!(typeof after === 'number' && Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) throw misfit()
+    if (!(after >= 0 && after <= 60_000) || !id) throw misfit()
     // A demo's page runs DISPATCH_TIME_SCALE times faster than this clock, and `after` is in page time.
     const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
     if (draft.kept) kept.forget(draft.kept)

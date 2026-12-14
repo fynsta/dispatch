@@ -8,7 +8,8 @@ import { FROM_GMAIL } from './events.ts'
 import { calendarOf, first, readEvent, text } from './ical.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { hookable } from '../hookable.ts'
-import { isOn, settings } from '../settings.ts'
+import { isOn } from '../settings.ts'
+import { keptBooking } from './bookingSettings.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
 import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach, rowId } from '../syncing.ts'
@@ -26,12 +27,12 @@ import { onChange as onReach } from '../net/reach.ts'
 import type { Loop } from '../scheduler.ts'
 import { birthdaysByOwner, birthdaysCalendar } from './birthdays.ts'
 import { countsAsBusy } from './availability.ts'
-import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
+import { Occurrence, type CalendarChange, type CalendarInfo, type OccurrenceFields } from '../api/calendar.ts'
 
 const FETCH_EVERY = { subscription: 3600_000, account: 5 * 60_000 }
 const LONGEST = DAY_MS
 
-export function update(id: string, { name, color, hidden }: Routes['PATCH /api/calendars/:id']['body']) {
+export function update(id: string, { name, color, hidden }: CalendarChange) {
   if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id))
     throw new Error(t('That calendar no longer exists.'))
   const choices = calendarChoices()
@@ -145,7 +146,7 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
   return found.filter((o) => !hiddenIds.has(o.calendar)).map(shape)
 }
 
-export const counted = (chosen: Record<string, boolean> = settings().booking?.settings?.busy ?? {}) => new Set(list().filter((c) => countsAsBusy(chosen, c)).map((c) => c.id))
+export const counted = (chosen: Record<string, boolean> = keptBooking().settings?.busy ?? {}) => new Set(list().filter((c) => countsAsBusy(chosen, c)).map((c) => c.id))
 
 const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
   between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid)
@@ -155,7 +156,7 @@ export const busyBetween = (from: number, to: number, given: Parameters<typeof b
 export function clashes(start: string, end: string, { uid } = ({} as { uid?: string })) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
-  return onePerEvent(busyIn(from, to, { uid })).filter((o) => msOf(o.start) < to && msOf(o.end) > from)
+  return onePerEvent(busyIn(from, to, { uid })).filter((o) => o.overlaps(from, to))
 }
 
 export async function refresh(id: string, { queue = false } = {}) {
@@ -280,9 +281,9 @@ export function invitationTo(address: string, { uid, at = Date.now() } = ({} as 
       return occurrence ? [{ occurrence, description: read.description }] : []
     })
   const ahead = found
-    .filter((f) => Date.parse(f.occurrence.start) >= at)
-    .sort((a, b) => Date.parse(a.occurrence.start) - Date.parse(b.occurrence.start))
-  const best = ahead[0] ?? found.sort((a, b) => Date.parse(b.occurrence.start) - Date.parse(a.occurrence.start))[0]
+    .filter((f) => f.occurrence.startMs >= at)
+    .sort((a, b) => Occurrence.byStart(a.occurrence, b.occurrence))
+  const best = ahead[0] ?? found.sort((a, b) => Occurrence.byStart(b.occurrence, a.occurrence))[0]
   return best ? { ...best.occurrence, description: best.description } : null
 }
 
@@ -379,7 +380,9 @@ function alarmAt(o: OccurrenceRow, ms: number) {
   return at.getTime()
 }
 
-export function due(since: number, until: number) {
+export type Due = OccurrenceFields & { meeting: string | null }
+
+export function due(since: number, until: number): Due[] {
   const hiddenIds = new Set(calendarChoices().hidden)
   const ask = data().prepare(
     `SELECT * FROM occurrences WHERE end_ms > ? AND start_ms - coalesce(lead, CASE WHEN all_day THEN NULL ELSE ? END) <= ? + 3600000

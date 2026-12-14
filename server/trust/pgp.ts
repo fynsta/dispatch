@@ -3,7 +3,7 @@ import addressparser from 'nodemailer/lib/addressparser'
 import * as openpgp from 'openpgp'
 import { base64Lines, contentOf, contentTypeOf, crlfText, crlfWhereBare, decoded, entity, partsOf, senderOf, signedParts, valueOf, valuesOf, withContent } from '../text/mime.ts'
 import { t } from '../text/words.ts'
-import type { Security } from '../api/trust.js'
+import type { Security } from '../api/mail.ts'
 
 export type Signatures = Awaited<ReturnType<typeof openpgp.verify>>['signatures']
 

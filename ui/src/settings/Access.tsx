@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import type { Account, Permission } from '../../../server/api/accounts.js'
+import type { Account, Permission } from '../../../server/api/accounts.ts'
 import { ACCOUNT_KINDS } from '../../../server/accounts/names.ts'
 
 export function useSignInEnd(waiting: string | undefined, onDone: (accountId?: string) => void, onFailed: (error: string) => void) {

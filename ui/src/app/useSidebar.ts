@@ -5,22 +5,22 @@ import { inOrder } from '../order'
 import { t } from '../i18n'
 import { favoriteKey, sameFavorite } from '../mail/favorites'
 import type { Command } from '../components/Palette'
-import type { Favorite, Settings } from '../../../server/api/settings.js'
+import type { Favorite, Settings } from '../../../server/api/settings.ts'
 
-type Sidebar = NonNullable<Settings['sidebar']>
+type Sidebar = Settings['sidebar']
 
 export function useSidebar({ absent }: { absent: boolean }) {
   const { settings, saveSettings } = useData()
   const [hiddenHere, setHiddenHere] = useState<boolean>()
-  const sidebar: Sidebar = { ...settings.sidebar, hidden: absent || (hiddenHere ?? settings.sidebar?.hidden) }
-  const saveSidebar = (changes: Sidebar) => saveSettings({ sidebar: { ...settings.sidebar, ...changes } })
+  const sidebar: Sidebar = { ...settings.sidebar, hidden: absent || (hiddenHere ?? settings.sidebar.hidden) }
+  const saveSidebar = (changes: Partial<Sidebar>) => saveSettings({ sidebar: { ...settings.sidebar, ...changes } })
   const hideSidebar = (hidden: boolean) => (poppedOut ? setHiddenHere(hidden) : saveSidebar({ hidden }))
   const toggleSidebar = () => hideSidebar(!sidebar.hidden)
   const collapse = (id: string) => {
-    const collapsed = sidebar.collapsed ?? []
+    const { collapsed } = sidebar
     saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
   }
-  const favorites = sidebar.favorites ?? []
+  const { favorites } = sidebar
   const isFavorite = (f: Favorite) => favorites.some((g) => sameFavorite(f, g))
   const toggleFavorite = (f: Favorite) => saveSidebar({ favorites: isFavorite(f) ? favorites.filter((g) => !sameFavorite(f, g)) : [...favorites, f] })
   const orderFavorites = (keys: string[]) => saveSidebar({ favorites: inOrder(favorites, favoriteKey, keys) })

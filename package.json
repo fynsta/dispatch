@@ -211,5 +211,8 @@
         ]
       }
     ]
+  },
+  "dependencies": {
+    "valibot": "^1.6.0"
   }
 }

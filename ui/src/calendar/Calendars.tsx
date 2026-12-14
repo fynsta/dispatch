@@ -15,8 +15,8 @@ import { shortDate, weekdayName } from '../times'
 import { useWork } from '../useWork'
 import { colorOf } from '../placing'
 import type { SectionEntry } from '../settings/sections'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { CalendarInfo } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const calendarsSection: SectionEntry = {
@@ -53,13 +53,13 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
 export function CalendarSettings({
   accounts,
   calendars,
-  doneHidden = true,
+  doneHidden,
   onDoneHidden,
-  declinedHidden = true,
+  declinedHidden,
   onDeclinedHidden,
   zone = '',
   onZone,
-  weekStart = 1,
+  weekStart,
   onWeekStart,
   onSubscribe,
   onChanged,
@@ -68,11 +68,11 @@ export function CalendarSettings({
   calendars: CalendarInfo[] | null
   zone?: string
   onZone: (zone: string) => void
-  weekStart?: number
+  weekStart: number
   onWeekStart: (day: number) => void
-  doneHidden?: boolean
+  doneHidden: boolean
   onDoneHidden?: (hidden: boolean) => void
-  declinedHidden?: boolean
+  declinedHidden: boolean
   onDeclinedHidden?: (hidden: boolean) => void
   onSubscribe: () => void
   onChanged: () => Promise<unknown>

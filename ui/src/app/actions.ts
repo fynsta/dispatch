@@ -323,7 +323,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   ai: {
     group: ACTIONS,
     label: (s) => (s.list.openThread && !isFeed(s.list.openThread) ? t('Summarize this conversation') : t('Ask your mail')),
-    available: (s) => Boolean(s.data.settings.ai?.ready),
+    available: (s) => s.data.settings.ai.ready,
     run: (s) => (s.list.openThread && !isFeed(s.list.openThread) ? Boolean(s.reader.current?.act('ai')) : s.screen.setOverlay({ name: 'ask' })),
   },
 

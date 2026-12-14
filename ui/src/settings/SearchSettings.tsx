@@ -11,7 +11,7 @@ import { TextBox } from '../components/TextBox'
 import { moved, useReorder, type Spot } from '../order'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
-import type { SavedSearch, Settings } from '../../../server/api/settings.js'
+import type { SavedSearch, Settings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const searchesSection: SectionEntry = {

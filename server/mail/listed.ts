@@ -1,4 +1,4 @@
-import type { Summary } from '../api/mail.js'
+import type { Summary } from '../api/mail.ts'
 
 export const FEEDS = 'feeds'
 

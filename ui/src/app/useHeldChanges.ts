@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.ts'
 
 type Change = ((m: Summary) => Summary) | null
 

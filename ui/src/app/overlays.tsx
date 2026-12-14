@@ -11,7 +11,7 @@ import { Composer } from '../compose/Composer'
 import { SearchSettings } from '../settings/SearchSettings'
 import { SplitSheet } from '../mail/Splits'
 import { FeedSettings } from '../settings/Feeds'
-import { AiSettings, OFF } from '../settings/Ai'
+import { AiSettings } from '../settings/Ai'
 import { AskMail } from '../ai/AskMail'
 import { IdentitySettings } from '../settings/Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from '../settings/Mailbox'
@@ -80,7 +80,7 @@ function tourOverlay(scope: AppOverlaysScope) {
           key={touring}
           steps={TOURS.find((tour) => tour.name === touring)!.steps({
             kb,
-            aiReady: settings.ai?.ready === true,
+            aiReady: settings.ai.ready,
             setUpAi: leaving(() => openSettings('ai')),
             makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined,
             calendar: calendarOn,
@@ -266,13 +266,13 @@ function settingsOverlay(scope: AppOverlaysScope) {
           )}
           {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
-          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
+          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance}single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
           {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} extensions={scope.extensions.commands} onSave={(keys) => saveSettings({ keys })} />}
           {overlay.section === 'accounts' && (
             <Accounts
               accounts={accounts}
               start={overlay.start?.name === 'export' ? undefined : overlay.start}
-              signatures={settings.signatures ?? {}}
+              signatures={settings.signatures}
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
@@ -320,11 +320,11 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'feeds' && <SectionHeading title={t('Feeds')} section="feeds" settings={settings} onTurn={turnSection} />}
           {overlay.section === 'feeds' && sectionOn(settings, 'feeds') && (
             <FeedSettings
-              behind={settings.feedsBehind === true}
+              behind={settings.feedsBehind}
               browser={desktop.browser ?? null}
-              order={settings.feedOrder ?? 'newest'}
+              order={settings.feedOrder}
               onOrder={(feedOrder) => saveSettings({ feedOrder })}
-              click={settings.feedClick ?? 'read'}
+              click={settings.feedClick}
               onClick={(feedClick) => saveSettings({ feedClick })}
               // Only macOS can open a page without bringing the browser to the front.
               onBehind={desktop.open && mac ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
@@ -355,7 +355,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
           {overlay.section === 'extensions' && <ExtensionSettings extensions={scope.extensions.extensions} onTurn={scope.extensions.turn} />}
-          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
+          {overlay.section === 'ai' && <AiSettings state={settings.ai} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>
       )}
     </>
@@ -388,15 +388,15 @@ function writingOverlays(scope: AppOverlaysScope) {
           error={composing.error}
           accounts={accounts}
           identities={identities}
-          signatures={settings.signatures ?? {}}
-          snippets={settings.snippets ?? []}
-          ai={settings.ai?.ready === true}
+          signatures={settings.signatures}
+          snippets={settings.snippets}
+          ai={settings.ai.ready}
           voice={settings.voice}
           listen={composing.listen}
           onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
           onVoiceSettings={() => openSettings('writing')}
-          spellcheck={settings.spellcheck !== false}
-          nudges={settings.nudges !== false}
+          spellcheck={settings.spellcheck}
+          nudges={settings.nudges}
           templates={templates}
           onSaveTemplate={saveTemplate}
           onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}

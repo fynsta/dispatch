@@ -1,6 +1,6 @@
 import { BedDouble, BusFront, Cake, CalendarCheck, Plane, Ticket, TrainFront, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { t } from '../i18n'
-import type { EventKind } from '../../../server/api/calendar.js'
+import type { EventKind } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const KINDS: Record<EventKind, { icon: LucideIcon; name: string }> = {

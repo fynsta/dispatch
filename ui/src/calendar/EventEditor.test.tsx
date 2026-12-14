@@ -2,9 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
 import { EventEditor } from './EventEditor'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo, EventData } from '../../../server/api/calendar.js'
-import { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
+import type { Account } from '../../../server/api/accounts.ts'
+import { CalendarEvent, type CalendarEventFields, type CalendarInfo } from '../../../server/api/calendar.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -12,7 +11,7 @@ const calendar = (source: string): CalendarInfo => ({ id: `${source}-cal`, sourc
 const google: Account = { ...account('a1', 'me@gmail.com', 'Me'), kind: 'google' }
 const link = (name: string) => `https://drive.google.com/file/d/${name}/view`
 
-function open(accounts: Account[], data: EventData | null = null, eventColors: FakeServer['eventColors'] = {}) {
+function open(accounts: Account[], data: CalendarEventFields | null = null, eventColors: FakeServer['eventColors'] = {}) {
   const server = Object.assign(new FakeServer({ accounts }), { eventColors }).install()
   server.on('POST cloud/upload', ({ body }) => ({ link: link((body as { filename: string }).filename), scope: 'anyone' }))
   const onSave = vi.fn(async () => {})
@@ -30,7 +29,7 @@ describe('the notes', () => {
       id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: `Bring the plans.\n\n${block}`,
       start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [], files: [],
       url: null, meeting: 'https://teams.microsoft.com/l/meetup-join/1', writable: true, kind: 'microsoft', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
-    } satisfies EventData
+    } satisfies CalendarEventFields
     const { onSave, editor } = open([google], event)
     const notes = within(editor).getByRole('textbox', { name: 'Notes' })
     expect(notes).toHaveValue('Bring the plans.')
@@ -91,7 +90,7 @@ describe('an event’s files', () => {
       start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [],
       files: [{ name: 'Old.pdf', url: 'https://drive.google.com/file/d/old/view', type: 'application/pdf' }],
       url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
-    } satisfies EventData
+    } satisfies CalendarEventFields
     const { onSave, editor } = open([google], event)
     fireEvent.click(within(editor).getByRole('button', { name: 'Remove Old.pdf' }))
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))

@@ -7,7 +7,7 @@ import { birthdaysByOwner, resourcesOf } from './birthdays.ts'
 import { SUBSCRIPTION, subscriptionChanges } from './subscriptions.ts'
 import { davColors, davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
 import { BIRTHDAYS, data, isBirthdays, type CalendarRow, type Resource } from './copy.ts'
-import type { Answering, CalendarInfo, EventColor, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
+import type { Answering, CalendarInfo, EventColor, EventDraft, Rsvp, Span, Which } from '../api/calendar.ts'
 import type { CalendarAccount, Synced, Target } from './caldav.ts'
 import { inNameOrder } from '../text/fold.ts'
 

@@ -87,7 +87,9 @@ function allDays({ start, end }: Span) {
   return [first, last < first ? first : last]
 }
 
-const instantsOf = ({ start, end }: Span): [Date, Date] => [new Date(msOf(start)), new Date(msOf(end ?? start))]
+export const startDate = ({ start }: { start: string }) => new Date(msOf(start))
+
+const instantsOf = ({ start, end }: Span): [Date, Date] => [startDate({ start }), new Date(msOf(end ?? start))]
 
 export function dayWithin(span: Span) {
   if (span.allDay) return null

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
+import { Folders } from '../api/mail.ts'
 import * as folders from './folders.ts'
 import * as imap from './imap.ts'
 import { importInto } from './importing.ts'
@@ -33,7 +34,7 @@ function lostAfter(appended: number) {
 describe('importInto', () => {
   let client
   beforeEach(() => {
-    standIn(folders, { knownFolders: async () => [{ path: 'INBOX', role: 'inbox' }] })
+    standIn(folders, { knownFolders: async () => new Folders([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]) })
     standIn(imap, { withConnection: async (_account, work) => work(client) })
   })
 

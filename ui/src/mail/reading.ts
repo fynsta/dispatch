@@ -7,7 +7,7 @@ import { parseMailto } from '../../../server/mail/mailto.ts'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
 import { toClipboard } from '../clipboard'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 
 export function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false, beforeOpen?: (open: () => void) => boolean): Command[] {
   const group = t('Link')

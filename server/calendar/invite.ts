@@ -8,7 +8,7 @@ import { phrase } from '../text/i18n.ts'
 import { isAnswer } from './answers.ts'
 import { textIn } from '../text/mime.ts'
 import { isCalendarFile } from '../mail/filekinds.ts'
-import type { Person } from '../api/mail.js'
+import type { Person } from '../api/person.ts'
 
 export function readInvite(ics: string) {
   const { calendar, events = [], zones } = calendarOf(ics) ?? {}

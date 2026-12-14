@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, FakeServer, mail } from '../../../test/fake-backend'
+import { account, FakeServer, booked, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { FlightsCard } from './Flights'
-import type { Flight, Message } from '../../../server/api/mail.js'
+import type { Flight } from '../../../server/api/bookings.ts'
+import type { Message } from '../../../server/api/mail.ts'
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T10:00:00.000Z') }))
 afterEach(() => (setLanguage('en'), vi.useRealTimers(), vi.unstubAllGlobals()))
@@ -69,7 +70,7 @@ describe('the flights a message books', () => {
 
   it('asks again as the calendars change', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('GET bookings', () => ({ flights: [{ ...doha, event }] }))
+    server.on('GET bookings', () => booked({ flights: [{ ...doha, event }] }))
     const summary = mail({ accountId: 'a1', folder: 'INBOX' })
     const { rerender } = render(<FlightsCard message={message([doha])} summary={summary} version={0} onShowEvent={() => {}} />)
     expect(screen.queryByRole('button', { name: 'Flight QR 124, Zurich to Doha' })).toBeNull()

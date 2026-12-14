@@ -1,7 +1,7 @@
 import { matches, type Matched } from '../query.ts'
 import { FEEDS } from './listed.ts'
-import type { SavedSearch } from '../api/settings.js'
-import type { View } from '../api/mail.js'
+import type { SavedSearch } from '../api/settings.ts'
+import type { View } from '../api/mail.ts'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
 

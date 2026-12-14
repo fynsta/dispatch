@@ -5,9 +5,9 @@ import { addressesOf, filterContacts } from '../people/contactList'
 import { fromDirectory, useDirectory } from '../people/directory'
 import { plainWords } from '../../../server/query.ts'
 import { matches, topLevel } from '../tasks/tasks'
-import type { Correspondent } from '../../../server/api/people.js'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import type { Correspondent } from '../../../server/api/people.ts'
+import type { Task, TaskList } from '../../../server/api/tasks.ts'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 export type FindIn = { calendarOn: boolean; calendarVersion: number; tasksOn: boolean; tasks: Task[] | undefined; lists: TaskList[] | undefined; peopleOn: boolean; everyone: Correspondent[] | null; directories: boolean }
 

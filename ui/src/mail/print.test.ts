@@ -3,7 +3,7 @@ import { mail } from '../../../test/fake-backend'
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { printDocument, type Printed } from './print'
 import { keptTime } from '../times'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
 const ben = { name: 'Ben Okafor', address: 'ben@example.com' }

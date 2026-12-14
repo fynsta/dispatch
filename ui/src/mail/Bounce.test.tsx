@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
 import { BounceCard } from './Bounce'
 import { setLanguage } from '../i18n'
-import type { Bounce } from '../../../server/api/mail.js'
+import type { Bounce } from '../../../server/api/mail.ts'
 
 const bounce = (fields: Partial<Bounce> = {}): Bounce => ({
   delayed: false,
@@ -56,7 +56,7 @@ describe('mail that came back', () => {
 
   it('says a booking through the link sent it, not the user', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('POST booking/cancel', () => ({}))
+    server.on('POST booking/cancel', () => ({ gone: true }))
     server.on('POST bounce/invitation', () => ({ ...EVENT, booking: 'abcdefghjk' }))
     const onShowEvent = vi.fn()
     render(<BounceCard bounce={bounce({ invitation: { ...EVENT, booking: 'abcdefghjk' } })} onFind={() => {}} onShowEvent={onShowEvent} />)

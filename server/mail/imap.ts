@@ -9,7 +9,7 @@ import { t } from '../text/words.ts'
 import { accountName, loginOf } from '../accounts/names.ts'
 import { expiring } from '../expiring.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { Server } from '../api/accounts.js'
+import type { Server } from '../api/accounts.ts'
 
 export type MailAccount = Account & { username?: string; imap?: Server; smtp?: Server }
 

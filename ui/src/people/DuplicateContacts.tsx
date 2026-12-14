@@ -10,10 +10,10 @@ import { titled } from '../keys'
 import { stepped } from '../listKeys'
 import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 import { toClipboard } from '../clipboard'
 import { useWork } from '../useWork'
-import type { DuplicateGroup } from '../../../server/api/people.js'
+import type { DuplicateGroup } from '../../../server/api/people.ts'
 import { classes } from '../classes'
 
 type Contact = DuplicateGroup['records'][number]

@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import { stepped } from '../listKeys'
 import { call } from '../api'
 import { FEEDS } from '../../../server/mail/listed.ts'
-import { labelView, roleName, TOGETHER, withRole } from '../mail/folders'
+import { labelView, roleName, TOGETHER, viewOf } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import type { View } from './view'
 import { SECTIONS, type Section } from './sections'
@@ -12,7 +12,7 @@ import { idQuery } from '../../../server/text/addresses.ts'
 import { useScreen } from './screen'
 import { listKey, useView } from './view'
 import { blurSearch, useSearching } from './useSearching'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.ts'
 import type { SectionId } from '../../../server/sections.ts'
 
 export function useNavigation({ together, sections, besideList, openSection }: {
@@ -38,7 +38,7 @@ export function useNavigation({ together, sections, besideList, openSection }: {
   // Gmail's Done is not a folder but all mail outside the inbox.
   const roleViews = (role: string, candidates: string[]) =>
     candidates.flatMap((id): View[] =>
-      roleSearch(accountOf(id), role) ? [{ account: id, role }] : withRole(folders[id], role).map((f) => ({ account: id, folder: f.path })),
+      roleSearch(accountOf(id), role) ? [{ account: id, role }] : (folders[id]?.withRole(role) ?? []).map((f) => viewOf(id, f)),
     )
 
   function goTo(role: string) {

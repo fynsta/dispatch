@@ -4,8 +4,8 @@ import { t, tx } from '../i18n'
 import { useListKeys } from '../listKeys'
 import { dueText } from '../tasks/tasks'
 import { useCalled } from '../useCalled'
-import type { Summary } from '../../../server/api/mail.js'
-import type { TaskSuggestion } from '../../../server/api/ai.js'
+import type { Summary } from '../../../server/api/mail.ts'
+import type { TaskSuggestion } from '../../../server/api/ai.ts'
 
 const ARROW_OF: Record<string, string> = { j: 'ArrowDown', k: 'ArrowUp' }
 

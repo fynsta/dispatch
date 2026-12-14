@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { described, line, rebuilt } from '../server/remote.ts'
 import { sealer } from '../server/sealing.ts'
 import { resealOld } from './reseal.ts'
-import type { Abilities } from '../server/api/desktop.js'
-import type { Senders } from '../server/events.js'
+import type { Abilities } from '../server/api/desktop.ts'
+import type { Senders } from '../server/events.ts'
 
 // Electron's safeStorage works only in the main process.
 function keyIn(dataDir: string) {

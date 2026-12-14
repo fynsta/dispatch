@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dueTasks, dueText, groupsOf, late, listFor, listName, matches, movableTo, remindTimes, reordered, snoozes, tasksByMail, tasksOnDay, withOrder } from './tasks'
+import { dueText, groupsOf, listFor, listName, matches, remindTimes, reordered, snoozes, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from '../times'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
-import type { Account } from '../../../server/api/accounts.js'
+import { Task, TaskList, type TaskFields } from '../../../server/api/tasks.ts'
+import type { Account } from '../../../server/api/accounts.ts'
 
 const now = new Date(2026, 9, 22, 13)
-const local: TaskList = { id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
-const work: TaskList = { id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
+const local = new TaskList({ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
+const work = new TaskList({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
 let n = 0
-const task = (title: string, fields: Partial<Task> = {}): Task => ({ id: title, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-01T00:00:${String(n++).padStart(2, '0')}.000Z`, attachments: [], mail: null, ...fields })
+const task = (title: string, fields: Partial<TaskFields> = {}) => new Task({ id: title, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-01T00:00:${String(n++).padStart(2, '0')}.000Z`, attachments: [], mail: null, ...fields })
 const titles = (groups: ReturnType<typeof groupsOf>) => groups.map((g) => [g.label, g.tasks.map((t) => t.title), (g.done ?? []).map((t) => t.title)])
 
 const tasks = [
@@ -34,7 +34,7 @@ describe('finding a task', () => {
   })
 
   it('reads a search’s terms, in: as the list', () => {
-    const lists = [{ ...local, id: 'l1', name: 'Errands' }]
+    const lists = [local.with({ id: 'l1', name: 'Errands' })]
     const t = task('Straße prüfen', { list: 'l1' })
     expect(['in:errands is:open', 'title:strasse', '-is:done'].map((q) => matches(t, q, lists))).toEqual([true, true, true])
     expect(['in:work', 'is:done', 'from:anna'].map((q) => matches(t, q, lists))).toEqual([false, false, false])
@@ -77,18 +77,18 @@ describe('a task’s day', () => {
   })
 
   it('is late once its day or its time has passed', () => {
-    expect(late(tasks[0], now)).toBe(true)
-    expect(late(tasks[1], now)).toBe(true)
-    expect(late(tasks[2], now)).toBe(false)
-    expect(late(tasks[3], now)).toBe(false)
+    expect(tasks[0].isLate(now)).toBe(true)
+    expect(tasks[1].isLate(now)).toBe(true)
+    expect(tasks[2].isLate(now)).toBe(false)
+    expect(tasks[3].isLate(now)).toBe(false)
   })
 
   it('counts what is due today or overdue, for the sidebar', () => {
-    expect(dueTasks(tasks, now)).toHaveLength(4)
+    expect(Task.dueBy(tasks, now)).toHaveLength(4)
   })
 
   it('counts no step', () => {
-    expect(dueTasks([...tasks, task('Receipt', { parent: 'Done long ago', due: '2026-10-21' })], now)).toHaveLength(4)
+    expect(Task.dueBy([...tasks, task('Receipt', { parent: 'Done long ago', due: '2026-10-21' })], now)).toHaveLength(4)
   })
 })
 
@@ -117,11 +117,11 @@ describe('lists and mail', () => {
 
 describe('moving tasks to a list', () => {
   it('takes them into a list shown that takes changes, without a step among them', () => {
-    expect(movableTo([task('Estimate')], work)).toBe(true)
-    expect(movableTo([task('Estimate')], local)).toBe(false)
-    expect(movableTo([task('Estimate')], { ...work, hidden: true })).toBe(false)
-    expect(movableTo([task('Estimate')], { ...work, writable: false })).toBe(false)
-    expect(movableTo([task('Estimate'), task('Demo', { parent: 'Slides' })], work)).toBe(false)
+    expect(work.canMoveInto([task('Estimate')])).toBe(true)
+    expect(local.canMoveInto([task('Estimate')])).toBe(false)
+    expect(work.with({ hidden: true }).canMoveInto([task('Estimate')])).toBe(false)
+    expect(work.with({ writable: false }).canMoveInto([task('Estimate')])).toBe(false)
+    expect(work.canMoveInto([task('Estimate'), task('Demo', { parent: 'Slides' })])).toBe(false)
   })
 })
 
@@ -149,7 +149,7 @@ describe('order', () => {
 
 describe('accounts’ lists', () => {
   it('are named by the account’s name, else its address', () => {
-    const gmail = { ...local, id: 'a1:list', source: 'a1', kind: 'google', name: 'My Tasks' } as TaskList
+    const gmail = local.with({ id: 'a1:list', source: 'a1', kind: 'google', name: 'My Tasks' })
     const me = { id: 'a1', email: 'me@gmail.com' } as Account
     expect(listName(gmail, [me])).toBe('me@gmail.com · My Tasks')
     expect(listName(gmail, [{ ...me, label: 'Private' }])).toBe('Private · My Tasks')
@@ -159,8 +159,8 @@ describe('accounts’ lists', () => {
 describe('lists on this Mac', () => {
   it('are named after this Mac, as other lists after their account', () => {
     expect(listName(local, [])).toBe('On this Mac · Tasks')
-    expect(listName({ ...local, name: 'Home' }, [])).toBe('On this Mac · Home')
-    expect(listName({ ...local, id: 'local:2', name: 'Errands' }, [])).toBe('On this Mac · Errands')
+    expect(listName(local.with({ name: 'Home' }), [])).toBe('On this Mac · Home')
+    expect(listName(local.with({ id: 'local:2', name: 'Errands' }), [])).toBe('On this Mac · Errands')
   })
 })
 

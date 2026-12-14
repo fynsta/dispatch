@@ -13,7 +13,7 @@ import { getPage } from './web.ts'
 import { folderPath } from './spanning.ts'
 import { data, feedsWhere, inTransaction, itemOf, ITEMS_WITH_FEED, type ItemRow, type ListedRow } from './store.ts'
 import type { To } from '../mail/outboxActions.ts'
-import type { Moved } from '../api/mail.js'
+import type { Moved } from '../api/mail.ts'
 import { cursorAt, FEEDS, listedId, positionAt, type Position } from '../mail/listed.ts'
 
 const PAGE = 50

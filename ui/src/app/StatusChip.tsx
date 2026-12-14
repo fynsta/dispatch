@@ -6,16 +6,16 @@ import { useCalled } from '../useCalled'
 import { useEvent } from '../calendar/openEvent'
 import { useNow } from '../useNow'
 import { offlineHint, offlineLabel } from './outbox'
-import { msOf } from '../../../server/text/dates.ts'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import { minutesUntil } from '../../../server/text/dates.ts'
+import { Occurrence } from '../../../server/api/calendar.ts'
 
 const MINUTE = 60_000
 const SOON = 30 * MINUTE
 
 export function nextEvent(occurrences: Occurrence[], now: Date): Occurrence | null {
   const at = now.getTime()
-  const coming = occurrences.filter((o) => !o.allDay && o.answer !== 'declined' && o.status !== 'cancelled' && msOf(o.end) > at && msOf(o.start) <= at + SOON)
-  return coming.sort((a, b) => msOf(a.start) - msOf(b.start))[0] ?? null
+  const coming = occurrences.filter((o) => !o.isAllDay(now) && o.isLive && !o.isOver(at) && o.startMs <= at + SOON)
+  return coming.sort(Occurrence.byStart)[0] ?? null
 }
 
 export function StatusChip({ offline, cutOff, sending, events, version, onOffline, onEvent }: {
@@ -49,8 +49,8 @@ export function StatusChip({ offline, cutOff, sending, events, version, onOfflin
       </span>
     )
   if (!event) return null
-  const starts = Math.ceil((msOf(event.start) - now.getTime()) / MINUTE)
-  const when = starts > 0 ? t('in {n} min', { n: starts }) : t('now, {n} min left', { n: Math.ceil((msOf(event.end) - now.getTime()) / MINUTE) })
+  const starts = minutesUntil(event.start, now)
+  const when = starts > 0 ? t('in {n} min', { n: starts }) : t('now, {n} min left', { n: minutesUntil(event.end, now) })
   return (
     <span className="window-bar-status">
       <button className="window-bar-status-event" title={`${event.summary}, ${when}`} onClick={() => onEvent(event)}>

@@ -15,6 +15,7 @@ import { keepInvite } from '../mail/cacheBookings.ts'
 import * as groups from './groupAddresses.ts'
 import { contactsOf, mailedWith, mostMailedWith, personOf, suggestionsOf } from './person.ts'
 import * as saved from './saved.ts'
+import { Occurrence } from '../api/calendar.ts'
 
 vi.mock('./saved.ts', { spy: true })
 vi.mock('./groupAddresses.ts', { spy: true })
@@ -28,6 +29,7 @@ let home
 function record({ uid = ++made, from = { name: 'Anna Weber', address: 'anna@acme.de' }, to = [{ name: 'Me', address: 'me@work.example' }], ...rest } = {}) {
   return { uid, messageId: `<p${uid}@example.com>`, parents: [], threadId: null, from, to, cc: [], bcc: [], subject: 'Hello', date: '2026-10-01T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
 }
+const meeting = (fields) => new Occurrence({ calendar: 'work', uid: fields.id, allDay: false, summary: fields.id, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: true, reschedulable: true, color: null, ...fields })
 const account = (email) => saveAccount({ kind: 'password', name: 'Me', email, username: email, imap: { host: 'localhost', port: 143 }, smtp: { host: 'localhost', port: 25 } })
 
 beforeEach(() => {
@@ -203,7 +205,7 @@ describe('a person, as the panel shows them', () => {
 
   it('gives the next few meetings with them and the last few, without those called off', async () => {
     vi.mocked(saved.profileOf).mockResolvedValue({ addresses: ['anna@weber.de'] })
-    const event = (id, start, rest = {}) => ({ id, start, end: start, status: 'confirmed', summary: id, ...rest })
+    const event = (id, start, rest = {}) => meeting({ id, start, end: start, ...rest })
     const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString()
     vi.mocked(calendar.search).mockImplementation((query) =>
       query === 'with:anna@acme.de'
@@ -218,7 +220,7 @@ describe('a person, as the panel shows them', () => {
   it('counts an all-day meeting as past once its last day is over here', async () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 23, 0, 30), toFake: ['Date'] })
     vi.mocked(saved.profileOf).mockResolvedValue({ addresses: [] })
-    vi.mocked(calendar.search).mockReturnValue([{ id: 'offsite', start: '2026-10-22', end: '2026-10-23', allDay: true, status: 'confirmed', summary: 'Offsite' }])
+    vi.mocked(calendar.search).mockReturnValue([meeting({ id: 'offsite', start: '2026-10-22', end: '2026-10-23', allDay: true, summary: 'Offsite' })])
     const { meetings } = await personOf('anna@acme.de')
     vi.useRealTimers()
     expect(meetings.past.map((e) => e.id)).toEqual(['offsite'])

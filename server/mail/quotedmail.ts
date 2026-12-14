@@ -1,4 +1,4 @@
-import type { Person } from '../api/mail.js'
+import type { Person } from '../api/person.ts'
 import { nameOf } from '../text/addresses.ts'
 import { quotedHeaderIn, trimStart, writtenPerson } from './forwarded.ts'
 import { QUOTES, RULE_LINE, headerAt, isBlank, linesWithNodes, quoteStart, type Line } from './quoting.ts'

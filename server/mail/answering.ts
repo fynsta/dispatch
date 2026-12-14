@@ -1,4 +1,4 @@
-import type { Summary } from '../api/mail.js'
+import type { Summary } from '../api/mail.ts'
 import { replySubject } from './subjects.ts'
 
 export function answeringMissing<M extends Pick<Summary, 'messageId' | 'parents' | 'draft' | 'subject'>>(list: M[]): M[] {

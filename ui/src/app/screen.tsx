@@ -9,9 +9,9 @@ import type { Trash } from '../mail/FolderDialogs'
 import type { Shown } from '../mail/FileViewer'
 import type { Choice } from '../times'
 import type { ServerError } from '../api'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, FolderSize, Summary } from '../../../server/api/mail.js'
-import type { TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Folder, FolderSize, Summary } from '../../../server/api/mail.ts'
+import type { TaskList } from '../../../server/api/tasks.ts'
 
 export type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | string | null }

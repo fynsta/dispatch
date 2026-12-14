@@ -11,8 +11,8 @@ import * as cachedLabels from './cacheLabels.ts'
 import { FOLDER_COLORS, folderColorOf } from './foldercolors.ts'
 import { graphMessages } from './graphmail.ts'
 import { settings, updateSettings } from '../settings.ts'
-import type { Label } from '../api/mail.js'
-import type { Favorite } from '../api/settings.js'
+import type { Label } from '../api/mail.ts'
+import type { Favorite } from '../api/settings.ts'
 
 const OUTLOOK_COLORS = [
   '#e74856', '#ff8c00', '#ab620d', '#e8c300', '#4fb14c', '#00b294', '#8e9e3d', '#3a96dd', '#8764b8', '#c239b3', '#7a8b99', '#4c5c6b', '#a0a0a0',
@@ -99,9 +99,9 @@ export async function deleteCategory(account: Account, name: string) {
 }
 
 function replaceInFavorites(account: Account, from: string, to: string | null) {
-  const { sidebar = {} } = settings()
+  const { sidebar } = settings()
   const isIt = (f: Favorite) => !('search' in f) && f.account === account.id && f.label === from
-  if (!sidebar.favorites?.some(isIt)) return
+  if (!sidebar.favorites.some(isIt)) return
   updateSettings({ sidebar: { ...sidebar, favorites: sidebar.favorites.flatMap((f: Favorite) => (isIt(f) ? (to ? [{ ...f, label: to }] : []) : [f])) } })
 }
 

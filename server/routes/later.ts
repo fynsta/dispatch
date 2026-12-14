@@ -4,10 +4,13 @@ import { discardCopies } from '../mail/outgoing.ts'
 import * as schedule from '../mail/schedule.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
-import { misfit, needsTime, withRest } from './shared.ts'
-import type { App } from '../api/later.js'
+import { needsTime, withRest } from './shared.ts'
+import { routes } from '../api/later.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function laterRoutes(app: App) {
+export function laterRoutes(server: Express) {
+  const app = serving(server, routes)
   const allJobs = () => [...handedJobs.remoteJobs(), ...schedule.jobs()]
   app.get('/api/scheduled', (req, res) => res.json(schedule.list(allJobs())))
 
@@ -39,7 +42,6 @@ export function laterRoutes(app: App) {
   })
 
   app.post('/api/restore', async (req, res) => {
-    if (!Array.isArray(req.body.moves)) throw misfit()
     res.json({ restored: await schedule.undoMoves(req.body.moves) })
   })
 

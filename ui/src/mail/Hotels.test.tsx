@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, FakeServer, mail } from '../../../test/fake-backend'
+import { account, FakeServer, booked, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { HotelsCard } from './Hotels'
-import type { BookedEvent, Hotel, Message } from '../../../server/api/mail.js'
+import type { BookedEvent, Hotel } from '../../../server/api/bookings.ts'
+import type { Message } from '../../../server/api/mail.ts'
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T10:00:00.000Z') }))
 afterEach(() => (setLanguage('en'), vi.useRealTimers(), vi.unstubAllGlobals()))
@@ -48,7 +49,7 @@ describe('the hotel stays a message books', () => {
 
   it('asks again as the calendars change', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('GET bookings', () => ({ hotels: [{ ...losAngeles, event }] }))
+    server.on('GET bookings', () => booked({ hotels: [{ ...losAngeles, event }] }))
     const { rerender } = render(card([losAngeles], { onShowEvent: () => {} }))
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
     rerender(card([losAngeles], { version: 1, onShowEvent: () => {} }))
@@ -58,7 +59,7 @@ describe('the hotel stays a message books', () => {
 
   it('shows the event by the id the server gave it', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('GET bookings', () => ({ hotels: [{ ...losAngeles, event: { ...event, id: 'synced' } }] }))
+    server.on('GET bookings', () => booked({ hotels: [{ ...losAngeles, event: { ...event, id: 'synced' } }] }))
     const shown = vi.fn()
     const { rerender } = render(card([{ ...losAngeles, event }], { version: 1, onShowEvent: shown }))
     rerender(card([{ ...losAngeles, event }], { version: 2, onShowEvent: shown }))

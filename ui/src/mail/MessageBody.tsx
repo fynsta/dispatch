@@ -28,8 +28,9 @@ import { PageLinks } from './PageLinks'
 import { ImagesOff, type Held } from './ImagesOff'
 import { SecurityNote } from './SecurityNote'
 import { Strip } from '../components/Strip'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
-import type { EventDraft } from '../../../server/api/calendar.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { EventDraft } from '../../../server/api/calendar.ts'
 import { toClipboard } from '../clipboard'
 
 export function MessageBody({
@@ -79,7 +80,7 @@ export function MessageBody({
   const { messageId } = summary
   const addEvents = onAddEvents && messageId ? (drafts: Partial<EventDraft>[]) => onAddEvents(drafts.map((draft) => ({ ...draft, mail: { messageId, subject: summary.subject || null } }))) : onAddEvents
   const dark = useDarkScheme()
-  const [original, setOriginal] = useState(useAppearance().darkMail === false)
+  const [original, setOriginal] = useState(!useAppearance().darkMail)
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && trimmedOf(message, html), [message, html])

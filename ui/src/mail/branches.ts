@@ -1,4 +1,4 @@
-import type { Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.ts'
 
 export function answeredBy(list: Summary[]) {
   const byMessageId = new Map(list.flatMap((m) => (m.messageId ? [[m.messageId, m] as const] : [])))

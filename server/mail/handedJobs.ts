@@ -3,7 +3,7 @@ import * as log from '../log.ts'
 import { onMoved } from './moving.ts'
 import { jobs, saveJobs, unsnoozed, type Job } from './schedule.ts'
 import { addWoken } from './woken.ts'
-import type { Snoozing } from '../api/mail.js'
+import type { Snoozing } from '../api/mail.ts'
 
 let remote: Job[] = []
 let fetchedHearing = false

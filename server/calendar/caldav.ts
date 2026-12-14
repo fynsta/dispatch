@@ -3,7 +3,7 @@ import { absolute, discover, etagsOf, hrefIn, isResource, multiget, request as d
 import { hexColor } from '../colors.ts'
 import { loginOf } from '../accounts/names.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { Server } from '../api/accounts.js'
+import type { Server } from '../api/accounts.ts'
 import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
 
 export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; imap?: Server; calendar?: { url: string } | null }

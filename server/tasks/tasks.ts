@@ -14,12 +14,12 @@ import { tooLong } from './limits.ts'
 import { asKept } from './due.ts'
 import { current, making, reaching, remoteOf, told, unwaitTask, wait } from './waiting.ts'
 import { nextOf } from './when.ts'
-import type { GoneTask, ListFields, Task, TaskFields, TaskList, TaskMail, TaskUpload } from '../api/tasks.js'
+import type { GoneTask, TaskListChange, Task, TaskChange, TaskList, TaskMail, TaskUpload } from '../api/tasks.ts'
 import { phrase } from '../text/i18n.ts'
 
-export type Fields = Omit<TaskFields, 'list'>
+export type Fields = Omit<TaskChange, 'list'>
 
-export function makeList(given: ListFields = {}) {
+export function makeList(given: TaskListChange = {}) {
   const name = unused(nameOf(given.name))
   const id = `local:${randomUUID()}`
   data().prepare('INSERT INTO lists (id, source, name, color, writable) VALUES (?, ?, ?, ?, 1)').run(id, LOCAL, name, colorOf(given.color))
@@ -28,7 +28,7 @@ export function makeList(given: ListFields = {}) {
   return lists().find((l) => l.id === id) as ReturnType<typeof lists>[number]
 }
 
-export function changeList(id: string, given: ListFields) {
+export function changeList(id: string, given: TaskListChange) {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
   const own = list.source === LOCAL
@@ -95,7 +95,7 @@ function instantOf(at: unknown) {
   throw new Error(t('That is not a time to remind at.'))
 }
 
-function fieldsOf(given: TaskFields) {
+function fieldsOf(given: TaskChange) {
   const fields: Fields = {}
   if (typeof given.title === 'string') fields.title = given.title.trim()
   if (typeof given.notes === 'string') fields.notes = given.notes.trim()
@@ -108,7 +108,7 @@ function fieldsOf(given: TaskFields) {
   return fields
 }
 
-export async function create(listId: string, given: TaskFields, { mail }: { mail?: Partial<TaskMail> } = {}): Promise<Task | { id: string }> {
+export async function create(listId: string, given: TaskChange, { mail }: { mail?: Partial<TaskMail> } = {}): Promise<Task | { id: string }> {
   const fields = ({ done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) } as Required<Fields>)
   if (!fields.title) throw new Error(t('Give the task a name.'))
   const parent = fields.parent ? row(fields.parent) : null
@@ -155,13 +155,13 @@ function link(id: string, { messageId, accountId, subject, from, address, date }
     .run(id, String(messageId), accountId ?? null, subject ?? null, from ?? null, date ?? null, address ?? null)
 }
 
-export async function change(id: string, given: TaskFields) {
+export async function change(id: string, given: TaskChange) {
   const changed = await changeTask(current(id), given)
   told()
   return changed
 }
 
-async function changeTask(id: string, given: TaskFields) {
+async function changeTask(id: string, given: TaskChange) {
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
@@ -175,7 +175,7 @@ async function changeTask(id: string, given: TaskFields) {
   if (typed.due || typed.remind) data().prepare('INSERT OR REPLACE INTO typed (task, due, remind) VALUES (?, ?, ?)').run(next.id, typed.due, typed.remind)
   for (const step of (data().prepare('SELECT title FROM tasks WHERE parent = ? ORDER BY created').all(id) as Pick<TaskRow, 'title'>[])) await create(before.list, { title: step.title, parent: next.id })
   log.info('tasks: next made', { list: before.list })
-  return { ...task(id), next: next.id }
+  return (task(id) as Task).with({ next: next.id })
 }
 
 async function changeFields(id: string, before: TaskRow, fields: Fields) {
@@ -302,7 +302,7 @@ async function removeRows(rows: TaskRow[]) {
   for (const listId of new Set(rows.map((item) => item.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
 }
 
-async function makeAgain(list: string, item: Task, parent: string | null) {
+async function makeAgain(list: string, item: GoneTask, parent: string | null) {
   const { title, notes, due, remind, repeat, important, done } = item
   const made = await create(list, { title, notes, due, remind, repeat, important, done: Boolean(done), parent }, { mail: item.mail ?? undefined })
   if (item.position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(made.id, item.position)

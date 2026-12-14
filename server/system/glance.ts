@@ -4,9 +4,9 @@ import { locale, t, tn } from '../text/words.ts'
 import { answerCounts, saidBy } from '../calendar/answerWords.ts'
 import { notDelivered, receivedBy, WHY } from '../mail/reportWords.ts'
 import { domainOf } from '../text/addresses.ts'
-import type { Invite } from '../api/calendar.js'
-import type { Booked } from '../api/mail.js'
-import type { Settings } from '../api/settings.js'
+import type { Invite } from '../api/calendar.ts'
+import type { Booked } from '../api/bookings.ts'
+import type { Notifications } from '../api/settings.ts'
 import type { Found } from '../mail/reading.ts'
 
 export function startText({ start, allDay }: Pick<Invite, 'start' | 'allDay'>, now = new Date()) {
@@ -55,10 +55,10 @@ function cardOf({ invite, bounce, receipt, code, flights, hotels, others }: Glan
   return null
 }
 
-export function glanceOf({ notifications = {} }: Settings, { snippet }: { snippet?: string }, found?: Glanced | null | false, now = new Date()): Glance {
+export function glanceOf({ preview }: Notifications, { snippet }: { snippet?: string }, found?: Glanced | null | false, now = new Date()): Glance {
   const card = found ? cardOf(found, now) : null
   const original = card?.original ? { original: card.original } : {}
-  if (notifications.preview === false) return { preview: '', ...original }
+  if (!preview) return { preview: '', ...original }
   const text = (card ? card.said.filter(Boolean).join(' · ') : (snippet ?? '')).replace(/\s+/g, ' ').trim()
   return { preview: text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text, ...(card?.code && { code: card.code }), ...original }
 }

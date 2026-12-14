@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { hasSecret } from '../secrets.ts'
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { storedSetting, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import { thisMonth } from '../text/dates.ts'
@@ -11,7 +11,7 @@ import { isLoopback } from '../net/public-only.ts'
 import { hostIn } from '../net/hosts.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
-import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
+import type { AiChange, AiProvider, AiState } from '../api/ai.ts'
 import { AI_PROVIDERS } from './providers.ts'
 
 export type Tokens = { input: number; output: number }
@@ -36,7 +36,7 @@ const PRICES: Record<string, [ number, number, { over: number; price: [ number, 
   'claude-haiku-4-5': [1, 5],
 }
 
-const config = (): AiConfig => settings().ai ?? {}
+const config = (): AiConfig => storedSetting<AiConfig>('ai') ?? {}
 const secretId = (provider: AiProvider) => keyId('ai', provider)
 
 const keyOf = (provider: AiProvider) => keyAt(secretId(provider))
@@ -84,7 +84,7 @@ function usageOf(used: Partial<MonthUse> = {}): AiState['usage'] {
   }
 }
 
-export function change({ key, ...changes }: AiChanges) {
+export function change({ key, ...changes }: AiChange) {
   const before = config()
   const next = { ...before }
   if (typeof changes.on === 'boolean') next.on = changes.on

@@ -8,7 +8,7 @@ import { rank } from '../meaning'
 import { SubpageSlot } from './SetAside'
 import { GROUPS, SECTIONS, type Findable, type Section } from './sections'
 import { sectionOn, type Switched } from '../../../server/sections.ts'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Settings } from '../../../server/api/settings.ts'
 
 type Entry = Findable & { section: Section }
 
@@ -16,7 +16,7 @@ const INDEX: Entry[] = SECTIONS.flatMap((s) => s.find.map((f) => ({ ...f, sectio
 const sectionOf = (entry: Entry) => SECTIONS.find((s) => s.id === entry.section)!
 const sectionLabel = (entry: Entry) => t(sectionOf(entry).label)
 
-export function findSettings(query: string, settings: Settings = {}): Entry[] {
+export function findSettings(query: string, settings: Settings): Entry[] {
   if (!query.trim()) return []
   const shown = INDEX.filter((e) => !e.when || e.when(settings))
   return rank(shown, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)

@@ -7,7 +7,10 @@ import { dataFile } from '../test/platform.ts'
 import { getSecret, setSecret } from './secrets.ts'
 import { listAccounts, saveAccount } from './accounts/accounts.ts'
 import { arrived } from './accounts/adding.ts'
-import { settings } from './settings.ts'
+import { settings, storedSetting } from './settings.ts'
+import { readData } from './files.ts'
+import { DEFAULT_SETTINGS } from './api/settings.ts'
+import { AI_OFF } from './api/ai.ts'
 import { saveAddressBooks } from './contacts/addressbooks.ts'
 import { jobs, saveJobs } from './mail/schedule.ts'
 import { muted, saveMuted } from './mail/mute.ts'
@@ -224,7 +227,7 @@ describe('who may ask', () => {
   })
 
   it('answers an unknown error as JSON', async () => {
-    const { status, body } = await api('conversation', { accountId: 'missing', folder: 'INBOX' })
+    const { status, body } = await api('conversation', { accountId: 'missing', folder: 'INBOX', threadId: null })
     expect(status).toBe(500)
     expect(body).toEqual({ error: 'That account no longer exists.' })
   })
@@ -266,6 +269,11 @@ describe('sign-in', () => {
     expect(page).toContain('Close this tab and go back to Dispatch.')
     expect(page).not.toContain('Not everything')
     expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', code: 'c1' })
+  })
+
+  it('hands on the reason the provider gives for a refusal', async () => {
+    await fetch(`${base}/oauth/callback?state=s1&error=invalid_scope&error_description=Not%20allowed`)
+    expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', error: 'invalid_scope', error_description: 'Not allowed' })
   })
 
   it('looks up the pictures of an account that signs in again', async () => {
@@ -397,14 +405,14 @@ describe('accounts', () => {
 
   it('adds an account beside the others', async () => {
     const one = account('one@example.com', { name: 'One' })
-    const { body } = await api('accounts', { id: one.id, email: 'two@example.com', password: 'pw', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    const { body } = await api('accounts', { id: one.id, email: 'two@example.com', name: '', username: '', password: 'pw', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(body.id).not.toBe(one.id)
     expect(listAccounts().map((a) => a.email)).toEqual(['one@example.com', 'two@example.com'])
   })
 
   it('adds nothing when the password is refused', async () => {
     mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
-    const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    const { status, body } = await api('accounts', { email: 'me@example.com', name: '', username: '', password: 'wrong', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(status).toBe(400)
     expect(body).toEqual({ error: expect.stringMatching(/^imap\.example\.com did not accept the password for me@example\.com\./), servers: false })
     expect(smtp.verify).not.toHaveBeenCalled()
@@ -415,14 +423,14 @@ describe('accounts', () => {
   it('says why in the language Settings → General picks', async () => {
     mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
     await api('settings', { language: 'de' })
-    const { body } = await api('accounts', { email: 'me@gmx.de', password: 'wrong', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } })
+    const { body } = await api('accounts', { email: 'me@gmx.de', name: '', username: '', password: 'wrong', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } })
     await api('settings', { language: 'en' })
     expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. Stelle sicher, dass IMAP/)
   })
 
   it('adds nothing when the SMTP server does not answer', async () => {
     smtp.verify.mockRejectedValue(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }))
-    const { status, body } = await api('accounts', { email: 'me@example.com', password: 'pass', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    const { status, body } = await api('accounts', { email: 'me@example.com', name: '', username: '', password: 'pass', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(status).toBe(400)
     expect(body).toEqual({ error: 'smtp.example.com did not answer on port 465. Check the SMTP server and port under Server settings, or try again in a moment.', servers: true })
     expect(listAccounts()).toEqual([])
@@ -688,7 +696,7 @@ describe('folders and messages', () => {
   it('says no conversation’s size without the copy on this Mac, rather than ask the server', async () => {
     const one = account('one@example.com')
     cache.close()
-    expect((await api('sizes', { conversations: [{ key: 'k', accountId: one.id, folder: 'INBOX', ids: ['<1@x>'] }] })).body).toEqual({ sizes: {} })
+    expect((await api('sizes', { conversations: [{ key: 'k', accountId: one.id, folder: 'INBOX', threadId: null, ids: ['<1@x>'] }] })).body).toEqual({ sizes: {} })
     expect(mail.conversation).not.toHaveBeenCalled()
   })
 
@@ -698,8 +706,8 @@ describe('folders and messages', () => {
     const { body } = await api('conversation', { accountId: one.id, folder: 'INBOX', threadId: 'T1' })
     expect(body).toHaveLength(1)
     expect(mail.conversation).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', { threadId: 'T1', ids: [] })
-    await api('conversation', { accountId: one.id, folder: 'INBOX', ids: ['<1@x>'] })
-    expect(mail.conversation).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', { threadId: undefined, ids: ['<1@x>'] })
+    await api('conversation', { accountId: one.id, folder: 'INBOX', threadId: null, ids: ['<1@x>'] })
+    expect(mail.conversation).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', { threadId: null, ids: ['<1@x>'] })
   })
 })
 
@@ -968,13 +976,13 @@ describe('drafts', () => {
   const recording = { filename: 'workshop.mov', contentType: 'video/quicktime', size: 40_000_000, content: Buffer.alloc(40_000_000).toString('base64') }
 
   it('saves a draft whose files come to more than 50 MB of JSON', async () => {
-    const { status } = await api('drafts', { accountId: one.id, to: '', text: 'The recording', attachments: [recording] })
+    const { status } = await api('drafts', { accountId: one.id, to: '', text: 'The recording', attachments: [recording], cc: '', bcc: '', subject: '' })
     expect(status).toBe(200)
     expect(smtp.compose.mock.calls[0][1].attachments[0].size).toBe(40_000_000)
   })
 
   it('sends a message with them', async () => {
-    const { status } = await api('send', { accountId: one.id, to: 'anna@example.com', text: 'The recording', attachments: [recording] })
+    const { status } = await api('send', { accountId: one.id, to: 'anna@example.com', text: 'The recording', attachments: [recording], cc: '', bcc: '', subject: '' })
     expect(status).toBe(200)
     expect(smtp.send).toHaveBeenCalledTimes(1)
   })
@@ -1025,7 +1033,7 @@ describe('drafts', () => {
     const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
     const image = { filename: 'photo.png', contentType: 'image/png', size: 8, content: png, cid: 'photo@dispatch' }
     const quote = `<p>Anna wrote:</p><blockquote><p>Hi <b>there</b></p><img alt="logo" src="data:image/png;base64,${png}"></blockquote>`
-    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text: 'Look: ![photo.png](cid:photo@dispatch)', quote, attachments: [image] }
+    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text: 'Look: ![photo.png](cid:photo@dispatch)', quote, attachments: [image], cc: '', bcc: '' }
     mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
     const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
     expect(body.text).toBe(draft.text)
@@ -1043,7 +1051,7 @@ describe('drafts', () => {
 
   it('opens a draft with the reminder and the choice of signing', async () => {
     const { compose } = await vi.importActual('./mail/send.ts')
-    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', remind: '2026-11-02T09:00:00.000Z', sign: false }
+    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', remind: '2026-11-02T09:00:00.000Z', sign: false, cc: '', bcc: '', attachments: [] }
     mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
     expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body).toMatchObject({ remind: draft.remind, sign: false })
     mail.message.mockResolvedValue(await simpleParser(await compose(one, { ...draft, remind: undefined, sign: undefined }, { forDrafts: true })))
@@ -1106,7 +1114,7 @@ describe('drafts', () => {
 
   it('saves a draft with its Bcc, in place of the version before', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 13 })
-    const draft = { accountId: one.id, to: 'a@example.com', bcc: 'b@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, to: 'a@example.com', bcc: 'b@example.com', subject: 'Hi', text: 'Hello', attachments: [], cc: '' }
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const { body } = await api('drafts', { ...draft, saved })
     expect(body).toEqual({ accountId: one.id, folder: 'Drafts', uid: 13 })
@@ -1117,13 +1125,13 @@ describe('drafts', () => {
 
   it('saves a first draft as new', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
-    await api('drafts', { accountId: one.id, to: '', text: 'Hello', attachments: [] })
+    await api('drafts', { accountId: one.id, to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: '' })
     expect(mail.saveDraft.mock.calls[0][2]).toBeNull()
   })
 
   it('saves each version of a draft with the same Message-ID', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
-    const draft = { accountId: one.id, kept: 'k9', to: '', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, kept: 'k9', to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: '' }
     await api('drafts', draft)
     await api('drafts', { ...draft, text: 'Hello again' })
     const ids = smtp.compose.mock.calls.map((call) => call[1].messageId)
@@ -1133,7 +1141,7 @@ describe('drafts', () => {
   it('tells the windows a draft was saved', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
     const stream = await events()
-    await api('drafts', { accountId: one.id, to: '', text: 'Hello', attachments: [] })
+    await api('drafts', { accountId: one.id, to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: '' })
     let event
     do event = await stream.next()
     while (event.type !== 'mail')
@@ -1145,7 +1153,7 @@ describe('drafts', () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
     mail.discardDraft.mockRejectedValue(new Error('gone already'))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
-    const { status, body } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved })
+    const { status, body } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved, to: '', cc: '', bcc: '', subject: '' })
     expect(status).toBe(200)
     expect(body).toEqual({ accountId: two.id, folder: 'Drafts', uid: 1 })
     await settled()
@@ -1156,7 +1164,7 @@ describe('drafts', () => {
   it('keeps the old account’s copy of a moved draft when the new would not save it', async () => {
     mail.saveDraft.mockRejectedValue(new Error('two@example.com has no Drafts folder.'))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
-    const { status } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved })
+    const { status } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved, to: '', cc: '', bcc: '', subject: '' })
     expect(status).toBe(500)
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })
@@ -1221,7 +1229,7 @@ describe('drafts', () => {
 
   it('saves a draft in place of the copy the save before it is making', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
-    const draft = { accountId: one.id, kept: 'k1', to: '', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, kept: 'k1', to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: '' }
     const finish = saving()
     const first = api('drafts', { ...draft, saved })
     await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
@@ -1238,7 +1246,7 @@ describe('drafts', () => {
   it('discards the copy a save under way makes', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const finish = saving()
-    api('drafts', { accountId: one.id, kept: 'k2', to: '', text: 'Hello', attachments: [], saved })
+    api('drafts', { accountId: one.id, kept: 'k2', to: '', text: 'Hello', attachments: [], saved, cc: '', bcc: '', subject: '' })
     await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
     expect((await api('drafts/discard', { ...saved, kept: 'k2' })).body).toEqual({})
     expect(mail.discardDraft).not.toHaveBeenCalled()
@@ -1248,7 +1256,7 @@ describe('drafts', () => {
 
   it('saves a draft handed over in place of the copy a save under way makes', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
-    const draft = { accountId: one.id, kept: 'k3', to: '', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, kept: 'k3', to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: '' }
     const finish = saving()
     api('drafts', { ...draft, saved })
     await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
@@ -1276,9 +1284,9 @@ describe('sending', () => {
 
   it('sends, then discards the draft it was saved as', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
+    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], cc: '', bcc: '' })
     expect(body).toEqual({ messageId: WENT_AS })
-    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', cc: '', bcc: '', subject: 'Hi', text: 'Hello', attachments: [] })
     await settled()
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
     expect(smtp.send.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
@@ -1288,7 +1296,7 @@ describe('sending', () => {
     let finish = () => {}
     mail.saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const draft = { accountId: one.id, kept: 'k4', to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, kept: 'k4', to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], cc: '', bcc: '' }
     api('drafts', { ...draft, saved })
     await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
     const sending = api('send', { ...draft, saved })
@@ -1304,7 +1312,7 @@ describe('sending', () => {
     let finish = () => {}
     mail.saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const draft = { accountId: one.id, kept: 'k5', to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, kept: 'k5', to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], cc: '', bcc: '' }
     api('drafts', { ...draft, saved })
     await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
     const scheduling = api('schedule', { draft: { ...draft, saved }, at: '2026-10-25T08:00:00.000Z' })
@@ -1318,7 +1326,7 @@ describe('sending', () => {
 
   it('keeps the draft when sending fails', async () => {
     smtp.send.mockRejectedValue(new Error('Mailbox full'))
-    const { status, body } = await api('send', { accountId: one.id, saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com' })
+    const { status, body } = await api('send', { accountId: one.id, saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com', cc: '', bcc: '', subject: '', text: '', attachments: [] })
     expect(status).toBe(500)
     expect(body).toEqual({ error: 'Mailbox full' })
     expect(mail.discardDraft).not.toHaveBeenCalled()
@@ -1326,14 +1334,14 @@ describe('sending', () => {
 
   it('sends even when the draft cannot be discarded', async () => {
     mail.discardDraft.mockRejectedValue(new Error('gone'))
-    const { status } = await api('send', { accountId: one.id, saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com' })
+    const { status } = await api('send', { accountId: one.id, saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com', cc: '', bcc: '', subject: '', text: '', attachments: [] })
     expect(status).toBe(200)
   })
 
   it('says whom the server refused', async () => {
     smtp.send.mockResolvedValue({ messageId: WENT_AS, unsaved: Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }) })
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi' })
+    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi', cc: '', bcc: '', text: '', attachments: [] })
     expect(body).toEqual({ messageId: WENT_AS, warning: 'Sent “Hi”, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
     expect(schedule.sendLater).not.toHaveBeenCalled()
     await settled()
@@ -1343,9 +1351,9 @@ describe('sending', () => {
   it('keeps a message to send as soon as its server can be reached', async () => {
     smtp.send.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND smtp.example.com'), { code: 'ENOTFOUND' }))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' })
+    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z', cc: '', bcc: '', text: '', attachments: [] })
     expect(body).toEqual({ queued: true })
-    expect(schedule.sendLater).toHaveBeenCalledWith({ accountId: one.id, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' }, expect.any(String), { soon: true })
+    expect(schedule.sendLater).toHaveBeenCalledWith({ accountId: one.id, to: 'a@example.com', cc: '', bcc: '', subject: 'Hi', text: '', attachments: [], remind: '2026-10-25T08:00:00.000Z' }, expect.any(String), { soon: true })
     await settled()
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
@@ -1353,7 +1361,7 @@ describe('sending', () => {
   it('keeps the draft rather than send it again when the connection broke', async () => {
     smtp.send.mockRejectedValue(new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const { status, body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi' })
+    const { status, body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', cc: '', bcc: '', text: '', attachments: [] })
     expect(status).toBe(500)
     expect(body).toEqual({ error: 'It may not have been sent: the connection broke (fetch failed). Check Sent before sending it again.' })
     expect(schedule.sendLater).not.toHaveBeenCalled()
@@ -1365,10 +1373,12 @@ describe('sending', () => {
     expect(await api('outbox/cancel', { id: 'nothing' })).toEqual({ status: 404, body: { error: 'That is done already.' } })
   })
 
+  const unsaved = { to: 'a@example.com', cc: '', bcc: '', subject: '', text: '', attachments: [] }
+
   it('schedules a message, leaving the saved draft', async () => {
     schedule.sendLater.mockReturnValue('job-7')
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    const message = { accountId: one.id, to: 'a@example.com', subject: 'Later', text: 'Hi', attachments: [] }
+    const message = { accountId: one.id, to: 'a@example.com', cc: '', bcc: '', subject: 'Later', text: 'Hi', attachments: [] }
     const { body } = await api('schedule', { draft: { ...message, saved }, at: '2026-10-22T08:00:00.000Z' })
     expect(body).toEqual({ id: 'job-7' })
     expect(schedule.sendLater).toHaveBeenCalledWith(message, '2026-10-22T08:00:00.000Z')
@@ -1378,21 +1388,27 @@ describe('sending', () => {
 
   it('schedules a message that was never saved', async () => {
     schedule.sendLater.mockReturnValue('job-8')
-    await api('schedule', { draft: { accountId: one.id, to: 'a@example.com' }, at: '2026-10-22T08:00:00.000Z' })
+    await api('schedule', { draft: { ...unsaved, accountId: one.id }, at: '2026-10-22T08:00:00.000Z' })
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })
 
   it('schedules nothing for an account that is gone', async () => {
-    const { status, body } = await api('schedule', { draft: { accountId: 'missing', to: 'a@example.com' }, at: '2026-10-22T08:00:00.000Z' })
+    const { status, body } = await api('schedule', { draft: { ...unsaved, accountId: 'missing' }, at: '2026-10-22T08:00:00.000Z' })
     expect(status).toBe(500)
     expect(body.error).toBe('That account no longer exists.')
     expect(schedule.sendLater).not.toHaveBeenCalled()
   })
 
-  it.each([['tomorrow'], [''], [null], [1761120000000]])('schedules nothing for %o, which is not a time', async (at) => {
-    const { status, body } = await api('schedule', { draft: { accountId: one.id, to: 'a@example.com' }, at })
+  it.each([['tomorrow'], ['']])('schedules nothing for %o, which is not a time', async (at) => {
+    const { status, body } = await api('schedule', { draft: { ...unsaved, accountId: one.id }, at })
     expect(status).toBe(400)
     expect(body).toEqual({ error: 'That is not a time.' })
+    expect(schedule.sendLater).not.toHaveBeenCalled()
+  })
+
+  it.each([[null], [1761120000000]])('schedules nothing for %o, which is not text', async (at) => {
+    const { status } = await api('schedule', { draft: { ...unsaved, accountId: one.id }, at })
+    expect(status).toBe(400)
     expect(schedule.sendLater).not.toHaveBeenCalled()
   })
 
@@ -1403,7 +1419,7 @@ describe('sending', () => {
   })
 
   it('holds a message sent with Undo’s seconds for the schedule to send', async () => {
-    const draft = { accountId: one.id, kept: 'k9', saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    const draft = { accountId: one.id, kept: 'k9', saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], cc: '', bcc: '' }
     const before = Date.now()
     const { body } = await api('send', { ...draft, id: 'h1', after: 5000 })
     expect(body).toEqual({ messageId: '<chosen@example.com>' })
@@ -1428,7 +1444,7 @@ describe('sending', () => {
 
   it('keeps nothing on this Mac of a message held for Undo', async () => {
     saveJobs([{ id: 'h1', kind: 'send', at: '2026-10-21T10:00:05.000Z', held: true, draft: { accountId: one.id, kept: 'k9', to: 'a@example.com' } }])
-    await api('kept', { id: 'k9', draft: { accountId: one.id, to: 'a@example.com' } })
+    await api('kept', { id: 'k9', draft: { accountId: one.id, to: 'a@example.com', cc: '', bcc: '', subject: '', text: '', attachments: [] } })
     expect(keptHere.list().map((k) => k.id)).not.toContain('k9')
     saveJobs([])
   })
@@ -1661,16 +1677,15 @@ describe('counts, people and settings', () => {
     const response = await fetch(`${base}/api/picture?address=ben%40example.com`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('private, max-age=600')
-    expect((await fetch(`${base}/api/picture`, { headers: { 'x-dispatch-token': token } })).status).toBe(404)
-    expect(pictures.pictureOf).toHaveBeenLastCalledWith('')
+    expect((await fetch(`${base}/api/picture`, { headers: { 'x-dispatch-token': token } })).status).toBe(400)
   })
 
-  it('reads and merges settings', async () => {
-    const on = { appleTranslates: [], feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, resolved: { model: null, quick: null }, usage: { input: 0, output: 0, cost: 0, priced: true, models: [] } }, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
-    expect((await api('settings')).body).toEqual(on)
-    expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
-    expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
-    expect(settings()).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
+  it('answers settings whole and keeps only what was sent', async () => {
+    const shown = { ...DEFAULT_SETTINGS, appleTranslates: [], ai: AI_OFF, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
+    expect((await api('settings')).body).toEqual(shown)
+    expect((await api('settings', { undoSend: 10 })).body).toEqual({ ...shown, undoSend: 10 })
+    expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ ...shown, undoSend: 10, snippets: [{ name: 'hi', text: 'Hello' }] })
+    expect(readData('settings.json', {})).toEqual({ undoSend: 10, snippets: [{ name: 'hi', text: 'Hello' }] })
     expect((await api('settings', { people: false })).body).toMatchObject({ calendar: true, people: false })
   })
 })
@@ -1915,7 +1930,7 @@ describe('feeds', () => {
     await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect(feed).toMatchObject({ url: feedUrl, title: 'Site' })
-    expect((await api('feeds')).body).toEqual([feed])
+    expect(store.list()).toEqual([feed])
     expect((await api('folders')).body).toEqual([
       { accountId: one.id, folders: [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }] },
       {
@@ -1941,9 +1956,9 @@ describe('feeds', () => {
     expect((await api('feeds/folders', { name: 'reading' })).body).toEqual({ error: 'There is already a folder named reading.' })
     await api(`feeds/${feed.id}`, { folder: 'Reading' }, 'PATCH')
     expect((await api('feeds/folders/rename', { from: 'Reading', name: 'Later' })).body).toEqual({ name: 'Later' })
-    expect((await api('feeds')).body[0].folder).toBe('Later')
+    expect(store.list()[0].folder).toBe('Later')
     await api('feeds/folders/delete', { name: 'Later' })
-    expect((await api('feeds')).body[0].folder).toBeNull()
+    expect(store.list()[0].folder).toBeNull()
     expect((await api('folders')).body.find((f) => f.accountId === 'feeds').folders.filter((f) => f.role === 'folder')).toEqual([])
   })
 
@@ -1993,7 +2008,7 @@ describe('feeds', () => {
     expect(mail.move).not.toHaveBeenCalled()
 
     expect((await api(`feeds/${feed.id}`, undefined, 'DELETE')).status).toBe(200)
-    expect((await api('feeds')).body).toEqual([])
+    expect(store.list()).toEqual([])
   })
 
   it('gives the feeds as OPML to save, and follows another reader’s', async () => {
@@ -2002,7 +2017,7 @@ describe('feeds', () => {
     expect(await response.text()).toContain('<opml version="2.0">')
     const opml = `<opml><body><outline type="rss" text="Mine" xmlUrl="${feedUrl}"/></body></opml>`
     expect((await api('feeds/opml', { text: opml })).body).toEqual({ added: 1, known: 0, failed: [] })
-    expect((await api('feeds')).body.map((f) => f.title)).toEqual(['Mine'])
+    expect(store.list().map((f) => f.title)).toEqual(['Mine'])
     expect((await api('feeds/opml', { text: 'nonsense' })).body).toEqual({ error: 'That is not an OPML file.' })
   })
 
@@ -2020,7 +2035,7 @@ describe('feeds', () => {
     expect(body).toMatchObject({ settings: expect.any(Number), templates: 0, missing: [], feeds: 1 })
     expect(body.shown.snippets).toEqual([{ name: 'thanks', text: 'Thank you!' }])
     expect(body.shown.sizes).toEqual({ sidebar: 200 })
-    expect((await api('feeds')).body.map((f) => f.url)).toEqual([feedUrl])
+    expect(store.list().map((f) => f.url)).toEqual([feedUrl])
     expect((await api('settings/file', { text: 'nonsense' })).body).toEqual({ error: 'This isn’t a settings file Dispatch exported.' })
   })
 
@@ -2035,7 +2050,7 @@ describe('feeds', () => {
 
   it('has no icon for a site without one', async () => {
     const { body: feed } = await api('feeds', { url: feedUrl })
-    expect((await api(`feeds/${feed.id}/icon`)).status).toBe(404)
+    expect((await api(`feeds/${feed.id}/icon?v=1`)).status).toBe(404)
   })
 
   it('renames a feed', async () => {
@@ -2287,6 +2302,7 @@ describe('a server of its own without the UI', () => {
   })
 
   const hand = (method, path, body) => fetch(`${bare}/api/link${path}`, { method, headers: { 'x-dispatch-token': 'bare-token', 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+  const handedSettings = { hours: {}, daysOff: [], notice: 0, ahead: 21, perDay: null, lengths: [30], gap: 0, busy: {}, bookedIn: null, title: '{name}', place: '', notes: '', name: 'Fynn', line: '', zone: 'UTC' }
   const hosts = { imap: { host: '127.0.0.1', port: 1, secure: true }, smtp: { host: '127.0.0.1', port: 1, secure: true } }
 
   it('takes a shared mailbox from a linked Mac without a secret of its own', async () => {
@@ -2304,7 +2320,7 @@ describe('a server of its own without the UI', () => {
     standIn(caldav, { calendars: async () => [{ remote, name: 'Work', color: null, writable: true }] })
     const account = { kind: 'password', name: 'Mila', email: 'mila@example.com', username: 'mila@example.com', ...hosts, calendar: { url: 'https://dav.example.com/mila/' } }
     expect((await hand('PUT', '/accounts/mila', { account, secret: 'pw' })).status).toBe(200)
-    await hand('PUT', '/booking', { settings: {}, address: 'https://book.example.com' })
+    await hand('PUT', '/booking', { settings: handedSettings, personal: { id: 'fynn-abc234', open: true }, address: 'https://book.example.com' })
     const made = await hand('POST', '/booking/links', { length: 30, days: [], to: [], calendar: rowId('mila', remote) })
     expect([made.status, (await made.json()).error]).toEqual([200, undefined])
     await hand('DELETE', '/accounts/mila')
@@ -2350,8 +2366,8 @@ describe('a server of its own without the UI', () => {
   })
 
   it('says booking links need an address people reach it by', async () => {
-    expect((await hand('PUT', '/booking', { settings: { name: 'Fynn', lengths: [30] }, personal: { id: 'fynn-abc234', open: true }, address: null })).status).toBe(200)
-    const res = await hand('POST', '/booking/links', { length: 30 })
+    expect((await hand('PUT', '/booking', { settings: handedSettings, personal: { id: 'fynn-abc234', open: true }, address: null })).status).toBe(200)
+    const res = await hand('POST', '/booking/links', { length: 30, days: [], to: [], calendar: null })
     expect(res.status).toBe(409)
     await hand('PUT', '/booking', { settings: null })
   })
@@ -2423,7 +2439,7 @@ describe('tasks', () => {
     try {
       expect((await api('tasks')).body.reminders).toEqual({ here: true, shown: false })
       expect(await api('tasks/reminders', {})).toEqual({ status: 403, body: { error: expect.stringContaining('System Settings'), privacy: true } })
-      expect(settings().reminders).toBeUndefined()
+      expect(storedSetting('reminders')).toBeUndefined()
       await api('tasks/reminders/privacy', {})
       if (process.platform === 'darwin') expect(caller.openExternal).toHaveBeenCalledWith(privacyPane('reminders'))
 
@@ -2433,7 +2449,7 @@ describe('tasks', () => {
       expect((await api('tasks')).body.reminders).toEqual({ here: true, shown: true })
 
       expect((await api('tasks/reminders', undefined, 'DELETE')).body.lists).not.toContainEqual(expect.objectContaining({ kind: 'reminders' }))
-      expect(settings().reminders).toBe(false)
+      expect(storedSetting('reminders')).toBe(false)
     } finally {
       vi.unstubAllEnvs()
     }
@@ -2493,18 +2509,18 @@ describe('the Mac app', () => {
       status: 404,
       body: { error: 'Only the app can open web pages.' },
     })
-    expect(await api('print', { html: '<p>Hi</p>' })).toEqual({
+    expect(await api('print', { html: '<p>Hi</p>', allowed: [] })).toEqual({
       status: 404,
       body: { error: 'Printing is only in the app.' },
     })
-    expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
+    expect((await api('pdf', { html: '<p>Hi</p>', allowed: [] })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({
       status: 404,
       body: { error: 'Only the app can open mail links.' },
     })
     expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
     expect((await api('attachments/save', { account: 'a', folder: 'INBOX', uid: 1 })).status).toBe(404)
-    expect(await api('windows', { draft: { to: '' } })).toEqual({
+    expect(await api('windows', { draft: { accountId: 'a', to: '', cc: '', bcc: '', subject: '', text: '', attachments: [] } })).toEqual({
       status: 404,
       body: { error: 'Drafts open in windows of their own only in the app.' },
     })
@@ -2731,9 +2747,10 @@ describe('the Mac app', () => {
     })
 
     it('tells a draft’s window, and only it, when it is to close', async () => {
-      const { id } = (await call('windows', { draft: { to: '' }, error: 'Not sent' })).body
+      const draft = { accountId: 'a', to: '', cc: '', bcc: '', subject: '', text: '', attachments: [] }
+      const { id } = (await call('windows', { draft, error: 'Not sent' })).body
       expect((await call(`windows/${id}`)).body).toEqual({
-        draft: { to: '', kept: expect.any(String) },
+        draft: { ...draft, kept: expect.any(String) },
         error: 'Not sent',
       })
       const main = await stream()
@@ -2913,7 +2930,7 @@ describe('the Mac app', () => {
       const response = await fetch(`${app.base}/api/pdf`, {
         method: 'POST',
         headers: { 'x-dispatch-token': token, 'content-type': 'application/json' },
-        body: JSON.stringify({ html: '<h1>Lunch?</h1>' }),
+        body: JSON.stringify({ html: '<h1>Lunch?</h1>', allowed: [] }),
       })
       expect(response.headers.get('content-type')).toBe('application/pdf')
       expect(await response.text()).toBe('%PDF-1.4 page')
@@ -2921,7 +2938,7 @@ describe('the Mac app', () => {
     })
 
     it('shows the window in the theme set', async () => {
-      expect(themeAtStart).toEqual([[undefined]])
+      expect(themeAtStart).toEqual([['system']])
       await call('settings', { appearance: { theme: 'dark', textSize: 'large' } })
       expect(desktop.theme).toHaveBeenCalledWith('dark')
       desktop.theme.mockClear()
@@ -2972,6 +2989,8 @@ describe('the Mac app', () => {
     })
   })
 })
+
+const wholeSummary = (fields) => ({ id: 'x', parents: [], threadId: null, subject: '', woke: null, seen: true, starred: false, draft: false, snippet: '', ...fields })
 
 describe('AI', () => {
   let stub
@@ -3055,7 +3074,8 @@ describe('AI', () => {
 
   it('gives search the user’s language preferences as a starting point', async () => {
     account('me@example.com', { name: 'Me' })
-    await api('settings', { language: 'de', voice: { languages: ['de', 'en'] } })
+    await api('settings', { language: 'de' })
+    await api('voice', { languages: ['de', 'en'] }, 'PUT')
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
     stub.reply = () => 'from:anna'
@@ -3079,7 +3099,7 @@ describe('AI', () => {
       await mailFrom('Anna <anna@example.com>', 'Does 1pm work?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'),
     )
     const items = [
-      {
+      wholeSummary({
         accountId: me.id,
         folder: 'INBOX',
         uid: 7,
@@ -3087,7 +3107,7 @@ describe('AI', () => {
         from: { name: 'Anna', address: 'anna@example.com' },
         to: [],
         date: '2026-10-20T10:00:00Z',
-      },
+      }),
     ]
     expect(textIn(await streamOf('ai/summary', { items, subject: 'Lunch' }))).toBe(
       'Lunch on Friday. Anna asks if 1pm works.',
@@ -3120,7 +3140,7 @@ describe('AI', () => {
       await mailFrom('Anna <anna@example.com>', 'Could you send the signed contract by Friday?'),
     )
     const items = [
-      {
+      wholeSummary({
         accountId: me.id,
         folder: 'INBOX',
         uid: 7,
@@ -3128,7 +3148,7 @@ describe('AI', () => {
         from: { name: 'Anna', address: 'anna@example.com' },
         to: [],
         date: '2026-10-20T10:00:00Z',
-      },
+      }),
     ]
     const { body } = await api('ai/tasks', { items, subject: 'Contract' })
     expect(body.suggestions).toEqual([
@@ -3573,7 +3593,7 @@ describe('AI', () => {
     stub.requests = []
     stub.reply = () => 'A post.'
     const items = [
-      {
+      wholeSummary({
         accountId: 'feeds',
         folder: 'INBOX',
         uid: 1,
@@ -3582,7 +3602,7 @@ describe('AI', () => {
         to: [],
         date: '2026-10-20T10:00:00Z',
         snippet: 'A post',
-      },
+      }),
     ]
     await streamOf('ai/summary', { items, subject: 'A post' })
     await streamOf('ai/tasks', { items, subject: 'A post' })

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Accounts } from './Accounts'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 type Reply = { status?: number; body: unknown }
 type Route = (body: unknown) => Reply | Promise<Reply>
@@ -116,7 +116,7 @@ describe('adding the first account', () => {
   })
 
   it('adds the account, then shows its settings', async () => {
-    serve({ 'POST /api/discover': () => ({ body: found }), 'POST /api/accounts': () => ({ body: { id: '9' } }) })
+    serve({ 'POST /api/discover': () => ({ body: found }), 'POST /api/accounts': () => ({ body: { id: '9', kind: 'password', name: 'Me Myself', email: 'me@example.com' } }) })
     const onChanged = vi.fn()
     const user = userEvent.setup()
     const { rerender } = render(<Accounts accounts={[]} onChanged={onChanged} />)

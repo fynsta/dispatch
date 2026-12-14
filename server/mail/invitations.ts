@@ -17,9 +17,9 @@ import { providerOf } from './providers.ts'
 import { publicAddress } from '../link.ts'
 import { peopleIn } from '../text/addresses.ts'
 import type { MailAccount } from './imap.ts'
-import type { Message } from '../api/mail.js'
+import type { Message } from '../api/mail.ts'
 import type { Parsed } from './messages.ts'
-import type { Invite } from '../api/calendar.js'
+import type { Invite } from '../api/calendar.ts'
 import * as reading from '../calendar/reading.ts'
 
 export function learnOrganizer(account: MailAccount, parsed: Pick<Parsed, 'attachments'>) {

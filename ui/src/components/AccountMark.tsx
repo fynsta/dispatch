@@ -1,6 +1,6 @@
 import { accountColor } from '../../../server/colors.ts'
 import { accountPictogram, type PictogramId } from '../../../server/accounts/pictograms.ts'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 const circleDrawn = (clockwise: boolean) => (x: number, y: number, r: number) => {
   const sweep = Number(clockwise)

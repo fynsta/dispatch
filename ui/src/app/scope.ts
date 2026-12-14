@@ -32,10 +32,10 @@ import { useTour } from './useTour'
 import { useFileDrop } from './useFileDrop'
 import { useRoom } from './useRoom'
 import { useSidebar } from './useSidebar'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Draft, Saved } from '../../../server/api/compose.js'
-import type { Folder } from '../../../server/api/mail.js'
-import type { Invite } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Draft, Saved } from '../../../server/api/compose.ts'
+import type { Folder } from '../../../server/api/mail.ts'
+import type { Invite } from '../../../server/api/calendar.ts'
 
 export type AppScope = {
   data: ReturnType<typeof useData>

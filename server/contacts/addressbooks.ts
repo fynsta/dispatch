@@ -14,7 +14,7 @@ import { pool } from '../scheduler.ts'
 import { CONTACTS_EVERY, keeper, RETRY_FAILED_READ_AFTER } from './kept.ts'
 import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
-import type { AddressBook } from '../api/people.js'
+import type { AddressBook } from '../api/people.ts'
 import type { People } from './sources.ts'
 import { addSaved, noPeople } from './people.ts'
 

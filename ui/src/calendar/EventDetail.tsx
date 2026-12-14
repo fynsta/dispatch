@@ -8,7 +8,6 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
 import { useEvent } from './openEvent'
-import { msOf } from '../../../server/text/dates.ts'
 import { repeatText } from './repeat'
 import { GUEST_ANSWERS } from './answers'
 import { answeredBy, COUNTED } from '../../../server/calendar/answerWords.ts'
@@ -25,9 +24,8 @@ import { MailCard } from '../components/MailCard'
 import { useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
-import type { Booking, EventData, Occurrence } from '../../../server/api/calendar.js'
-import type { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
-import type { TaskMail } from '../../../server/api/tasks.js'
+import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.ts'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
 function Place({ location, meeting }: { location: string; meeting: string | null }) {
   const { place, online } = placeOf(location, meeting)
@@ -92,7 +90,7 @@ function CopiedOnClick({ label, shown, copies = shown }: { label?: string; shown
   )
 }
 
-type Guest = EventData['attendees'][number]
+type Guest = CalendarEvent['attendees'][number]
 
 function Attendees({ guests, organizes, onPerson }: { guests: Guest[]; organizes: (guest: Guest) => boolean; onPerson?: (address: string) => void }) {
   return (
@@ -156,7 +154,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
   useEvent(id, [id, version], (e) => (setEvent(e), setError(null)), (e) => setError(e.message))
   const head = event ?? occurrence
-  const at = head ? new Date(msOf(head.start)) : new Date()
+  const at = head ? new Date(head.startMs) : new Date()
   const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
   const attendees = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
   const listed = attendees.some(organizes)
@@ -213,7 +211,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
       {!event && !error && <span className="spinner" />}
       {event && (
         <>
-          {actions && event.cancelled && event.writable && (
+          {actions && event.cancelled && !event.inReadOnlyCalendar() && (
             <button className="ghost event-remove" onClick={() => actions.remove(event, { now: true })}>
               <Trash2 size={15} /> {t('Remove from calendar')}
             </button>

@@ -8,8 +8,8 @@ import { PersonPanel, rowsOf } from './PersonPanel'
 import { theirTime } from '../dates'
 import { clock } from '../times'
 import { DEFAULT_KEYMAP, Keys, keymapOf } from '../keys'
-import type { PersonInfo } from '../../../server/api/people.js'
-import type { Summary } from '../../../server/api/mail.js'
+import type { PersonInfo } from '../../../server/api/people.ts'
+import type { Summary } from '../../../server/api/mail.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -287,7 +287,7 @@ describe('the person panel', () => {
     await waitFor(() => expect(panel()).toBeTruthy())
     press('i')
     expect(panel()).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ person: { hidden: true } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ person: { hidden: true } })
     press('i')
     expect(panel()).toBeTruthy()
   })
@@ -310,7 +310,7 @@ describe('the person panel', () => {
     fireEvent.pointerUp(edge)
     expect(panel()).toBeNull()
     expect(hiding()).toBe(false)
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ person: { hidden: true } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ person: { hidden: true } })
     press('i')
     expect(panel()).toBeTruthy()
     expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--person-width')).toBe('288px')

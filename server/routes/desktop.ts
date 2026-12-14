@@ -15,11 +15,14 @@ import { clamp } from '../numbers.ts'
 import { refusal } from '../refusal.ts'
 import { attachmentAt, needsApp, type Context } from './shared.ts'
 import * as log from '../log.ts'
-import type { App } from '../api/desktop.js'
+import { routes } from '../api/desktop.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
 const LOGGED_MOST = 4000
 
-export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, unreadCounts, withSplitMail, withTaskMail }: Context) {
+export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread, tell, unreadCounts, withSplitMail, withTaskMail }: Context) {
+  const app = serving(server, routes)
   const windows = new Map()
   app.post('/api/windows', (req, res) => {
     const desk = needsApp(desktop, 'windows', t('Drafts open in windows of their own only in the app.'))
@@ -31,7 +34,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   app.post('/api/windows/main', (req, res) => {
     if (!desktop?.windows?.view) throw refusal(404, t('New windows open only in the app.'))
     const id = randomUUID()
-    const link = req.body.link ? String(req.body.link) : ''
+    const link = req.body.link ?? ''
     if (link) tell({ type: 'link', url: link }, id)
     desktop.windows.view(id, link)
     res.json({ id })
@@ -64,7 +67,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     const { action, mail: item, text } = req.body
     if (action === 'reply') {
       desktop?.windows?.main?.()
-      tell({ type: 'reply', item: { accountId: item.accountId, folder: item.folder, uid: item.uid, messageId: item.messageId }, text: String(text ?? '') })
+      tell({ type: 'reply', item: { accountId: item.accountId, folder: item.folder, uid: item.uid, messageId: item.messageId }, text: text ?? '' })
     } else {
       desktop?.windows?.front?.()
       tell({ type: 'open', id: item.id, accountId: item.accountId, messageId: item.messageId })
@@ -72,14 +75,14 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     res.json({})
   })
   app.post('/api/menubar/height', (req, res) => {
-    const height = Number(req.body.height)
+    const { height } = req.body
     if (height > 0) desktop?.fitPopover?.(height)
     res.json({})
   })
 
   const shortcutsAccount = (name: string | undefined) => {
     if (!name) return null
-    const account = accountNamed(listAccounts(), String(name))
+    const account = accountNamed(listAccounts(), name)
     if (!account) throw refusal(404, t('Dispatch has no account named {name}.', { name }))
     return account
   }
@@ -91,11 +94,11 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   })
   app.get('/api/shortcuts/find', async (req, res) => {
     const account = shortcutsAccount(req.query.account)
-    const q = String(req.query.q ?? '').trim()
+    const q = (req.query.q ?? '').trim()
     if (!q) throw refusal(400, t('Say what to search for.'))
     const limit = limitOf(req.query.limit, 10, 100)
     const searched = account ? [account] : listAccounts()
-    const at = req.query.at ? String(req.query.at) : null
+    const at = req.query.at || null
     const results = await perAccount('search', searched, async (candidate) => ({ account: candidate, ...(await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), false, at, limit)) }))
     res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit), ...(searched.length === 1 && { next: results[0].next ?? null }) })
   })
@@ -103,7 +106,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   const mailApp = async () => (desktop?.mailApp ? ((await desktop.mailApp.isDefault()) ? 'default' : 'other') : null)
   app.get('/api/bug-report', (req, res) => res.json(bugReport()))
   app.post('/api/window-error', (req, res) => {
-    log.error('window: uncaught', { message: String(req.body.message).slice(0, LOGGED_MOST), stack: String(req.body.stack ?? '').slice(0, LOGGED_MOST) })
+    log.error('window: uncaught', { message: req.body.message.slice(0, LOGGED_MOST), stack: (req.body.stack ?? '').slice(0, LOGGED_MOST) })
     res.json({})
   })
 
@@ -158,7 +161,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
 
   app.post('/api/desktop/login', async (req, res) => {
     const { login } = needsApp(desktop, 'login', t('Only the app can open at login.'))
-    await login.set(req.body.on === true)
+    await login.set(req.body.on)
     res.json({ login: await login.on() })
   })
 
@@ -170,9 +173,9 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
 
   app.post('/api/open', (req, res) => {
     const desk = needsApp(desktop, 'open', t('Only the app can open web pages.'))
-    const url = String(req.body.url ?? '')
+    const { url, behind = false } = req.body
     if (!/^https?:\/\//i.test(url)) throw refusal(400, t('Only web pages open in the browser.'))
-    desk.open(url, { behind: req.body.behind === true })
+    desk.open(url, { behind })
     res.json({})
   })
 
@@ -192,4 +195,4 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   })
 }
 
-const limitOf = (asked: unknown, fallback: number, most: number) => clamp(Number(asked) || fallback, 1, most)
+const limitOf = (asked: string | undefined, fallback: number, most: number) => clamp(Number(asked) || fallback, 1, most)

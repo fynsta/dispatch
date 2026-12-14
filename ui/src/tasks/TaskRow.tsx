@@ -3,16 +3,15 @@ import { classes } from '../classes'
 import type { HTMLAttributes } from 'react'
 import { t, tn } from '../i18n'
 import { clock } from '../times'
-import { timed } from '../../../server/tasks/due.ts'
 import { firstLineOf } from '../../../server/mail/markdown.ts'
 import { titled, useKey } from '../keys'
 import { ListRow } from '../list/EntryList'
 import { DueIcon, listStyle, Tick } from './TaskPage'
-import { dueDay, dueText, late, listName, repeatsOf, starrable } from './tasks'
+import { dueText, listName, repeatsOf, starrable } from './tasks'
 import { colorOf } from '../placing'
 import { dayKey, startOfDay } from '../../../server/text/dates.ts'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Task, TaskList } from '../../../server/api/tasks.ts'
 
 export type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
 
@@ -52,9 +51,9 @@ export function TaskRow({
   drag?: RowDrag
 }) {
   const key = useKey()
-  const list = lists.find((l) => l.id === task.list)
+  const list = task.listIn(lists)
   const now = new Date()
-  const today = dueDay(task)?.getTime() === startOfDay(now).getTime()
+  const today = task.dueDay()?.getTime() === startOfDay(now).getTime()
   const doneSteps = steps.filter((s) => s.done).length
   const line = firstLineOf(task.notes)
   return (
@@ -86,9 +85,9 @@ export function TaskRow({
           <span>{t('Done {when}', { when: dueText(dayKey(new Date(task.done)), now, { inSentence: true }) })}</span>
         ) : (
           task.due && (
-            <span className={classes('due', late(task, now) && 'late', today && !late(task, now) && 'today')}>
+            <span className={classes('due', task.isLate(now) && 'late', today && !task.isLate(now) && 'today')}>
               <DueIcon due={task.due} size={12} />
-              {today && timed(task) ? clock(new Date(task.due)) : dueText(task.due, now)}
+              {today && task.isTimed() ? clock(new Date(task.due)) : dueText(task.due, now)}
             </span>
           )
         )}
@@ -98,7 +97,7 @@ export function TaskRow({
           </span>
         )}
         {task.repeat && !task.done && (
-          <span title={repeatsOf(task, task.repeat)}>
+          <span title={repeatsOf(task.due, task.repeat)}>
             <Repeat size={12} />
           </span>
         )}

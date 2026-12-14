@@ -7,7 +7,7 @@ import { dataDir } from '../platform.ts'
 import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
 import { t } from '../text/words.ts'
-import type { Draft, KeptDraft, Saved } from '../api/compose.js'
+import type { Draft, KeptDraft, Saved } from '../api/compose.ts'
 
 export type Kept = { id: string; draft: Draft; open: boolean; at: string; version: string; error?: string; quit?: boolean }
 

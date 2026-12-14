@@ -11,7 +11,7 @@ import { instantIn, wallOf } from '../dates'
 import { useGuestClocks } from './GuestClocks'
 import { endKept } from './editorFields'
 import { addDays, dayKey, hereZone } from '../../../server/text/dates.ts'
-import type { Invite, Span } from '../../../server/api/calendar.js'
+import type { Invite, Span } from '../../../server/api/calendar.ts'
 
 export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onPropose: (time: Span, comment: string) => Promise<unknown>; onClose: () => void }) {
   const [time, setTime] = useState<Span>({ start: invite.start, end: invite.end! })

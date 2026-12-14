@@ -6,7 +6,7 @@ import * as cached from '../mail/cacheReading.ts'
 import { displayName } from '../text/addresses.ts'
 import { inNameOrder } from '../text/fold.ts'
 import { matchesTask } from '../query.ts'
-import type { Task, TaskFile, TaskList, TaskMail } from '../api/tasks.js'
+import { Task, TaskList, type TaskFile, type TaskMail } from '../api/tasks.ts'
 import { DONE_SHOWN } from './due.ts'
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
@@ -20,7 +20,7 @@ export function lists(): TaskList[] {
       const kind = kindOf(l)
       if (!kind) return []
       return [
-        {
+        new TaskList({
           id: l.id,
           source: l.source,
           kind,
@@ -31,15 +31,15 @@ export function lists(): TaskList[] {
           keeps: kind === LOCAL ? ALL : SOURCES[kind].KEEPS,
           error: l.error ?? null,
           waiting: waitsUnreached(l.source),
-        },
+        }),
       ]
     })
     .sort((a, b) => order(a.source) - order(b.source) || Number(b.id === LOCAL) - Number(a.id === LOCAL) || inNameOrder(a.name, b.name))
 }
 
-export const firstList = () => lists().find((l) => l.source === LOCAL)?.id ?? null
+export const firstList = () => lists().find((l) => l.isLocal())!.id
 
-const shape = (row: TaskRead, files: TaskFile[] = []): Task => ({
+const shape = (row: TaskRead, files: TaskFile[] = []) => new Task({
   id: row.id,
   list: row.list,
   title: row.title,

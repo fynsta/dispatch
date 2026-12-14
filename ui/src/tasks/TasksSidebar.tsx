@@ -8,10 +8,10 @@ import { labelOf, titled, useKey } from '../keys'
 import { AccountMark } from '../components/AccountMark'
 import { colorOf } from '../placing'
 import { openHereOrInWindow, windowItem } from '../app/windows'
-import { dueTasks, groupsOf, listGroups, listName, movableTo, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
+import { groupsOf, listGroups, listName, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './taskActions'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import { Task, type TaskList } from '../../../server/api/tasks.ts'
 import { inOrder, spotIn, useDropInto, useOrders, type OrderName } from '../order'
 
 const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: CalendarDays, anytime: Layers, starred: Star, done: Check }
@@ -58,7 +58,7 @@ export function TasksSidebar({
   const all = data?.tasks ?? []
   const lists = data?.lists ?? []
   const now = new Date()
-  const counts: Partial<Record<TaskMode, number>> = { today: dueTasks(all, now).length, starred: groupsOf('starred', all, lists, now)[0].tasks.length }
+  const counts: Partial<Record<TaskMode, number>> = { today: Task.dueBy(all, now).length, starred: groupsOf('starred', all, lists, now)[0].tasks.length }
   const undone = topLevel(all).filter((task) => !task.done)
   const listed = listGroups(lists, accounts)
   const others = inOrder(listed.filter((g) => !g.account), (g) => g.id, groupOrder)
@@ -80,7 +80,7 @@ export function TasksSidebar({
   )
   const listRow = (list: TaskList, groupId: string) => {
     const moving = reorder.row(spotIn('taskLists', groupId, list.id))
-    const drop = dropInto(list.id, () => Boolean(dragged && movableTo(dragged, list)), () => onMoveTo(dragged!, list))
+    const drop = dropInto(list.id, () => Boolean(dragged && list.canMoveInto(dragged)), () => onMoveTo(dragged!, list))
     return (
       <NavItem
         key={list.id}

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { call } from '../api'
 import { newestFound } from '../mail/threads'
-import type { Summary, View } from '../../../server/api/mail.js'
+import type { Summary, View } from '../../../server/api/mail.ts'
 
 function useToldWhileInFront(key: string, tell: () => unknown, on = true) {
   useEffect(() => {

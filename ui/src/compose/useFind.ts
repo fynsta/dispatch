@@ -4,7 +4,7 @@ import { stepped } from '../listKeys'
 import type { RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from '../find'
 import { textOf } from './rich'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 export function useFind(scope: UseFindScope) {
   const {

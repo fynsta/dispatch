@@ -3,7 +3,7 @@ import { DAY_MS, nextDay } from '../text/dates.ts'
 import { CLOCK, datesIn, timesOn } from '../text/maildates.ts'
 import { addressOf, first, itemsOf, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
-import type { Hotel } from '../api/mail.js'
+import type { Hotel } from '../api/bookings.ts'
 
 const LONGEST_STAY_NIGHTS = 90
 

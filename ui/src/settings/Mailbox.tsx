@@ -15,9 +15,9 @@ import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 import { folderName } from '../mail/folders'
 import { either, listed, t } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
-import type { SavedSearch } from '../../../server/api/settings.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder, Folders } from '../../../server/api/mail.ts'
+import type { SavedSearch } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { describeFilter, filterOf, termOf } from '../../../server/mail/filterwords.ts'
 import { filtersMoveInto } from '../../../server/mail/foldernames.ts'
@@ -398,7 +398,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
   )
 }
 
-export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: Account[]; folders: Record<string, Folder[]>; onNew: (account: Account) => void; onClose: () => void }) {
+export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: Account[]; folders: Record<string, Folders>; onNew: (account: Account) => void; onClose: () => void }) {
   const [loaded] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   return (
     <Sheet title={accounts.length === 1 ? t('Filters for {account}', { account: accountName(accounts[0]) }) : t('Filters')} onClose={onClose}>
@@ -406,7 +406,7 @@ export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: 
         <p className="muted">{t('Loading the filters…')}</p>
       ) : (
         loaded.map((each) => (
-          <AccountFilters key={each.account.id} account={each.account} start={each} folders={folders[each.account.id] ?? []} heading={accounts.length > 1} onNew={() => onNew(each.account)} />
+          <AccountFilters key={each.account.id} account={each.account} start={each} folders={folders[each.account.id]?.all ?? []} heading={accounts.length > 1} onNew={() => onNew(each.account)} />
         ))
       )}
       <button className="primary wide" onClick={onClose}>
@@ -419,7 +419,7 @@ export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: 
 export function NewFilterSheet({ accounts, all = accounts, folders, searches = [], query: initialQuery, onSaved, onClose }: {
   accounts: Account[]
   all?: Account[]
-  folders: Record<string, Folder[]>
+  folders: Record<string, Folders>
   searches?: SavedSearch[]
   query?: string
   onSaved: (count: number) => void
@@ -438,7 +438,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   if (!ready.length) return <Sheet title={title} onClose={onClose}><Problems problems={problems} named={accounts.length > 1} onAllowed={reload} /></Sheet>
   const can = together(ready.map((r) => r.can))
   const { when, then } = can
-  const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
+  const targets = targetsOf(folders[ready[0].account.id]?.all ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id]?.all ?? []).includes(path)))
   const whole = when.includes('search')
   const fromSearch = start ? filterOf(start, { whole }) : null
   const draft = edited ?? { when: fromSearch?.when ?? {}, then: {} }

@@ -6,14 +6,14 @@ import * as log from '../log.ts'
 import { waitingOf } from './writing.ts'
 import { keepSavedNames } from './saved-names.ts'
 import { recordId } from './duplicates.ts'
-import type { ContactRecord, Where } from './duplicates.ts'
+import type { ContactRecord, Where } from '../api/people.ts'
 import { forgetChanges } from './changes.ts'
 import { CONTACTS_EVERY, keeper, RETRY_FAILED_READ_AFTER } from './kept.ts'
 import type { Keeping } from './kept.ts'
 import { withSources } from './sources.ts'
 import { noPeople } from './people.ts'
 import type { ContactSource, Lookup, People, Profile, Unaddressed } from './sources.ts'
-import type { AccountContacts } from '../api/people.js'
+import type { AccountContacts } from '../api/people.ts'
 
 const FRESH = 6 * 3600_000
 

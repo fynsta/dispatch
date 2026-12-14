@@ -1,6 +1,6 @@
 import { useCalled } from '../useCalled'
 import { correspondent } from './contactList'
-import type { DirectoryPerson } from '../../../server/api/people.js'
+import type { DirectoryPerson } from '../../../server/api/people.ts'
 
 export const fromDirectory = (p: DirectoryPerson) =>
   correspondent({ address: p.addresses[0], name: p.name, organization: p.organization, title: p.title, saved: false, directory: true })

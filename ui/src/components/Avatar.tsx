@@ -3,7 +3,7 @@ import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { pictureUrl } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { FeedIcon } from './FeedIcon'
-import type { Person } from '../../../server/api/mail.js'
+import type { Person } from '../../../server/api/person.ts'
 
 const noPicture = new Map<string, number>()
 const NO_PICTURE_FOR = 10 * 60_000

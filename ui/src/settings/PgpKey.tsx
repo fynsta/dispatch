@@ -9,7 +9,7 @@ import { dayText } from '../times'
 import { useCopied } from '../clipboard'
 import { Confirm } from '../components/Confirm'
 import { FilePassword, SigningKey } from './SigningKey'
-import type { Account, PgpKey } from '../../../server/api/accounts.js'
+import type { Account, PgpKey } from '../../../server/api/accounts.ts'
 
 const dayOn = (iso: string) => dayText(new Date(iso), new Date(), { inSentence: true })
 

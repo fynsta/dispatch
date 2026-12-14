@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { newestFromOthers, sameMessage, threadsOf } from './threads'
+import { sameMessage, threadsOf } from './threads'
 import { idsNow, mailEntry } from '../list/entries'
-import type { Person, Summary } from '../../../server/api/mail.js'
+import type { Person } from '../../../server/api/person.ts'
+import type { Summary } from '../../../server/api/mail.ts'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {
@@ -128,11 +129,11 @@ const me = { name: 'Me', address: 'me@example.com' }
 const isOwn = (p: Person) => p.address === me.address
 const thread = (...messages: Summary[]) => threadsOf(messages)[0]
 
-describe('newestFromOthers', () => {
+describe('Thread.newestFromOthers', () => {
   it('is whoever else wrote last, drafts left out', () => {
     const first = message({ from: { address: 'anna@example.com' } })
     const draft = message({ from: { address: 'ben@example.com' }, draft: true, parents: [first.messageId!] })
-    expect(newestFromOthers(thread(first, message({ from: me, parents: [first.messageId!] }), draft).messages, isOwn)).toBe(first)
+    expect(thread(first, message({ from: me, parents: [first.messageId!] }), draft).newestFromOthers(isOwn)).toBe(first)
   })
 })
 

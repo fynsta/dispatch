@@ -665,7 +665,7 @@ describe('mail links', () => {
     await launch()
     fake.options.desktop.theme('dark')
     expect(fake.nativeTheme.themeSource).toBe('dark')
-    fake.options.desktop.theme(undefined)
+    fake.options.desktop.theme('system')
     expect(fake.nativeTheme.themeSource).toBe('system')
   })
 

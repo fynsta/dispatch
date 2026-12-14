@@ -1,23 +1,24 @@
 import { act } from '@testing-library/react'
+import * as v from 'valibot'
 import { vi } from 'vitest'
 import { formatPerson } from '../server/text/addresses.ts'
-import { msOf } from '../server/text/dates.ts'
 import { FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
 import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
 import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
 import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
-import type { Account, Identity } from '../server/api/accounts.js'
-import type { AutoReply, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Summary } from '../server/api/mail.js'
-import type { Booking, CalendarInfo, EventColor, EventData, Occurrence } from '../server/api/calendar.js'
-import type { Contact, ContactGroup } from '../server/api/people.js'
-import type { Draft, Outbox, Template } from '../server/api/compose.js'
-import type { Feed, Imported, Offered } from '../server/api/feeds.js'
-import type { Desktop, Unread } from '../server/api/desktop.js'
-import type { Reminder, Scheduled } from '../server/api/later.js'
-import type { Settings } from '../server/api/settings.js'
-import { sectionOn } from '../server/sections.ts'
-import type { Task, TaskList } from '../server/api/tasks.js'
+import type { Account, Identity } from '../server/api/accounts.ts'
+import type { Booked } from '../server/api/bookings.ts'
+import type { AutoReply, Failed, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Summary } from '../server/api/mail.ts'
+import { CalendarEvent, Occurrence, type Booking, type CalendarEventFields, type CalendarInfo, type EventColor, type OccurrenceFields } from '../server/api/calendar.ts'
+import type { Contact, ContactGroup } from '../server/api/people.ts'
+import type { Draft, Outbox, Template } from '../server/api/compose.ts'
+import type { Feed, Imported, Offered } from '../server/api/feeds.ts'
+import type { Desktop, Unread } from '../server/api/desktop.ts'
+import type { Reminder, Scheduled } from '../server/api/later.ts'
+import { ShownSettings } from '../server/api/settings.ts'
+import type { VoiceState } from '../server/api/voice.ts'
+import type { TaskFields, TaskListFields } from '../server/api/tasks.ts'
 
 export type Call = { method: string; path: string; params: URLSearchParams; body: any; result?: any }
 type Handler = (call: Call) => unknown
@@ -42,13 +43,41 @@ export const FOLDERS: Folder[] = [
   { path: 'Projects', name: 'Projects', role: null },
 ]
 
+export const voiceState = (fields: Partial<VoiceState> = {}): VoiceState => ({
+  on: true,
+  languages: ['en', 'de'],
+  engine: 'apple',
+  engines: { apple: true, whisper: false },
+  apple: null,
+  model: 'turbo',
+  models: { turbo: { size: 574041195, here: false }, small: { size: 190085487, here: false } },
+  provider: null,
+  providerModel: null,
+  url: null,
+  key: null,
+  borrowed: false,
+  tidy: 'ask',
+  commands: true,
+  usage: 0,
+  needs: null,
+  why: null,
+  ...fields,
+})
+
 export const account = (id: string, email: string, name = ''): Account => ({ id, kind: 'password', name, email })
 
-export function occurrence(summary: string, start: string, end: string, fields: Partial<Occurrence> = {}): Occurrence {
-  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, reschedulable: !fields.answer, color: null, ...fields }
+export function occurrence(summary: string, start: string, end: string, fields: Partial<OccurrenceFields> = {}): Occurrence {
+  return new Occurrence({ id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, reschedulable: !fields.answer, color: null, ...fields })
 }
 
 export const day = (n: number, hour = 9) => new Date(Date.UTC(2026, 9, n, hour)).toISOString()
+
+export const message = (fields: Partial<Message> = {}): Message => ({ subject: '', from: {}, replyTo: [], to: [], cc: [], date: '', references: [], html: null, text: '', attachments: [], unsubscribe: false, ...fields })
+
+export const booked = (fields: Partial<Booked> = {}): Booked => ({ flights: [], hotels: [], trains: [], buses: [], restaurants: [], tickets: [], appointments: [], ...fields })
+
+type Followed = Pick<Feed, 'id' | 'url' | 'title'> & Partial<Feed>
+const feed = (fields: Followed): Feed => ({ siteUrl: null, checked: null, error: null, icon: null, articles: true, ...fields })
 
 let uids = 1
 export function mail(fields: Partial<Summary> = {}): Summary {
@@ -81,6 +110,8 @@ const answer = (status: number, data: unknown) =>
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 const inThread =(m: Summary, threadId: string | null, ids: string[]) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))
 
+const noDesktop: Desktop = { quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true }
+
 export class FakeServer {
   accounts: Account[]
   folders: Record<string, Folder[]> = {}
@@ -97,8 +128,8 @@ export class FakeServer {
   reminders: Reminder[] = []
   muted: Muted[] = []
   outbox: Outbox = { offline: [], cutOff: false, waiting: [] }
-  settings: Settings = {}
-  desktop: Partial<Desktop> = { quickLook: false, mailApp: null, login: null }
+  settings: v.InferInput<typeof ShownSettings> = {}
+  desktop: Partial<Desktop> = {}
   templates: Template[] = []
   windows = new Map<string, { draft: Draft; error?: string }>()
   closed = new Map<string, { draft?: Draft; at?: string }>()
@@ -108,22 +139,22 @@ export class FakeServer {
   groups?: ContactGroup[]
   filters: Record<string, Filter[]> = {}
   autoReplies: Record<string, AutoReply> = {}
-  errors: { email: string; error: string }[] = []
+  errors: Failed[] = []
   pageSize = Infinity
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
-  feeds: (Pick<Feed, 'id' | 'url' | 'title'> & Partial<Feed>)[] = []
+  feeds: Followed[] = []
   feedFolders: string[] = []
   calendars: CalendarInfo[] = []
   eventColors: Record<string, EventColor[]> = {}
   occurrences: Occurrence[] = []
   offered: Record<string, Offered[]> = {}
   imported: Imported = { added: 0, known: 0, failed: [] }
-  eventDetails: Record<string, Partial<EventData>> = {}
+  eventDetails: Record<string, Partial<CalendarEventFields>> = {}
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
-  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
-  tasks: Task[] = []
+  taskLists: TaskListFields[] = [{ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
+  tasks: TaskFields[] = []
   taskAccess: string[] = []
   appleReminders = { here: false, shown: false, allowed: true, lists: ['Reminders'] }
   largest: Record<string, number | null> = {}
@@ -180,8 +211,11 @@ export class FakeServer {
     return m.folder === folder
   }
 
+  get shownSettings() {
+    return v.parse(ShownSettings, this.settings)
+  }
   feedsOn() {
-    return sectionOn(this.settings, 'feeds')
+    return this.shownSettings.feeds
   }
 
   foldersOf(accountId: string): Folder[] {
@@ -199,7 +233,7 @@ export class FakeServer {
   }
 
   splitOf(m: Summary) {
-    return splitOf(this.settings.searches, m.accountId, m)?.id ?? ''
+    return splitOf(this.shownSettings.searches, m.accountId, m)?.id ?? ''
   }
 
   private pathOf(accountId: string, role: string) {
@@ -285,21 +319,16 @@ export class FakeServer {
   }
 
   private messageOf(m: Summary): Message {
-    return {
+    return message({
       subject: m.subject,
       from: m.from,
-      replyTo: [],
       to: m.to,
-      cc: [],
       date: m.date,
       messageId: m.messageId ?? undefined,
       references: m.parents,
-      html: null,
       text: `Text of ${m.subject}`,
-      attachments: [],
-      unsubscribe: false,
       ...this.bodies.get(m.messageId ?? ''),
-    }
+    })
   }
 
   private relocate(accountId: string, folder: string, uid: number, to: string) {
@@ -389,8 +418,8 @@ export class FakeServer {
       this.mail = this.mail.filter((m) => !gone.includes(m))
       return { deleted: gone.length }
     },
-    'GET settings': () => ({ ...this.settings, feeds: this.feedsOn() }),
-    'GET desktop': () => this.desktop,
+    'GET settings': () => this.settings,
+    'GET desktop': (): Desktop => ({ ...noDesktop, ...this.desktop }),
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
     'POST open': () => ({}),
     'POST desktop/updates': ({ body }) => ({ updates: (this.desktop.updates = body.action === 'check' ? { status: 'current', version: this.desktop.updates!.version } : this.desktop.updates!) }),
@@ -407,11 +436,11 @@ export class FakeServer {
           [
             { name: a.name, email: a.email, source: 'account' },
             ...(this.sendAs[a.id] ?? []),
-            ...(this.settings.identities?.[a.id] ?? []).map((i) => ({ ...i, source: 'manual' })),
+            ...(this.shownSettings.identities[a.id] ?? []).map((i) => ({ ...i, source: 'manual' })),
           ],
         ]),
       ),
-    'POST settings': ({ body }) => ((this.settings = { ...this.settings, ...body }), { ...this.settings, feeds: this.feedsOn() }),
+    'POST settings': ({ body }) => ((this.settings = { ...this.settings, ...body }), this.settings),
     'GET filters': ({ params }) => this.filtersOf(params.get('account')!),
     'POST filters': ({ body }) => {
       const { accountId, rule } = body as { accountId: string; rule: Omit<Filter, 'id'> }
@@ -437,7 +466,7 @@ export class FakeServer {
       for (const f of this.feeds) if (f.folder) feeds[folderPath(f.folder)] = (feeds[folderPath(f.folder)] ?? 0) + feeds[f.id]
       const splits: Record<string, Record<string, number>> = {}
       for (const a of this.accounts) {
-        const ids = splitsOf(this.settings.searches, a.id).map((s) => s.id)
+        const ids = splitsOf(this.shownSettings.searches, a.id).map((s) => s.id)
         if (ids.length) splits[a.id] = Object.fromEntries(['', ...ids].map((id) => [id, this.in('INBOX', a.id).filter((m) => !m.seen && this.splitOf(m) === id).length]))
       }
       const drafts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('Drafts', a.id).length]))
@@ -451,19 +480,18 @@ export class FakeServer {
     },
     'POST feeds': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
-      const feed = { id: `f${this.nextUid++}`, url: body.url, title: new URL(body.url).hostname, siteUrl: null, checked: null, error: null }
-      this.feeds.push(feed)
-      return feed
+      const followed = { id: `f${this.nextUid++}`, url: body.url, title: new URL(body.url).hostname }
+      this.feeds.push(followed)
+      return feed(followed)
     },
     'POST feeds/find': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
       return this.offered[body.url] ?? [{ url: body.url, title: body.url, following: false }]
     },
-    'GET feeds': () => this.feeds.map((f) => ({ siteUrl: null, checked: null, error: null, icon: null, ...f })),
     'PATCH feeds/:id': ({ path, body }) => {
       const id = path.split('/')[1]
       this.feeds = this.feeds.map((f) => (f.id === id ? { ...f, ...body, folder: 'folder' in body ? body.folder || null : f.folder } : f))
-      return this.feeds.find((f) => f.id === id)
+      return feed(this.feeds.find((f) => f.id === id)!)
     },
     'POST feeds/folders': ({ body }) => {
       this.feedFolders.push(body.name)
@@ -550,7 +578,7 @@ export class FakeServer {
     'POST calendars/refresh': () => ({ changed: false }),
     'GET occurrences': ({ params }) => {
       const [from, to] = [Date.parse(params.get('from')!), Date.parse(params.get('to')!)]
-      return this.shownOccurrences().filter((o) => msOf(o.start) < to && Math.max(msOf(o.end), msOf(o.start) + 1) > from)
+      return this.shownOccurrences().filter((o) => o.overlaps(from, to))
     },
     'GET occurrences/search': ({ params }) => {
       const words = (params.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
@@ -558,14 +586,14 @@ export class FakeServer {
     },
     'GET clashes': ({ params }) => {
       const [from, to] = [Date.parse(params.get('start')!), Date.parse(params.get('end')!)]
-      return this.occurrences.filter((o) => !o.allDay && o.busy && o.uid !== params.get('uid') && msOf(o.start) < to && msOf(o.end) > from)
+      return this.occurrences.filter((o) => !o.allDay && o.busy && o.uid !== params.get('uid') && o.overlaps(from, to))
     },
     'GET event/booking': ({ params }) => this.bookings[params.get('id') ?? ''] ?? null,
-    'GET event': ({ params }): EventData => {
+    'GET event': ({ params }): CalendarEvent => {
       const o = this.occurrences.find((x) => x.id === params.get('id'))
       if (!o) throw new Refusal('That event is no longer in the calendar.', 404)
       const calendar = this.calendars.find((c) => c.id === o.calendar)
-      return {
+      return new CalendarEvent({
         ...o,
         calendarName: calendar?.name ?? '',
         sequence: 0,
@@ -588,8 +616,8 @@ export class FakeServer {
         birthday: null,
         mail: null,
         ...this.eventDetails[o.id],
-        answer: (o.answer as EventData['answer']) ?? null,
-      }
+        answer: (o.answer as CalendarEvent['answer']) ?? null,
+      })
     },
     'GET tasks': () => ({ lists: this.taskLists, tasks: this.tasks, reminders: { here: this.appleReminders.here, shown: this.appleReminders.shown } }),
     'POST tasks/reminders': () => {
@@ -610,7 +638,7 @@ export class FakeServer {
     'POST tasks': ({ body }) => {
       const { list, mail: from, ...fields } = body
       const parent = this.tasks.find((t) => t.id === fields.parent)
-      const made: Task = { id: `made${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, remind: fields.remind ?? null, repeat: fields.repeat ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), attachments: [], mail: from ?? null }
+      const made: TaskFields = { id: `made${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, remind: fields.remind ?? null, repeat: fields.repeat ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), attachments: [], mail: from ?? null }
       this.tasks.push(made)
       return made
     },
@@ -618,10 +646,10 @@ export class FakeServer {
       const before = this.taskAt(path)
       const id = before.id
       const { done, list, ...fields } = body
-      const after: Task = { ...before, ...fields, ...(done !== undefined && { done: done ? (before.done ?? new Date().toISOString()) : null }), ...(list && { id: `made${this.nextTask++}`, list }) }
+      const after: TaskFields = { ...before, ...fields, ...(done !== undefined && { done: done ? (before.done ?? new Date().toISOString()) : null }), ...(list && { id: `made${this.nextTask++}`, list }) }
       this.tasks = this.tasks.map((t) => (t.id === id ? after : t.parent === id ? { ...t, parent: after.id, list: after.list } : t))
       if (done && !before.done && before.repeat) {
-        const next: Task = { ...before, id: `made${this.nextTask++}`, done: null, created: new Date().toISOString() }
+        const next: TaskFields = { ...before, id: `made${this.nextTask++}`, done: null, created: new Date().toISOString() }
         after.repeat = null
         this.tasks.push(next)
         return { ...after, next: next.id }
@@ -657,7 +685,7 @@ export class FakeServer {
       return this.taskLists.find((l) => l.id === id)
     },
     'POST tasks/lists': ({ body }) => {
-      const made: TaskList = { ...this.taskLists.find((l) => l.source === 'local')!, id: `local:${this.nextTask++}`, name: body.name, color: body.color ?? null, hidden: false }
+      const made: TaskListFields = { ...this.taskLists.find((l) => l.source === 'local')!, id: `local:${this.nextTask++}`, name: body.name, color: body.color ?? null, hidden: false }
       this.taskLists.push(made)
       return made
     },
@@ -692,8 +720,9 @@ export class FakeServer {
     },
     'POST event': ({ body }) => {
       this.changed.push({ made: body })
-      this.occurrences.push(occurrence(body.summary, body.start, body.end, { calendar: body.calendar, location: body.location ?? '' }))
-      return {}
+      const made = occurrence(body.summary, body.start, body.end, { calendar: body.calendar, location: body.location ?? '' })
+      this.occurrences.push(made)
+      return { id: made.id }
     },
     'PATCH event': ({ body }) => {
       this.changed.push({ changed: body })
@@ -707,7 +736,7 @@ export class FakeServer {
     },
     'POST event/answer': ({ body }) => {
       this.changed.push({ answered: body.id, answer: body.answer, ...(body.which === 'one' && { which: 'one' }) })
-      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, answer: body.answer } : o))
+      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? o.with({ answer: body.answer }) : o))
       return { answer: body.answer }
     },
     'GET messages': ({ params }) => {
@@ -867,14 +896,14 @@ export class FakeServer {
       this.scheduled.sends.push({ id: `s${this.nextUid++}`, at: new Date().toISOString(), accountId: body.accountId, to: body.to, subject: body.subject, error: null, soon: true })
       return { queued: true }
     },
-    'GET encryption': () => ({ missing: [], problem: null }),
+    'GET encryption': () => ({ method: null, missing: [], problem: null }),
     'GET outbox': () => this.outbox,
     'POST outbox/cancel': ({ body }) => {
       if (!this.outbox.waiting.some((w) => w.id === body.id)) throw new Refusal('That is done already.', 404)
       this.outbox.waiting = this.outbox.waiting.filter((w) => w.id !== body.id)
       return {}
     },
-    'POST outbox/retry': () => ({ offline: this.outbox.offline }),
+    'POST outbox/retry': () => ({ offline: this.outbox.offline, cutOff: this.outbox.cutOff }),
     'POST unsubscribe': ({ body }) => this.unsubscribe(body),
     'GET reminders': () => this.reminders,
     'POST unremind': ({ body }) => {

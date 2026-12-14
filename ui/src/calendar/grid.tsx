@@ -3,17 +3,17 @@ import { store, stored } from '../stored'
 import { clamp } from '../../../server/numbers.ts'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
-import { eventClass, HOUR_LINES, isAllDay, movableIn, useCalendarLooks, withStayTimes } from './calendar'
+import { eventClass, HOUR_LINES, movableIn, useCalendarLooks, withStayTimes } from './calendar'
 import type { ZoneHours } from './zones'
 import { spanWithinDay } from '../times'
 import { zoneName } from '../dates'
-import { msOf, onDay } from '../../../server/text/dates.ts'
+import { msOf } from '../../../server/text/dates.ts'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EmptyMenu } from './EventMenu'
 import type { EventActions } from './Events'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
 
 export function useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled }: {
   from: Date
@@ -57,7 +57,7 @@ function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<
   useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], loaded, { failed: (e) => setError(e.message) })
   const found = spans.current.get(span) ?? last
   const occurrences = useMemo(
-    () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),
+    () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.isDeclined)).map((o) => (renamed?.[o.id] ? o.with({ id: renamed[o.id] }) : o))) : null),
     [found, renamed, declinedHidden],
   )
   return { occurrences, error }
@@ -73,7 +73,7 @@ export function useFollow(renamed: Record<string, string> | undefined, follow: (
 
 function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
   useEffect(() => {
-    if (pending?.made && list.some((o) => msOf(o.start) === msOf(pending.start) && msOf(o.end) === msOf(pending.end))) onSettled?.()
+    if (pending?.made && list.some((o) => o.startMs === msOf(pending.start) && o.endMs === msOf(pending.end))) onSettled?.()
   }, [list, pending?.made])
 }
 
@@ -165,7 +165,7 @@ export function AllDay({
     <div className="all-day" onDoubleClick={newOn(day, onNew)} onContextMenu={emptyMenuOn(day, onEmptyMenu)}>
       {extra}
       {occurrences
-        .filter((o) => onDay(o, day) && isAllDay(o, day))
+        .filter((o) => o.onDay(day) && o.isAllDay(day))
         .map((o) => (
           <button key={o.id} className={eventClass(o, selected, 'event', 'all-day-event')} style={styleOf(o)} title={eventTip(o)} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={menuOn(o, onMenu)}>
             <EventName o={o} />

@@ -11,11 +11,11 @@ import * as scheduler from '../scheduler.ts'
 import * as smtp from './send.ts'
 import { afterSent, failureOf, draftName, onSent, reason, sentNotice, type Failure } from './sending.ts'
 import { t } from '../text/words.ts'
-import type { Draft, Sent } from '../api/compose.js'
+import type { Draft, Sent } from '../api/compose.ts'
 import type { Action, Back, Moved } from './outboxActions.ts'
 import type { Loop } from '../scheduler.ts'
-import type { Broadcast } from '../events.js'
-import type { Conversation, Restored, Snoozing, Summary } from '../api/mail.js'
+import type { Broadcast } from '../events.ts'
+import type { Conversation, Restored, Snoozing, Summary } from '../api/mail.ts'
 import type { Went } from './send.ts'
 import * as folders from './folders.ts'
 import { deletesForGood } from './foldernames.ts'
@@ -103,7 +103,7 @@ export function unremind(id: string) {
 
 async function refuseGoingForGood(threads: Conversation[]) {
   for (const { items } of threads) {
-    const folder = (await folders.knownFolders(getAccount(items[0].accountId))).find((f) => f.path === items[0].folder)
+    const folder = (await folders.knownFolders(getAccount(items[0].accountId))).at(items[0].folder)
     if (deletesForGood(folder)) throw refusal(400, t('Mail in Spam or Trash isn’t snoozed.'))
   }
 }

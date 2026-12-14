@@ -9,7 +9,7 @@ import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../
 import { parseMailto } from '../../../server/mail/mailto.ts'
 import { linkify } from './links'
 import { Named, recipientName, senderName } from './Recipients'
-import type { Person } from '../../../server/api/mail.js'
+import type { Person } from '../../../server/api/person.ts'
 
 type Own = (person: Person) => boolean
 

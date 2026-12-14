@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, FakeServer } from '../../../test/fake-backend'
+import { account, FakeServer, voiceState } from '../../../test/fake-backend'
 import { standIn } from '../../../test/stand-in'
 import type { RichText } from '../compose/Editor'
 import * as voiceLayer from './voice'
 import { Composer } from '../compose/Composer'
-import type { Draft } from '../../../server/api/compose.js'
-import type { Heard, VoiceState } from '../../../server/api/voice.js'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { Heard } from '../../../server/api/voice.ts'
 
 const ear = {
   started: [] as { language: string; names: string[] }[],
@@ -21,30 +21,12 @@ vi.mock('./voice', { spy: true })
 
 const me = account('a1', 'me@example.com', 'Me')
 const blank: Draft = { accountId: 'a1', to: '', cc: '', bcc: '', subject: '', text: '', attachments: [] }
-const voice: VoiceState = {
-  on: true,
-  languages: ['en', 'de'],
-  engine: 'apple',
-  engines: { apple: true, whisper: false },
-  apple: null,
-  model: 'turbo',
-  models: { turbo: { size: 574041195, here: false }, small: { size: 190085487, here: false } },
-  provider: null,
-  providerModel: null,
-  url: null,
-  key: null,
-  borrowed: false,
-  tidy: 'ask',
-  commands: true,
-  usage: 0,
-  needs: null,
-  why: null,
-}
+const voice = voiceState()
 
 function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof Composer>> = {}) {
   const server = new FakeServer({ accounts: [me] }).install()
   const handlers = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn(), onVoice: vi.fn(), onVoiceSettings: vi.fn() }
-  const view = render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} voice={voice} {...handlers} {...props} />)
+  const view = render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} spellcheck nudges voice={voice} {...handlers} {...props} />)
   return { server, unmount: view.unmount, ...handlers }
 }
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText

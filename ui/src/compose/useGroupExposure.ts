@@ -2,8 +2,8 @@ import type * as React from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { addressesIn, addressIn, entriesIn, lineWithout } from '../../../server/text/addresses.ts'
 import { loadGroups } from '../people/suggestions'
-import type { ContactGroup } from '../../../server/api/people.js'
-import type { Draft } from '../../../server/api/compose.js'
+import type { ContactGroup } from '../../../server/api/people.ts'
+import type { Draft } from '../../../server/api/compose.ts'
 
 const MAX_GROUP_MEMBERS_IN_TO_CC = 10
 

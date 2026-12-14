@@ -3,8 +3,8 @@ import type { Command } from '../components/Palette'
 import { t } from '../i18n'
 import { askColorFor, askRename } from './asking'
 import type { SidebarScope } from './sidebars'
-import type { CalendarInfo } from '../../../server/api/calendar.js'
-import type { TaskList } from '../../../server/api/tasks.js'
+import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { TaskList } from '../../../server/api/tasks.ts'
 
 export type CalendarSpot = { calendar: CalendarInfo } | { list: TaskList } | { account: string } | { subscriptions: true } | Record<string, never>
 
@@ -13,7 +13,7 @@ export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarSco
   const { setOverlay, openSettings } = screen
   const { calendars, changeCalendar, showCalendars, refreshCalendars } = calendar
   const lists = tasks.tasksOn ? (tasks.taskData?.lists ?? []).filter((l) => !l.hidden) : []
-  const listsHidden = settings.calendarTasksHidden ?? []
+  const listsHidden = settings.calendarTasksHidden
 
   const showTasks = (list: TaskList, shown: boolean) => {
     const hidden = listsHidden.filter((id) => id !== list.id)

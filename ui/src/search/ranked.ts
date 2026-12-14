@@ -3,9 +3,9 @@ import { knownOf, rankedMail, relevance, type Ranked } from '../../../server/rel
 import { displayName } from '../../../server/text/addresses.ts'
 import { msOf } from '../../../server/text/dates.ts'
 import { titleOf, type Entry } from '../list/entries'
-import type { Person } from '../../../server/api/mail.js'
-import type { Correspondent } from '../../../server/api/people.js'
-import type { SearchOrder } from '../../../server/api/settings.js'
+import type { Person } from '../../../server/api/person.ts'
+import type { Correspondent } from '../../../server/api/people.ts'
+import type { SearchOrder } from '../../../server/api/mail.ts'
 
 type IsOwn = (p: Person) => boolean
 type PersonEntry = Extract<Entry, { kind: 'person' }>

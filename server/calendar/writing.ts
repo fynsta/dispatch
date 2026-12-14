@@ -12,7 +12,6 @@ import { refusal } from '../refusal.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, putInCopy, renamed, resourceOf, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { keepReminders, ownReminders } from './choices.ts'
-import type { CalendarEvent } from './calendarEvent.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, text } from './ical.ts'
@@ -20,10 +19,10 @@ import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, writerOf } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { Answering, Rsvp, Which } from '../api/calendar.js'
+import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.ts'
 import type { CalendarRow, OccurrenceRow, WaitingRow, Resource } from './copy.ts'
 import type { Draft, Proposal, Written } from './sources.ts'
-import type { Broadcast } from '../events.js'
+import type { Broadcast } from '../events.ts'
 import type { CalendarAccount as Account, Target } from './caldav.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -162,7 +161,7 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
 
 export async function remove(id: string, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}) {
   const { target: resource, read } = targetOf(id)
-  if (!read.mine && !read.cancelled) throw new Error(t('Only its organizer can delete this event. Answer No to decline it.'))
+  if (!read.mayDelete()) throw new Error(t('Only its organizer can delete this event. Answer No to decline it.'))
   const { calendar } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
   if (which === 'all') keepReminders(calendar.id, resource.uid, [])

@@ -10,7 +10,7 @@ import { TextBox } from '../components/TextBox'
 import type { View } from '../app/view'
 import { subjectOf, threadsOf, type Thread } from './threads'
 import { useReorder } from '../order'
-import type { SavedSearch } from '../../../server/api/settings.js'
+import type { SavedSearch } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 

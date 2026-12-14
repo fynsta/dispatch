@@ -4,9 +4,9 @@ import { call } from '../api'
 import { listed, t } from '../i18n'
 import { useCalled } from '../useCalled'
 import { addressedTo } from '../../../server/text/addresses.ts'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 import { useCopied } from '../clipboard'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 export function certified(accounts: Account[], d: Draft) {
   const account = accounts.find((a) => a.id === d.accountId)

@@ -7,7 +7,7 @@ import { addressesOf } from './identities.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { DRIVE, GOOGLE_DRIVE_SCOPE } from '../accounts/google.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { ClosedLink } from '../api/compose.js'
+import type { ClosedLink } from '../api/compose.ts'
 
 const UNSEEN = [403, 404]
 

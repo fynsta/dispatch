@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { clamp } from '../../../server/numbers.ts'
-import type { LinkPreview } from '../../../server/api/feeds.js'
+import type { LinkPreview } from '../../../server/api/feeds.ts'
 
 const REST_BEFORE_PREVIEW_MS = 400
 

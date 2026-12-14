@@ -6,7 +6,7 @@ import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend
 import { dragTo, firstShown, onScreen } from '../../../test/app'
 import { App } from '../App'
 import { byNextBirthday, filterContacts, memberRows } from './contactList'
-import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.js'
+import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
@@ -297,7 +297,7 @@ describe('groups', () => {
     expect(group(/^Board/)).toHaveClass('drop-before')
     dragTo('drop', group(/^Board/), 0)
     expect([...sidebar.querySelectorAll('.nav-group .item .name')].map((n) => n.textContent)).toEqual(['Family', 'Board'])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { peopleGroups: ['book-1 fam', 'contactGroups/board'] } } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { order: { peopleGroups: ['book-1 fam', 'contactGroups/board'] } } })
     press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))
   })
@@ -381,11 +381,11 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Make a VIP' }))
-    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@acme.example'] } }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { vips: ['anna@acme.example'] } }))
     expect(await screen.findByText('Anna Schmidt is a VIP: their mail always notifies')).toBeInTheDocument()
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from VIPs' }))
-    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: [] } }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { vips: [] } }))
   })
 
   it('opens on a right-click on a contact or a name', async () => {

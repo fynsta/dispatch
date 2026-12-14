@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { daysOf, eventAfter, isAllDay, keyOf, layoutDay, movableIn, openingHour, step, titleOf, withStayTimes } from './calendar'
+import { daysOf, eventAfter, layoutDay, movableIn, openingHour, step, titleOf, withStayTimes } from './calendar'
 import { clockIn, instantIn, wallOf } from '../dates'
 import { repeatChoices, repeatText, sameRule } from './repeat'
-import { dayKey, onDay } from '../../../server/text/dates.ts'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import { dayKey } from '../../../server/text/dates.ts'
+import { Occurrence } from '../../../server/api/calendar.ts'
 
 const at = (local: string) => new Date(local).toISOString()
-const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {}): Occurrence => ({
+const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {}) =>
+  new Occurrence({
   id: `${start}-${end}`,
   calendar: 'c',
   uid: `${start}`,
@@ -24,7 +25,7 @@ const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {})
   reschedulable: true,
   color: null,
   ...extra,
-})
+  })
 const day = new Date(2026, 9, 22)
 
 describe('dragging an event', () => {
@@ -156,19 +157,19 @@ describe('repeatText', () => {
   })
 })
 
-describe('onDay and isAllDay', () => {
+describe('on a day and all day', () => {
   it('puts an all-day event on each of its days, its end not included', () => {
     const trip = occurrence('2026-10-22', '2026-10-24')
-    expect([21, 22, 23, 24].map((d) => onDay(trip, new Date(2026, 9, d)))).toEqual([false, true, true, false])
+    expect([21, 22, 23, 24].map((d) => trip.onDay(new Date(2026, 9, d)))).toEqual([false, true, true, false])
   })
 
   it('puts a timed event on the days it touches', () => {
     const late = occurrence(at('2026-10-22T23:00'), at('2026-10-23T01:00'))
-    expect([22, 23].map((d) => onDay(late, new Date(2026, 9, d)))).toEqual([true, true])
-    expect(isAllDay(late, day)).toBe(false)
+    expect([22, 23].map((d) => late.onDay(new Date(2026, 9, d)))).toEqual([true, true])
+    expect(late.isAllDay(day)).toBe(false)
     const conference = occurrence(at('2026-10-21T09:00'), at('2026-10-24T17:00'))
-    expect(isAllDay(conference, day)).toBe(true)
-    expect(isAllDay(conference, new Date(2026, 9, 21))).toBe(false)
+    expect(conference.isAllDay(day)).toBe(true)
+    expect(conference.isAllDay(new Date(2026, 9, 21))).toBe(false)
   })
 })
 
@@ -179,7 +180,7 @@ describe('a stay’s check-in and check-out', () => {
     expect(nights).toBe(stay)
     expect(checkIn).toMatchObject({ id: stay.id, part: 'checkIn', allDay: false, start: at('2026-12-10T16:00'), end: at('2026-12-10T16:30'), summary: 'Check-in · Pinecrest Inn' })
     expect(checkOut).toMatchObject({ id: stay.id, part: 'checkOut', start: at('2026-12-12T11:00'), summary: 'Check-out · Pinecrest Inn' })
-    expect(new Set([nights, checkIn, checkOut].map(keyOf)).size).toBe(3)
+    expect(new Set([nights, checkIn, checkOut].map((o) => o.key)).size).toBe(3)
     expect([nights, checkIn].map(movableIn(new Set(['c'])))).toEqual([true, false])
   })
 

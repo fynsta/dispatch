@@ -1,4 +1,4 @@
-export type Translator = 'apple' | 'ai'
+import type { Translator } from '../api/settings.ts'
 
 export type Translators = { apple: string[]; ai: boolean }
 

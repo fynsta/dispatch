@@ -4,8 +4,8 @@ import { CloseButton, Dialog } from '../components/Dialog'
 import { Select } from '../components/Select'
 import { ContactForm, type ContactFields } from './ContactForm'
 import { t } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AddressBook } from '../../../server/api/people.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { AddressBook } from '../../../server/api/people.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
 export type ContactPlace = Account | AddressBook

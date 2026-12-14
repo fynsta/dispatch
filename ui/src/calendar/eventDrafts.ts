@@ -1,5 +1,5 @@
 import { store, stored } from '../stored'
-import type { Booking, CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.js'
+import type { Booking, CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.ts'
 import type { Command } from '../components/Palette'
 import { shownEventColor } from '../../../server/colors.ts'
 import { t } from '../i18n'

@@ -9,8 +9,8 @@ import { calendarName } from './calendar'
 import { colorOf } from '../placing'
 import { repeatText } from './repeat'
 import { defaultCalendar, NO_CALENDAR } from './eventDrafts'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.ts'
 import { dayKey } from '../../../server/text/dates.ts'
 
 function draftOf(line: EventLine): Partial<EventDraft> {

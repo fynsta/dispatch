@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { AddressBookSettings } from './AddressBooks'
-import type { AccountContacts, AddressBook } from '../../../server/api/people.js'
+import type { AccountContacts, AddressBook } from '../../../server/api/people.ts'
 
 const icloud = account('a1', 'me@icloud.com')
 const google = { ...account('a2', 'me@gmail.com'), kind: 'google' as const }
@@ -24,20 +24,18 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('address books', () => {
   it('lists the contacts Google and Outlook accounts come with', async () => {
-    const { server } = setup(
-      [book({ id: 'b1', kind: 'ldap', name: 'ldap.example.com', url: 'ldaps://ldap.example.com' })],
-      [
-        { account: 'a2', count: 412, error: null, allowed: true, checked: '2026-10-22T09:00:00Z' },
-        { account: 'a3', count: null, error: null, allowed: false, checked: '2026-10-22T09:00:00Z' },
-      ],
-    )
+    const own: AccountContacts[] = [
+      { account: 'a2', count: 412, error: null, allowed: true, checked: '2026-10-22T09:00:00Z' },
+      { account: 'a3', count: null, error: null, allowed: false, checked: '2026-10-22T09:00:00Z' },
+    ]
+    const { server } = setup([book({ id: 'b1', kind: 'ldap', name: 'ldap.example.com', url: 'ldaps://ldap.example.com' })], own)
     await screen.findByText('Google contacts')
     expect([...document.querySelectorAll('.source-row strong')].map((s) => s.textContent)).toEqual(['Google contacts', 'Outlook contacts', 'ldap.example.com'])
     expect(screen.getByText(/^412 addresses/)).toBeTruthy()
     expect(screen.getByText('The account hasn’t allowed Dispatch its contacts')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Remove Google|Remove Outlook/ })).toBeNull()
 
-    server.on('POST account-contacts/a2/refresh', () => ({}))
+    server.on('POST account-contacts/a2/refresh', () => own[0])
     fireEvent.click(screen.getByRole('button', { name: 'Read Google contacts of me@gmail.com again' }))
     await waitFor(() => expect(server.requests('POST account-contacts/a2/refresh')).toHaveLength(1))
 
@@ -49,8 +47,9 @@ describe('address books', () => {
 
 
   it('lists each address book with its people or its error', async () => {
+    const fastmail = book({ id: 'b1', kind: 'carddav', name: 'me@fastmail.com', url: 'https://carddav.fastmail.com/dav/addressbooks/user/me@fastmail.com/', username: 'me@fastmail.com', count: 212, writable: true })
     const { server, onChanged } = setup([
-      book({ id: 'b1', kind: 'carddav', name: 'me@fastmail.com', url: 'https://carddav.fastmail.com/dav/addressbooks/user/me@fastmail.com/', username: 'me@fastmail.com', count: 212, writable: true }),
+      fastmail,
       book({ id: 'b2', kind: 'ldap', name: 'ldap.example.com', url: 'ldaps://ldap.example.com', base: 'dc=example,dc=com' }),
       book({ id: 'b3', kind: 'carddav', name: 'old@example.com', url: 'https://dav.example.com/', error: 'dav.example.com did not accept the password for its contacts.' }),
     ])
@@ -59,7 +58,7 @@ describe('address books', () => {
     expect(screen.getByText('Searched as you type a name, under dc=example,dc=com')).toBeTruthy()
     expect(screen.getByText(/did not accept the password/)).toBeTruthy()
 
-    server.on('POST address-books/b1/refresh', () => ({}))
+    server.on('POST address-books/b1/refresh', () => fastmail)
     fireEvent.click(screen.getByRole('button', { name: 'Read me@fastmail.com again' }))
     await waitFor(() => expect(server.requests('POST address-books/b1/refresh')).toHaveLength(1))
     server.on('DELETE address-books/b3', () => ({}))

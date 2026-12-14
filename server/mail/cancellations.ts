@@ -4,7 +4,7 @@ import * as reading from '../calendar/reading.ts'
 import { meetingOfMail } from './invitations.ts'
 import * as mailMessages from './messages.ts'
 import { firstFound } from './sources.ts'
-import type { Item } from '../api/mail.js'
+import type { Item } from '../api/mail.ts'
 
 export async function cancellationOf(eventId: string): Promise<Item | null> {
   const event = reading.event(eventId)

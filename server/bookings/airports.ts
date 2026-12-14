@@ -6,7 +6,6 @@ export const airlines = flightData.airlines as Record<string, string>
 
 export const AIRLINE = '[A-Z]{2}|[A-Z]\\d|\\d[A-Z]'
 
-export const flightNumber = (flight: { airline: string; number: string }) => `${flight.airline}${flight.number}`
 
 export const airportZone = (code: string | null | undefined) => (code && airports[code]?.[3]) || null
 

@@ -8,7 +8,7 @@ import { useData } from './data'
 import { usePlace } from './places'
 import { sectionOn } from '../../../server/sections.ts'
 import { workDomain } from '../../../server/text/addresses.ts'
-import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
+import type { ContactGroup, Correspondent } from '../../../server/api/people.ts'
 
 export type SavedContact = { name: string; address: string; organization: string }
 
@@ -52,7 +52,7 @@ export function usePeopleList({
         .catch(() => {})
   }
 
-  const order = settings.peopleOrder ?? 'recent'
+  const order = settings.peopleOrder
   const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
   const shownContacts = useMemo((): ContactRow[] => {
     if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? []) : []

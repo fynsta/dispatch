@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defaultCalendar, remember } from './eventDrafts'
 import { listFor } from '../tasks/tasks'
-import type { CalendarInfo } from '../../../server/api/calendar.js'
-import type { TaskList } from '../../../server/api/tasks.js'
+import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { TaskList } from '../../../server/api/tasks.ts'
 
 afterEach(() => localStorage.clear())
 

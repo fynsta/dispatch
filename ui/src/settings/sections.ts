@@ -17,7 +17,7 @@ import { bookingSection } from '../calendar/BookingSettings'
 import { calendarsSection } from '../calendar/Calendars'
 import { addressBooksSection } from '../people/AddressBooks'
 import { tasksSection } from '../tasks/TaskLists'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Settings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export type Section = 'general' | 'reading' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'feeds' | 'searches' | 'ai' | 'extensions' | 'server' | 'advanced'

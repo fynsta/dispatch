@@ -1,10 +1,6 @@
-import type { Settings } from './api/settings.js'
+import type { Settings } from './api/settings.ts'
 
 export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
+export type Switched = Exclude<SectionId, 'mail'>
 
-const STARTS_ON = { calendar: true, tasks: true, people: true, feeds: false }
-
-export type Switched = keyof typeof STARTS_ON
-export const SWITCHED = Object.keys(STARTS_ON) as Switched[]
-
-export const sectionOn = (settings: Settings, id: SectionId): boolean => id === 'mail' || (settings[id] ?? STARTS_ON[id])
+export const sectionOn = (settings: Pick<Settings, Switched>, id: SectionId): boolean => id === 'mail' || settings[id]

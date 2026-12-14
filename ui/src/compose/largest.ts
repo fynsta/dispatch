@@ -1,7 +1,8 @@
 import { call } from '../api'
 import { MB } from '../../../server/text/sizes.ts'
 import { PICTURES, sentFiles } from '../../../server/mail/markdown.ts'
-import type { Attachment, Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { Attachment } from '../../../server/api/files.ts'
 
 const BASE64_FACTOR = (4 / 3) * (78 / 76)
 

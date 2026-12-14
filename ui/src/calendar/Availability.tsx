@@ -5,15 +5,15 @@ import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
 import { calendarName } from './calendar'
 import { NEEDS_SERVER } from './BookingSettings'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 import { t } from '../i18n'
 import { clockSpan, dayText, keptDay, lengthText, type Span } from '../times'
 import { ChoiceButtons, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import { Select } from '../components/Select'
-import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
-import type { CalendarInfo } from '../../../server/api/calendar.js'
-import { addDays, dayKey, minutesOfWall, onDay } from '../../../server/text/dates.ts'
+import type { BookingLink, FreeTimes } from '../../../server/api/link.ts'
+import { Timed, type CalendarInfo } from '../../../server/api/calendar.ts'
+import { addDays, dayKey, minutesOfWall } from '../../../server/text/dates.ts'
 import { DEFAULTS } from '../../../server/calendar/availability.ts'
 
 const DAYS = 14
@@ -177,7 +177,7 @@ function onBar({ from, until }: Opening, start: number, end: number, day: number
 
 function busyOnBar(opening: Opening, busy: Span, day: number) {
   const end = busy.end ?? busy.start
-  if (busy.allDay) return onDay({ start: busy.start, end }, new Date(day)) ? WHOLE_BAR : null
+  if (busy.allDay) return new Timed(busy).onDay(new Date(day)) ? WHOLE_BAR : null
   return onBar(opening, Date.parse(busy.start), Date.parse(end), day)
 }
 

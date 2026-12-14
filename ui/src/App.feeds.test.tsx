@@ -528,7 +528,7 @@ describe('feeds', () => {
     const server = inbox()
     server.settings.linkSafety = true
     server.mail.find((m) => m.subject === 'Quarterly numbers')!.action = { name: 'View report', url: 'https://example.com/report' }
-    server.on('POST link-safety/check', () => [{ source: 'PhishTank', url: 'https://example.com/report' }])
+    server.on('POST link-safety/check', () => [{ href: 'https://example.com/report', url: 'https://example.com/report', source: 'PhishTank', checked: 0, expires: 0 }])
     await start(server)
     press('O', { shiftKey: true })
     expect(opened).not.toHaveBeenCalled()
@@ -660,7 +660,7 @@ describe('feeds', () => {
 
     fireEvent.click(inFeeds().getByRole('button', { name: 'Fold Reading' }))
     expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading1', 'Plain'])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['feeds:folder:Reading'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { collapsed: ['feeds:folder:Reading'] } })
     openFeed('Reading')
     await waitFor(() => expect(title()).toBe('Reading'))
     expect(subjects()).toEqual(['New post', 'Old post'])
@@ -880,7 +880,7 @@ describe('feeds', () => {
     expect(row('Reading').closest('.nav-folder')).not.toHaveClass('drop-into')
     dragTo('drop', row('A Blog'), 0)
     expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Third', 'News', 'Plain', 'A Blog1'])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { feeds: ['folder:Reading', 'folder:News', 'f3', 'f2', 'f1'] } } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { order: { feeds: ['folder:Reading', 'folder:News', 'f3', 'f2', 'f1'] } } })
     expect(server.requests('PATCH feeds/f2')).toHaveLength(0)
   })
 

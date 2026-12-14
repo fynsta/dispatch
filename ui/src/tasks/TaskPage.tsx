@@ -11,11 +11,11 @@ import { size } from '../../../server/text/sizes.ts'
 import { locale, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
 import { useRising } from '../useRising'
-import { canHave, dueText, late, listName, reordered, repeatsOf, stepsOf, WAITING } from './tasks'
+import { dueText, listName, reordered, repeatsOf, WAITING } from './tasks'
 import { timed } from '../../../server/tasks/due.ts'
 import type { TaskActions } from './taskActions'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Task, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Task, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.ts'
 import { carriesFiles } from '../files'
 import { useFilePicker } from '../useFilePicker'
 import { useReorderDrag } from './useReorderDrag'
@@ -42,7 +42,7 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
   )
 }
 
-export const DueIcon = ({ due, size }: { due: string | null; size: number }) => (timed({ due }) ? <Clock size={size} /> : <CalendarDays size={size} />)
+export const DueIcon = ({ due, size }: { due: string | null; size: number }) => (timed(due) ? <Clock size={size} /> : <CalendarDays size={size} />)
 
 export function TaskTools({ tasks, lists, actions, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onClose: () => void }) {
   const key = useKey()
@@ -87,7 +87,7 @@ export function TaskPage({
   onPerson?: (address: string) => void
 }) {
   const key = useKey()
-  const list = lists.find((l) => l.id === task.list)
+  const list = task.listIn(lists)
   const [title, setTitle] = useState(task.title)
   useEffect(() => void setTitle(task.title), [task.id, task.title])
 
@@ -104,22 +104,22 @@ export function TaskPage({
         <input ref={titleField} className="task-title-input" aria-label={t('Title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => leave(e, saveTitle)} />
       </div>
       <div className="task-fields">
-        <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
+        <button className={task.isLate(now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
           <DueIcon due={task.due} size={13} />
           {task.due ? dueText(task.due, now) : <span className="muted">{t('No day')}</span>}
         </button>
-        <button className="task-field" title={titled(t('Move to another list'), key('task-list'))} disabled={Boolean(task.parent)} onClick={() => onPickList([task])}>
+        <button className="task-field" title={titled(t('Move to another list'), key('task-list'))} disabled={task.isStep()} onClick={() => onPickList([task])}>
           <span className="list-tag" style={listStyle(colorOf(list, accounts))}>
             {listName(list, accounts)}
           </span>
         </button>
-        {canHave(task, lists, 'repeat') && (
+        {task.canHave(lists, 'repeat') && (
           <button className="task-field" title={titled(t('How it repeats'), key('task-repeat'))} onClick={() => actions.pickRepeat(task)}>
             <Repeat size={13} />
-            {task.repeat ? repeatsOf(task, task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
+            {task.repeat ? repeatsOf(task.due, task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
           </button>
         )}
-        {canHave(task, lists, 'reminder') && (
+        {task.canHave(lists, 'reminder') && (
           <button className="task-field" title={titled(t('When to remind'), key('task-remind'))} onClick={() => actions.pickRemind(task)}>
             <Bell size={13} />
             {task.remind ? dueText(task.remind, now) : <span className="muted">{t('No reminder')}</span>}
@@ -129,9 +129,9 @@ export function TaskPage({
 
       <Notes task={task} actions={actions} />
 
-      {canHave(task, lists, 'steps') && <Steps task={task} steps={stepsOf(all, task.id)} actions={actions} />}
+      {task.canHave(lists, 'steps') && <Steps task={task} steps={task.stepsIn(all)} actions={actions} />}
 
-      {!task.parent && <Files task={task} keeps={canHave(task, lists, 'files')} listName={listName(list, accounts)} actions={actions} />}
+      {!task.isStep() && <Files task={task} keeps={task.canHave(lists, 'files')} listName={listName(list, accounts)} actions={actions} />}
 
       {task.mail && (
         <section className="task-section">
@@ -276,7 +276,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
   const picker = useFilePicker(add, { multiple: true })
   const [over, setOver] = useState(false)
   if (!keeps) {
-    return task.attachments.length || task.parent ? null : (
+    return task.attachments.length || task.isStep() ? null : (
       <section className="task-section">
         <h3>{t('Files')}</h3>
         <p className="muted">{t('{list} keeps no files.', { list: listName })}</p>

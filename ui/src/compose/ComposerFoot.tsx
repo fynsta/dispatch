@@ -10,7 +10,7 @@ import { COMPOSING } from '../../../server/keys.ts'
 import type { useDictation } from '../voice/Dictation'
 import type { useComposerFiles } from './useComposerFiles'
 import type { useMessageSecurity } from './useMessageSecurity'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 const Spills = (props: ActionProps) => <Action className="action spills" {...props} />
 

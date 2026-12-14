@@ -7,7 +7,7 @@ import { t } from '../i18n'
 import { subjectOf } from './threads'
 import { useCopied } from '../clipboard'
 import { LongText } from './LongText'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.ts'
 
 export function Source({ summary, onClose }: { summary: Summary; onClose: () => void }) {
   const [text, setText] = useState<string | null>(null)

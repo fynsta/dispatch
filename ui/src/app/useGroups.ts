@@ -8,9 +8,9 @@ import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { askName, askRename } from './asking'
 import type { Overlay } from './screen'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AddressBook, ContactGroup } from '../../../server/api/people.js'
-import type { Person } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { AddressBook, ContactGroup } from '../../../server/api/people.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 export function useGroups({
   accounts,

@@ -15,37 +15,40 @@ import { keepApart, keepCopy } from '../contacts/copies.ts'
 import { t } from '../text/words.ts'
 import { isAddress } from '../text/addresses.ts'
 import { refusal } from '../refusal.ts'
-import type { App } from '../api/people.js'
 import { inert, type Context } from './shared.ts'
+import { routes } from '../api/people.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function peopleRoutes(app: App, { broadcast }: Context) {
+export function peopleRoutes(server: Express, { broadcast }: Context) {
+  const app = serving(server, routes)
   app.get('/api/contacts', async (req, res) => res.json(await suggestions()))
 
   app.get('/api/picture', async (req, res) => {
-    const picture = await pictureOf(String(req.query.address ?? ''))
+    const picture = await pictureOf(req.query.address)
     if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
     inert(res).set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
   })
 
-  app.get('/api/people/zones', (req, res) => res.json(whereabouts(String(req.query.people ?? '').split(',').filter(isAddress))))
+  app.get('/api/people/zones', (req, res) => res.json(whereabouts(req.query.people.split(',').filter(isAddress))))
 
   app.get('/api/person', async (req, res) => {
-    const address = String(req.query.address ?? '')
+    const { address } = req.query
     if (!isAddress(address)) throw refusal(400, t('That is no address.'))
     res.json(await personOf(address))
   })
 
-  app.post('/api/block', (req, res) => res.json(block(String(req.body.address ?? ''))))
+  app.post('/api/block', (req, res) => res.json(block(req.body.address)))
 
-  app.post('/api/unblock', (req, res) => res.json(unblock(String(req.body.address ?? ''))))
+  app.post('/api/unblock', (req, res) => res.json(unblock(req.body.address)))
 
   app.get('/api/people', async (req, res) => res.json(await contactsOf({ senders: req.query.senders === '1' })))
 
   app.post('/api/no-answer', (req, res) => {
     const { accountId, messageId, value } = req.body
     getAccount(accountId)
-    if (typeof messageId !== 'string' || !messageId) throw refusal(400, t('This message is gone; it may have been moved.'))
-    mark(accountId, messageId, value !== false)
+    if (!messageId) throw refusal(400, t('This message is gone; it may have been moved.'))
+    mark(accountId, messageId, value)
     res.json({})
   })
 
@@ -60,7 +63,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
 
   app.post('/api/contacts/save', async (req, res) => {
     const { accountId, bookId, name, organization, title, addresses, labels, details } = req.body
-    await saveContact(bookId ? { book: String(bookId) } : getAccount(String(accountId)), { name, organization, title, addresses, labels, details })
+    await saveContact(bookId ? { book: bookId } : getAccount(String(accountId)), { name, organization, title, addresses, labels, details })
     res.json({ saved: true })
   })
 
@@ -71,12 +74,12 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   })
 
   app.get('/api/contacts/duplicates', async (req, res) => res.json(await duplicates()))
-  app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(String(req.body.id ?? '')), res.json({})))
-  app.post('/api/contacts/merge', async (req, res) => res.json(await mergeContacts(String(req.body.keep ?? ''), [req.body.merge].flat().map(String))))
-  app.post('/api/contacts/unlink', async (req, res) => (await stopSyncing(String(req.body.address ?? '')), res.json({})))
-  app.post('/api/contacts/copy', async (req, res) => (await keepCopy(req.body.address, String(req.body.accountId ?? '')), res.json({})))
-  app.post('/api/contacts/keep-apart', (req, res) => (keepApart(req.body.address, [req.body.accountIds].flat().map(String)), res.json({})))
-  app.post('/api/contacts/merge/undo', (req, res) => (undoMerge(String(req.body.id ?? '')), res.json({ undone: true })))
+  app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(req.body.id), res.json({})))
+  app.post('/api/contacts/merge', async (req, res) => res.json(await mergeContacts(req.body.keep, req.body.merge)))
+  app.post('/api/contacts/unlink', async (req, res) => (await stopSyncing(req.body.address), res.json({})))
+  app.post('/api/contacts/copy', async (req, res) => (await keepCopy(req.body.address, req.body.accountId), res.json({})))
+  app.post('/api/contacts/keep-apart', (req, res) => (keepApart(req.body.address, req.body.accountIds), res.json({})))
+  app.post('/api/contacts/merge/undo', (req, res) => (undoMerge(req.body.id), res.json({ undone: true })))
 
   app.get('/api/address-books', (req, res) => res.json(addressBooks.list()))
 
@@ -101,7 +104,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   })
 
   app.get('/api/directory', async (req, res) => {
-    const text = String(req.query.q ?? '').trim()
+    const text = req.query.q.trim()
     res.json(text.length < 2 ? [] : await addressBooks.search(text))
   })
 }

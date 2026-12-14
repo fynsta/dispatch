@@ -1,4 +1,4 @@
-import type { Account, Identity } from '../api/accounts.js'
+import type { Account, Identity } from '../api/accounts.ts'
 
 export const queryOf = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).flatMap(([name, value]) => (value === undefined || value === '' ? [] : [[name, String(value)]]))).toString()

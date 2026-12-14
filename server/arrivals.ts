@@ -17,9 +17,9 @@ import { writtenTo } from './mail/written.ts'
 import * as sync from './mail/sync.ts'
 import * as unread from './unread.ts'
 import { arrivalOnScreen } from './onScreen.ts'
-import type { SavedSearch } from './api/settings.js'
-import type { Broadcast } from './events.d.ts'
-import type { Conversation } from './api/mail.js'
+import type { SavedSearch } from './api/settings.ts'
+import type { Broadcast } from './events.ts'
+import type { Conversation } from './api/mail.ts'
 import { restOf } from './mail/sources.ts'
 import { answerableSplits } from './mail/splitQueries.ts'
 import type { Named } from './system/notified.ts'
@@ -61,7 +61,7 @@ export function startArrivals({
   onNewMail?: (account: Account, messages: (Listed & Glance & { vip: boolean; onScreen?: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
   onRead?: (accountId: string, uid: number) => void
   onBadge?: (text: string) => void
-  withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
+  withSplitMail: (searches: SavedSearch[]) => Promise<SavedSearch[]>
   calendarNews: (accountId: string) => void
   showWhatIsAllowed: (account: Account) => void
 }) {
@@ -90,8 +90,8 @@ export function startArrivals({
       const shown = await Promise.all(
         notified.messages.map(async (m) => ({
           ...m,
-          ...glanceOf(settings(), m, oneByOne && (await foundIn(account, m))),
-          vip: isVip(settings(), m.from?.address),
+          ...glanceOf(settings().notifications, m, oneByOne && (await foundIn(account, m))),
+          vip: isVip(settings().notifications, m.from?.address),
           ...(arrivalOnScreen(account.id, m.split) && { onScreen: true }),
         })),
       )

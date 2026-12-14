@@ -1,9 +1,12 @@
 import { dataOf, listExtensions, saveData, scriptOf } from '../extensions/extensions.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
-import type { App } from '../api/extensions.js'
+import { routes } from '../api/extensions.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function extensionsRoutes(app: App) {
+export function extensionsRoutes(server: Express) {
+  const app = serving(server, routes)
   app.get('/api/extensions', (req, res) => res.json(listExtensions()))
 
   app.get('/api/extensions/:id/main.js', (req, res) => {

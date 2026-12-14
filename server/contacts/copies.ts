@@ -1,9 +1,9 @@
 import { findAccount, getAccount } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { storedSetting, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
 import * as log from '../log.ts'
-import type { Where } from './duplicates.ts'
+import type { Where } from '../api/people.ts'
 import { link } from './links.ts'
 import { forget, recordAt, savedContacts, savedRecords } from './saved.ts'
 import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
@@ -14,7 +14,7 @@ import { doer, say, told, wait, waitingOf } from './writing.ts'
 type CopyAction = Fields & { place: { account: string }; from: Where; address: string }
 
 const APART = 'keptApart'
-const apart = (): string[] => settings()[APART] ?? []
+const apart = () => storedSetting<string[]>(APART) ?? []
 
 export async function copyPlaces(address: string, addresses: string[], mailIn: string[]): Promise<string[]> {
   const contact = (await savedContacts()).get(address)

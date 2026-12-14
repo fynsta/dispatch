@@ -1,61 +1,16 @@
+import * as v from 'valibot'
 import { calendarChoices, saveCalendarChoices } from './calendar/choices.ts'
 import { listAccounts, updateAccount, type Account } from './accounts/accounts.ts'
 import { localRules, saveLocalRules } from './mail/rules.ts'
 import { saveTemplates, templates } from './mail/templates.ts'
-import { settings, updateSettings } from './settings.ts'
+import { storedSetting, updateSettings } from './settings.ts'
+import { keptBooking } from './calendar/bookingSettings.ts'
+import { Settings, SettingsChange } from './api/settings.ts'
 import { t } from './text/words.ts'
 import { addressKey } from './text/addresses.ts'
 
-export const PORTABLE = [
-  'images',
-  'imagesFrom',
-  'dismissedWarnings',
-  'trustedSenders',
-  'linkSafety',
-  'signatures',
-  'identities',
-  'snippets',
-  'language',
-  'untranslated',
-  'alwaysTranslated',
-  'translator',
-  'sidebar',
-  'person',
-  'peopleOrder',
-  'markRead',
-  'receipts',
-  'answerDone',
-  'badge',
-  'notifications',
-  'spellcheck',
-  'nudges',
-  'defaultSendingAccount',
-  'undoSend',
-  'feeds',
-  'feedsBehind',
-  'listOrder',
-  'searchOrder',
-  'feedOrder',
-  'feedClick',
-  'calendar',
-  'calendarTasksHidden',
-  'calendarDoneHidden',
-  'calendarDeclinedHidden',
-  'calendarZone',
-  'weekStart',
-  'peopleZones',
-  'tasks',
-  'people',
-  'sectionOrder',
-  'blocked',
-  'appearance',
-  'keys',
-  'searches',
-  'splitsShown',
-  'folderColors',
-  'booking',
-  'toursTaken',
-]
+const THIS_MAC = new Set<string>(['sizes', 'autoUpdate', 'extensions', 'menuBar', 'keepMail', 'keepOriginals', 'spotlight', 'recentSearches', 'recentFeedSearches'] satisfies (keyof Settings)[])
+const PORTABLE = [...Object.keys(Settings.entries).filter((key) => !THIS_MAC.has(key)), 'folderColors', 'booking']
 
 const KIND = 'dispatch-settings'
 const VERSION = 1
@@ -63,13 +18,12 @@ const PLACEHOLDER = /\[account:[^\]]+\]/
 
 export function exportSettings({ opml }: { opml: string }) {
   const accounts: Account[] = listAccounts()
-  const kept = settings()
   const file = {
     kind: KIND,
     version: VERSION,
     exported: new Date().toISOString(),
     accounts: accounts.map(({ email, label, color, name }) => ({ email, ...(label && { label }), ...(color && { color }), ...(name && { name }) })),
-    settings: Object.fromEntries(PORTABLE.filter((key) => kept[key] !== undefined).map((key) => [key, kept[key]])),
+    settings: Object.fromEntries(PORTABLE.flatMap((key) => (storedSetting(key) === undefined ? [] : [[key, storedSetting(key)]]))),
     templates: templates(),
     filters: localRules(),
     calendars: calendarChoices(),
@@ -110,7 +64,8 @@ export function importSettings(text: string) {
   const { feeds } = given
 
   const changes = Object.fromEntries(Object.entries(fileSettings).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
-  const ownBooking = settings().booking?.personal
+  if (!v.safeParse(SettingsChange, changes).success) throw new Error(t('This isn’t a settings file Dispatch exported.'))
+  const ownBooking = keptBooking().personal
   if (ownBooking && changes.booking && typeof changes.booking === 'object') changes.booking = { ...changes.booking, personal: ownBooking }
   updateSettings(changes)
 

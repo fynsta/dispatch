@@ -1,8 +1,8 @@
 import { displayName } from '../../../server/text/addresses.ts'
 import type { Thread } from '../mail/threads'
-import type { Occurrence } from '../../../server/api/calendar.js'
-import type { Correspondent } from '../../../server/api/people.js'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Occurrence } from '../../../server/api/calendar.ts'
+import type { Correspondent } from '../../../server/api/people.ts'
+import type { Task } from '../../../server/api/tasks.ts'
 
 export type Entry =
   | { kind: 'mail'; id: string; thread: Thread }

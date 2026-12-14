@@ -16,12 +16,12 @@ import { taskEntry, taskId, tasksIn, type Entry } from '../list/entries'
 import { useEntries } from '../list/useEntries'
 import { listStyle, Picked, TaskPage, TaskTools } from './TaskPage'
 import { TaskRow, type RowDrag } from './TaskRow'
-import { groupsOf, listName, reordered, stepsOf, WAITING, type TaskGroup, type TaskMode } from './tasks'
+import { groupsOf, listName, reordered, WAITING, type TaskGroup, type TaskMode } from './tasks'
 import type { TaskActions, TaskData } from './taskActions'
 import { onTasks, TaskMenu } from './TaskMenu'
 import { colorOf } from '../placing'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.ts'
 import { dayKey } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -114,8 +114,8 @@ export const TasksView = forwardRef<
   }
 
   function makeStep(task: Task): boolean {
-    if (lists.find((l) => l.id === task.list)?.keeps.steps === false) return false
-    const above = rows.slice(0, at).findLast((t) => !t.parent && t.list === task.list && t.id !== task.id)
+    if (task.listIn(lists)?.keeps.steps === false) return false
+    const above = rows.slice(0, at).findLast((t) => !t.isStep() && t.list === task.list && t.id !== task.id)
     if (!above || above.id === task.parent || all.some((t) => t.parent === task.id)) return false
     actions.change(task, { parent: above.id })
     return true
@@ -223,7 +223,7 @@ export const TasksView = forwardRef<
       <TaskRow
         id={id}
         task={settling.has(task.id) ? all.find((t) => t.id === task.id)! : task}
-        steps={stepsOf(all, task.id)}
+        steps={task.stepsIn(all)}
         lists={lists}
         accounts={accounts}
         showList={mode !== 'lists'}

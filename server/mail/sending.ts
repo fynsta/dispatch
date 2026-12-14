@@ -4,7 +4,7 @@ import * as reach from '../net/reach.ts'
 import * as sync from './sync.ts'
 import { listed, t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { Draft } from '../api/compose.js'
+import type { Draft } from '../api/compose.ts'
 import type { Refused } from './send.ts'
 import * as folders from './folders.ts'
 

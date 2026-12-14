@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
 import { Composer } from './Composer'
 import { describe as describeTime, remindChoices } from '../times'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const blank: Draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Contract', text: '', attachments: [] }
@@ -12,7 +12,7 @@ const blank: Draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '',
 function open(draft: Partial<Draft> = {}) {
   new FakeServer({ accounts: [me] }).install()
   const handlers = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn() }
-  render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} {...handlers} />)
+  render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} spellcheck nudges {...handlers} />)
   return handlers
 }
 const body = () => screen.getByPlaceholderText(/Write your message/)

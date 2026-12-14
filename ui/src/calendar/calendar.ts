@@ -1,8 +1,8 @@
 import { useMemo, type CSSProperties } from 'react'
-import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
-import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
+import type { Account } from '../../../server/api/accounts.ts'
 import { accountName } from '../../../server/accounts/names.ts'
-import { addDays, addMonths, monthWeeks, msOf, onDay, sameDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
+import { addDays, addMonths, monthWeeks, sameDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
 import { meetingService } from '../../../server/calendar/meetings.ts'
 import { locale, t } from '../i18n'
 import { spanText, type Span } from '../times'
@@ -42,8 +42,8 @@ export function useCalendarLooks(calendars: CalendarInfo[], accounts: Account[])
 }
 
 function stateOf(o: Occurrence) {
-  if (o.status === 'cancelled') return ['cancelled']
-  if (o.answer === 'declined') return ['declined']
+  if (o.isCancelled) return ['cancelled']
+  if (o.isDeclined) return ['declined']
   return [o.answer === 'tentative' && 'tentative', o.answer === 'needs-action' && 'unanswered', !o.busy && 'free']
 }
 
@@ -65,7 +65,7 @@ export function withStayTimes(list: Occurrence[]): Occurrence[] {
       const start = new Date(at)
       const hotel = o.stay!.hotel
       const summary = part === 'checkIn' ? t('Check-in · {hotel}', { hotel }) : t('Check-out · {hotel}', { hotel })
-      return [{ ...o, part, allDay: false, start: start.toISOString(), end: new Date(start.getTime() + STAY_PART).toISOString(), summary }]
+      return [o.with({ part, allDay: false, start: start.toISOString(), end: new Date(start.getTime() + STAY_PART).toISOString(), summary })]
     })
     return [o, ...parts]
   })
@@ -73,13 +73,11 @@ export function withStayTimes(list: Occurrence[]): Occurrence[] {
 
 export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part && writable.has(o.calendar) && o.reschedulable
 
-export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
-
 export function eventAfter(list: Occurrence[], selected: string | null, by: number, now = Date.now()) {
   const ids = [...new Set(list.map((o) => o.id))]
   const at = selected ? ids.indexOf(selected) : -1
   if (at >= 0) return ids[stepped(at, by, ids.length)]
-  return list.find((o) => msOf(o.end) > now)?.id ?? ids[0] ?? null
+  return list.find((o) => !o.isOver(now))?.id ?? ids[0] ?? null
 }
 
 export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
@@ -99,8 +97,6 @@ export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate(
   return addDays(anchor, by * DAYS_SHOWN[mode])
 }
 
-export const isAllDay = (o: Occurrence, day: Date) => o.allDay || (msOf(o.start) <= startOfDay(day).getTime() && msOf(o.end) >= addDays(day, 1).getTime())
-
 export type Placed = { occurrence: Occurrence; top: number; height: number; column: number; columns: number }
 
 const SHORTEST = 15
@@ -108,10 +104,10 @@ const SHORTEST = 15
 export function layoutDay(occurrences: Occurrence[], day: Date): Placed[] {
   const minutes = (ms: number) => minuteOn(day, ms)
   const timed = occurrences
-    .filter((o) => onDay(o, day) && !isAllDay(o, day))
+    .filter((o) => o.onDay(day) && !o.isAllDay(day))
     .map((o) => {
-      const top = minutes(msOf(o.start))
-      const [from, to] = [msOf(o.start), msOf(o.end)]
+      const top = minutes(o.startMs)
+      const [from, to] = [o.startMs, o.endMs]
       const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / 60_000
       return { occurrence: o, top, bottom: Math.max(end, top + SHORTEST) }
     })

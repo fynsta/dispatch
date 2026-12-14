@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Summary } from '../../server/api/mail.js'
+import type { Summary } from '../../server/api/mail.ts'
 
 type Api = typeof import('./api')
 
@@ -8,6 +8,10 @@ async function load(address: string): Promise<Api> {
   vi.resetModules()
   return import('./api')
 }
+
+const account = { id: '1', kind: 'password', name: 'Anna', email: 'anna@example.com' }
+
+const task = { id: 'a', list: 'l', title: 'Call', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-21T10:00:00.000Z', attachments: [], mail: null }
 
 const respond = (status: number, body: unknown, statusText = '') =>
   vi.fn(async (..._args: unknown[]) => ({
@@ -67,9 +71,9 @@ describe('call', () => {
   })
 
   it('asks with the token and reads JSON', async () => {
-    const fetch = respond(200, [{ id: '1' }])
+    const fetch = respond(200, [account])
     vi.stubGlobal('fetch', fetch)
-    await expect(api.call('GET /api/accounts')).resolves.toEqual([{ id: '1' }])
+    await expect(api.call('GET /api/accounts')).resolves.toEqual([account])
     expect(fetch).toHaveBeenCalledWith('/api/accounts', {
       method: 'GET',
       headers: { 'x-dispatch-token': 'abc', 'content-type': 'application/json' },
@@ -85,7 +89,7 @@ describe('call', () => {
   })
 
   it('fills in the path’s parts, and takes the route’s method', async () => {
-    const fetch = respond(200, {})
+    const fetch = respond(200, task)
     vi.stubGlobal('fetch', fetch)
     await api.call('DELETE /api/tasks/:id/files/:file', { id: 'a/b', file: 'c d' })
     expect(fetch).toHaveBeenCalledWith('/api/tasks/a%2Fb/files/c%20d', expect.objectContaining({ method: 'DELETE', body: '{}' }))
@@ -110,7 +114,7 @@ describe('call', () => {
 
   it('reads an empty answer as an empty object', async () => {
     vi.stubGlobal('fetch', respond(200, new Error('empty')))
-    await expect(api.call('POST /api/tasks/refresh')).resolves.toEqual({})
+    await expect(api.call('POST /api/tasks/reminders/privacy')).resolves.toEqual({})
   })
 
   it('links attachments without the token', () => {

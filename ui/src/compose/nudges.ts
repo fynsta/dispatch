@@ -1,8 +1,8 @@
 import { addressesIn, addressIn, domainOf, entriesIn, formatPerson, lineWithout, localOf, personIn } from '../../../server/text/addresses.ts'
 import { organisationOf } from '../../../server/net/hosts.ts'
 import { oneEditApart } from '../../../server/text/typos.ts'
-import type { Contact } from '../../../server/api/people.js'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Contact } from '../../../server/api/people.ts'
+import type { Draft } from '../../../server/api/compose.ts'
 
 export const MANY_RECIPIENTS = 8
 

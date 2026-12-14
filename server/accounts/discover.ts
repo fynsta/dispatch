@@ -6,7 +6,7 @@ import { computer } from '../text/system.ts'
 import { domainOf, GMAIL_DOMAINS, isAddress, PERSONAL_MICROSOFT_DOMAINS } from '../text/addresses.ts'
 import { t } from '../text/words.ts'
 import { loginOf } from './names.ts'
-import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.js'
+import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.ts'
 import { phrase } from '../text/i18n.ts'
 import { HOSTS, type HostId } from './services.ts'
 

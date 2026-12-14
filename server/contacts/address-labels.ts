@@ -1,4 +1,4 @@
-export type AddressLabels = Record<string, string>
+import type { AddressLabels } from '../api/people.ts'
 
 const SEPARATOR = ' - '
 

@@ -28,7 +28,7 @@ const spotlight = helper(
 
 export const available = spotlight.available
 
-const on = () => settings().spotlight === true && available()
+const on = () => settings().spotlight && available()
 
 const run = spotlight.run
 

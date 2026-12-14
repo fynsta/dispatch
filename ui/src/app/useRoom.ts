@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { PEOPLE_LIST_WIDTH, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES, TASK_DETAIL_WIDTH } from './sizes'
 import { clamp } from '../../../server/numbers.ts'
-import type { Settings, Sizes } from '../../../server/api/settings.js'
+import type { Settings, SettingsChange, Sizes } from '../../../server/api/settings.ts'
 
-export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off' | 'right'; settings: Settings; saveSettings: (changes: Partial<Settings>) => void }) {
+export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off' | 'right'; settings: Settings; saveSettings: (changes: SettingsChange) => void }) {
   const [room, setRoom] = useState({ width: 0, height: 0 })
   const roomWatch = useRef<ResizeObserver | null>(null)
   const measureRoom = useCallback((el: HTMLDivElement | null) => {

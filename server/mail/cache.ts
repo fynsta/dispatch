@@ -10,7 +10,7 @@ import { fromMail } from '../contacts/saved-names.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
 import { summary, type MessageRow } from './cachePages.ts'
-import { copiesOf, keptFolderFor, recipientsOf, recipientsText } from './cacheReading.ts'
+import { copiesOf, folderList, recipientsOf, recipientsText } from './cacheReading.ts'
 import { addWoken } from './woken.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
@@ -20,7 +20,8 @@ import { share } from './cacheGmail.ts'
 import { foldSql, openStore, type SqlFunction } from '../store.ts'
 import { wordsOfHtml } from '../text/html.ts'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
-import type { Folder, Person } from '../api/mail.js'
+import type { Folder } from '../api/mail.ts'
+import type { Person } from '../api/person.ts'
 
 const VERSION = 30
 const ADDED = {
@@ -287,7 +288,7 @@ type Summarised = {
 }
 
 export function wokenElsewhere(accountId: string, messageIds: (string | null)[]) {
-  const snoozed = keptFolderFor(accountId, 'snoozed')
+  const snoozed = folderList(accountId)?.byRole('snoozed')?.path
   if (!snoozed) return
   const at = new Date().toISOString()
   const back = messageIds.filter((id): id is string => copiesOf(accountId, id).some((copy) => copy.folder === snoozed))

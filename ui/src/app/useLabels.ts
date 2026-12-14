@@ -3,7 +3,7 @@ import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
-import { idsOf, labelsOn, many, type Thread } from '../mail/threads'
+import { labelsOn, many, type Thread } from '../mail/threads'
 import { labelView } from '../mail/folders'
 import { feedsCannot } from '../mail/threadFacts'
 import { sameName } from '../../../server/text/fold.ts'
@@ -12,7 +12,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView, type View } from './view'
 import { askColorFor, askRename } from './asking'
-import type { Label, Summary } from '../../../server/api/mail.js'
+import type { Label, Summary } from '../../../server/api/mail.ts'
 import type { MailProvider } from '../../../server/mail/providers.ts'
 
 type Relabelling = { add: string[]; remove: string[] }
@@ -166,7 +166,7 @@ export function useLabels({
       true,
     )
     await settled(request)
-    return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
+    return list.map((t) => t.withMessages(t.messages.map(after)))
   }
 
   function applyLabels(list: Thread[], change: Relabelling) {
@@ -182,7 +182,7 @@ export function useLabels({
     setConversation((c) => c && { ...c, messages: c.messages.map(after) })
     const request = call('POST /api/labels', {
       accountId,
-      conversations: list.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })),
+      conversations: list.map((t) => ({ threadId: t.latest.threadId, ids: t.ids, subject: t.subject })),
       add: change.add,
       remove: change.remove,
     })

@@ -9,7 +9,7 @@ import { Group, Hint } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { hostOf } from '../../../server/net/hosts.ts'
-import type { ServerState } from '../../../server/api/link.js'
+import type { ServerState } from '../../../server/api/link.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const serverSection: SectionEntry = {

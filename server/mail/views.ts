@@ -13,11 +13,12 @@ import { withKnownSenders } from './relevant.ts'
 import * as schedule from './schedule.ts'
 import { everyFound, sourceOf, type Source } from './sources.ts'
 import { inboxOf, isInbox } from './splits.ts'
-import type { Page, Summary, View } from '../api/mail.js'
-import type { SavedSearch, SearchOrder } from '../api/settings.js'
+import type { Page, Summary, View } from '../api/mail.ts'
+import type { SavedSearch } from '../api/settings.ts'
+import type { SearchOrder } from '../api/mail.ts'
 
 type Expand = (query: string) => Promise<string>
-type Splitting = (searches?: SavedSearch[]) => Promise<SavedSearch[]>
+type Splitting = (searches: SavedSearch[]) => Promise<SavedSearch[]>
 
 async function roleView(account: MailAccount, role: string): Promise<{ path?: string; query?: string } | null> {
   const query = roleSearch(account, role)

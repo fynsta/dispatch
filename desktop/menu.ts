@@ -1,8 +1,8 @@
 import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { commanded, keymap, spelledKey } from '../server/keys.ts'
 import { language, t } from '../server/text/words.ts'
-import type { ServerEvent } from '../server/events.js'
-import type { Abilities } from '../server/api/desktop.js'
+import type { ServerEvent } from '../server/events.ts'
+import type { Abilities } from '../server/api/desktop.ts'
 
 const mac = process.platform === 'darwin'
 

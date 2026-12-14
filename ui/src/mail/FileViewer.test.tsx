@@ -7,7 +7,7 @@ import * as pdf from './pdf'
 import * as saving from '../files'
 import * as toast from '../app/toast'
 import { mac } from '../platform'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.ts'
 
 const summary = { accountId: 'a1', folder: 'INBOX', uid: 7 } as Summary
 const files = shownFiles(summary, [

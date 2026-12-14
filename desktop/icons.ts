@@ -1,7 +1,7 @@
 import { nativeImage, WebContentsView } from 'electron'
 import { hueFor, initialsOf } from '../server/colors.ts'
 import type { PhotoData } from '../server/contacts/photos.ts'
-import type { Occurrence } from '../server/api/calendar.js'
+import type { Occurrence } from '../server/api/calendar.ts'
 import { locale } from '../server/text/words.ts'
 import { msOf } from '../server/text/dates.ts'
 import { within } from '../server/scheduler.ts'

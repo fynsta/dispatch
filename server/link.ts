@@ -7,17 +7,18 @@ import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
 import { alwaysOn } from './platform.ts'
-import { isOn, settings, updateSettings } from './settings.ts'
+import { isOn, storedSetting, updateSettings } from './settings.ts'
 import * as log from './log.ts'
 import { during } from './stalls.ts'
 import * as scheduler from './scheduler.ts'
 import { computer } from './text/system.ts'
 import { eventData } from './text/lines.ts'
 import { t } from './text/words.ts'
-import type { Broadcast, ServerEvent } from './events.js'
+import type { Broadcast, ServerEvent } from './events.ts'
 import { serverCaller, type Caller } from './net/serverCall.ts'
-import type { ServerState } from './api/link.js'
-import type { Routes as Handing } from './api/handing.js'
+import type { ServerState } from './api/link.ts'
+import type { Called } from './api/contract.ts'
+import type { routes } from './api/handing.ts'
 
 const TOKEN = 'dispatch-server'
 const EVERY = 20_000
@@ -42,6 +43,7 @@ const handedOver = (): Handed => readData('link.json', {})
 const saveHandedOver = (state: Handed) => writeData('link.json', state)
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url')
 
+type Handing = Called<typeof routes>
 type Body<N> = N extends keyof Handing ? (Handing[N] extends { body: infer B } ? B : never) : never
 type Single = { [N in keyof Handing]: N extends `PUT /api/link/${infer K}` ? (K extends `${string}/${string}` ? never : K) : never }[keyof Handing]
 type Each = { [N in keyof Handing]: N extends `PUT /api/link/${infer K}/:id` ? K : never }[keyof Handing]
@@ -120,11 +122,14 @@ let listening = false
 export const hearing = () => listening
 let state: { reachable: boolean | null; error: string | null; at: string | null } = { reachable: null, error: null, at: null }
 
-export const linked = () => Boolean(settings().server?.url) && hasSecret(TOKEN)
+type Linked = { url: string; public?: string }
+const server = () => storedSetting<Linked>('server')
+
+export const linked = () => Boolean(server()?.url) && hasSecret(TOKEN)
 
 export const serverRuns = () => alwaysOn() || linked()
 
-export const publicAddress = () => (linked() ? (settings().server?.public ?? null) : null)
+export const publicAddress = () => (linked() ? (server()?.public ?? null) : null)
 
 export const announce = (event: ServerEvent) => emit(event)
 
@@ -158,13 +163,13 @@ export async function setPublic(address: string) {
   if (!linked()) throw new Error(t('Link Dispatch to a server first.'))
   address = addressFrom(address)
   if (!address) {
-    updateSettings({ server: { ...settings().server, public: undefined } })
+    updateSettings({ server: { ...server(), public: undefined } })
     soon()
     return { public: null, answers: null }
   }
   const problem = publicProblem(address)
   if (problem) throw new Error(problem)
-  updateSettings({ server: { ...settings().server, public: address } })
+  updateSettings({ server: { ...server(), public: address } })
   soon()
   return { public: address, answers: await answersAt(address) }
 }
@@ -184,7 +189,7 @@ export const booking: Caller<Handing> = async (name, input, options) => {
   return call(name, input, options)
 }
 
-const base = () => (settings().server as { url: string }).url
+const base = () => (server() as Linked).url
 
 function reaching(url: string, token: string): Caller<Handing> {
   const call = serverCaller<Handing>(url, token, (address, init) => fetchFrom(hostOf(url), address, init))
@@ -239,9 +244,9 @@ export async function unlink({ anyway }: { anyway: boolean }) {
 
 export function status(): ServerState {
   if (!linked()) return { linked: false }
-  const server = settings().server as { url: string; public?: string }
+  const { url, public: address } = server() as Linked
   const counts = Object.assign({ accounts: 0, jobs: 0, waiting: 0 }, ...inOrder().map((part) => part.status?.() ?? {}))
-  return { linked: true, url: server.url, public: server.public ?? null, ...state, ...counts }
+  return { linked: true, url, public: address ?? null, ...state, ...counts }
 }
 
 export function start(onEvent: Broadcast) {

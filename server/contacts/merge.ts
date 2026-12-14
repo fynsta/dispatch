@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { addressKey, isRobot } from '../text/addresses.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { DuplicateGroup } from '../api/people.js'
-import { settings, updateSettings } from '../settings.ts'
+import type { DuplicateGroup } from '../api/people.ts'
+import { storedSetting, updateSettings } from '../settings.ts'
 import { contentOf, duplicateGroups, inSync, mergedOf, planOf, recordId } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
+import type { ContactRecord } from '../api/people.ts'
 import { savedRecords } from './saved.ts'
 import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
 import { contactLinks, link, linked, linkedWith, saveLinks, syncLinks, unlink } from './links.ts'
@@ -29,10 +29,11 @@ function laidOver(records: ContactRecord[]): ContactRecord[] {
 
 const idOf = (ids: string[]) => ids.toSorted().join('\n')
 const groupId = (records: ContactRecord[]) => idOf(records.map((r) => r.id))
+const notDuplicates = () => storedSetting<string[]>('notDuplicates') ?? []
 
 export async function duplicates(): Promise<DuplicateGroup[]> {
   const own = new Set(listAccounts().map((a: Account) => a.email))
-  const apart = new Set(settings().notDuplicates ?? [])
+  const apart = new Set(notDuplicates())
   const records = await savedRecords()
   void syncLinks(records).catch(() => {})
   return duplicateGroups(laidOver(records), (a) => own.has(a) || isRobot(a))
@@ -104,6 +105,6 @@ export async function stopSyncing(address: string) {
 }
 
 export function differentPeople(id: string) {
-  updateSettings({ notDuplicates: [...new Set([...(settings().notDuplicates ?? []), id])] })
+  updateSettings({ notDuplicates: [...new Set([...notDuplicates(), id])] })
   told()
 }

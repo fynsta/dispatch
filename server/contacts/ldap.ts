@@ -4,7 +4,7 @@ import { hostOf } from '../net/hosts.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { mailProxies } from '../text/addresses.ts'
-import type { AddressBook } from '../api/people.js'
+import type { AddressBook } from '../api/people.ts'
 
 const TIMEOUT = 10_000
 const PEOPLE_PER_SEARCH = 25

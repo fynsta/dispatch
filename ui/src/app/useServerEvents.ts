@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import type { ServerEvent as Event } from '../../../server/events.js'
+import * as v from 'valibot'
+import { ServerEvent } from '../../../server/events.ts'
 import { events } from '../api'
 import { t } from '../i18n'
 import { shown } from '../keys'
@@ -13,10 +14,7 @@ import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
-import type { Draft } from '../../../server/api/compose.js'
 import { accountOfListed } from '../../../server/mail/listed.ts'
-
-export type ServerEvent = Event<Draft>
 
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
@@ -131,7 +129,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   }
   useEffect(() => {
     const source = events()
-    source.onmessage = (e) => void onEvent.current(JSON.parse(e.data))
+    source.onmessage = (e) => void onEvent.current(v.parse(ServerEvent, JSON.parse(e.data)))
     let dropped = false
     source.onerror = () => void (dropped = true)
     source.onopen = () => {

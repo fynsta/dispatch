@@ -7,7 +7,7 @@ import { safeName } from '../text/filenames.ts'
 import { accountName } from '../accounts/names.ts'
 import { labelsAreFolders } from './providers.ts'
 import type { MailAccount } from './imap.ts'
-import type { Folder } from '../api/mail.js'
+import type { Folder } from '../api/mail.ts'
 
 type Source = { uid: number; source?: Buffer | false; internalDate?: Date | string | false; flags?: Set<string>; labels?: Set<string> }
 

@@ -1,4 +1,4 @@
-import type { Audience } from '../api/mail.js'
+import type { Audience } from '../api/mail.ts'
 import { phrase } from '../text/i18n.ts'
 
 export const PROVIDER_LARGEST = 35 * 1024 * 1024

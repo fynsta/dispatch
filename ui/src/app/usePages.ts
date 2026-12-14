@@ -2,14 +2,14 @@ import { call } from '../api'
 import { t } from '../i18n'
 import { browse } from '../browser'
 import { isFeed } from '../mail/threadFacts'
-import { newestWith, type Thread } from '../mail/threads'
+import type { Thread } from '../mail/threads'
 import { shownHost } from '../../../server/net/hosts.ts'
 import { useData } from './data'
 
 export function usePages() {
   const { settings, notify, bodies, desktop } = useData()
 
-  function openPage(url: string, behind = settings.feedsBehind === true) {
+  function openPage(url: string, behind = settings.feedsBehind) {
     if (!desktop.open) return browse(url)
     call('POST /api/open', { url, behind }).catch((e) => notify(e.message))
   }
@@ -19,7 +19,7 @@ export function usePages() {
     openPage(url, false)
   }
 
-  const actionOf = (thread: Thread) => newestWith(thread, (m) => m.action?.url ?? bodies.ready(m)?.action?.url)
+  const actionOf = (thread: Thread) => thread.newestWith((m) => m.action?.url ?? bodies.ready(m)?.action?.url)
 
   const opensPage = (thread: Thread) => Boolean(thread.latest.link || actionOf(thread))
 

@@ -1,8 +1,9 @@
 import { watched } from './watched'
+import { DEFAULT_SETTINGS } from '../../server/api/settings.ts'
 
-const first = watched(1)
+const first = watched(DEFAULT_SETTINGS.weekStart)
 
-export const setWeekStart = (day = 1) => first.set(day)
+export const setWeekStart = first.set
 
 export const weekStart = first.get
 

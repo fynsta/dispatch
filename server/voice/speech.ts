@@ -3,7 +3,7 @@ import { baseOf, bearer, keepKey, keyAt, keyId, listModels, reach, refused } fro
 import { t } from '../text/words.ts'
 import { SPEECH_PROVIDERS } from './providers.ts'
 import { OTHER } from '../ai/providers.ts'
-import type { SpeechProvider } from '../api/voice.js'
+import type { SpeechProvider } from '../api/voice.ts'
 
 export const known = (provider?: string | null) => (provider && Object.hasOwn(SPEECH_PROVIDERS, provider) ? SPEECH_PROVIDERS[provider as SpeechProvider] : undefined)
 

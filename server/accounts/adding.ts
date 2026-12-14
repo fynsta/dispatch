@@ -10,7 +10,7 @@ import { refusal } from '../refusal.ts'
 import { addressKey } from '../text/addresses.ts'
 import { forgetAccount } from '../removing.ts'
 import { t } from '../text/words.ts'
-import type { NewAccount } from '../api/accounts.js'
+import type { NewAccount } from '../api/accounts.ts'
 import type { MailAccount } from '../mail/imap.ts'
 
 export const servers = (account: Pick<Account, 'kind' | 'imap' | 'smtp'> & { id?: string }) => ({ account: account.id, kind: account.kind, imap: `${account.imap?.host}:${account.imap?.port}`, smtp: `${account.smtp?.host}:${account.smtp?.port}` })

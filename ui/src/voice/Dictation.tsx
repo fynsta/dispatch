@@ -10,7 +10,7 @@ import { Kbd } from '../components/Kbd'
 import { computer, mac, system } from '../platform'
 import { download, listen, VoiceError, type Listening } from './voice'
 import { store, stored } from '../stored'
-import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.js'
+import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.ts'
 
 export const ownName = (language: VoiceLanguage) => Object.fromEntries(LANGUAGES)[language]
 const STOP_AFTER_SILENCE_MS = 20_000

@@ -7,8 +7,9 @@ import { mailEntry, type Entry } from '../list/entries'
 import { ranked } from './ranked'
 import { foundEntries, inScope, isQuestion } from './results'
 import { useFound, type FindIn } from './useFound'
-import type { Summary } from '../../../server/api/mail.js'
-import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
+import type { Summary } from '../../../server/api/mail.ts'
+import type { SearchOrder } from '../../../server/api/mail.ts'
+import type { SearchScope } from '../../../server/api/settings.ts'
 
 const MAIL = 3
 const OTHERS = 4

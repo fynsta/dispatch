@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
 import { dayText } from '../times'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
 const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example.com' }
@@ -19,7 +19,7 @@ beforeEach(() => {
       const key = `${init.method} ${url.replace(/^\/api\//, '')}`
       const body = init.body ? JSON.parse(String(init.body)) : undefined
       sent.push({ key, body })
-      return new Response(JSON.stringify(answers[key] ?? {}))
+      return new Response(JSON.stringify(answers[key] === undefined ? {} : answers[key]))
     }),
   )
 })
@@ -115,7 +115,7 @@ describe('AccountSettings', () => {
       },
       { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], granted: false, admin: true },
     ]
-    answers['POST oauth'] = { state: 's1' }
+    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in' }
     answers['GET oauth/s1'] = { status: 'waiting' }
     setup()
     expect(await screen.findByText('Send mail')).toBeInTheDocument()
@@ -140,7 +140,7 @@ describe('AccountSettings', () => {
       { id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: false, admin: false },
       { id: 'settings', what: 'Change the auto-reply and filters', scopes: ['https://graph.microsoft.com/Mail.ReadBasic'], granted: false, admin: false },
     ]
-    answers['POST oauth'] = { state: 's1' }
+    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in' }
     answers['GET oauth/s1'] = { status: 'waiting' }
     setup()
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Allow everything' }))
@@ -272,6 +272,7 @@ describe('shared mailboxes', () => {
   }
 
   it('lists a Microsoft account’s shared mailboxes', async () => {
+    answers['POST accounts/a2/shared'] = { id: 'a4', kind: 'microsoft', via: 'a2', name: 'Sales', email: 'sales@work.org' }
     const onChanged = show(work)
     const section = screen.getByRole('form', { name: 'Add shared mailbox' })
     expect(screen.getByText('info@work.org')).toBeInTheDocument()

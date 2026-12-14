@@ -1,6 +1,6 @@
 import { readData, writeData } from '../files.ts'
 import { DAY_MS } from '../text/dates.ts'
-import type { Woken } from '../api/link.js'
+import type { Woken } from '../api/link.ts'
 
 export const woken: () => Woken[] = (): Woken[] => readData('woken.json', [])
 

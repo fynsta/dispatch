@@ -5,7 +5,7 @@ import { commandHeld } from '../keys'
 import type { Command } from '../components/Palette'
 import type { View } from './view'
 import { isFeed } from '../mail/threadFacts'
-import { mailOf, type Thread } from '../mail/threads'
+import type { Thread } from '../mail/threads'
 import { placeOf, sectionOf, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
 import { dispatchLink, messageLink } from '../../../server/system/dispatchLinks.ts'
@@ -56,7 +56,7 @@ export function windowLinks({
   }
 
   function linkToThread(thread: Thread | undefined) {
-    const mail = thread && !isFeed(thread) ? mailOf(thread) : undefined
+    const mail = thread && !isFeed(thread) ? thread.taskMail() : undefined
     return mail && messageLink(mail.messageId, addressOf(thread!.accountId) ?? '')
   }
 

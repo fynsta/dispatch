@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { sameName } from '../../../server/text/fold.ts'
-import { folderName, withRole } from '../mail/folders'
+import { folderName, NO_FOLDERS } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts } from '../mail/threadFacts'
-import { conversationOf, fromOthers, many, newestWith, type Thread } from '../mail/threads'
+import { many, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { describe, snoozeChoices } from '../times'
@@ -18,8 +18,8 @@ import type { Undo } from './screen'
 import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
 import { usePages } from './usePages'
-import type { Answer } from '../../../server/api/routes.js'
-import type { MailingList, MutedList, Summary } from '../../../server/api/mail.js'
+import type { Answer } from '../../../server/api/routes.ts'
+import type { MailingList, MutedList, Summary } from '../../../server/api/mail.ts'
 import { deletesForGood, mayIn, takesMail } from '../../../server/mail/foldernames.ts'
 import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
@@ -131,27 +131,27 @@ export function useTriage({
   function mutingOf(list: Thread[], mailingList?: MailingList) {
     if (!mailingList) {
       return {
-        mute: () => call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })) }).finally(refreshMuted),
-        unmute: () => call('POST /api/unmute', { threads: list.map(conversationOf) }).finally(refreshMuted),
+        mute: () => call('POST /api/mute', { threads: list.map((t) => ({ ...t.conversation(), subject: t.subject })) }).finally(refreshMuted),
+        unmute: () => call('POST /api/unmute', { threads: list.map((t) => t.conversation()) }).finally(refreshMuted),
       }
     }
     const listed: MutedList = { accountId: list[0].accountId, id: mailingList.id, name: mailingList.name }
     return {
       mute: () =>
-        call('POST /api/mute-list', { list: listed, threads: list.map(conversationOf) })
+        call('POST /api/mute-list', { list: listed, threads: list.map((t) => t.conversation()) })
           .then((r) => (latest.current.refresh(), r))
           .finally(refreshMuted),
       unmute: () => call('POST /api/unmute-list', { list: listed }).finally(refreshMuted),
     }
   }
 
-  const snoozeRequest = (list: Thread[], at: Date) => call('POST /api/snooze', { threads: list.map(conversationOf), at: at.toISOString() })
+  const snoozeRequest = (list: Thread[], at: Date) => call('POST /api/snooze', { threads: list.map((t) => t.conversation()), at: at.toISOString() })
 
   function moveRequest(list: Thread[], to: Destination) {
     if (isSnooze(to)) return snoozeRequest(list, to.until)
     if (isMute(to)) return mutingOf(list, to.list).mute()
     const items = list.flatMap((t) => t.messages).map(itemOf)
-    return call('POST /api/move', { items, conversations: list.map(conversationOf), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
+    return call('POST /api/move', { items, conversations: list.map((t) => t.conversation()), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
   }
 
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
@@ -185,7 +185,7 @@ export function useTriage({
     if (to === 'trash' && list.every(goesForGood)) notify(done)
     else if (undoneBy) undoneBy(undo)
     else (remember(undo), notify(done, true))
-    const firstSnoozed = isSnooze(to) && list.some((t) => !withRole(folders[t.accountId], 'snoozed').length)
+    const firstSnoozed = isSnooze(to) && list.some((t) => !folders[t.accountId]?.byRole('snoozed'))
     if ((await settled(request)) && firstSnoozed) refreshFolders().catch(() => {})
     refreshUnread()
   }
@@ -193,9 +193,10 @@ export function useTriage({
   function sendFlag(list: Summary[], name: Flag, to: boolean) {
     const ids = new Set(list.map((m) => m.id))
     if (name === 'seen') for (const m of list) if (m.seen !== to && folderOf(m)?.role === 'inbox') countUnread(m.accountId, to ? -1 : 1)
-    setMessages((all) => all.map((m) => (ids.has(m.id) ? { ...m, [name]: to } : m)))
+    const flagged = (m: Summary) => ({ ...m, [name]: to })
+    setMessages((all) => all.map((m) => (ids.has(m.id) ? flagged(m) : m)))
     const request = call('POST /api/flag', { items: list.map(itemOf), flag: name, value: to })
-    hold(ids, (m) => ({ ...m, [name]: to }), request)
+    hold(ids, flagged, request)
     if (name === 'seen') request.then(refreshUnread, refreshUnread)
     return request
   }
@@ -224,7 +225,7 @@ export function useTriage({
     [openThread?.id],
   )
   function readOnOpen(summary: Summary) {
-    const when = settings.markRead ?? 'open'
+    const when = settings.markRead
     if (when === 'open') flag([summary], 'seen', true)
     else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
@@ -275,7 +276,7 @@ export function useTriage({
     sendUndoably(unmute(), tn(list.length, 'Unmuted', '{n} unmuted'), mute)
   }
 
-  const mailingListOf = (thread: Thread) => newestWith(thread, (m) => bodies.ready(m)?.list)
+  const mailingListOf = (thread: Thread) => thread.newestWith((m) => bodies.ready(m)?.list)
 
   function toggleMuteList(thread: Thread) {
     const list = mailingListOf(thread)
@@ -361,7 +362,7 @@ export function useTriage({
   }
 
   async function unsubscribeFrom(thread: Thread): Promise<Unsubscribed> {
-    const theirs = fromOthers(thread.messages, isOwn)
+    const theirs = thread.fromOthers(isOwn)
     const m = theirs.findLast((m) => bodies.ready(m)?.unsubscribe) ?? theirs.at(-1) ?? thread.latest
     const sender = displayName(m.from)
     try {
@@ -378,15 +379,15 @@ export function useTriage({
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
-    const own = folders[accountId] ?? []
-    const commands = own
+    const own = folders[accountId] ?? NO_FOLDERS
+    const commands = own.all
       .filter((f) => !here.has(f.path) && takesMail(f))
       .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
     const account = accounts!.find((a) => a.id === accountId)!
     function typed(name: string) {
-      if (own.some((f) => [f.name, f.path, folderName(f)].some((n) => sameName(n, name)))) return null
+      if (own.all.some((f) => [f.name, f.path, folderName(f)].some((n) => sameName(n, name)))) return null
       return (
-        folderRefuses(account, own, name, null) ?? {
+        folderRefuses(account, own.all, name, null) ?? {
           id: 'new-folder',
           ...named('New folder {name}', { name }),
           group: nameOf(accountId),

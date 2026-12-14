@@ -6,7 +6,7 @@ import * as smtp from './send.ts'
 import { parseMailto } from './mailto.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
-import type { Unsubscribed } from '../api/mail.js'
+import type { Unsubscribed } from '../api/mail.ts'
 
 export function offers(headers: string) {
   const uris = [...(headerIn(headers, 'list-unsubscribe') ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())

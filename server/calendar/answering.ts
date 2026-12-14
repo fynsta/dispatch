@@ -16,8 +16,8 @@ import { isOn } from '../settings.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { ParsedMail } from 'mailparser'
-import type { Person } from '../api/mail.js'
-import type { Rsvp } from '../api/calendar.js'
+import type { Person } from '../api/person.ts'
+import type { Rsvp } from '../api/calendar.ts'
 import { askable } from './invited.ts'
 
 type At = { folder: string; uid: number | string }

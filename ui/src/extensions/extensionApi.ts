@@ -23,7 +23,7 @@ export function extensionApi(id: string, host: Host): Dispatch {
     commands: { add: host.addCommand },
     accounts: { list: async () => (await call('GET /api/accounts')).map((a) => ({ ...a, label: accountName(a) })) },
     folders: {
-      list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r && !isFeed(r) ? [{ ...r, folders: r.folders.map((f) => ({ ...f, name: folderName(f) })) }] : [])),
+      list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r && !isFeed(r) ? [{ ...r, folders: r.folders.all.map((f) => ({ ...f, name: folderName(f) })) }] : [])),
     },
     mail: {
       list: async (account, folder, q) => {

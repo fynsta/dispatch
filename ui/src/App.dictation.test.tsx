@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, day, FakeServer, mail } from '../../test/fake-backend'
+import { account, day, FakeServer, mail, voiceState } from '../../test/fake-backend'
 import { firstShown, press, runCommand } from '../../test/app'
 import { standIn } from '../../test/stand-in'
 import { App } from './App'
 import * as voiceLayer from './voice/voice'
-import type { VoiceState } from '../../server/api/voice.js'
 
 const started: { language: string; names: string[] }[] = []
 vi.mock('./voice/voice', { spy: true })
@@ -21,7 +20,7 @@ beforeEach(() =>
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
-const voice = { on: true, languages: ['en', 'de'], engine: 'apple', engines: { apple: true, whisper: false }, needs: null, commands: true, tidy: 'ask' } as VoiceState
+const voice = voiceState()
 
 async function start(settings = { voice }) {
   const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'Lunch on Friday?', from: anna, date: day(11) })] })

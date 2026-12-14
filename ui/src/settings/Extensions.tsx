@@ -2,7 +2,7 @@ import { Puzzle } from 'lucide-react'
 import { Group, Hint, Switch } from '../components/Controls'
 import { t } from '../i18n'
 import type { SectionEntry } from './sections'
-import type { Extension } from '../../../server/api/extensions.js'
+import type { Extension } from '../../../server/api/extensions.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const extensionsSection: SectionEntry = {

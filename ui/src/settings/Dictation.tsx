@@ -12,8 +12,8 @@ import { Downloading, ownName, useDownload } from '../voice/Dictation'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
 import { SPEECH_PROVIDERS } from '../../../server/voice/providers.ts'
-import type { AiState } from '../../../server/api/ai.js'
-import type { SpeechProvider, VoiceChanges, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.js'
+import type { AiState } from '../../../server/api/ai.ts'
+import type { SpeechProvider, VoiceChange, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const ENGINES: Record<VoiceEngine, string> = {
@@ -29,7 +29,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
   const checking = useWork()
   const { got, start } = useDownload()
   const provider = state.provider ? SPEECH_PROVIDERS[state.provider] : null
-  const save = (changes: VoiceChanges) => run(async () => onChange(await call('PUT /api/voice', changes)))
+  const save = (changes: VoiceChange) => run(async () => onChange(await call('PUT /api/voice', changes)))
   const fetchModel = (what: VoiceDownload) => run(async () => (await start(what)) && onChange(await call('GET /api/voice')))
   const removeModel = (model: 'turbo' | 'small') => run(async () => onChange(await call('DELETE /api/voice/models/:model', { model })))
 

@@ -3,7 +3,7 @@ import { inOrder } from '../order'
 import { call } from '../api'
 import type { Command } from '../components/Palette'
 import type { Mode } from '../calendar/calendar'
-import { dayOf, msOf, startOfDay } from '../../../server/text/dates.ts'
+import { startOfDay } from '../../../server/text/dates.ts'
 import type { CalendarHandle, CalendarShown } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
 import { t } from '../i18n'
@@ -13,9 +13,9 @@ import { useScreen } from './screen'
 import { usePlace } from './places'
 import { useView } from './view'
 import { sectionOn } from '../../../server/sections.ts'
-import { doneHiddenIn } from '../tasks/DayTasks'
-import type { CalendarInfo, Invite, Occurrence, Routes } from '../../../server/api/calendar.js'
-import type { Message } from '../../../server/api/mail.js'
+import type { CalendarChange, CalendarInfo, Invite, Occurrence } from '../../../server/api/calendar.ts'
+import { startDate } from '../times'
+import type { Message } from '../../../server/api/mail.ts'
 
 export function useCalendar() {
   const { section, showSection } = useView()
@@ -23,7 +23,7 @@ export function useCalendar() {
   const { setOverlay, openSettings } = useScreen()
   const calendarOpen = section === 'calendar'
   const [fetched, setCalendars] = useState<CalendarInfo[]>([])
-  const calendarOrder = settings.sidebar?.order?.calendars
+  const calendarOrder = settings.sidebar.order.calendars
   const calendars = useMemo(() => inOrder(fetched, (c) => c.id, calendarOrder), [fetched, calendarOrder])
   const [calendarVersion, setCalendarVersion] = useState(0)
   const calendarView = useRef<CalendarHandle | null>(null)
@@ -32,8 +32,8 @@ export function useCalendar() {
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
   const [eventRead, setEventRead] = useState<{ threadId: string; id: string; color?: string } | null>(null)
   const calendarOn = sectionOn(settings, 'calendar')
-  const declinedHidden = settings.calendarDeclinedHidden !== false
-  const doneHidden = doneHiddenIn(settings)
+  const declinedHidden = settings.calendarDeclinedHidden
+  const doneHidden = settings.calendarDoneHidden
   const showsTasks = sectionOn(settings, 'tasks')
 
   const [renamed, setRenamed] = useState<Record<string, string>>({})
@@ -72,8 +72,8 @@ export function useCalendar() {
     if (mode) setCalendarMode(mode)
     setShowInCalendar({ day, id, uid })
   }
-  const showEvent = (event: Pick<Occurrence, 'start' | 'id'>) => showDay(new Date(msOf(event.start)), { id: event.id })
-  const showInvite = (invite: Invite) => showDay(invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start), { uid: invite.uid })
+  const showEvent = (event: Pick<Occurrence, 'start' | 'id'>) => showDay(startDate(event), { id: event.id })
+  const showInvite = (invite: Invite) => showDay(startDate(invite), { uid: invite.uid })
 
   function inviteRead(threadId: string, invite: Message['invite']) {
     if (invite?.event && !invite.cancelled) setEventRead({ threadId, id: invite.event, color: invite.color })
@@ -143,7 +143,5 @@ export function useCalendar() {
     commands: calendarCommands,
   }
 }
-
-type CalendarChange = Routes['PATCH /api/calendars/:id']['body']
 
 const readIn =<Read extends { threadId: string }>(read: Read | null, threadId?: string) => (read && threadId === read.threadId ? read : null)

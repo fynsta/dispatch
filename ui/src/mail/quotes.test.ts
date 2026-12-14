@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { repeats, trimQuote } from './quotes'
-import type { Message } from '../../../server/api/mail.js'
+import type { Message } from '../../../server/api/mail.ts'
 import { trimTextQuote } from '../../../server/mail/quoting.ts'
 
 const shown = (html: string | null) => (html === null ? null : new DOMParser().parseFromString(html, 'text/html').body.textContent!.replace(/\s+/g, ' ').trim())

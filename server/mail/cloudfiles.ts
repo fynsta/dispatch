@@ -11,7 +11,7 @@ import { DRIVE, GOOGLE_UPLOAD_SCOPE } from '../accounts/google.ts'
 import { providerOf } from './providers.ts'
 import { t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { Shared } from '../api/compose.js'
+import type { Shared } from '../api/compose.ts'
 import { phrase } from '../text/i18n.ts'
 
 const FOLDER = 'Dispatch'

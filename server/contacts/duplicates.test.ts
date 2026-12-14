@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { noDetails } from './details.ts'
 import { applied, duplicateGroups, editsOf, gains, inSync, mergedOf, phoneKey, planOf, unchanged } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
+import type { ContactRecord } from '../api/people.ts'
 
 const contact = (id: string, fields: Partial<ContactRecord> & { phones?: string[] } = {}): ContactRecord => {
   const { phones = [], details, ...rest } = fields

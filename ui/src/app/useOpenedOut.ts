@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useData } from './data'
-import { withListed } from '../mail/conversations'
 import type { Thread } from '../mail/threads'
 
 export function useOpenedOut({ on, threads, selected, many }: { on: boolean; threads: Thread[]; selected: Thread | undefined; many: (thread: Thread) => boolean }) {
@@ -19,7 +18,7 @@ export function useOpenedOut({ on, threads, selected, many }: { on: boolean; thr
 
   return {
     isOpen,
-    messagesOf: (thread: Thread) => withListed(thread, conversations.ready(thread) ?? []),
+    messagesOf: (thread: Thread) => thread.listedWith(conversations.ready(thread) ?? []),
     onToggle: (thread: Thread, open: boolean) => setToggled((was) => new Map(was).set(thread.id, open)),
   }
 }

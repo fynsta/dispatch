@@ -1,5 +1,5 @@
 import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
-import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
+import type { ContactDetails, PhoneKind, PlaceKind } from '../api/people.ts'
 import { day } from '../text/dates.ts'
 
 const isEmpty = (value: unknown) => value == null || value === '' || (typeof value === 'object' && !Object.keys(value).length)

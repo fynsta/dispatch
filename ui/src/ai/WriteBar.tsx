@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tx } from '../i18n'
 import { shown } from '../keys'
-import type { VoiceState } from '../../../server/api/voice.js'
+import type { VoiceState } from '../../../server/api/voice.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export type WriteMode = 'new' | 'reply' | 'rewrite' | 'selection'

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../../test/stand-in'
 import * as api from '../api'
 import { conversationStore } from './conversations'
-import type { Thread } from './threads'
-import type { Summary } from '../../../server/api/mail.js'
+import { Thread } from './threads'
+import type { Summary } from '../../../server/api/mail.ts'
 
 vi.mock('../api', { spy: true })
 
-const message = { id: '1', threadId: 't', messageId: '<1@x>', parents: [] as string[] } as Summary
-const thread = { id: 't', accountId: 'a', folder: 'INBOX', messages: [message], latest: message } as Thread
+const message = { id: '1', accountId: 'a', folder: 'INBOX', threadId: 't', messageId: '<1@x>', parents: [] as string[] } as Summary
+const thread = new Thread([message], 't')
 
 let answers: ((found: Summary[]) => void)[]
 beforeEach(() => {

@@ -14,36 +14,37 @@ import { woken } from '../mail/woken.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
-import { failsWith, misfit, type Context } from './shared.ts'
-import type { App } from '../api/handing.js'
+import { failsWith, type Context } from './shared.ts'
+import { routes as linking } from '../api/link.ts'
+import { routes as handed } from '../api/handing.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function linkRoutes(app: App, { calendarNews }: Context) {
+export function linkRoutes(server: Express, { calendarNews }: Context) {
+  const app = serving(server, { ...linking, ...handed })
   app.get('/api/server', (req, res) => res.json(link.status()))
   app.post('/api/server', async (req, res) => res.json(await failsWith(400, () => link.link(req.body.url, req.body.token))))
   app.delete('/api/server', async (req, res) => {
-    await failsWith(502, () => link.unlink({ anyway: req.body.anyway === true }))
+    await failsWith(502, () => link.unlink({ anyway: req.body.anyway ?? false }))
     res.json(link.status())
   })
 
   app.put('/api/server/public', async (req, res) => res.json(await failsWith(400, () => link.setPublic(req.body.address))))
 
   app.get('/api/booking', (req, res) => res.json(bookingShown()))
-  app.put('/api/booking', (req, res) => (changeBooking(req.body ?? {}), res.json({})))
+  app.put('/api/booking', (req, res) => (changeBooking(req.body), res.json({})))
   app.post('/api/booking/renew', (req, res) => (renewBookingLink(), res.json({})))
   app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET /api/link/booking/links')))
   app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST /api/link/booking/links', req.body)))
   app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE /api/link/booking/links/:id', undefined, { params: { id: req.params.id } })))
-  app.post('/api/bounce/invitation', (req, res) => {
-    if (!Array.isArray(req.body.recipients)) throw misfit()
-    res.json(invitationOf(req.body, req.body.at))
-  })
+  app.post('/api/bounce/invitation', (req, res) => res.json(invitationOf(req.body, req.body.at)))
   app.post('/api/booking/cancel', async (req, res) => {
-    res.json(await link.booking('POST /api/link/booking/cancel/:token', { untold: req.body.untold ?? [] }, { params: { token: String(req.body.token ?? '') } }))
+    res.json(await link.booking('POST /api/link/booking/cancel/:token', { untold: req.body.untold ?? [] }, { params: { token: req.body.token } }))
     calendarNews()
   })
   app.get('/api/booking/free', async (req, res) => {
     const length = String(Number(req.query.length) || 30)
-    res.json(await link.booking('GET /api/link/booking/free', { length, ...(req.query.calendar && { calendar: String(req.query.calendar) }) }))
+    res.json(await link.booking('GET /api/link/booking/free', { length, ...(req.query.calendar && { calendar: req.query.calendar }) }))
   })
 
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: schedule.jobs().length }))
@@ -56,27 +57,27 @@ export function linkRoutes(app: App, { calendarNews }: Context) {
     res.json({})
   })
   app.put('/api/link/oauth', (req, res) => {
-    saveOauthClients(req.body.clients ?? {})
+    saveOauthClients(req.body.clients)
     res.json({})
   })
   app.put('/api/link/muted', (req, res) => {
-    saveMuted(Array.isArray(req.body.muted) ? req.body.muted : [])
+    saveMuted(req.body.muted)
     res.json({})
   })
   app.put('/api/link/rules', (req, res) => {
-    saveLocalRules(req.body.rules ?? {})
+    saveLocalRules(req.body.rules)
     res.json({})
   })
   app.get('/api/link/jobs', (req, res) => res.json(schedule.jobs()))
   app.get('/api/link/woken', (req, res) => res.json(woken()))
-  app.post('/api/link/jobs',(req, res) => res.json({ taken: schedule.take(Array.isArray(req.body.jobs) ? req.body.jobs : []) }))
+  app.post('/api/link/jobs',(req, res) => res.json({ taken: schedule.take(req.body.jobs) }))
   app.delete('/api/link/jobs/:id', (req, res) => {
     const job = schedule.give(req.params.id)
     if (!job) throw refusal(404, t('That has gone already, or is being sent.'))
     res.json({ job })
   })
   app.put('/api/link/calendars', (req, res) => {
-    const { subscriptions, names, colors, hidden } = req.body.choices ?? {}
+    const { subscriptions, names, colors, hidden } = req.body.choices
     saveCalendarChoices({ subscriptions: subscriptions ?? [], names: names ?? {}, colors: colors ?? {}, hidden: hidden ?? [] })
     calendarNews()
     res.json({})
@@ -89,15 +90,15 @@ export function linkRoutes(app: App, { calendarNews }: Context) {
   app.post('/api/link/booking/links', (req, res) => res.json(booking.makeLink(req.body)))
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
   app.post('/api/link/booking/cancel/:token', async (req, res) => {
-    const untold = ([] as unknown[]).concat(req.body.untold ?? []).map(addressKey)
+    const untold = (req.body.untold ?? []).map(addressKey)
     const cancelled = await booking.cancel(req.params.token, Date.now(), { untold, owner: true }).catch((error) => {
       throw (error as { refused?: boolean }).refused ? refusal(404, t('This booking has been canceled already, or is over.')) : error
     })
     res.json({ gone: cancelled.gone })
   })
-  app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length), Date.now(), req.query.calendar ? String(req.query.calendar) : undefined)))
+  app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length), Date.now(), req.query.calendar || undefined)))
   app.post('/api/link/forget', (req, res) => {
-    schedule.forget(req.body.accountId, req.body.folder, req.body.items ?? [])
+    schedule.forget(req.body.accountId, req.body.folder, req.body.items)
     res.json({})
   })
 }

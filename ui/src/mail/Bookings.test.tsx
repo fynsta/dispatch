@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, FakeServer, mail } from '../../../test/fake-backend'
+import { account, FakeServer, booked, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { BookingsCard } from './Bookings'
-import type { Appointment, BookedEvent, Journey, Message, Restaurant, Ticket } from '../../../server/api/mail.js'
+import type { Appointment, BookedEvent, Journey, Restaurant, Ticket } from '../../../server/api/bookings.ts'
+import type { Message } from '../../../server/api/mail.ts'
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T10:00:00.000Z') }))
 afterEach(() => (setLanguage('en'), vi.useRealTimers(), vi.unstubAllGlobals()))
@@ -122,7 +123,7 @@ describe('the trains, tables, tickets and appointments a message books', () => {
 
   it('asks again as the calendars change', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('GET bookings', () => ({ appointments: [{ ...bike, event: { ...event, summary: 'Appointment with Swapfiets' } }] }))
+    server.on('GET bookings', () => booked({ appointments: [{ ...bike, event: { ...event, summary: 'Appointment with Swapfiets' } }] }))
     const { rerender } = render(card({ appointments: [bike] }, { onShowEvent: () => {} }))
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
     rerender(card({ appointments: [bike] }, { version: 1, onShowEvent: () => {} }))

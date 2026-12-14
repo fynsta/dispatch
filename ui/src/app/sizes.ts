@@ -1,4 +1,4 @@
-import type { Sizes } from '../../../server/api/settings.js'
+import type { Sizes } from '../../../server/api/settings.ts'
 
 export type PanelSize = { standard: number; min: number; max: number; hidesBelow?: number }
 

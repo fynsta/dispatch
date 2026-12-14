@@ -2,7 +2,7 @@ import { simpleParser, type ParsedMail } from 'mailparser'
 import { inviteText, readInvite } from '../calendar/invite.ts'
 import { peopleIn } from '../text/addresses.ts'
 import { groups, valueOf } from './reports.ts'
-import type { Bounce, Message } from '../api/mail.js'
+import type { Bounce, Message } from '../api/mail.ts'
 
 const REPORT = /^message\/(global-)?delivery-status$/i
 const ORIGINAL = /^(message\/(global|rfc822)|text\/(rfc822|global)-headers)$/i

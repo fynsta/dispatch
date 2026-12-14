@@ -8,13 +8,16 @@ import * as appleReminders from '../tasks/reminders.ts'
 import { t } from '../text/words.ts'
 import { privacyPane } from '../system/privacy.ts'
 import { inert, shown, type Context } from './shared.ts'
-import type { App, Task } from '../api/tasks.js'
 import * as reading from '../tasks/reading.ts'
 import * as syncing from '../tasks/syncing.ts'
 import * as files from '../tasks/files.ts'
 import { told } from '../tasks/waiting.ts'
+import { routes, type Task } from '../api/tasks.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function tasksRoutes(app: App, { openExternal }: Context) {
+export function tasksRoutes(server: Express, { openExternal }: Context) {
+  const app = serving(server, routes)
   app.get('/api/tasks', (req, res) =>
     res.json({ lists: reading.lists(), tasks: reading.all(), reminders: { here: appleReminders.available(), shown: appleReminders.shown() } }),
   )
@@ -42,7 +45,7 @@ export function tasksRoutes(app: App, { openExternal }: Context) {
   app.post('/api/tasks', async (req, res) => {
     const { list, mail: from, ...fields } = req.body
     const mail = from?.messageId ? from : undefined
-    res.json((await tasks.create(String(list ?? reading.firstList()), fields, { mail })) as Task)
+    res.json((await tasks.create(list ?? reading.firstList(), fields, { mail })) as Task)
   })
 
   app.patch('/api/tasks/:id', async (req, res) => res.json((await tasks.change(req.params.id, req.body)) as Task))
@@ -60,7 +63,7 @@ export function tasksRoutes(app: App, { openExternal }: Context) {
   app.delete('/api/tasks/:id', async (req, res) => res.json({ gone: await tasks.remove(req.params.id) }))
 
   app.post('/api/tasks/restore', async (req, res) => {
-    if (!Array.isArray(req.body.gone) || !req.body.gone.length) throw refusal(400, t('There is nothing to make again.'))
+    if (!req.body.gone.length) throw refusal(400, t('There is nothing to make again.'))
     res.json((await tasks.restore(req.body.gone)) as Task)
   })
 

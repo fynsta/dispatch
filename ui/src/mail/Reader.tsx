@@ -33,10 +33,12 @@ import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, recipientName, senderName, type Field } from './Recipients'
 import { linkCommands, pageLink, type Images } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
-import type { EventDraft, Invite } from '../../../server/api/calendar.js'
-import type { BookedEvent, Message, Person, Summary } from '../../../server/api/mail.js'
-import type { TaskSuggestion } from '../../../server/api/ai.js'
-import type { VoiceState } from '../../../server/api/voice.js'
+import type { EventDraft, Invite } from '../../../server/api/calendar.ts'
+import type { BookedEvent } from '../../../server/api/bookings.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { TaskSuggestion } from '../../../server/api/ai.ts'
+import type { VoiceState } from '../../../server/api/voice.ts'
 
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 
@@ -141,7 +143,7 @@ export function Reader(props: Props) {
     return () => void (on = false)
   }, [conversation])
   const newest = conversation.at(-1)!
-  const layout = useAppearance().conversation ?? 'time'
+  const layout = useAppearance().conversation
   const { list, answers, depths, lanes } = useMemo(() => {
     const tree = layout === 'tree' ? asTree(byTime) : null
     return {

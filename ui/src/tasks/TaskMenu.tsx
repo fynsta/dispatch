@@ -2,9 +2,9 @@ import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
 import { useKey } from '../keys'
-import { canHave, snoozes, starrable } from './tasks'
+import { snoozes, starrable } from './tasks'
 import type { TaskActions } from './taskActions'
-import type { Task, TaskList } from '../../../server/api/tasks.js'
+import type { Task, TaskList } from '../../../server/api/tasks.ts'
 
 export type TaskActionId = 'task-done' | 'task-due' | 'task-remind' | 'task-repeat' | 'task-important' | 'task-list' | 'task-mail' | 'task-delete'
 type OnTasks = { label: string; available: boolean; run: () => void; why?: string }
@@ -12,9 +12,9 @@ type OnTasks = { label: string; available: boolean; run: () => void; why?: strin
 export function onTasks(tasks: Task[], lists: TaskList[], actions: TaskActions): Record<TaskActionId, OnTasks> {
   const one = tasks.length === 1 ? tasks[0] : undefined
   const some = tasks.length > 0
-  const step = tasks.some((task) => task.parent)
+  const step = tasks.some((task) => task.isStep())
   const notOne = some && !one ? t('Pick one task for that.') : undefined
-  const keeps = (what: 'reminder' | 'repeat', none: string) => ({ available: Boolean(one && canHave(one, lists, what)), why: notOne ?? (one && (one.parent ? t('A step goes with its task.') : none)) })
+  const keeps = (what: 'reminder' | 'repeat', none: string) => ({ available: Boolean(one && one.canHave(lists, what)), why: notOne ?? (one && (one.isStep() ? t('A step goes with its task.') : none)) })
   const done = some && tasks.every((task) => task.done)
   const starred = some && tasks.every((task) => task.important)
   return {

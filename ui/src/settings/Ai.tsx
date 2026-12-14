@@ -11,8 +11,8 @@ import { useWork } from '../useWork'
 import { Kbd } from '../components/Kbd'
 import { AI_PROVIDERS } from '../../../server/ai/providers.ts'
 import type { SectionEntry } from './sections'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AiCatalog, AiChanges, AiProvider, AiState } from '../../../server/api/ai.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { AiCatalog, AiChange, AiProvider, AiState } from '../../../server/api/ai.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const aiSection: SectionEntry = {
@@ -28,25 +28,11 @@ export const aiSection: SectionEntry = {
   ],
 }
 
-export const OFF: AiState = {
-  on: false,
-  provider: null,
-  model: null,
-  quick: null,
-  url: null,
-  style: '',
-  left: [],
-  key: null,
-  ready: false,
-  resolved: { model: null, quick: null },
-  usage: { input: 0, output: 0, cost: 0, priced: true, models: [] },
-}
-
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [catalog, setCatalog] = useState<AiCatalog | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
   const { error, run } = useWork()
-  const save = (changes: AiChanges) => run(async () => onChange(await call('PUT /api/ai', changes)))
+  const save = (changes: AiChange) => run(async () => onChange(await call('PUT /api/ai', changes)))
   const tabs = useId()
   const provider = state.provider ? AI_PROVIDERS[state.provider] : null
   const reachable = state.on && !!state.provider && (state.provider === 'other' ? !!state.url : !!state.key)

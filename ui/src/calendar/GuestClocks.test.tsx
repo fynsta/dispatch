@@ -4,9 +4,9 @@ import { FakeServer } from '../../../test/fake-backend'
 import { Hours } from './grid'
 import { useGuestClocks } from './GuestClocks'
 import { useZoneHours, ZonesProvider } from './zones'
-import type { Person } from '../../../server/api/mail.js'
-import type { Settings } from '../../../server/api/settings.js'
-import type { Whereabouts } from '../../../server/api/people.js'
+import type { Person } from '../../../server/api/person.ts'
+import { DEFAULT_SETTINGS, type Settings } from '../../../server/api/settings.ts'
+import type { Whereabouts } from '../../../server/api/people.ts'
 
 const TodaysHours = () => <Hours second={useZoneHours([new Date()])} />
 
@@ -24,11 +24,11 @@ const anna = { name: 'Anna', address: 'anna@example.com' }
 const ben = { name: 'Ben', address: 'ben@example.com' }
 const at = new Date('2026-11-03T14:30:00Z')
 
-function show(settings: Settings, onSave = vi.fn(), found: Record<string, Whereabouts> = {}) {
+function show(set: Partial<Settings>, onSave = vi.fn(), found: Record<string, Whereabouts> = {}) {
   const server = new FakeServer({ accounts: [] }).install()
   server.on('GET people/zones', () => found)
   render(
-    <ZonesProvider settings={settings} onSave={onSave}>
+    <ZonesProvider settings={{ ...DEFAULT_SETTINGS, ...set }} onSave={onSave}>
       <Chips guests={[anna, ben]} at={at} zone="Europe/Berlin" />
       <TodaysHours />
     </ZonesProvider>,

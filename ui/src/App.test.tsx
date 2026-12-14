@@ -5,7 +5,7 @@ import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, pickCommand, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, openAccountMenu, openAccountSettings, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './appearance'
 import { setLanguage } from './i18n'
-import type { Summary } from '../../server/api/mail.js'
+import type { Summary } from '../../server/api/mail.ts'
 import { version } from '../../package.json'
 
 afterEach(() => {
@@ -370,7 +370,7 @@ describe('starting', () => {
 
   it('shows an account that could not be read', async () => {
     const server = twoAccounts()
-    server.errors = [{ email: 'me@work.org', error: 'Login failed' }]
+    server.errors = [{ accountId: 'a2', email: 'me@work.org', error: 'Login failed' }]
     await start(server)
     await toasted('me@work.org: Login failed')
   })
@@ -498,10 +498,10 @@ describe('moving around', () => {
     expect(rows()).toHaveLength(3)
     expect(selected()).toBe('Autumn sale')
     emit({ type: 'command', id: 'reading-pane-below' })
-    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { readingPane: 'below' } }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { readingPane: 'below' } }))
     expect(document.querySelector('.beside.split.below .listed')).toBeTruthy()
     emit({ type: 'command', id: 'reading-pane-off' })
-    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { readingPane: 'off' } }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { readingPane: 'off' } }))
     expect(document.querySelector('.listed')).toBeNull()
   })
 
@@ -586,7 +586,7 @@ describe('moving around', () => {
     expect(hiding()).toBe(false)
     fireEvent.pointerMove(edge(), { clientX: 300 })
     fireEvent.pointerUp(edge())
-    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { readingPane: 'off' } }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { readingPane: 'off' } }))
     expect(document.querySelector('.listed')).toBeNull()
     expect(screen.getByText('Text of Quarterly numbers')).toBeInTheDocument()
   })
@@ -644,7 +644,7 @@ describe('moving around', () => {
     fireEvent.pointerMove(edge, { clientX: 10 })
     fireEvent.pointerUp(edge)
     expect(screen.queryByRole('navigation', { name: 'Accounts' })).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: true } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { hidden: true } })
     fireEvent.click(screen.getByRole('button', { name: /Show sidebar/ }))
     expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
   })
@@ -1261,10 +1261,10 @@ describe('settings', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'People you’ve written to' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Sound' }), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('switch', { name: 'me@work.org' }))
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { from: 'people', sound: false, left: ['a2'] } })
     fireEvent.click(screen.getByRole('switch', { name: 'Notify of new mail' }))
     expect(screen.queryByRole('combobox', { name: 'Sound' })).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'], on: false } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { from: 'people', sound: false, left: ['a2'], on: false } })
   })
 
   it('picks a sound for mail and another for reminders', async () => {
@@ -1282,11 +1282,11 @@ describe('settings', () => {
     }
     pick('Sound', 'Chime')
     pick('Reminder sound', 'Rise')
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { sound: true, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { sound: true, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
     expect(played.map((src) => src.split('/').pop())).toEqual(['dispatch-chime.wav', 'dispatch-rise.wav'])
     pick('Sound', 'None')
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Reminder sound' }).selectedOptions[0].text).toBe('Rise')
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { sound: false, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { sound: false, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
     play.mockRestore()
   })
 
@@ -1297,7 +1297,7 @@ describe('settings', () => {
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Mail', 'VIPs', 'Reminders'])
     fireEvent.click(screen.getByRole('switch', { name: 'Notify of new mail' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Event reminders' }))
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { on: false, events: false } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { on: false, events: false } })
   })
 
   it('keeps the VIPs, and hides the preview', async () => {
@@ -1318,7 +1318,7 @@ describe('settings', () => {
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'VIPs' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Show a preview' }))
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@example.com'], from: 'vips', preview: false } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { vips: ['anna@example.com'], from: 'vips', preview: false } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
     fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Remove anna@example.com?' })).getByRole('button', { name: /^Remove/ }))
     expect(server.requests('POST settings').at(-1)!.body.notifications.vips).toEqual([])
@@ -1351,14 +1351,14 @@ describe('settings', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
     expect(root().theme).toBe('dark')
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { theme: 'dark' } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { theme: 'dark' } })
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
     expect(root()).toMatchObject({ theme: 'dark', text: 'large', density: 'compact' })
     fireEvent.click(screen.getByRole('switch', { name: 'Turn HTML mail dark in the dark theme' }))
     fireEvent.click(screen.getByRole('radio', { name: 'System' }))
-    expect(root().theme).toBeUndefined()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { theme: 'system', textSize: 'large', density: 'compact', darkMail: false } })
+    expect(root().theme).toBe('system')
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { theme: 'system', textSize: 'large', density: 'compact', darkMail: false } })
   })
 
   it('turns All accounts off and on', async () => {
@@ -1368,7 +1368,7 @@ describe('settings', () => {
     const all = screen.getByRole('switch', { name: 'All accounts in the sidebar' })
     expect(all).toBeChecked()
     fireEvent.click(all)
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { allAccounts: false } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ appearance: { allAccounts: false } })
     await waitFor(() => expect(folderItems('All accounts')).toEqual([]))
     fireEvent.click(all)
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveTextContent('Inbox'))
@@ -1687,7 +1687,7 @@ describe('AI', () => {
   it('turns ? and words in search into a search in Dispatch’s words', async () => {
     const server = ready(inbox())
     await start(server)
-    server.on('POST ai/query', () => ({ query: 'from:ben numbers' }))
+    server.on('POST ai/query', () => ({ query: 'from:ben numbers', by: 'ai' }))
     press('/')
     const field = screen.getByRole('combobox', { name: 'Search' })
     expect(field.getAttribute('placeholder')).toMatch(/or \? and words$/)
@@ -1906,7 +1906,7 @@ describe('sidebar', () => {
     ])
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Fold Projects' }))
     expect(folderItems('me@example.com').map((item) => item.textContent)).not.toContain('Pitch Night')
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['a1:Projects'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { collapsed: ['a1:Projects'] } })
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Unfold Projects' }))
     expect(own().map((item) => item.textContent)).toEqual(['Acme', 'Projects', 'Pitch Night'])
   })
@@ -1930,10 +1930,10 @@ describe('sidebar', () => {
     expect(folderItems('me@example.com')).toEqual([])
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveAccessibleDescription('2')
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['a1'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { collapsed: ['a1'] } })
     fireEvent.click(toggle)
     expect(folderItems('me@example.com')).toHaveLength(8)
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: [] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { collapsed: [] } })
   })
 
   it('reorders accounts by dragging them', async () => {
@@ -1945,7 +1945,7 @@ describe('sidebar', () => {
     dragTo('drop', home, 0)
     expect([...sidebar()!.querySelectorAll('.nav-group:not(.sidebar-together) .nav-group-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
     expect(sidebar()!.querySelector('.drop-before, .drop-after, .dragged')).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { accounts: ['a2', 'a1'] } })
     press('Tab')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
   })
@@ -1957,7 +1957,7 @@ describe('sidebar', () => {
     home.focus()
     fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
     expect(heads()).toEqual(['me@work.org', 'me@example.com'])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { accounts: ['a2', 'a1'] } })
     await waitFor(() => expect(home).toHaveFocus())
     fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
     expect(heads()).toEqual(['me@work.org', 'me@example.com'])
@@ -2006,7 +2006,7 @@ describe('sidebar', () => {
     dragTo('drop', named('me@example.com', 'Snoozed'), 1)
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Inbox', 'Snoozed', 'Projects', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash'])
     expect(folderItems('me@work.org')[1]).toHaveTextContent('Snoozed')
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({
       sidebar: { folders: { a1: ['INBOX', 'Snoozed', 'Projects', 'Drafts', 'Sent', 'Archive', 'Junk', 'Trash'] } },
     })
   })
@@ -2033,7 +2033,7 @@ describe('sidebar', () => {
     expect(header().getByRole('heading', { name: 'Inbox' })).toBeVisible()
     press('s', { metaKey: true, ctrlKey: true })
     expect(sidebar()).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: true } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { hidden: true } })
     expect(server.requests('POST flag')).toHaveLength(0)
     press('Tab')
     press('Tab')

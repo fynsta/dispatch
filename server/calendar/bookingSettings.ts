@@ -1,16 +1,20 @@
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { storedSetting, updateSettings } from '../settings.ts'
 import { bookable, handOver, publicAddress } from '../link.ts'
-import type { BookingChanges, BookingHanded, BookingState } from '../api/link.js'
+import type { BookingChange, BookingHanded, BookingSettings, BookingState } from '../api/link.ts'
 import { hereZone } from '../text/dates.ts'
 import { DEFAULTS } from './availability.ts'
 import { linkId } from './booking.ts'
 import { writableCalendars } from './sources.ts'
 import { t } from '../text/words.ts'
 
+type KeptBooking = { settings?: Partial<BookingSettings>; personal?: { id: string; open: boolean } }
+
+export const keptBooking = () => storedSetting<KeptBooking>('booking') ?? {}
+
 export function bookingSettings() {
-  const kept = settings().booking ?? {}
-  if (kept.personal?.id) return kept
+  const { personal, ...kept } = keptBooking()
+  if (personal?.id) return { ...kept, personal }
   const name = kept.settings?.name || listAccounts()[0]?.name || ''
   const made = { ...kept, personal: { id: linkId(name), open: true } }
   updateSettings({ booking: made })
@@ -48,7 +52,7 @@ export function bookingShown(): BookingState {
   return { available: true, settings: { ...bookingDefaults(), ...own }, personal, url: `${publicAddress()}/book/${personal.id}`, main }
 }
 
-export function changeBooking({ personal, ...own }: BookingChanges) {
+export function changeBooking({ personal, ...own }: BookingChange) {
   const kept = bookingSettings()
   const open = typeof personal?.open === 'boolean' ? personal.open : kept.personal.open
   updateSettings({ booking: { settings: { ...kept.settings, ...own }, personal: { ...kept.personal, open } } })

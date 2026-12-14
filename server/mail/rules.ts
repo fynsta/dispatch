@@ -3,7 +3,8 @@ import { matches as matchesQuery, matchesWords, tokens } from '../query.ts'
 import { handOver } from '../link.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Rule } from './mailbox.ts'
-import type { Person, Summary } from '../api/mail.js'
+import type { Person } from '../api/person.ts'
+import type { Summary } from '../api/mail.ts'
 import type { To } from './outboxActions.ts'
 
 export type Message = Summary & { cc?: Person[]; attachment?: boolean }

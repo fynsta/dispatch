@@ -35,12 +35,12 @@ import { useDictatedText } from './useDictatedText'
 import { useGroupExposure } from './useGroupExposure'
 import { useClosedLinks } from './useClosedLinks'
 import { usePreSendQuestions, type Asking } from './usePreSendQuestions'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.ts'
 import { addressedTo } from '../../../server/text/addresses.ts'
 import { useOwnAddresses } from '../app/useOwnAddresses'
-import type { Snippet } from '../../../server/api/settings.js'
-import type { VoiceState } from '../../../server/api/voice.js'
+import type { Snippet } from '../../../server/api/settings.ts'
+import type { VoiceState } from '../../../server/api/voice.ts'
 import { classes } from '../classes'
 
 type Props = {
@@ -51,8 +51,8 @@ type Props = {
   signatures: Record<string, string>
   snippets: Snippet[]
   ai?: boolean
-  spellcheck?: boolean
-  nudges?: boolean
+  spellcheck: boolean
+  nudges: boolean
   voice?: VoiceState
   listen?: boolean
   onVoice?: (voice: VoiceState) => void
@@ -76,7 +76,7 @@ type Props = {
 export type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'window' } | { then: 'later'; at: Date }
 
 export function Composer(props: Props) {
-  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, nudges = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
+  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck, nudges, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
   const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0, bccRequest = 0, onExposed } = props
   const [draft, setDraft] = useState(initial)
   const latest = useRef(draft)

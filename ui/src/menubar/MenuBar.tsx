@@ -8,15 +8,15 @@ import { keymapOf, keyOf, shown, useWindowKeydown } from '../keys'
 import { stepped } from '../listKeys'
 import { useWindowLooks } from '../appearance'
 import { clamp } from '../../../server/numbers.ts'
-import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { MenuBarMail as Mail } from '../../../server/api/desktop.ts'
+import { DEFAULT_SHOWN_SETTINGS } from '../../../server/api/settings.ts'
 
 const AGAIN = 20_000
 const CAUGHT_UP = 1500
 
 export function MenuBar() {
   const [data, setData] = useState<{ unread: number; mail: Mail[] } | null>(null)
-  const [settings, setSettings] = useState<Settings>({})
+  const [settings, setSettings] = useState(DEFAULT_SHOWN_SETTINGS)
   const [failed, setFailed] = useState('')
   const [selected, setSelected] = useState(0)
   const [replying, setReplying] = useState(false)
@@ -54,7 +54,7 @@ export function MenuBar() {
 
   async function done(m: Mail) {
     try {
-      await call('POST /api/move', { items: [itemOf(m)], conversations: [conversationOf({ messages: [m] })], to: 'archive' })
+      await call('POST /api/move', { items: [itemOf(m)], conversations: [conversationOf([m])], to: 'archive' })
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
       setSelected((i) => clamp(i, 0, Math.max(mail.length - 2, 0)))
       setTimeout(load, CAUGHT_UP)

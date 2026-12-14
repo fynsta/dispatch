@@ -1,14 +1,14 @@
 import { instantOf, localTimeIn } from '../text/zones.ts'
 import { AFTER, bookingsIn, calledOff, callsOff, chosenOf, completedBy, eventOf, itemsIn, sentOf, short, valueAfter, withCancelled, type BookingEvent, type Mail } from './bookings.ts'
 import { airportNamed, flightsNamed, fromText, numbersIn, zoneNamed } from './itineraries.ts'
-import { AIRLINE, airlines, airports, airportZone, flightNumber } from './airports.ts'
+import { AIRLINE, airlines, airports, airportZone } from './airports.ts'
 import { DAY_MS } from '../text/dates.ts'
 import { BEFORE } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
 import { first, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
-import type { Flight } from '../api/mail.js'
+import { flightCode, type Flight } from '../api/bookings.ts'
 
 const CODE = new RegExp(`^(?:${AIRLINE})$`)
 const NUMBER = /^\d{1,4}$/
@@ -38,7 +38,7 @@ export function flightsRead({ passes = [], events = [], ...mail }: Read): { book
 
 export const flightsOf = (mail: Read) => flightsRead(mail).booked
 
-const numberOf = (f: Found) => flightNumber({ airline: String(f.airline).toUpperCase(), number: String(Number(f.number)) })
+const numberOf = (f: Found) => flightCode({ airline: String(f.airline).toUpperCase(), number: String(Number(f.number)) })
 
 function filledFrom(marked: Found, read: Found[]) {
   const textFlight = String(marked.departs ?? '').length < 16 && read.find((r) => numberOf(r) === numberOf(marked) && String(r.departs).startsWith(marked.departs ?? ''))
@@ -98,12 +98,12 @@ export function flightsIn(mail: Read, eventsFor: FlightEventsFor, inFull: (made:
   const events = wanted ? eventsFor(wanted, sent - BEFORE, sent + AFTER) : []
   const used: Set<FlightEvent> = new Set()
   const linked = read.map((flight) => {
-    const found = chosenOf(events.filter((e) => !used.has(e) && e.number === flightNumber(flight) && departsOnDayOf(flight, e.event.start)))
+    const found = chosenOf(events.filter((e) => !used.has(e) && e.number === flightCode(flight) && departsOnDayOf(flight, e.event.start)))
     if (!found) return flight
     used.add(found)
     return withEvent(flight, found.event)
   })
-  const readNumbers = new Set(read.map(flightNumber))
+  const readNumbers = new Set(read.map(flightCode))
   const seenKeys = new Set()
   const fromEvents = events
     .filter((e) => !used.has(e) && !readNumbers.has(e.number) && Date.parse(e.event.end ?? e.event.start) >= sent)
@@ -115,7 +115,7 @@ export function flightsIn(mail: Read, eventsFor: FlightEventsFor, inFull: (made:
 }
 
 function wantedBy(mail: Read, read: Flight[]): FlightsWanted | null {
-  const numbers = [...new Set([...read.map(flightNumber), ...numbersIn(mail)])]
+  const numbers = [...new Set([...read.map(flightCode), ...numbersIn(mail)])]
   if (numbers.length) return { numbers, reference: null }
   const reference = referenceIn(mail)
   return reference ? { numbers, reference } : null
@@ -167,7 +167,7 @@ export function landedByEvent(flight: Flight): Flight {
   return { ...flight, arrives: localTimeIn(instantOf(flight.departs, fromZone) + minutes * 60_000, toZone), minutes }
 }
 
-const keyOf = (flight: Flight) => `${flightNumber(flight)} ${flight.departs.slice(0, 10)}`
+const keyOf = (flight: Flight) => `${flightCode(flight)} ${flight.departs.slice(0, 10)}`
 
 function dedupe(flights: Flight[]) {
   const seen = new Map()

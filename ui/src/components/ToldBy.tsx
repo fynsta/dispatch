@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { useFolderNow } from '../mail/useFolderNow'
-import type { TaskMail } from '../../../server/api/tasks.js'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
 export function ToldBy({ lead, mail, earlier, onOpen }: { lead: ReactNode; mail: TaskMail; earlier?: boolean; onOpen: (messageId: string) => void }) {
   const folder = useFolderNow(mail)

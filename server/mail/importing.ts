@@ -10,7 +10,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
   const counts = { imported: 0, skipped: 0, failed: 0 }
   const into: Map<string, number> = new Map()
   let archive: string | undefined
-  const target = (await knownFolders(account)).find((f) => f.path === path)
+  const target = (await knownFolders(account)).at(path)
   const own = Boolean(target && !target.role)
   await withConnection(account, async (client) => {
     const list = await client.list()

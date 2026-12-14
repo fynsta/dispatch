@@ -1,5 +1,5 @@
 import { phrase } from '../../../server/text/i18n.ts'
-import type { Rsvp } from '../../../server/api/calendar.js'
+import type { Rsvp } from '../../../server/api/calendar.ts'
 import type { Tone } from '../components/Note'
 
 export const ANSWERS: { answer: Rsvp; label: string; key: string; said: string; saidTo: string }[] = [

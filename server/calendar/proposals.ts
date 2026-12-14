@@ -1,7 +1,7 @@
 import { answers, inviteKey } from './answers.ts'
 import { msOf } from '../text/dates.ts'
 import { ownOccurrence } from './calendars.ts'
-import type { Invite } from '../api/calendar.js'
+import type { Invite } from '../api/calendar.ts'
 import { event } from './reading.ts'
 
 export const keyOf = (accountId: string, proposal: Pick<Invite, 'uid' | 'start' | 'proposer'>) => `${inviteKey(accountId, proposal.uid)} ${proposal.proposer?.address} ${proposal.start}`

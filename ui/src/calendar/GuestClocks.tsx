@@ -6,8 +6,8 @@ import { t } from '../i18n'
 import { clockIn } from '../dates'
 import { placed, useZones, whereTip } from './zones'
 import { ZonePicker } from './ZonePicker'
-import type { Person } from '../../../server/api/mail.js'
-import type { Whereabouts } from '../../../server/api/people.js'
+import type { Person } from '../../../server/api/person.ts'
+import type { Whereabouts } from '../../../server/api/people.ts'
 
 export function useGuestClocks(guests: (Person & { address: string })[], at: Date, zone: string) {
   const { picked, pick } = useZones()

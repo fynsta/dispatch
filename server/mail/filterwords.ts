@@ -1,5 +1,5 @@
 import { clauses, tokens, type Token } from '../query.ts'
-import type { Filter, FilterWhen } from '../api/mail.js'
+import type { Filter, FilterWhen } from '../api/mail.ts'
 
 type Words = { t: (text: string, values?: Record<string, unknown>) => string; either: (items: string[]) => string }
 

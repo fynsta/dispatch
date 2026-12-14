@@ -2,8 +2,8 @@ import { accountName } from '../../../server/accounts/names.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { Confirm } from '../components/Confirm'
 import { t, tn } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, FolderSize } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Folder, FolderSize } from '../../../server/api/mail.ts'
 
 export type Trash = { account: Account; folder: Folder; size?: FolderSize }
 

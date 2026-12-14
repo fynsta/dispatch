@@ -5,7 +5,7 @@ import { useCalled } from '../useCalled'
 import { addressedTo } from '../../../server/text/addresses.ts'
 import { ownText } from './forgotten'
 import { urlsIn } from '../../../server/text/links.ts'
-import type { ClosedLink, Draft } from '../../../server/api/compose.js'
+import type { ClosedLink, Draft } from '../../../server/api/compose.ts'
 
 export function useClosedLinks(draft: Draft) {
   const [closed, setClosed] = useState<ClosedLink[]>([])

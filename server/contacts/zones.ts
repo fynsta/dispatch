@@ -1,7 +1,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { organizersZones } from '../calendar/zones.ts'
 import { learnt, type Told } from './learnt-zones.ts'
-import type { Whereabouts } from '../api/people.js'
+import type { Whereabouts } from '../api/people.ts'
 import * as cachePages from '../mail/cachePages.ts'
 import { DAY_MS, hereZone } from '../text/dates.ts'
 import { allZones, offsetIn } from '../text/zones.ts'

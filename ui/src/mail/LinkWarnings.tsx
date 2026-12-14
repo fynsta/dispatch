@@ -6,7 +6,7 @@ import { t } from '../i18n'
 import { LinkAddress } from './LinkTip'
 import type { Props } from './Reader'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
-import type { Message } from '../../../server/api/mail.js'
+import type { Message } from '../../../server/api/mail.ts'
 
 type Asking = { url: string; reasons: string[]; says?: string; onOpen?: () => void }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Task } from '../../../server/api/tasks.ts'
 
 const SETTLE = 600
 
@@ -17,6 +17,6 @@ export function useSettling(tasks: Task[]) {
     const timer = setTimeout(() => setSettling(new Set()), SETTLE)
     return () => clearTimeout(timer)
   }, [settling])
-  const grouped = useMemo(() => (settling.size ? tasks.map((t) => (settling.has(t.id) ? { ...t, done: null } : t)) : tasks), [tasks, settling])
+  const grouped = useMemo(() => (settling.size ? tasks.map((t) => (settling.has(t.id) ? t.with({ done: null }) : t)) : tasks), [tasks, settling])
   return { grouped, settling }
 }

@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { apiStream } from '../api'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tx } from '../i18n'
-import type { Summary } from '../../../server/api/mail.js'
-import type { VoiceState } from '../../../server/api/voice.js'
+import type { Summary } from '../../../server/api/mail.ts'
+import type { VoiceState } from '../../../server/api/voice.ts'
 
 type Exchange = { question: string; answer: string; running: boolean; error: string | null; kept?: boolean }
 

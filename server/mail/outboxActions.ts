@@ -3,7 +3,7 @@ import { nameIn } from './folders.ts'
 import { phrase } from '../text/i18n.ts'
 import { t, tn } from '../text/words.ts'
 import type { Taken } from './gmail-copy.ts'
-import type { Folder, Moved as ApiMoved } from '../api/mail.js'
+import type { Folder, Moved as ApiMoved } from '../api/mail.ts'
 
 export type Flag = '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded' | '$MDNSent'
 

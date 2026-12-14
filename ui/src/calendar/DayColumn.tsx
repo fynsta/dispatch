@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { DAY_MINUTES, eventClass, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay } from './calendar'
+import { DAY_MINUTES, eventClass, HOUR_LINES, layoutDay, minuteOn, minutesOfDay } from './calendar'
 import { clamp } from '../../../server/numbers.ts'
 import { daysBetween, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
@@ -10,7 +10,7 @@ import { eventTip, HourHeight, menuOn, type ShownEvents } from './grid'
 import { t } from '../i18n'
 import { clock, clockSpan, spanWithinDay } from '../times'
 import { useNow } from '../useNow'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 const SNAP = 15
 const SLOT = 30
@@ -66,7 +66,7 @@ function Block({ className, style, label, title, when }: { className: string; st
 }
 
 function dragged(o: Occurrence, drag: Drag): [Date, Date] {
-  const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
+  const [start, end] = [new Date(o.startMs), new Date(o.endMs)]
   if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000))]
   return [shiftedBy(start, drag.days, drag.minutes), shiftedBy(end, drag.days, drag.minutes)]
 }
@@ -251,7 +251,7 @@ export function DayColumn({
         }
         const when = moving ? dragged(o, moving) : null
         return (
-          <Fragment key={keyOf(o)}>
+          <Fragment key={o.key}>
             <button
               className={eventClass(o, selected, 'event', short && 'short', moving?.resize && 'dragging', moving && !moving.resize && !moving.copy && 'dragged-from', draggable && 'movable')}
               style={{ ...styleOf(o), ...box, '--height': `${boxHeight}px`, height: 'var(--height)' } as CSSProperties}
@@ -266,7 +266,7 @@ export function DayColumn({
               <span className="event-title">
                 <EventName o={o} />
               </span>
-              {short && !moving && <span className="event-when">{clock(new Date(msOf(o.start)))}</span>}
+              {short && !moving && <span className="event-when">{clock(new Date(o.startMs))}</span>}
               {!short && <span className="event-when">{when && moving?.resize ? clockSpan(when[0], when[1]) : spanWithinDay(o)}</span>}
               {draggable && <span className="event-resize" aria-hidden />}
             </button>

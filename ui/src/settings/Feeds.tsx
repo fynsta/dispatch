@@ -6,8 +6,8 @@ import { useImport } from './useImport'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { sectionOn } from '../../../server/sections.ts'
-import type { FeedClick, Settings } from '../../../server/api/settings.js'
-import type { ListOrder } from '../../../server/api/mail.js'
+import type { FeedClick, Settings } from '../../../server/api/settings.ts'
+import type { ListOrder } from '../../../server/api/mail.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const feedsOn = (settings: Settings) => sectionOn(settings, 'feeds')

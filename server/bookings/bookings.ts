@@ -4,8 +4,8 @@ import { BEFORE, datesIn, timesOn } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
 import { languagesOf, wordsFor } from '../text/languages.ts'
 import { first, itemsOf, type Item } from '../text/markup.ts'
-import type { BookedEvent } from '../api/mail.js'
-import type { Occurrence } from '../api/calendar.js'
+import type { BookedEvent } from '../api/bookings.ts'
+import type { OccurrenceFields } from '../api/calendar.ts'
 
 export const AFTER = 400 * DAY_MS
 
@@ -13,7 +13,7 @@ export const GMAIL_EVENT_DELAY_MS = 10 * 60_000
 
 export type Mail = { html?: string | false | null; text?: string | null; subject?: string | null; date?: Date | string | null; sender?: string | null }
 
-export type BookingEvent = Occurrence & { fromGmail: boolean }
+export type BookingEvent = Pick<OccurrenceFields, 'id' | 'start' | 'end' | 'allDay' | 'summary' | 'location'> & { fromGmail: boolean }
 export type EventsFor<B> = (from: number, to: number, booked: B[]) => { name: string; event: BookingEvent }[]
 
 export const sentOf = (date: Mail['date']) => (date ? new Date(date) : new Date())

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { InviteCard, MessageInvite } from './Invite'
 import { clock, dayText, dayWithin, describe as dayAndTime, spanText, spanWithinDay } from '../times'
-import type { Invite } from '../../../server/api/calendar.js'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { Invite } from '../../../server/api/calendar.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const isOwn = (p: Person) => p.address === me.email
@@ -87,7 +88,7 @@ describe('InviteCard', () => {
   it('finds the meeting an Outlook mail says was called off, and removes it', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     let held: Invite | null = null
-    server.on('GET meeting', () => ({ invite: held }))
+    server.on('GET meeting', () => ({ invite: held, calendars: true }))
     const onRemove = vi.fn()
     const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
     const message = { meeting: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com' } } as Message
@@ -188,7 +189,7 @@ describe('InviteCard', () => {
 
   it('offers no removing for a called-off invitation whose event is not in the calendar', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
-    server.on('GET meeting', () => ({ invite: null }))
+    server.on('GET meeting', () => ({ invite: null, calendars: false }))
     const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
     const called = invite({ method: 'CANCEL', cancelled: true })
     render(<MessageInvite message={{ invite: called, meeting: { uid: called.uid, start: called.start } } as Message} summary={summary} isOwn={isOwn} onRemove={vi.fn()} />)

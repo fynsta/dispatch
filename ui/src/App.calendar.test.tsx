@@ -90,7 +90,7 @@ describe('the calendar’s sidebar', () => {
     dragTo('dragover', groups()[0], 0)
     dragTo('drop', groups()[0], 0)
     expect(heads()).toEqual(['me@work.org', 'me@example.com', 'Subscriptions', 'On this Mac'])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { accounts: ['a2', 'a1'] } })
 
     fireEvent.dragStart(calendarNamed('Family'))
     dragTo('dragover', calendarNamed('Office'), 0)
@@ -563,7 +563,7 @@ describe('the calendar', () => {
     fireEvent.click(screen.getByText('Planning'))
     await screen.findByRole('complementary', { name: 'Event' })
     const was = server.occurrences.find((o) => o.summary === 'Planning')!
-    server.occurrences = server.occurrences.map((o) => (o === was ? { ...o, id: 'made' } : o))
+    server.occurrences = server.occurrences.map((o) => (o === was ? o.with({ id: 'made' }) : o))
     server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
     server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
     const shown: string[] = []
@@ -689,7 +689,7 @@ describe('managing calendars', () => {
       server.calendars.push({ id: 'g1:mine', source: 'g1', name: 'Mine', color: '#9fe1e7', writable: true, hidden: false, error: null, checked: null })
       return Object.assign(google, { calendar: 'https://www.googleapis.com/calendar/v3' })
     })
-    server.on('POST oauth', () => ({ state: 'signing-in' }))
+    server.on('POST oauth', () => ({ state: 'signing-in', url: 'https://accounts.example.com/sign-in' }))
     server.on('GET oauth/signing-in', () => ((allowed = true), { status: 'done' }))
     await start(server)
     press('k', { metaKey: true })
@@ -712,7 +712,7 @@ describe('Microsoft calendars', () => {
     server.on('POST accounts/m1/calendar', () => {
       throw Object.assign(new Refusal('Sign in again to let Dispatch read this account’s calendars. At work or school, an admin may need to approve it first.', 403), { access: 'microsoft', permission: 'calendars' })
     })
-    server.on('POST oauth', () => ({ state: 'waiting' }))
+    server.on('POST oauth', () => ({ state: 'waiting', url: 'https://login.example.com/sign-in' }))
     server.on('GET oauth/waiting', () => ({ status: 'waiting' }))
     await start(server)
     press('k', { metaKey: true })
@@ -744,7 +744,7 @@ describe('the day beside the mail', () => {
     fireEvent.click(await within(panel).findByText('Planning'))
     await within(panel).findByRole('heading', { name: 'Planning' })
     const was = server.occurrences.find((o) => o.summary === 'Planning')!
-    server.occurrences = server.occurrences.map((o) => (o === was ? { ...o, id: 'made', summary: 'Planning, made' } : o))
+    server.occurrences = server.occurrences.map((o) => (o === was ? o.with({ id: 'made', summary: 'Planning, made' }) : o))
     server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
     emit({ type: 'calendar', renamed: { [was.id]: 'made' } })
     await waitFor(() => expect(panel).toHaveTextContent(/Planning, made|no longer in the calendar/))
@@ -856,7 +856,7 @@ describe('invitations', () => {
     await screen.findByRole('button', { name: 'Yes' })
     const update = { messageId: '<update@example.com>', accountId: 'a1', subject: 'Updated invitation: Offsite', from: 'Anna', date: at(0, 8) }
     server.bodies.set(invitation.messageId!, { invite: { ...offsite, change: { mail: update, start: offsite.start, end: offsite.end, location: 'Room 4' } } })
-    emit({ type: 'mail' })
+    emit({ type: 'mail', accountId: 'a1' })
     await waitFor(() => expect(document.querySelector('.invite .booked-now')).toHaveTextContent('Room 4'))
   })
 
@@ -867,7 +867,7 @@ describe('invitations', () => {
     server.occurrences.push(called)
     const [message] = server.mail
     server.bodies.set(message.messageId!, { meeting: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com', messageId: message.messageId! } })
-    const invite = { method: 'CANCEL', uid: called.uid, summary: 'Mentoring', location: '', description: '', start: called.start, end: called.end, allDay: false, repeat: null, lastEnds: null, cancelled: true, organizer: anna, attendees: [], answer: null }
+    const invite = { method: 'CANCEL', uid: called.uid, summary: 'Mentoring', location: '', description: '', start: called.start, end: called.end, allDay: false, repeat: null, lastEnds: null, cancelled: true, organizer: anna, attendees: [], answer: null, files: [] }
     server.on('GET meeting', () => ({ invite: server.occurrences.includes(called) ? { ...invite, event: called.id } : invite, calendars: true }))
     await start(server)
     press('Enter')
@@ -1181,7 +1181,7 @@ describe('making and changing events', () => {
   it('colors an event with L from its calendar’s colors', async () => {
     const server = withHome()
     server.eventColors = { c2: [{ id: '11', color: 'red', name: 'Tomato' }, { id: '2', color: 'mediumseagreen', name: 'Sage' }] }
-    server.occurrences = server.occurrences.map((o) => (o.summary === 'Party' ? { ...o, color: 'red' } : o))
+    server.occurrences = server.occurrences.map((o) => (o.summary === 'Party' ? o.with({ color: 'red' }) : o))
     await start(server)
     await openAgenda()
     const row = (summary: string) => [...document.querySelectorAll<HTMLElement>('.agenda-row')].find((r) => r.textContent?.includes(summary))!

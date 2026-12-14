@@ -2,7 +2,7 @@
 
 /** @typedef {import('../dispatch').Dispatch} Dispatch */
 /** @typedef {import('../dispatch').Values} Values */
-/** @typedef {import('../../server/api/mail.js').Summary} Summary */
+/** @typedef {import('../../server/api/mail.ts').Summary} Summary */
 /** @typedef {{ command: string; title: string; folders: string; days: string; what: string; usual: string; check: string; count: (n: number, cost: string) => string; more: string; about: (dollars: string) => string; checking: string; review: (n: number) => string; trash: (n: number) => string; none: string; noAi: string }} Words */
 
 const BATCH = 40

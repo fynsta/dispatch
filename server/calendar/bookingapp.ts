@@ -8,7 +8,7 @@ import { zoneOr } from '../text/zones.ts'
 import * as calendars from './calendars.ts'
 import { draftOf } from './requested.ts'
 import { writableCalendars } from './sources.ts'
-import type { Broadcast } from '../events.js'
+import type { Broadcast } from '../events.ts'
 import * as writing from './writing.ts'
 
 export function startBooking({ broadcast }: { broadcast: Broadcast }) {

@@ -8,8 +8,8 @@ import { Group } from '../components/Controls'
 import { TextArea, TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import type { SectionEntry } from './sections'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { Settings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
@@ -53,8 +53,8 @@ export function IdentitySettings({
   settings: Settings
   onSave: (changes: Changes) => void
 }) {
-  const [typed, setTyped] = useState<Record<string, Typed[]>>(settings.identities ?? {})
-  const [signatures, setSignatures] = useState(settings.signatures ?? {})
+  const [typed, setTyped] = useState<Record<string, Typed[]>>(settings.identities)
+  const [signatures, setSignatures] = useState(settings.signatures)
   useSavedOnClose({ typed, signatures }, (now) => ({ identities: cleaned(now.typed), signatures: now.signatures }), onSave)
 
   const edit = (id: string, i: number, change: Partial<Typed>) => setTyped((all) => ({ ...all, [id]: (all[id] ?? []).map((one, j) => (j === i ? { ...one, ...change } : one)) }))

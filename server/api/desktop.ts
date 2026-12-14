@@ -1,12 +1,20 @@
 // Desktop routes (server/routes/desktop.ts): windows, system integration and Shortcuts actions.
-import type { Draft } from './compose.js'
-import type { DraftReply, View } from './mail.js'
-import type { App as AppOf, Elsewhere } from './routes.js'
-import type { Appearance } from './settings.js'
-import type { MessageAt } from './files.js'
+import * as v from 'valibot'
+import { Draft } from './compose.ts'
+import { elsewhere, nothing, type Contracts } from './contract.ts'
+import { MessageAt } from './files.ts'
+import { DraftReply, View } from './mail.ts'
+import type { Appearance } from './settings.ts'
 
 /** Update state (server/system/updates.ts), carried by /api/desktop and the 'update' event: `version` is running, `next` is the one found. */
-export type Updates = { status: 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'error'; version: string; next?: string; percent?: number; error?: string }
+export const Updates = v.object({
+  status: v.picklist(['idle', 'checking', 'downloading', 'ready', 'current', 'error']),
+  version: v.string(),
+  next: v.optional(v.string()),
+  percent: v.optional(v.number()),
+  error: v.optional(v.string()),
+})
+export type Updates = v.InferOutput<typeof Updates>
 
 /** A function's result; a promise when the app runs the server in its own process (desktop/server.ts). */
 type Answer<T> = T | Promise<T>
@@ -53,89 +61,126 @@ export type Abilities = {
  * draft windows, opening pages behind it, a folder to save into; whether a keyring protects the secrets' encryption key
  * (only Linux can lack one); Spotlight; Handoff; and the default browser's name, if known.
  */
-export type Desktop = { quickLook: boolean; thumbnails?: boolean;mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; menuBar?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
+export const Desktop = v.object({
+  quickLook: v.boolean(),
+  thumbnails: v.optional(v.boolean()),
+  mailApp: v.nullable(v.picklist(['default', 'other'])),
+  login: v.nullable(v.boolean()),
+  updates: v.optional(v.nullable(Updates)),
+  print: v.boolean(),
+  pdf: v.boolean(),
+  windows: v.boolean(),
+  open: v.boolean(),
+  keyring: v.boolean(),
+  saveAll: v.optional(v.boolean()),
+  menuBar: v.optional(v.boolean()),
+  spotlight: v.optional(v.boolean()),
+  handoff: v.optional(v.boolean()),
+  browser: v.optional(v.nullable(v.string())),
+})
+export type Desktop = v.InferOutput<typeof Desktop>
+const Counts = v.record(v.string(), v.number())
 /**
  * Unread counts: `total` as the Dock counts it and per inbox by account ID; per inbox split by account ID and split ID
  * ('' is the inbox's own list); and feeds by path. Also each account's Drafts count and the conversations drafts answer.
  */
-export type Unread = {
+export const Unread = v.object({
   /** What the Dock counts: `loud` summed. */
-  total: number
-  accounts: Record<string, number>
+  total: v.number(),
+  accounts: Counts,
   /** Each account's unread inbox mail that notifies: none for an account left out of notifications, none a quiet split takes. */
-  loud: Record<string, number>
-  splits: Record<string, Record<string, number>>
+  loud: Counts,
+  splits: v.record(v.string(), Counts),
   /** Unread mail in each folder another user shares with an account, by account and folder path; folders with none are omitted. */
-  shared: Record<string, Record<string, number>>
-  drafts: Record<string, number>
-  replies: Record<string, DraftReply[]>
-  feeds: Record<string, number>
-}
+  shared: v.record(v.string(), Counts),
+  drafts: Counts,
+  replies: v.record(v.string(), v.array(DraftReply)),
+  feeds: Counts,
+})
+export type Unread = v.InferOutput<typeof Unread>
 /**
  * An unread conversation in the menu bar popover, identified by its newest message, with the Message-IDs it answers
  * (`parents`) and the host's thread ID, which Done uses to find the rest; `account` names the account when there are several.
  */
-export type MenuBarMail = { id: string; accountId: string; folder: string; uid: number; messageId: string | null; parents: string[]; threadId: string | null; from: string; subject: string; preview: string; date: string; account?: string }
+export const MenuBarMail = v.object({
+  id: v.string(),
+  accountId: v.string(),
+  folder: v.string(),
+  uid: v.number(),
+  messageId: v.nullable(v.string()),
+  parents: v.array(v.string()),
+  threadId: v.nullable(v.string()),
+  from: v.string(),
+  subject: v.string(),
+  preview: v.string(),
+  date: v.string(),
+  account: v.optional(v.string()),
+})
+export type MenuBarMail = v.InferOutput<typeof MenuBarMail>
 /**
  * A message as Shortcuts' actions receive it: `link` is the dispatch: link that opens its conversation, `account` its
  * account's address, `id` the identifier /api/message takes (the command line's `show`).
  */
-export type ShortcutsMessage = {
-  id: string
-  link: string
-  subject: string
-  from: string
-  address: string
-  to: string[]
-  date: string
-  preview: string
-  unread: boolean
-  starred: boolean
-  account: string
-  messageId: string
-}
+export const ShortcutsMessage = v.object({
+  id: v.string(),
+  link: v.string(),
+  subject: v.string(),
+  from: v.string(),
+  address: v.string(),
+  to: v.array(v.string()),
+  date: v.string(),
+  preview: v.string(),
+  unread: v.boolean(),
+  starred: v.boolean(),
+  account: v.string(),
+  messageId: v.string(),
+})
+export type ShortcutsMessage = v.InferOutput<typeof ShortcutsMessage>
+const Opened = v.object({ draft: Draft, error: v.optional(v.string()) })
 
-export type Routes = {
+export const routes = {
   // Opens a draft in its own window, with the error it was set aside with; `id` is the window's. Refused outside the app.
-  'POST /api/windows': { body: { draft: Draft; error?: string }; answer: { id: string } }
+  'POST /api/windows': { body: Opened, answer: v.object({ id: v.string() }) },
   // Opens another main window at the dispatch: link `link`, or the whole app without one.
-  'POST /api/windows/main': { body: { link?: string }; answer: { id: string } }
-  'GET /api/windows/:id': { answer: { draft: Draft; error?: string } }
+  'POST /api/windows/main': { body: v.object({ link: v.optional(v.string()) }), answer: v.object({ id: v.string() }) },
+  'GET /api/windows/:id': { answer: Opened },
   // The window closed: with a draft to send (at `at` if given), or without one, the draft was kept in Drafts.
-  'POST /api/windows/:id/close': { body: { draft?: Draft; at?: string }; answer: {} }
-  'GET /api/unread': { answer: Unread }
+  'POST /api/windows/:id/close': { body: v.object({ draft: v.optional(Draft), at: v.optional(v.string()) }), answer: nothing },
+  'GET /api/unread': { answer: Unread },
   // The menu bar popover: the unread total as the Dock counts it, and the newest `limit` conversations (default 5).
-  'GET /api/menubar': { query: { limit?: string }; answer: { unread: number; mail: MenuBarMail[] } }
+  'GET /api/menubar': { query: v.object({ limit: v.optional(v.string()) }), answer: v.object({ unread: v.number(), mail: v.array(MenuBarMail) }) },
   // What the popover does to a conversation besides Done (POST /api/move): open it in the window, or answer it like a notification's reply.
-  'POST /api/menubar': { body: { action: 'open' | 'reply'; mail: MenuBarMail; text?: string }; answer: {} }
+  'POST /api/menubar': { body: v.object({ action: v.picklist(['open', 'reply']), mail: MenuBarMail, text: v.optional(v.string()) }), answer: nothing },
   // The popover's page is `height` points tall.
-  'POST /api/menubar/height': { body: { height: number }; answer: {} }
+  'POST /api/menubar/height': { body: v.object({ height: v.number() }), answer: nothing },
   // Shortcuts actions; an account is named by address, name or label. `id` is an account's address.
-  'GET /api/shortcuts/accounts': { answer: { accounts: { id: string; name: string }[] } }
-  'GET /api/shortcuts/unread': { query: { account?: string }; answer: { unread: number } }
+  'GET /api/shortcuts/accounts': { answer: v.object({ accounts: v.array(v.object({ id: v.string(), name: v.string() })) }) },
+  'GET /api/shortcuts/unread': { query: v.object({ account: v.optional(v.string()) }), answer: v.object({ unread: v.number() }) },
   // The newest `limit` (default 10) messages matching `q`, or with `at` the page after. `next` is the cursor for the page
   // after, given only when a single account is searched; null when there is none.
-  'GET /api/shortcuts/find': { query: { account?: string; q?: string; limit?: string; at?: string }; answer: { messages: ShortcutsMessage[]; next?: string | null } }
-  'GET /api/desktop': { answer: Desktop }
+  'GET /api/shortcuts/find': {
+    query: v.object({ account: v.optional(v.string()), q: v.optional(v.string()), limit: v.optional(v.string()), at: v.optional(v.string()) }),
+    answer: v.object({ messages: v.array(ShortcutsMessage), next: v.optional(v.nullable(v.string())) }),
+  },
+  'GET /api/desktop': { answer: Desktop },
   // A bug-report draft: recipient and subject, `about` (build and system), and the newest part of the log.
-  'GET /api/bug-report': { answer: Pick<Draft, 'to' | 'subject' | 'attachments'> & { about: string } }
+  'GET /api/bug-report': { answer: v.object({ ...v.pick(Draft, ['to', 'subject', 'attachments']).entries, about: v.string() }) },
   // An error the window didn't catch, written to the log.
-  'POST /api/window-error': { body: { message: string; stack?: string }; answer: {} }
+  'POST /api/window-error': { body: v.object({ message: v.string(), stack: v.optional(v.string()) }), answer: nothing },
   // The message the front window is reading, for Handoff; without a message, nothing is offered.
-  'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
+  'POST /api/reading': { body: v.object({ accountId: v.optional(v.string()), messageId: v.optional(v.nullable(v.string())) }), answer: nothing },
   // The mail list the front window shows, or null while it shows none; new mail in it is marked `onScreen`.
-  'POST /api/list-shown':{ body: { view: View | null }; answer: {} }
+  'POST /api/list-shown': { body: v.object({ view: v.nullable(View) }), answer: nothing },
   // Zooms the app's windows a step in (1) or out (-1), or back to actual size (0), as ⌘+, ⌘− and ⌘0 do.
-  'POST /api/zoom': { body: { by: -1 | 0 | 1 }; answer: {} }
-  'POST /api/desktop/mail-app': { answer: { mailApp: Desktop['mailApp'] } }
-  'POST /api/desktop/login': { body: { on: boolean }; answer: { login: boolean } }
+  'POST /api/zoom': { body: v.object({ by: v.picklist([-1, 0, 1]) }), answer: nothing },
+  'POST /api/desktop/mail-app': { answer: v.object({ mailApp: Desktop.entries.mailApp }) },
+  'POST /api/desktop/login': { body: v.object({ on: v.boolean() }), answer: v.object({ login: v.boolean() }) },
   // `installing` is false when nothing was downloaded to install.
-  'POST /api/desktop/updates': { body: { action: 'check' | 'install' }; answer: { updates: Updates; installing?: boolean } }
+  'POST /api/desktop/updates': { body: v.object({ action: v.picklist(['check', 'install']) }), answer: v.object({ updates: Updates, installing: v.optional(v.boolean()) }) },
   // Opens a web page in the browser; with `behind`, without bringing the browser forward.
-  'POST /api/open': { body: { url: string; behind?: boolean }; answer: {} }
+  'POST /api/open': { body: v.object({ url: v.string(), behind: v.optional(v.boolean()) }), answer: nothing },
   // A message's attachment, by its index.
-  'POST /api/quicklook': { body: { account: string; folder: string; uid: number; index: number }; answer: {} }
+  'POST /api/quicklook': { body: v.object({ account: v.string(), folder: v.string(), uid: v.number(), index: v.number() }), answer: nothing },
   // A PNG of an attachment's first page, as the Finder shows it.
-  'GET /api/thumbnail': { query: MessageAt & { index: string }; answer: Elsewhere }
-}
-export type App = AppOf<Routes>
+  'GET /api/thumbnail': { query: v.object({ ...MessageAt.entries, index: v.string() }), answer: elsewhere },
+} satisfies Contracts

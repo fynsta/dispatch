@@ -5,7 +5,7 @@ import { DAY_MS, day, daysIn } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
 import { meetingLinksIn } from './meetings.ts'
 import { cssColor } from '../colors.ts'
-import type { EventFile } from '../api/calendar.js'
+import type { EventFile } from '../api/calendar.ts'
 
 export type Wall = { wall: number; allDay: boolean; instant: (wall: number) => number }
 

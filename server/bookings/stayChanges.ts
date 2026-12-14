@@ -1,11 +1,11 @@
 import { keepStays, keptStays, staysBesides, unreadStays } from '../mail/cacheBookings.ts'
 import type { Besides } from '../mail/cacheBookings.ts'
-import type { TaskMail } from '../api/tasks.js'
+import type { TaskMail } from '../api/tasks.ts'
 import { domainOf } from '../text/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { sameName } from './bookings.ts'
 import { staysIn } from './hotels.ts'
-import type { Hotel } from '../api/mail.js'
+import type { Hotel } from '../api/bookings.ts'
 
 export type SaidOfStays = { booked: Hotel[]; cancelled: Hotel[] }
 

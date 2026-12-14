@@ -1,4 +1,5 @@
-import { AIRLINE, airlines, airports, flightNumber, GENERIC } from './airports.ts'
+import { AIRLINE, airlines, airports, GENERIC } from './airports.ts'
+import { flightCode, flightNumber } from '../api/bookings.ts'
 import { sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import { DAY_MS, later, nextDay } from '../text/dates.ts'
@@ -99,9 +100,9 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
   return new Set(routes).size === routes.length ? withLabeledArrival(read, lines, languages) : []
 }
 
-export const writtenNumbers = (flight: { airline: string; number: string }) => [flightNumber(flight), `${flight.airline} ${flight.number}`]
+export const writtenNumbers = (flight: { airline: string; number: string }) => [flightCode(flight), flightNumber(flight)]
 
-export const numbersIn = (mail: Mail) => flightsNamed(mail).map(flightNumber)
+export const numbersIn = (mail: Mail) => flightsNamed(mail).map(flightCode)
 
 export function flightsNamed({ html, text, subject, date, sender }: Mail) {
   const lines = [subject ?? '', ...linesOf(html, text)]

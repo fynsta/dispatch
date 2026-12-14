@@ -18,7 +18,7 @@ export function useTour(now: Now) {
   }
 
   useEffect(() => {
-    if (touring && !settings.toursTaken?.includes(touring)) addToSetting('toursTaken', touring)
+    if (touring && !settings.toursTaken.includes(touring)) addToSetting('toursTaken', touring)
   }, [touring])
 
   return { touring, setTouring, live }

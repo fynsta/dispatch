@@ -14,7 +14,7 @@ import { TextArea, TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { AccountMark, Pictogram } from '../components/AccountMark'
 import { useWork } from '../useWork'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 const ACCOUNT_FIELDS = ['label', 'name', 'color', 'pictogram'] as const
 type Fields = { label: string; name: string; color: number; pictogram: PictogramId; signature: string }

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { NewContactSheet } from './NewContact'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 describe('a new contact', () => {
   it('saves any address Dispatch takes, not only what the browser’s email field would', () => {

@@ -6,8 +6,8 @@ import { promisify } from 'node:util'
 import type { ParsedMail } from 'mailparser'
 import { parseHtmlFragment, linksIn } from '../text/html.ts'
 import { linkableTexts, urlsIn } from '../text/links.ts'
-import type { LinkSafety } from '../api/trust.js'
-import type { Message } from '../api/mail.js'
+import type { LinkSafety } from '../api/trust.ts'
+import type { Message } from '../api/mail.ts'
 import { settings } from '../settings.ts'
 import { dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
@@ -158,6 +158,6 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
 
 let current: ReturnType<typeof createReputation> | undefined
 export const reputation = () => current ??= createReputation({ file: join(dataDir(), 'phishtank.json'), key: process.env.DISPATCH_PHISHTANK_KEY ?? '' })
-const checking = () => settings().linkSafety === true
+const checking = () => settings().linkSafety
 export const listedLinks = (parsed: ParsedMail) => (checking() ? reputation().match(parsed) : [])
 export const listedUrls = (urls: string[]) => (checking() ? reputation().matchUrls(urls) : [])

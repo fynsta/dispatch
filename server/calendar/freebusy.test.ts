@@ -19,7 +19,7 @@ const now = new Date('2026-11-01T12:00:00').getTime()
 describe('timesToPropose', () => {
   beforeEach(() => {
     standIn(calendars, { busyBetween: (from, to, { uid }) => busy.filter((o) => o.busy && o.uid !== uid) })
-    standIn(settings, { settings: () => ({ booking }) })
+    standIn(settings, { storedSetting: (key) => (key === 'booking' ? booking : undefined) })
     standIn(answers, { answers: () => ({}) })
     busy = []
     booking = undefined

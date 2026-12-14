@@ -4,7 +4,8 @@ import { calendarChoices, saveCalendarChoices } from './calendar/choices.ts'
 import { listAccounts, saveAccount, updateAccount } from './accounts/accounts.ts'
 import { localRules, saveLocalRules } from './mail/rules.ts'
 import { saveTemplates, templates } from './mail/templates.ts'
-import { settings, updateSettings } from './settings.ts'
+import { settings, storedSetting, updateSettings } from './settings.ts'
+import { DEFAULT_SETTINGS } from './api/settings.ts'
 import { exportSettings, importSettings } from './settings-file.ts'
 
 const account = (email) => saveAccount({ kind: 'password', name: 'Me', email, username: email, imap: { host: 'localhost', port: 143 }, smtp: { host: 'localhost', port: 25 } })
@@ -72,11 +73,11 @@ describe('a settings file', () => {
     expect(now.searches.map((s) => s.account)).toEqual([undefined, work.id, home.id])
     expect(now.notifications.left).toEqual([home.id])
     expect(now.sidebar.accounts).toEqual([home.id, work.id])
-    expect(now.booking).toEqual({ bookedIn: `${work.id}:abc123`, busy: { [`${home.id}:def456`]: false } })
+    expect(storedSetting('booking')).toEqual({ bookedIn: `${work.id}:abc123`, busy: { [`${home.id}:def456`]: false } })
     expect(now.snippets).toEqual([{ name: 'thanks', text: 'Thank you!' }])
     expect(now.keys).toEqual({ archive: ['a'] })
     expect(now.sizes).toEqual({ sidebar: 200 })
-    expect(now.keepMail).toBeUndefined()
+    expect(now.keepMail).toBe(DEFAULT_SETTINGS.keepMail)
     expect(listAccounts().find((a) => a.id === work.id)).toMatchObject({ label: 'Work', color: 200 })
     expect(templates().map((t) => [t.name, t.accountId])).toEqual([['mine', undefined], ['welcome', work.id], ['plain', undefined]])
     expect(localRules()).toEqual({ [work.id]: [{ id: 'r1', when: { from: 'boss@work.example' }, then: { star: true } }] })
@@ -94,9 +95,9 @@ describe('a settings file', () => {
     const now = settings()
     expect(now.signatures).toEqual({ [work.id]: '— Me at work', [`${work.id} sales@work.example`]: '— Sales' })
     expect(now.searches.map((s) => s.name)).toEqual(['Invoices', 'Boss'])
-    expect(now.notifications).toEqual({ on: true, left: [] })
+    expect(now.notifications.left).toEqual([])
     expect(now.sidebar.accounts).toEqual([work.id])
-    expect(now.booking).toEqual({ bookedIn: `${work.id}:abc123`, busy: {} })
+    expect(storedSetting('booking')).toEqual({ bookedIn: `${work.id}:abc123`, busy: {} })
     expect(JSON.stringify(settings())).not.toContain('[account:')
     expect(calendarChoices().hidden).toEqual([])
 
@@ -117,6 +118,7 @@ describe('a settings file', () => {
     expect(() => importSettings('{"accounts": []}')).toThrow('This isn’t a settings file Dispatch exported.')
     expect(() => importSettings('not json')).toThrow('This isn’t a settings file Dispatch exported.')
     expect(() => importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 2 }))).toThrow('newer Dispatch')
+    expect(() => importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { undoSend: 'soon' } }))).toThrow('This isn’t a settings file Dispatch exported.')
   })
 
   it('leaves out what a hand-made file has of the wrong kind and takes the rest', () => {
@@ -140,14 +142,15 @@ describe('a settings file', () => {
     const file = (id) => JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { booking: { settings: { name: 'From the file' }, personal: { id, open: false } } } })
     updateSettings({ booking: { settings: { name: 'Mine' }, personal: { id: 'mine-aaaaaa', open: true } } })
     importSettings(file('old-bbbbbb'))
-    expect(settings().booking).toEqual({ settings: { name: 'From the file' }, personal: { id: 'mine-aaaaaa', open: true } })
+    expect(storedSetting('booking')).toEqual({ settings: { name: 'From the file' }, personal: { id: 'mine-aaaaaa', open: true } })
     resetData()
     importSettings(file('old-bbbbbb'))
-    expect(settings().booking.personal).toEqual({ id: 'old-bbbbbb', open: false })
+    expect(storedSetting('booking')).toMatchObject({ personal: { id: 'old-bbbbbb', open: false } })
   })
 
   it('takes only the settings that travel', () => {
     importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { server: { url: 'https://evil.example' }, spotlight: true, listOrder: 'oldest' } }))
-    expect(settings()).toEqual({ listOrder: 'oldest' })
+    expect(settings()).toEqual({ ...DEFAULT_SETTINGS, listOrder: 'oldest' })
+    expect(storedSetting('server')).toBeUndefined()
   })
 })

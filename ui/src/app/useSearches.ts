@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { mailAccountOf } from './sections'
 import { accountName } from '../../../server/accounts/names.ts'
-import { folderAt, folderName, roleName } from '../mail/folders'
+import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { recentKey, savedOf, savedShown, splitsIn, splittable, unreadIn, viewOf } from '../mail/searches'
@@ -15,7 +15,7 @@ import { useView } from './view'
 import { askName, askRename } from './asking'
 import { toClipboard } from '../clipboard'
 import { everything } from '../mail/everything'
-import type { SavedSearch } from '../../../server/api/settings.js'
+import type { SavedSearch } from '../../../server/api/settings.ts'
 
 export function useSearches({
   searchFor,
@@ -28,7 +28,7 @@ export function useSearches({
   const { setOverlay } = useScreen()
   const { view, inFeeds, inContacts, setView, show, search, searchText, scope, setScope } = useView()
   const { setReading } = useList()
-  const searches = settings.searches ?? []
+  const { searches } = settings
   const shownSaved = savedShown(searches, view, search, scope)
   const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list }, refreshUnread)
 
@@ -38,7 +38,7 @@ export function useSearches({
   const inboxView: View = { account: view.account, folder: view.folder, role: view.role, label: view.label }
   const splits = splitsIn(searches, inboxView)
   const splitShown = splits.find((s) => s.id === view.split)
-  const splitsShown = settings.splitsShown ?? 'tabs'
+  const { splitsShown } = settings
   useEffect(() => {
     if (settingsLoaded && view.split && !splitShown) setView(({ split, ...rest }) => rest)
   }, [settingsLoaded, view.split, splitShown])
@@ -106,7 +106,7 @@ export function useSearches({
   function whereOf(saved: SavedSearch) {
     const account = accountOf(saved.account)
     if (!account) return saved.role ? t('{folder}, all accounts', { folder: roleName(saved.role) }) : t('All accounts')
-    const folder = saved.folder && folderAt(folders, { account: account.id, folder: saved.folder })
+    const folder = saved.folder && folders[account.id]?.at(saved.folder)
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 

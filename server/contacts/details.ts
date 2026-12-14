@@ -1,14 +1,9 @@
+import { PhoneKind, PlaceKind, type ContactDetails, type Place } from '../api/people.ts'
 import { phrase } from '../text/i18n.ts'
 import { daysBetween, isDayOf, startOfDay } from '../text/dates.ts'
 
-export type PhoneKind = 'mobile' | 'home' | 'work' | 'other'
-export type PlaceKind = 'home' | 'work' | 'other'
-export type Phone = { kind: PhoneKind; value: string }
-export type Place = { kind: PlaceKind; street: string; city: string; region: string; postalCode: string; country: string }
-export type ContactDetails = { phones: Phone[]; places: Place[]; birthday: string | null; websites: string[]; notes: string }
-
-export const PHONE_KINDS: PhoneKind[] = ['mobile', 'home', 'work', 'other']
-export const PLACE_KINDS: PlaceKind[] = ['home', 'work', 'other']
+export const PHONE_KINDS = PhoneKind.options
+export const PLACE_KINDS = PlaceKind.options
 export const KIND_NAMES: Record<PhoneKind, string> = { mobile: phrase('Mobile'), home: phrase('Home'), work: phrase('Work'), other: phrase('Other') }
 
 export const noDetails = (): ContactDetails => ({ phones: [], places: [], birthday: null, websites: [], notes: '' })

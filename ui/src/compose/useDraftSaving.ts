@@ -4,7 +4,7 @@ import { call } from '../api'
 import { t } from '../i18n'
 import { signatureFor } from './signatures'
 import { ownText } from './forgotten'
-import type { Draft, Saved } from '../../../server/api/compose.js'
+import type { Draft, Saved } from '../../../server/api/compose.ts'
 
 export type Stored = { saved?: Saved; kept?: boolean }
 

@@ -10,8 +10,9 @@ import { replyDraft } from './drafts'
 import { signatureBlock } from './signatures'
 import type { RichText } from './Editor'
 import { parse } from '../typedTimes'
-import type { Draft, Attachment } from '../../../server/api/compose.js'
-import type { Message } from '../../../server/api/mail.js'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { Attachment } from '../../../server/api/files.ts'
+import type { Message } from '../../../server/api/mail.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')
@@ -21,7 +22,7 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
   const server = new FakeServer({ accounts: [me, work] }).install()
   setUp(server)
   const handlers = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn() }
-  render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} {...handlers} {...props} />)
+  render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} spellcheck nudges {...handlers} {...props} />)
   return { server, ...handlers }
 }
 
@@ -49,9 +50,9 @@ describe('a contact group’s people in To and Cc', () => {
   it('moves them as ⌘K asks', async () => {
     Object.assign(new FakeServer({ accounts: [me] }).install(), { groups: [club] })
     const props = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn() }
-    const { rerender } = render(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} {...props} />)
+    const { rerender } = render(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} spellcheck nudges {...props} />)
     await waitFor(() => expect(exposed()).not.toBeNull())
-    rerender(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} {...props} bccRequest={1} />)
+    rerender(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} spellcheck nudges {...props} bccRequest={1} />)
     expect(addressesIn('To')).toEqual([])
     expect(addressesIn('Bcc')).toEqual(addresses(11))
   })
@@ -389,7 +390,7 @@ describe('encrypting', () => {
   it('names the recipients it can’t be encrypted to, and doesn’t send until it goes unencrypted', async () => {
     const { server, onSend } = open({ to: 'Anna <anna@example.com>, ben@example.com', subject: 'Plans', encrypt: true }, { accounts: [signer] })
     const problem = 'Dispatch has no certificate for ben@example.com: it keeps the one signed mail from them comes with.'
-    server.on('GET encryption', ({ params }) => ({ problem: params.get('addresses')!.includes('ben') ? problem : null }))
+    server.on('GET encryption', ({ params }) => ({ method: null, missing: [], problem: params.get('addresses')!.includes('ben') ? problem : null }))
     await waitFor(() => expect(screen.getByText(problem)).toBeInTheDocument())
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     expect(await screen.findByText(`It can’t be encrypted. ${problem}`)).toBeInTheDocument()
@@ -404,7 +405,7 @@ describe('encrypting', () => {
     const withKey = { ...me, pgp: { addresses: ['me@example.com'], sign: false } }
     const { server, onSend } = open({ to: 'dora@example.org', subject: 'Plans' }, { accounts: [withKey] })
     let found = false
-    server.on('GET encryption', () => (found ? { problem: null, missing: [] } : { problem: 'Dispatch has no PGP key for dora@example.org.', missing: ['dora@example.org'] }))
+    server.on('GET encryption', () => (found ? { method: 'pgp', problem: null, missing: [] } : { method: null, problem: 'Dispatch has no PGP key for dora@example.org.', missing: ['dora@example.org'] }))
     server.on('POST keys/lookup', () => ((found = true), { found: ['dora@example.org'] }))
     expect(screen.getByRole('button', { name: 'Unsigned' })).toBeInTheDocument()
     fireEvent.keyDown(body(), { key: 'E', metaKey: true, shiftKey: true })
@@ -468,7 +469,7 @@ describe('protecting with a password', () => {
   it('takes the place of encryption that can’t reach everyone, and the other way round', async () => {
     const signer = { ...me, smime: { addresses: ['me@example.com'], sign: true } }
     const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans', encrypt: true }, { accounts: [signer] })
-    server.on('GET encryption', () => ({ problem: 'Dispatch has no certificate for mira@example.com.', missing: ['mira@example.com'] }))
+    server.on('GET encryption', () => ({ method: null, problem: 'Dispatch has no certificate for mira@example.com.', missing: ['mira@example.com'] }))
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Protect it with a password instead' }))
     expect(protect()).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /Not encrypted/ })).toBeInTheDocument()
@@ -855,7 +856,7 @@ describe('a window of its own', () => {
     const server = new FakeServer({ accounts: [me] }).install()
     const onClose = vi.fn()
     const composer = (closeRequest: number) => (
-      <Composer draft={{ ...blank, subject: 'Lunch?' }} accounts={[me]} signatures={{}} snippets={[]} windowed closeRequest={closeRequest} onSend={vi.fn()} onSendLater={vi.fn()} onClose={onClose} />
+      <Composer draft={{ ...blank, subject: 'Lunch?' }} accounts={[me]} signatures={{}} snippets={[]} spellcheck nudges windowed closeRequest={closeRequest} onSend={vi.fn()} onSendLater={vi.fn()} onClose={onClose} />
     )
     const { rerender } = render(composer(0))
     expect(document.querySelector('.scrim')).toBeNull()
@@ -1957,7 +1958,7 @@ describe('asking before sending', () => {
             if (!allowed) throw Object.assign(new Refusal('Google hasn’t allowed Dispatch to put files in this account’s Drive.', 403), { access: 'google', permission: 'uploads' })
             return { link, scope: 'anyone' }
           })
-          server.on('POST oauth', () => ({ state: 'again' }))
+          server.on('POST oauth', () => ({ state: 'again', url: 'https://accounts.example.com/sign-in' }))
           server.on('GET oauth/again', () => ({ status: allowed ? 'done' : 'waiting' }))
         })
         await waitFor(() => expect(note()).not.toBeNull())

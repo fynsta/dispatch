@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { dayOf, picksIn, picksOf, promptOf } from './main.js'
-import type { Summary } from '../../server/api/mail.js'
+import type { Summary } from '../../server/api/mail.ts'
 
 const message = (n: number, more: Partial<Summary> = {}) =>
   ({ id: `m${n}`, accountId: 'a', folder: 'INBOX', uid: n, subject: `Subject ${n}`, from: { name: 'Shop', address: 'news@shop.example' }, date: '2026-10-01T09:00:00Z', seen: true, starred: false, snippet: 'Sale\n now on', ...more }) as Summary

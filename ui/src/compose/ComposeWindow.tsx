@@ -7,16 +7,16 @@ import { Composer } from './Composer'
 import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
 import { ToastLine, ToastProvider } from '../app/toast'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Draft, TemplateInfo } from '../../../server/api/compose.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { Draft, TemplateInfo } from '../../../server/api/compose.ts'
+import { DEFAULT_SHOWN_SETTINGS } from '../../../server/api/settings.ts'
 
 export function ComposeWindow({ id }: { id: string }) {
   const [opened, setOpened] = useState<{ draft: Draft; error?: string } | null>(null)
   const [failed, setFailed] = useState('')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
-  const [settings, setSettings] = useState<Settings>({})
+  const [settings, setSettings] = useState(DEFAULT_SHOWN_SETTINGS)
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [closeRequest, setCloseRequest] = useState(0)
 
@@ -65,13 +65,13 @@ export function ComposeWindow({ id }: { id: string }) {
         error={opened.error}
         accounts={accounts}
         identities={identities}
-        signatures={settings.signatures ?? {}}
-        snippets={settings.snippets ?? []}
-        ai={settings.ai?.ready === true}
+        signatures={settings.signatures}
+        snippets={settings.snippets}
+        ai={settings.ai.ready}
         voice={settings.voice}
         onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
-        spellcheck={settings.spellcheck !== false}
-        nudges={settings.nudges !== false}
+        spellcheck={settings.spellcheck}
+        nudges={settings.nudges}
         templates={templates}
         onSaveTemplate={saveTemplate}
         onSend={(draft) => done({ draft })}

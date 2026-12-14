@@ -2,24 +2,8 @@ import { fold, foldedWords, inNameOrder } from '../text/fold.ts'
 import { addressKey } from '../text/addresses.ts'
 import { shownAddress } from '../net/hosts.ts'
 import { cleanLabels } from './address-labels.ts'
-import type { AddressLabels } from './address-labels.ts'
 import { placeLines } from './details.ts'
-import type { ContactDetails, Phone, Place as Postal } from './details.ts'
-
-export type Where = { account: string; contact?: string; book?: undefined } | { book: string; contact?: string; account?: undefined }
-
-export type ContactRecord = {
-  id: string
-  place: Where
-  name: string
-  addresses: string[]
-  labels: AddressLabels
-  organization: string | null
-  title: string | null
-  details: ContactDetails
-  photo: boolean
-  updated?: string | null
-}
+import type { AddressLabels, ContactDetails, ContactRecord, Phone, Place as Postal, Where } from '../api/people.ts'
 
 export type Merged = {
   name: string

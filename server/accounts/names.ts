@@ -1,5 +1,5 @@
 import { domainOf } from '../text/addresses.ts'
-import type { Account } from '../api/accounts.js'
+import type { Account } from '../api/accounts.ts'
 
 type Named = Pick<Account, 'email' | 'label'>
 

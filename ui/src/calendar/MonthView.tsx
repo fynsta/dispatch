@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { classes } from '../classes'
 import { useMeasured } from '../useMeasured'
-import { eventClass, isAllDay, keyOf } from './calendar'
-import { msOf, onDay, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { eventClass } from './calendar'
+import { sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { emptyMenuOn, eventTip, menuOn, newOn, type ShownEvents } from './grid'
 import { EventName } from './EventName'
 import type { EmptyMenu } from './EventMenu'
@@ -10,19 +10,19 @@ import type { DayDrag } from './useDayDrag'
 import { t } from '../i18n'
 import { clock, fixedDay, shortWeekday } from '../times'
 import { DayTasks, tasksOn, type CalendarTasks } from '../tasks/DayTasks'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 const ROW = 20
 const DATE = 28
 
 const rowsFitting = (height: number, weeks: number) => Math.max(1, Math.floor((height / weeks - DATE) / ROW))
 
-const allDayFirst = (day: Date) => (a: Occurrence, b: Occurrence) => Number(isAllDay(b, day)) - Number(isAllDay(a, day))
+const allDayFirst = (day: Date) => (a: Occurrence, b: Occurrence) => Number(b.isAllDay(day)) - Number(a.isAllDay(day))
 
 const fitting = (events: Occurrence[], room: number) => (events.length > room ? events.slice(0, Math.max(0, room - 1)) : events)
 
-const startOn = (o: Occurrence, day: Date) => new Date(Math.max(msOf(o.start), startOfDay(day).getTime()))
+const startOn = (o: Occurrence, day: Date) => new Date(Math.max(o.startMs, startOfDay(day).getTime()))
 
 export function MonthView({
   days,
@@ -63,7 +63,7 @@ export function MonthView({
       </div>
       <div className="month-grid" ref={grid} style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}>
         {days.map((day) => {
-          const events = occurrences.filter((o) => onDay(o, day)).sort(allDayFirst(day))
+          const events = occurrences.filter((o) => o.onDay(day)).sort(allDayFirst(day))
           const shown = fitting(events, Math.max(0, rows - tasksOn(tasks, day, now).length))
           return (
             <div
@@ -78,10 +78,10 @@ export function MonthView({
               </button>
               {tasks && <DayTasks day={day} tasks={tasks} accounts={accounts} />}
               {shown.map((o) => {
-                const allDay = isAllDay(o, day)
+                const allDay = o.isAllDay(day)
                 return (
                   <button
-                    key={keyOf(o)}
+                    key={o.key}
                     className={eventClass(o, selected, 'event', 'month-event', allDay ? 'all-day-event' : 'timed')}
                     style={styleOf(o)}
                     title={eventTip(o)}

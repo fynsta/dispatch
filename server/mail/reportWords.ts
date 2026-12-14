@@ -1,5 +1,5 @@
 import { phrase, type Vars } from '../text/i18n.ts'
-import type { Bounce, Receipt } from '../api/mail.js'
+import type { Bounce, Receipt } from '../api/mail.ts'
 
 type Say = { t: (text: string, vars?: Vars) => string; tn: (n: number, one: string, other: string, vars?: Vars) => string }
 

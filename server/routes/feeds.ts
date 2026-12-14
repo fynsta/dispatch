@@ -1,20 +1,21 @@
 import { FEEDS } from '../mail/listed.ts'
-import { inert, misfit, type Context } from './shared.ts'
-import type { App } from '../api/feeds.js'
-import type { Res } from '../api/routes.js'
+import { inert, type Context } from './shared.ts'
+import type { Res } from '../api/routes.ts'
 import * as store from '../feeds/store.ts'
 import * as following from '../feeds/following.ts'
 import * as folders from '../feeds/folders.ts'
 import { fetchOpened } from '../feeds/fetching.ts'
 import { itemIcon, storedIcon } from '../feeds/icons.ts'
 import { preview } from '../feeds/linkpreview.ts'
+import { routes } from '../api/feeds.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
-export function feedsRoutes(app: App, { broadcast }: Context) {
+export function feedsRoutes(server: Express, { broadcast }: Context) {
+  const app = serving(server, routes)
   const tellFolders = () => broadcast({ type: 'folders', accountId: FEEDS })
   const tellItems = () => broadcast({ type: 'mail', accountId: FEEDS })
   const tellBoth = () => (tellFolders(), tellItems())
-
-  app.get('/api/feeds', (req, res) => res.json(store.list()))
 
   app.post('/api/feeds', async (req, res) => {
     const feed = await following.subscribe(req.body.url)
@@ -27,7 +28,7 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
     if (req.body.url !== undefined) await following.changeAddress(req.params.id, req.body.url)
     if (req.body.title !== undefined) following.rename(req.params.id, req.body.title)
     if (req.body.folder !== undefined) folders.moveToFolder(req.params.id, req.body.folder)
-    if ('articles' in req.body) following.setArticles(req.params.id, Boolean(req.body.articles))
+    if (req.body.articles !== undefined) following.setArticles(req.params.id, req.body.articles)
     if (req.body.folder !== undefined || req.body.url !== undefined) tellBoth()
     else tellFolders()
     res.json(store.list().find((feed) => feed.id === req.params.id) ?? {})
@@ -39,12 +40,12 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
     res.json({ name })
   })
   app.post('/api/feeds/folders/rename', (req, res) => {
-    const name = folders.renameFolder(String(req.body.from ?? ''), req.body.name)
+    const name = folders.renameFolder(req.body.from, req.body.name)
     tellBoth()
     res.json({ name })
   })
   app.post('/api/feeds/folders/delete', (req, res) => {
-    folders.deleteFolder(String(req.body.name ?? ''))
+    folders.deleteFolder(req.body.name)
     tellBoth()
     res.json({})
   })
@@ -60,7 +61,7 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
   })
 
   app.post('/api/feeds/opml', async (req, res) => {
-    const result = await following.importOpml(String(req.body.text ?? ''))
+    const result = await following.importOpml(req.body.text)
     if (result.added) tellBoth()
     res.json(result)
   })
@@ -76,11 +77,10 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
   })
 
   app.get('/api/feeds/preview', async (req, res) => {
-    res.json({ preview: await preview(String(req.query.url ?? '')) })
+    res.json({ preview: await preview(req.query.url) })
   })
 
   app.post('/api/feeds/open', (req, res) => {
-    if (typeof req.body.path !== 'string') throw misfit()
     fetchOpened(req.body.path).catch(() => {})
     res.json({})
   })

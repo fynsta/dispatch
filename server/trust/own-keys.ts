@@ -2,7 +2,7 @@ import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { seal, unseal } from '../secrets.ts'
 import { t } from '../text/words.ts'
-import type { Certificate, PgpKey } from '../api/accounts.js'
+import type { Certificate, PgpKey } from '../api/accounts.ts'
 
 export type SavedCertificate = Certificate & { certificates: string[]; key?: string }
 

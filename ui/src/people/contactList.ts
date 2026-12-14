@@ -1,7 +1,7 @@
 import { matchesPerson } from '../../../server/query.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { inNameOrder } from '../../../server/text/fold.ts'
-import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
+import type { ContactGroup, Correspondent } from '../../../server/api/people.ts'
 
 export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'groups'
 

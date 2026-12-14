@@ -10,7 +10,7 @@ import { appFile, dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
-import type { VoiceState } from '../api/voice.js'
+import type { VoiceState } from '../api/voice.ts'
 
 export const MODELS = {
   turbo: { file: 'ggml-large-v3-turbo-q5_0.bin', size: 574041195, sha256: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2' },

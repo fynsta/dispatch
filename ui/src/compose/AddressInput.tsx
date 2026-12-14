@@ -15,7 +15,7 @@ import { RemoveMark } from '../components/RemoveMark'
 import type { Command } from '../components/Palette'
 import { RecipientEditor, type Part } from './RecipientEditor'
 import { toClipboard } from '../clipboard'
-import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.js'
+import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.ts'
 
 const listed = (entries: string[]) => entries.map((e) => `${e}, `).join('')
 

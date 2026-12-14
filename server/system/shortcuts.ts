@@ -1,5 +1,5 @@
 import type { Account } from '../accounts/accounts.ts'
-import type { Summary } from '../api/mail.js'
+import type { Summary } from '../api/mail.ts'
 import { accountName } from '../accounts/names.ts'
 import { newestAcross } from '../mail/listed.ts'
 import { displayName } from '../text/addresses.ts'

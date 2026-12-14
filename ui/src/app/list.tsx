@@ -9,7 +9,7 @@ import { EntryRow } from '../list/EntryRow'
 import { mailId } from '../list/entries'
 import { ResultsHead } from '../search/ResultsHead'
 import { shown } from '../keys'
-import { labelsOn, sizeKey, type Thread } from '../mail/threads'
+import type { Thread } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
 import { taskMark } from '../tasks/tasks'
 import { trashesOfView } from './folders'
@@ -69,7 +69,7 @@ export function MailList(scope: AppListScope) {
       isOwn={isOwn}
       accountTag={accounts.length > 1 && !view.account ? accountTag : undefined}
       folderLabel={search || view.label ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
-      labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => l !== view.label && !(thread.folder === view.folder && l === view.folder)))}
+      labels={(thread) => shownLabels(thread.accountId, thread.labels.filter((l) => l !== view.label && !(thread.folder === view.folder && l === view.folder)))}
       onLabel={(thread, path) => showLabel(thread.accountId, path)}
       feedIcon={inFeeds ? (thread) => feedIcons.get(thread.latest.feed ?? '') : undefined}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
@@ -77,7 +77,7 @@ export function MailList(scope: AppListScope) {
       sent={viewRole === 'sent' && !search}
       answered={hasAnswer}
       forwarded={hasForward}
-      size={(thread) => sizes[sizeKey(thread)]}
+      size={(thread) => sizes[thread.sizeKey]}
       openedOut={openedOut}
       onOpenMessage={open}
       task={taskMarkOf}
@@ -106,7 +106,7 @@ export function MailList(scope: AppListScope) {
               counts={results.counts}
               more={hasMore}
               onScope={results.setScope}
-              order={settings.searchOrder ?? 'best'}
+              order={settings.searchOrder}
               onOrder={(searchOrder) => saveSettings({ searchOrder })}
             />
           )}

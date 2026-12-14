@@ -4,7 +4,7 @@ import { noDetails } from '../../../server/contacts/details.ts'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { whenShown } from '../../../test/app'
 import { DuplicateContacts } from './DuplicateContacts'
-import type { DuplicateGroup } from '../../../server/api/people.js'
+import type { DuplicateGroup } from '../../../server/api/people.ts'
 
 const contact = (id: string, fields: Partial<DuplicateGroup['records'][number]>) => ({ id, place: { account: 'a1', contact: id }, where: 'me@gmail.com', name: '', addresses: [], labels: {}, organization: null, title: null, photo: false, details: noDetails(), ...fields })
 const anna: DuplicateGroup = {

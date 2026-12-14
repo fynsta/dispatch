@@ -4,8 +4,9 @@ import { sourceOf } from '../mail/sources.ts'
 import { isDay } from '../text/dates.ts'
 import { firstNameOf } from '../text/addresses.ts'
 import { MESSAGE_LIMIT, ownOf } from '../mail/own.ts'
-import type { Person, Summary } from '../api/mail.js'
-import type { TaskSuggestion } from '../api/ai.js'
+import type { Person } from '../api/person.ts'
+import type { Summary } from '../api/mail.ts'
+import type { TaskSuggestion } from '../api/ai.ts'
 
 const CONVERSATION_MAX_CHARS = 120_000
 

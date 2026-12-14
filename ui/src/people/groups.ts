@@ -3,8 +3,8 @@ import { call } from '../api'
 import { useAsked } from '../useCalled'
 import { cached } from '../cached'
 import { t } from '../i18n'
-import type { GroupAddress } from '../../../server/api/people.js'
-import type { Person } from '../../../server/api/mail.js'
+import type { GroupAddress } from '../../../server/api/people.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 const known = cached(() => call('GET /api/group-addresses').then((list) => new Map(list.map((g) => [g.address, g]))), new Map<string, GroupAddress>())
 const hearing = new Set<(groups: Map<string, GroupAddress>) => void>()

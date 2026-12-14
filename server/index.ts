@@ -22,6 +22,8 @@ import * as stalls from './stalls.ts'
 import * as sync from './mail/sync.ts'
 import { setLanguage, t } from './text/words.ts'
 import { accountsRoutes } from './routes/accounts.ts'
+import { serving } from './routes/serving.ts'
+import { routes as session } from './api/session.ts'
 import { trustRoutes } from './routes/trust.ts'
 import { composeRoutes } from './routes/compose.ts'
 import { mailRoutes } from './routes/mail.ts'
@@ -41,9 +43,7 @@ import { servers } from './accounts/adding.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
 import type { NextFunction as Next, Request as Req, Response as Res } from 'express'
-import type { Abilities } from './api/desktop.js'
-import type { Settings } from './api/settings.js'
-import type { App } from './api/session.js'
+import type { Abilities } from './api/desktop.ts'
 import type { AddressInfo } from 'node:net'
 import * as connections from './mail/connections.ts'
 
@@ -91,14 +91,14 @@ export async function startServer({
   if (keepCache) cache.open()
   for (const id of cache.keptAccounts()) if (!findAccount(id)) cache.forget(id)
   listAccounts().forEach((account: MailAccount) => log.info('account', servers(account)))
-  const shownByApp = (changes: Partial<Settings>) => {
-    if ('appearance' in changes) desktop?.theme?.(changes.appearance?.theme)
-    if ('keys' in changes) desktop?.keys?.(changes.keys)
-    if ('menuBar' in changes) desktop?.menuBar?.(changes.menuBar === true)
-    if ('language' in changes) (setLanguage(changes.language), desktop?.language?.(changes.language))
+  const shownByApp = (changes: object) => {
+    const { appearance, keys, menuBar, language } = settings()
+    if ('appearance' in changes) desktop?.theme?.(appearance.theme)
+    if ('keys' in changes) desktop?.keys?.(keys)
+    if ('menuBar' in changes) desktop?.menuBar?.(menuBar)
+    if ('language' in changes) (setLanguage(language), desktop?.language?.(language))
   }
-  const { appearance, keys, menuBar, language } = settings()
-  shownByApp({ appearance, keys, menuBar, language })
+  shownByApp(settings())
 
   const events = eventStream()
   const { broadcast, tell, toWindow } = events
@@ -146,19 +146,17 @@ export async function startServer({
     }
     res.status(401).json({ error: t('Not authorized.') })
   })
-  function sessionRoutes(app: App) {
-    app.post('/api/session', (req, res) => {
-      if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorized.') })
-      res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
-    })
+  const sessionApp = serving(app, session)
+  sessionApp.post('/api/session', (req, res) => {
+    if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorized.') })
+    res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
+  })
 
-    app.get('/api/events', (req, res) => {
-      res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
-      const named = (value: unknown) => (value ? String(value) : undefined)
-      events.listen(res, { window: named(req.query.window), main: named(req.query.main) }, (closed) => req.on('close', closed))
-    })
-  }
-  sessionRoutes(app)
+  sessionApp.get('/api/events', (req, res) => {
+    res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
+    events.listen(res, { window: req.query.window || undefined, main: req.query.main || undefined }, (closed) => req.on('close', closed))
+  })
+
   const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files)$/
   const smallJson = express.json({ limit: '1mb' })
   const bigJson = express.json({ limit: '200mb' })
@@ -168,7 +166,7 @@ export async function startServer({
     next()
   })
 
-  onSettingsChanged({ changed: (changes: Partial<Settings>) => (shownByApp(changes), running.restart(changes)) })
+  onSettingsChanged({ changed: (changes) => (shownByApp(changes), running.restart(changes)) })
   const ctx: Context = { ...running, broadcast, desktop, listening: () => listeningPort, openExternal, tell }
   accountsRoutes(app, ctx)
   trustRoutes(app)
@@ -208,5 +206,5 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), connections.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, snoozeReminder: running.snoozeReminder, taskAction: answerTaskReminder, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, snoozeReminder: running.snoozeReminder, taskAction: answerTaskReminder, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate, close, holding: schedule.holding }
 }

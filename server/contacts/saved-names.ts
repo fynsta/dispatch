@@ -1,6 +1,6 @@
 import { addressKey, named } from '../text/addresses.ts'
 import { labelled } from './address-labels.ts'
-import type { AddressLabels } from './address-labels.ts'
+import type { AddressLabels } from '../api/people.ts'
 
 let saved: Map<string, string> = new Map()
 let changed = () => {}

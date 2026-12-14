@@ -4,7 +4,7 @@ import { t, tn, tx } from '../i18n'
 import type { useClosedLinks } from './useClosedLinks'
 import type { useGroupExposure } from './useGroupExposure'
 import type { useMessageSecurity } from './useMessageSecurity'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Draft } from '../../../server/api/compose.ts'
 
 type Props = {
   draft: Draft

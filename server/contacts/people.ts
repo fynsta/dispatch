@@ -1,5 +1,5 @@
 import { recordId } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
+import type { ContactRecord } from '../api/people.ts'
 import type { Photo } from './photos.ts'
 import type { People, Profile } from './sources.ts'
 

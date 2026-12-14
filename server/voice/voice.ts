@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { helper, jsonLines } from '../system/helper.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { storedSetting, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { phrases, RATE, wav } from './phrases.ts'
@@ -11,7 +11,7 @@ import { thisMonth } from '../text/dates.ts'
 import { language as shownLanguage, t } from '../text/words.ts'
 import { nameIn } from '../text/i18n.ts'
 import { lastFour } from '../net/asking.ts'
-import type { Heard, ListenRequest, ModelStatus, VoiceChanges, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.js'
+import type { Heard, ListenRequest, ModelStatus, VoiceChange, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.ts'
 import type { Readable, Writable } from 'node:stream'
 
 export type VoiceConfig = Partial<Pick<VoiceState, 'on' | 'languages' | 'engine' | 'model' | 'provider' | 'providerModel' | 'tidy' | 'commands'>> & { url?: string; usage?: Record<string, number> }
@@ -20,7 +20,7 @@ export type AppleStatus = { authorized: string; locales?: Record<string, ModelSt
 export type Say = (line: Heard) => void
 
 const LOCALES: Record<string, string> = Object.assign(Object.create(null), { en: 'en-US', de: 'de-DE' })
-const config = (): VoiceConfig => settings().voice ?? {}
+const config = (): VoiceConfig => storedSetting<VoiceConfig>('voice') ?? {}
 
 const recognizer = helper(
   'dispatch-speech',
@@ -107,7 +107,7 @@ export function state(): VoiceState {
   }
 }
 
-export function change({ key, ...changes }: VoiceChanges) {
+export function change({ key, ...changes }: VoiceChange) {
   const next = { ...config() }
   for (const field of (['on', 'commands'] as const)) if (typeof changes[field] === 'boolean') next[field] = changes[field]
   if (changes.engine === 'apple' || changes.engine === 'whisper' || changes.engine === 'provider') next.engine = changes.engine

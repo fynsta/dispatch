@@ -5,8 +5,8 @@ import { size } from '../../../server/text/sizes.ts'
 import { isPicture } from '../../../server/mail/filekinds.ts'
 import { filesOf } from './largest'
 import type { useComposerFiles } from './useComposerFiles'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Draft } from '../../../server/api/compose.ts'
 
 type Props = {
   draft: Draft

@@ -1,7 +1,7 @@
 import { invitesBesides, keepInvite, meetingKept } from '../mail/cacheBookings.ts'
 import type { Besides } from '../mail/cacheBookings.ts'
 import { plainRule } from './rrule.ts'
-import type { Invite } from '../api/calendar.js'
+import type { Invite } from '../api/calendar.ts'
 
 export type SaidOfInvite = { meeting: string; sequence: number; start: string; end: string | null; location: string; cancelled: boolean; repeat?: string | null; lastEnds?: string | null }
 

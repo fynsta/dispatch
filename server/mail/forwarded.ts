@@ -1,4 +1,4 @@
-import type { Person } from '../api/mail.js'
+import type { Person } from '../api/person.ts'
 import { isAddress, nameOf, personIn, typedRecipients } from '../text/addresses.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { QUOTES, RULE_LINE, forwardedStart, isBlank, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'

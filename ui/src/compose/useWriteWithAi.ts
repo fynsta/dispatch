@@ -6,8 +6,8 @@ import { ownEnd } from './signatures'
 import { type RichText } from './Editor'
 import { t } from '../i18n'
 import { useUndoText } from './useUndoText'
-import type { Draft } from '../../../server/api/compose.js'
-import type { WriteRequest } from '../../../server/api/ai.js'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { WriteRequest } from '../../../server/api/ai.ts'
 
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 

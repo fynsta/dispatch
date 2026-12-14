@@ -3,14 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import { WritingSettings } from './Writing'
-import type { Settings } from '../../../server/api/settings.js'
-import type { TemplateInfo } from '../../../server/api/compose.js'
+import { DEFAULT_SHOWN_SETTINGS, type ShownSettings } from '../../../server/api/settings.ts'
+import type { TemplateInfo } from '../../../server/api/compose.ts'
 
 const accounts = [{ id: 'a', kind: 'password' as const, name: 'Anna', email: 'anna@example.com' }]
 
 const two = [...accounts, { id: 'b', kind: 'password' as const, name: 'Work', email: 'anna@work.example' }]
 
-function setup(settings: Settings = {}, templates: TemplateInfo[] = [], added = accounts) {
+function setup(set: Partial<ShownSettings> = {}, templates: TemplateInfo[] = [], added = accounts) {
+  const settings = { ...DEFAULT_SHOWN_SETTINGS, ...set }
   const onSave = vi.fn()
   const onTemplates = vi.fn()
   const view = render(<WritingSettings settings={settings} accounts={added} defaultSendingAccount={settings.defaultSendingAccount ?? added[0].id} templates={templates} onSave={onSave} onTemplates={onTemplates} />)

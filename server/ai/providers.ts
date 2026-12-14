@@ -1,5 +1,5 @@
 import { phrase } from '../text/i18n.ts'
-import type { AiProvider } from '../api/ai.js'
+import type { AiProvider } from '../api/ai.ts'
 
 export type Provider = { name: string; label?: string; url?: string; keys?: string; looks?: string }
 

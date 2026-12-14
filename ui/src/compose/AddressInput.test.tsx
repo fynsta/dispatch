@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { suggest, suggestGroups } from '../people/suggestions'
-import type { Contact, ContactGroup, DirectoryPerson, GroupAddress } from '../../../server/api/people.js'
+import type { Contact, ContactGroup, DirectoryPerson, GroupAddress } from '../../../server/api/people.ts'
 
 type Module = typeof import('./AddressInput')
 

@@ -3,8 +3,8 @@ import { replyDraft } from './drafts'
 import { signatureBlock } from './signatures'
 import { mentionsAttachment, ownText } from './forgotten'
 import { setLanguage } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Message } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Message } from '../../../server/api/mail.ts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'me@example.com' }
 const message = (fields: Partial<Message> = {}): Message => ({

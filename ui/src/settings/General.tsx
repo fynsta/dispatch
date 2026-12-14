@@ -3,8 +3,8 @@ import { Choice, Group, Switch } from '../components/Controls'
 import { LANGUAGES, t } from '../i18n'
 import { computer, system } from '../platform'
 import type { SectionEntry } from './sections'
-import type { Settings } from '../../../server/api/settings.js'
-import type { Updates } from '../../../server/api/desktop.js'
+import type { Settings, SettingsChange } from '../../../server/api/settings.ts'
+import type { Updates } from '../../../server/api/desktop.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
@@ -48,7 +48,7 @@ export function GeneralSettings({
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
   onUpdates: (action: 'check' | 'install') => void
-  onSave: (changes: Partial<Settings>) => void
+  onSave: (changes: SettingsChange) => void
 }) {
   return (
     <div className="general">
@@ -63,7 +63,7 @@ export function GeneralSettings({
       <Group>
         <Choice
           label={t('Language')}
-          value={settings.language ?? 'system'}
+          value={settings.language}
           options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
           onChange={(language) => onSave({ language })}
         />
@@ -80,13 +80,13 @@ export function GeneralSettings({
           </div>
         )}
         {login !== null && <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />}
-        {spotlight && <Switch label={t('Show mail in Spotlight')} checked={settings.spotlight === true} onChange={(spotlight) => onSave({ spotlight })} />}
+        {spotlight && <Switch label={t('Show mail in Spotlight')} checked={settings.spotlight} onChange={(spotlight) => onSave({ spotlight })} />}
       </Group>
 
       <Group title={t('Unread mail')}>
         <Choice
           label={t(BADGE_PLACE[system])}
-          value={settings.badge ?? 'count'}
+          value={settings.badge}
           options={[
             ['count', t('Number unread')],
             ['dot', t('A dot')],
@@ -94,12 +94,12 @@ export function GeneralSettings({
           ]}
           onChange={(badge) => onSave({ badge })}
         />
-        {menuBar && <Switch label={t(MENU_BAR_PLACE[system])} checked={settings.menuBar === true} onChange={(menuBar) => onSave({ menuBar })} />}
+        {menuBar && <Switch label={t(MENU_BAR_PLACE[system])} checked={settings.menuBar} onChange={(menuBar) => onSave({ menuBar })} />}
       </Group>
 
       {updates && (
         <Group title={t('Updates')}>
-          <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate !== false} onChange={(autoUpdate) => onSave({ autoUpdate })} />
+          <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate} onChange={(autoUpdate) => onSave({ autoUpdate })} />
           <div className="stacked inline">
             <span>
               {t('Version {version}', { version: updates.version })}

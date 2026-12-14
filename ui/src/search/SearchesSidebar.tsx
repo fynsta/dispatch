@@ -4,7 +4,7 @@ import { folding, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { useContextMenu } from '../components/ContextMenu'
 import { RemoveMark } from '../components/RemoveMark'
 import type { Command } from '../components/Palette'
-import type { SavedSearch } from '../../../server/api/settings.js'
+import type { SavedSearch } from '../../../server/api/settings.ts'
 
 const SAVED = 'searches-saved'
 const RECENT = 'searches-recent'

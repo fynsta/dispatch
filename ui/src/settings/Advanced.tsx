@@ -6,8 +6,8 @@ import { t, tn } from '../i18n'
 import { ExportMail } from './ExportMail'
 import { useImport } from './useImport'
 import type { SectionEntry } from './sections'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Settings, SettingsChange, ShownSettings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const advancedSection: SectionEntry = {
@@ -33,10 +33,10 @@ export function AdvancedSettings({
 }: {
   settings: Settings
   accounts: Account[]
-  onSave: (changes: Partial<Settings>) => void
+  onSave: (changes: SettingsChange) => void
   canExport?: boolean
   exporting?: boolean
-  onImported?: (shown: Settings) => void
+  onImported?: (shown: ShownSettings) => void
 }) {
   const [exporting, setExporting] = useState(openAtExport && canExport)
   if (exporting)
@@ -52,13 +52,13 @@ export function AdvancedSettings({
       <Group title={t('Storage')}>
         <Choice
           label={t('Keep the text and HTML of mail for')}
-          value={settings.keepMail ?? 365}
+          value={settings.keepMail}
           options={KEEP_MAIL.map(([days, text]) => [days, t(text)])}
           onChange={(keepMail) => onSave({ keepMail })}
         />
         <Choice
           label={t('Keep whole messages, with attachments, for')}
-          value={settings.keepOriginals ?? 90}
+          value={settings.keepOriginals}
           options={KEEP_ORIGINALS.map(([days, text]) => [days, t(text)])}
           onChange={(keepOriginals) => onSave({ keepOriginals })}
         />
@@ -79,7 +79,7 @@ export function AdvancedSettings({
   )
 }
 
-function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
+function SettingsFile({ onImported }: { onImported?: (shown: ShownSettings) => void }) {
   const { busy, error, imported, button } = useImport({ label: t('Import…'), kind: t('Settings file'), accept: '.json,application/json' }, async (text) => {
     const result = await call('POST /api/settings/file', { text })
     onImported?.(result.shown)

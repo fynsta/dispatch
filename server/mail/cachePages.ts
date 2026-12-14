@@ -3,7 +3,7 @@ import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
 import { ALWAYS, like, matching, type Condition } from './cacheQuery.ts'
 import { withWoke, woken } from './woken.ts'
-import type { Summary } from '../api/mail.js'
+import type { Summary } from '../api/mail.ts'
 import type { Split } from './splits.ts'
 import { listedId, oncePerMessage, withFiles } from './listed.ts'
 

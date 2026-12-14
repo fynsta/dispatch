@@ -244,8 +244,6 @@ describe('how long mail is kept', () => {
     expect(kept(2).body).toBeNull()
     await sync.soon(account, 'INBOX')
     expect(kept(2).html).toBeNull()
-    updateSettings({ keepMail: 'soon' })
-    expect(Date.now() - Date.parse(keptSince())).toBeCloseTo(365 * DAY, -4)
   })
 
   it('keeps all of it for a number of days too large for a date', () => {

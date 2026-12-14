@@ -9,11 +9,11 @@ import { askName, askRename, renamed } from './asking'
 import type { Shared } from './screen'
 import { failed } from './toast'
 import { markAllRead, markReadCommand } from './markAllRead'
-import type { Feed } from '../../../server/api/feeds.js'
-import type { Folder } from '../../../server/api/mail.js'
+import type { Feed } from '../../../server/api/feeds.ts'
+import type { Folder } from '../../../server/api/mail.ts'
 import type { Data } from './data'
 import { sameName } from '../../../server/text/fold.ts'
-import { feedName, folderAt, withRole } from '../mail/folders'
+import { feedName } from '../mail/folders'
 import { toClipboard } from '../clipboard'
 
 export function feedActions({
@@ -33,14 +33,14 @@ export function feedActions({
   bodies,
 }: Shared &
   Pick<Looking, 'view' | 'inFeeds' | 'setView' | 'show'> & {
-    folders: Record<string, Folder[]>
-    refreshFolders: () => Promise<Record<string, Folder[]>>
+    folders: Data['folders']
+    refreshFolders: Data['refreshFolders']
     refreshUnread: () => void
     refreshSettings: Data['refreshSettings']
     reload: () => void
     bodies: Bodies
   }) {
-  const feedAt = (path: string) => folderAt(folders, { account: FEEDS, folder: path })
+  const feedAt = (path: string) => folders[FEEDS]?.at(path)
   const nameOf = (id: string) => feedAt(id)?.name ?? t('the feed')
 
   async function changeFeeds<T>(work: () => Promise<T>, then: (result: T) => void = () => {}) {
@@ -213,7 +213,7 @@ export function feedActions({
   }
 
   function chooseFeedFolder(feed: Folder) {
-    const feedFolders = withRole(folders[FEEDS], 'folder')
+    const feedFolders = folders[FEEDS]?.withRole('folder') ?? []
     const from = feedFolders.find((f) => f.path === feed.parent)
     setOverlay({
       name: 'palette',

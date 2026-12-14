@@ -3,7 +3,7 @@ import { readData, writeData } from '../files.ts'
 import { snippetName } from './snippetnames.ts'
 import { t } from '../text/words.ts'
 import { sameName } from '../text/fold.ts'
-import type { Draft, Template, TemplateInfo } from '../api/compose.js'
+import type { Draft, Template, TemplateInfo } from '../api/compose.ts'
 
 export const templates = (): Template[] => readData('templates.json', [])
 export const saveTemplates = (list: Template[]) => writeData('templates.json', list)

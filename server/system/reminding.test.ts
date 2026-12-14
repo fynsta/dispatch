@@ -1,3 +1,4 @@
+import * as v from 'valibot'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 import * as accounts from '../accounts/accounts.ts'
@@ -8,6 +9,8 @@ import * as shown from '../settings.ts'
 import * as reading from '../tasks/reading.ts'
 import * as when from '../tasks/when.ts'
 import * as tasks from '../tasks/tasks.ts'
+import { Task } from '../api/tasks.ts'
+import { Settings } from '../api/settings.ts'
 import { answerTaskReminder, startReminding } from './reminding.ts'
 
 vi.mock('../settings.ts', { spy: true })
@@ -18,15 +21,18 @@ vi.mock('../tasks/when.ts', { spy: true })
 vi.mock('../tasks/reading.ts', { spy: true })
 vi.mock('../tasks/tasks.ts', { spy: true })
 
+const call = new Task({ id: 't1', list: 'l1', title: 'Call the bank', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null })
+
 afterEach(() => (scheduler.stopAll(), vi.useRealTimers()))
 
-function remind(settings) {
+function remind(given) {
   vi.useFakeTimers()
+  const settings = v.parse(Settings, given)
   standIn(shown, { settings: () => settings, isOn: () => true })
   standIn(accounts, { listAccounts: () => [{ id: 'a1', color: 145 }] })
   standIn(calendars, { due: () => [{ id: 'e1', calendar: 'c1', summary: 'Standup' }] })
   standIn(sources, { list:() => [{ id: 'c1', source: 'a1', color: null }] })
-  standIn(when, { due: () => [{ id: 't1', list: 'l1', title: 'Call the bank' }], morningDue: () => false, dueToday: () => [] })
+  standIn(when, { due: () => [call], morningDue: () => false, dueToday: () => [] })
   standIn(reading, { lists: () => [{ id: 'l1', source: 'local', color: '#e03a22' }] })
   const onReminder = vi.fn()
   const onTaskReminder = vi.fn()
@@ -39,7 +45,7 @@ describe('reminders', () => {
   it('reminds of events and tasks as they come due', () => {
     const { onReminder, onTaskReminder } = remind({})
     expect(onReminder).toHaveBeenCalledWith({ id: 'e1', calendar: 'c1', summary: 'Standup', color: '#3bce78' }, { sound: true })
-    expect(onTaskReminder).toHaveBeenCalledWith({ id: 't1', list: 'l1', title: 'Call the bank', color: '#e03a22' }, { sound: true })
+    expect(onTaskReminder).toHaveBeenCalledWith({ ...call, color: '#e03a22' }, { sound: true })
   })
 
   it('makes the sound picked for reminders, not mail’s', () => {

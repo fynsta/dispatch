@@ -3,22 +3,20 @@ import { parseRule, untilOf, walls } from '../calendar/recur.ts'
 import { clamped } from '../calendar/rrule.ts'
 import { DAY_MS, day, dayKey, dayOf, minutesOfWall } from '../text/dates.ts'
 import { data, type TypedRow } from './db.ts'
-import { dueDayKey, isDueBy, timed } from './due.ts'
+import { dueDayKey, timed } from './due.ts'
 import { all } from './reading.ts'
-import type { Task } from '../api/tasks.js'
-
-export const remindAt = (task: Pick<Task, 'remind' | 'due'>) => task.remind ?? (timed(task) ? task.due : null)
+import { Task } from '../api/tasks.ts'
 
 export function due(since: number, until: number) {
   return all(until).filter((t) => {
-    const at = !t.done && remindAt(t) && Date.parse((remindAt(t) as string))
+    const remind = t.done ? null : t.remindAt()
+    const at = remind && Date.parse(remind)
     return at && at > since && at <= until
   })
 }
 
 export function dueToday(now = new Date()) {
-  const today = dayKey(now)
-  return (all(now.getTime()).filter((t) => isDueBy(t, today)) as (Task & { due: string })[]).sort((a, b) => a.due.localeCompare(b.due))
+  return (Task.dueBy(all(now.getTime()), now) as (Task & { due: string })[]).sort((a, b) => a.due.localeCompare(b.due))
 }
 
 export function morningDue(at: unknown, now = new Date()) {
@@ -33,8 +31,8 @@ export function morningDue(at: unknown, now = new Date()) {
 }
 
 export function wallOf(due: string, typed?: string | null) {
-  if (typed && timed({ due }) && new Date(typed).toISOString() === new Date(due).toISOString()) return Date.parse(`${typed}Z`)
-  const at = timed({ due }) ? new Date(due) : dayOf(due)
+  if (typed && timed(due) && new Date(typed).toISOString() === new Date(due).toISOString()) return Date.parse(`${typed}Z`)
+  const at = timed(due) ? new Date(due) : dayOf(due)
   return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds())
 }
 
@@ -47,7 +45,7 @@ export const typedOf = (wall: number) => (wallOf(fromWall(wall, true)) === wall 
 
 export function nextRepeat(due: string | null, rule: string, now = new Date(), typed?: string | null) {
   const today = dayKey(now)
-  const atTime = timed({ due })
+  const atTime = timed(due)
   const start = wallOf(due ?? today, typed)
   const kept = clamped(rule, day(start))
   const parsed = parseRule(kept)

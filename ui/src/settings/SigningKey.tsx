@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Switch } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { either, t } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 export function SigningKey({ account, icon, owner, about, sign, busy, onSign }: {
   account: Account

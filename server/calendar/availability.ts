@@ -1,6 +1,6 @@
 import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
 import { isDay, nextDay, weekdayOf } from '../text/dates.ts'
-import type { BookingSettings } from '../api/link.js'
+import type { BookingSettings } from '../api/link.ts'
 
 export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
   hours: { 0: [], 1: [['09:00', '17:00']], 2: [['09:00', '17:00']], 3: [['09:00', '17:00']], 4: [['09:00', '17:00']], 5: [['09:00', '17:00']], 6: [] },

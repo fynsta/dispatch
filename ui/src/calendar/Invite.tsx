@@ -7,7 +7,7 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
 import { listed, locale, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
-import { clock, dayText, dayWithin, describe, spanText, spanWithinDay } from '../times'
+import { clock, dayText, dayWithin, describe, spanText, spanWithinDay, startDate } from '../times'
 import { NewTime } from './NewTime'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
@@ -16,8 +16,9 @@ import { repeatText } from './repeat'
 import { ANSWER_TONES, answerOf, GUEST_ANSWERS } from './answers'
 import { ToldBy } from '../components/ToldBy'
 import { placeOf } from '../../../server/calendar/meetings.ts'
-import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
-import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { answerCounts, saidBy } from '../../../server/calendar/answerWords.ts'
 import { askable } from '../../../server/calendar/invited.ts'
@@ -302,7 +303,7 @@ const MARKS: Record<string, ReactNode> = { accepted: <Check size={10} strokeWidt
 const Mark = ({ status }: { status?: string | null }) => (status && MARKS[status] ? <span className={`invite-mark answer-${status}`}>{MARKS[status]}</span> : null)
 
 function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
-  const day = invite.allDay ? dayOf(invite.start.slice(0, 10)) : new Date(invite.start)
+  const day = startDate(invite)
   return (
     <span className="invite-day" style={invite.color ? ({ '--calendar': invite.color } as CSSProperties) : undefined}>
       <span className="invite-day-month">{day.toLocaleDateString(locale(), { month: 'short' })}</span>

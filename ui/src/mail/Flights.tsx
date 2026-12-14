@@ -1,10 +1,10 @@
 import { Fragment, type ReactNode } from 'react'
 import { t, tx } from '../i18n'
 import { BookedFoot, bookingCode, ChangedMail, ChangedValue, ChangeOver, detailLine, isPast, useBooked, type BookedCardProps } from './Booked'
-import { at, city, dayIn, flightNumber, flightText, layover, minutesBetween } from './bookingText'
+import { at, city, dayIn, flightText, layover, minutesBetween } from './bookingText'
 import { EventKindIcon } from '../components/EventKindIcon'
-import type { Flight } from '../../../server/api/mail.js'
-import type { EventDraft } from '../../../server/api/calendar.js'
+import { flightNumber, type Flight } from '../../../server/api/bookings.ts'
+import type { EventDraft } from '../../../server/api/calendar.ts'
 import { dayOf, daysBetween } from '../../../server/text/dates.ts'
 import { lengthText } from '../times'
 

@@ -3,8 +3,8 @@ import { t } from '../i18n'
 import { HOUR_LINES } from './calendar'
 import { hourIn, placeName } from '../dates'
 import { hereZone } from '../../../server/text/dates.ts'
-import type { Settings } from '../../../server/api/settings.js'
-import type { Whereabouts } from '../../../server/api/people.js'
+import type { Settings, SettingsChange } from '../../../server/api/settings.ts'
+import type { Whereabouts } from '../../../server/api/people.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 type Zones = { gutter: string | null; picked: Record<string, string>; pick: (address: string, zone: string, unpicked?: string) => void }
@@ -49,13 +49,13 @@ const WHY: Record<Whereabouts['by'], string> = {
 }
 export const whereTip = (where: Whereabouts, at: Date) => `${placeName(where, at)}\n${t(WHY[where.by])}`
 
-export function ZonesProvider({ settings, onSave, children }: { settings: Settings; onSave: (changes: Partial<Settings>) => void; children: ReactNode }) {
+export function ZonesProvider({ settings, onSave, children }: { settings: Settings; onSave: (changes: SettingsChange) => void; children: ReactNode }) {
   const value = useMemo<Zones>(
     () => ({
       gutter: settings.calendarZone ?? null,
-      picked: settings.peopleZones ?? {},
+      picked: settings.peopleZones,
       pick: (address, zone, unpicked) => {
-        const { [address.toLowerCase()]: _, ...rest } = settings.peopleZones ?? {}
+        const { [address.toLowerCase()]: _, ...rest } = settings.peopleZones
         onSave({ peopleZones: zone === unpicked ? rest : { ...rest, [address.toLowerCase()]: zone } })
       },
     }),

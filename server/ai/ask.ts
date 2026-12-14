@@ -10,17 +10,18 @@ import { mailedWith, mostMailedWith } from '../contacts/person.ts'
 import * as tasksReading from '../tasks/reading.ts'
 import { byRelevanceTo } from '../mail/relevant.ts'
 import * as log from '../log.ts'
-import { isOn, settings } from '../settings.ts'
+import { isOn, settings, storedSetting } from '../settings.ts'
 import { addDays, dayKey, hereZone, startOfWeek } from '../text/dates.ts'
 import { languagesOf } from '../text/languages.ts'
 import { matchesPerson, SEARCH_TERMS } from '../query.ts'
 import type { MailAccount } from '../mail/imap.ts'
-import type { Person, Summary } from '../api/mail.js'
-import type { Occurrence } from '../api/calendar.js'
-import type { StreamPart } from '../api/ai.js'
-import type { SavedSearch } from '../api/settings.js'
-import type { Task } from '../api/tasks.js'
-import type { Correspondent } from '../api/people.js'
+import type { Person } from '../api/person.ts'
+import type { Summary } from '../api/mail.ts'
+import type { Occurrence } from '../api/calendar.ts'
+import type { StreamPart } from '../api/ai.ts'
+import type { Task } from '../api/tasks.ts'
+import type { Correspondent } from '../api/people.ts'
+import type { VoiceConfig } from '../voice/voice.ts'
 
 type EventRead =Pick<Occurrence, 'id' | 'summary' | 'start' | 'allDay' | 'location'> & { end?: string | null; status?: string; description?: string; organizer?: Person | null; attendees?: Person[]; cancelled?: boolean }
 export type Hit = { summary: Summary; query: string }
@@ -269,11 +270,11 @@ async function searchingNotMail(accounts: MailAccount[]) {
 async function searchContext({ accounts, languages = [] }: Searching) {
   return contextOf({
     me: accounts.map((account) => ({ name: account.name, email: account.email })),
-    languages: [settings().language, ...(settings().voice?.languages ?? []), ...languages].filter((tag) => tag && tag !== 'system'),
+    languages: [settings().language, ...(storedSetting<VoiceConfig>('voice')?.languages ?? []), ...languages].filter((tag) => tag && tag !== 'system'),
     people: await mostMailedWith(accounts),
-    folders: accounts.flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => !folder.role).map((folder) => folder.path)),
+    folders: accounts.flatMap((account) => (cached.folderList(account.id)?.all ?? []).filter((folder) => !folder.role).map((folder) => folder.path)),
     calendars: isOn('calendar') ? list().filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source)).map((calendar) => calendar.name) : [],
-    searches: (settings().searches ?? []).map((search: SavedSearch) => ({ name: search.name, query: search.query })),
+    searches: settings().searches.map((search) => ({ name: search.name, query: search.query })),
   })
 }
 

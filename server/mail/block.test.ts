@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { settings, storedSetting, updateSettings } from '../settings.ts'
 import { onWrite, reset, settled } from '../contacts/writing.ts'
 import { waiting } from '../contacts/db.ts'
 import { block, check, unblock } from './block.ts'
@@ -74,7 +74,7 @@ describe('blocking someone', () => {
     expect(hosts.rules[work.id]).toEqual([{ id: 'f0' }, { id: 'b1', senders: ['more@pushy.example', 'spam@pushy.example'] }])
     expect(hosts.rules[home.id]).toEqual([{ id: 'b2', senders: ['more@pushy.example', 'spam@pushy.example'] }])
     expect(settings().blocked).toEqual({ 'spam@pushy.example': [], 'more@pushy.example': [] })
-    expect(settings().blockFilters[work.id]).toEqual([{ id: 'b1', senders: ['more@pushy.example', 'spam@pushy.example'] }])
+    expect(storedSetting('blockFilters')[work.id]).toEqual([{ id: 'b1', senders: ['more@pushy.example', 'spam@pushy.example'] }])
 
     await done(unblock('spam@pushy.example'))
     expect(hosts.rules[home.id]).toEqual([{ id: 'b2', senders: ['more@pushy.example'] }])
@@ -82,13 +82,13 @@ describe('blocking someone', () => {
     expect(hosts.rules[work.id]).toEqual([{ id: 'f0' }])
     expect(hosts.rules[home.id]).toEqual([])
     expect(settings().blocked).toEqual({})
-    expect(settings().blockFilters).toEqual({ [work.id]: [], [home.id]: [] })
+    expect(storedSetting('blockFilters')).toEqual({ [work.id]: [], [home.id]: [] })
     expect(notices).toEqual([])
   })
 
   it('takes no half address', () => {
     for (const half of ['x@', '@', '@pushy.example']) expect(() => block(half)).toThrow('That is no address.')
-    expect(settings().blocked ?? {}).toEqual({})
+    expect(settings().blocked).toEqual({})
   })
 
   it('blocks at once and tells every window', async () => {
@@ -194,7 +194,7 @@ describe('blocking someone', () => {
     await done(block('spam@pushy.example'))
     removeAccount(home.id)
     expect(settings().blocked).toEqual({ 'spam@pushy.example': [] })
-    expect(Object.keys(settings().blockFilters)).toEqual([work.id])
+    expect(Object.keys(storedSetting('blockFilters'))).toEqual([work.id])
     await done(unblock('spam@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([])
     expect(notices).toEqual([])

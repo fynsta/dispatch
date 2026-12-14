@@ -1,6 +1,6 @@
 import { phrase, type Vars } from '../text/i18n.ts'
 import { displayName } from '../text/addresses.ts'
-import type { Person } from '../api/mail.js'
+import type { Person } from '../api/person.ts'
 
 type Say = { t: (text: string, vars?: Vars) => string }
 

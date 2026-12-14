@@ -8,8 +8,8 @@ import type { RichText } from './Editor'
 import { t } from '../i18n'
 import { stepOf, stepped } from '../listKeys'
 import type * as React from 'react'
-import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.js'
-import type { Snippet } from '../../../server/api/settings.js'
+import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.ts'
+import type { Snippet } from '../../../server/api/settings.ts'
 
 export type Typing = { start: number; end: number; name: string }
 export type Offer = { snippet: Snippet } | { template: TemplateInfo }

@@ -2,7 +2,7 @@ import { readData, writeData } from '../files.ts'
 import { addressesOf } from '../mail/identities.ts'
 import { addressOf, statusOf } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
-import type { Rsvp } from '../api/calendar.js'
+import type { Rsvp } from '../api/calendar.ts'
 
 export type Answer = Rsvp | 'kept' | { answer?: Rsvp; calendar?: string | null; proposed?: { start: string; end: string }; moved?: { start: string; end: string | null } | null }
 

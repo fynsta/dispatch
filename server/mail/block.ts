@@ -3,28 +3,26 @@ import { onForget } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { callOff, doer, say, told, wait, type Action as Waiting } from '../contacts/writing.ts'
 import * as log from '../log.ts'
-import { deleteFilter, setBlocked, type Made } from './mailbox.ts'
+import { blockFilters, deleteFilter, setBlocked, type Made } from './mailbox.ts'
 import { unreachable } from '../net/reach.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { addressKey, isAddress } from '../text/addresses.ts'
-import type { Settings } from '../api/settings.js'
+import type { Settings } from '../api/settings.ts'
 
-export type Blocked = NonNullable<Settings['blocked']>
+export type Blocked = Settings['blocked']
 export type Old = Blocked[string][number]
 export type Action = Waiting & { kind: 'blocked'; accountId: string; old: Old[] }
 
 const line = (accountId: string) => `blocked ${accountId}`
-const blocked = (): Blocked => settings().blocked ?? {}
-const madeFor = (accountId: string): Made[] => settings().blockFilters?.[accountId] ?? []
-const keepMade = (accountId: string, made: Made[]) => updateSettings({ blockFilters: { ...settings().blockFilters, [accountId]: made } })
+const blocked = () => settings().blocked
+const keepMade = (accountId: string, made: Made[]) => updateSettings({ blockFilters: { ...blockFilters(), [accountId]: made } })
 const oldIn = (byAddress: Blocked, accountId: string) => Object.values(byAddress).flatMap((list) => list.filter((e) => e.accountId === accountId))
 
 onForget((id: string) => {
-  const { blocked: byAddress, blockFilters } = settings()
-  const { [id]: _, ...otherFilters } = blockFilters ?? {}
+  const { [id]: _, ...otherFilters } = blockFilters()
   const without = (byAddress: Blocked) => Object.fromEntries(Object.entries(byAddress).map(([key, list]) => [key, list.filter((e) => e.accountId !== id)]))
-  updateSettings({ ...(byAddress && { blocked: without(byAddress) }), ...(blockFilters && { blockFilters: otherFilters }) })
+  updateSettings({ blocked: without(blocked()), blockFilters: otherFilters })
 })
 
 export function block(address: string) {
@@ -55,7 +53,7 @@ function update(old: Old[] = [], accounts: Account[] = listAccounts()) {
 
 export function check() {
   const someone = Object.keys(blocked()).length > 0
-  update([], listAccounts().filter((a: Account) => oldIn(blocked(), a.id).length || (someone && !settings().blockFilters?.[a.id])))
+  update([], listAccounts().filter((a: Account) => oldIn(blocked(), a.id).length || (someone && !blockFilters()[a.id])))
 }
 
 doer('blocked', {
@@ -76,7 +74,7 @@ doer('blocked', {
     }
     const located = (error: Error) => (unreachable(error) ? Object.assign(error, { place: account.email, account: account.id }) : error)
     try {
-      keepMade(account.id, await setBlocked(account, Object.keys(blocked()), madeFor(account.id)))
+      keepMade(account.id, await setBlocked(account, Object.keys(blocked()), blockFilters()[account.id] ?? []))
     } catch (error) {
       const failed = (error as Error & { made?: Made[] })
       if (failed.made) keepMade(account.id, failed.made)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCalled } from '../useCalled'
 import { folderName } from './folders'
-import type { TaskMail } from '../../../server/api/tasks.js'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
 export function useFolderNow(mail: TaskMail) {
   const [folder, setFolder] = useState<string | null>(null)

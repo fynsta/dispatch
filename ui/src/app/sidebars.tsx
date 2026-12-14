@@ -32,9 +32,9 @@ export function sectionSidebar(scope: SidebarScope) {
 }
 
 function arranged({ side }: SidebarScope) {
-  const order = side.sidebar.order ?? {}
+  const { order, collapsed } = side.sidebar
   return {
-    collapsed: side.sidebar.collapsed ?? [],
+    collapsed,
     onCollapse: side.collapse,
     order,
     onOrder: (name: OrderName, keys: string[]) => side.saveSidebar(name === 'accounts' ? { accounts: keys } : { order: { ...order, [name]: keys } }),
@@ -142,7 +142,7 @@ function searchesSide(scope: SidebarScope, query: string) {
   return (
     <SearchesSidebar
       saved={saved.searches.filter((s) => !s.split)}
-      recent={scope.data.settings.recentSearches ?? []}
+      recent={scope.data.settings.recentSearches}
       shown={saved.shownSaved}
       query={query}
       collapsed={collapsed}
@@ -184,7 +184,7 @@ function mailSide(scope: SidebarScope) {
       view={splitsShown === 'sidebar' ? view : inboxView}
       together={together}
       collapsed={collapsed}
-      folderOrder={sidebar.folders ?? {}}
+      folderOrder={sidebar.folders}
       onView={show}
       onCollapse={onCollapse}
       onOrderAccounts={(ids) => onOrder('accounts', ids)}

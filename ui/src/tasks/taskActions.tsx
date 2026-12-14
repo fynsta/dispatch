@@ -5,8 +5,8 @@ import { t, tn } from '../i18n'
 import { dueText, lastList, listFor, listName, rememberList, repeatsOf, repeatStart, withOrder } from './tasks'
 import { QuickTask } from './QuickTask'
 import { DuePicker, RemindPicker } from './TaskPickers'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Task, TaskChange, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.ts'
 import { readFile } from '../files'
 import { dayKey } from '../../../server/text/dates.ts'
 import { tooLong } from '../../../server/tasks/limits.ts'
@@ -17,7 +17,7 @@ export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?:
 
 export type TaskActions = {
   create: (from?: NewTask) => void
-  change: (task: Task, patch: TaskFields) => Promise<Task | null>
+  change: (task: Task, patch: TaskChange) => Promise<Task | null>
   toggleDone: (tasks: Task | Task[]) => void
   remove: (tasks: Task | Task[]) => void
   star: (tasks: Task[], on: boolean) => void
@@ -28,7 +28,7 @@ export type TaskActions = {
   addStep: (task: Task, title: string) => Promise<void>
   attach: (task: Task, files: File[]) => Promise<void>
   detach: (task: Task, file: TaskFile) => Promise<void>
-  make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
+  make: (fields: TaskChange, mail?: TaskMail) => Promise<Task>
   order: (ids: string[], undoable?: boolean) => Promise<void>
   notify: (text: string) => void
   pickList?: (tasks: Task[]) => void
@@ -61,7 +61,7 @@ export function useTaskActions({
   const put = (task: Task) => setData((d) => ({ ...d, tasks: d.tasks.some((t) => t.id === task.id) ? d.tasks.map((t) => (t.id === task.id ? task : t)) : [...d.tasks, task] }))
   const failed = (e: unknown) => (notify((e as Error).message), reload())
 
-  async function make(list: string, fields: TaskFields, mail?: TaskMail) {
+  async function make(list: string, fields: TaskChange, mail?: TaskMail) {
     const made = await call('POST /api/tasks', { list, ...fields, mail })
     rememberList(made.list)
     put(made)
@@ -69,11 +69,11 @@ export function useTaskActions({
     return made
   }
 
-  async function change(task: Task, patch: TaskFields) {
+  async function change(task: Task, patch: TaskChange) {
     const { list: to, done, ...fields } = patch
     const refused = tooLong(lists.find((l) => l.id === (to ?? task.list))?.kind ?? null, fields)
     if (refused) return (notify(t(refused.text, refused.values)), null)
-    if (!to) put({ ...task, ...fields, ...(done !== undefined && { done: done ? (task.done ?? new Date().toISOString()) : null }) })
+    if (!to) put(task.with({ ...fields, ...(done !== undefined && { done: done ? (task.done ?? new Date().toISOString()) : null }) }))
     try {
       const changed = await call('PATCH /api/tasks/:id', { id: task.id }, patch)
       if (to) setData((d) => ({ ...d, tasks: [...d.tasks.filter((t) => t.id !== task.id && t.parent !== task.id), changed] }))
@@ -152,7 +152,7 @@ export function useTaskActions({
   }
 
   async function detach(task: Task, file: TaskFile) {
-    put({ ...task, attachments: task.attachments.filter((f) => f.id !== file.id) })
+    put(task.with({ attachments: task.attachments.filter((f) => f.id !== file.id) }))
     try {
       put(await call('DELETE /api/tasks/:id/files/:file', { id: task.id, file: file.id }))
     } catch (e) {
@@ -172,7 +172,7 @@ export function useTaskActions({
     }
   }
 
-  async function makeNow(fields: TaskFields, mail?: TaskMail) {
+  async function makeNow(fields: TaskChange, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
     if (!list) throw new Error(t('There is no list to make it in.'))
     const made = await make(list.id, fields, mail)
@@ -228,11 +228,11 @@ export function useTaskActions({
       {repeating && (
         <RepeatPicker
           title={repeating.title}
-          start={repeatStart(repeating)}
+          start={repeatStart(repeating.due)}
           rule={repeating.repeat}
           onPick={(repeat) => {
             change(repeating, { repeat, ...(repeat && !repeating.due && { due: dayKey(new Date()) }) }).then((changed) => changed && remember(() => void change(changed, { repeat: repeating.repeat })))
-            notify(repeat ? t('Repeats: {how}', { how: repeatsOf(repeating, repeat) }) : t('Repeats no more'), true)
+            notify(repeat ? t('Repeats: {how}', { how: repeatsOf(repeating.due, repeat) }) : t('Repeats no more'), true)
           }}
           onClose={() => setRepeating(null)}
         />

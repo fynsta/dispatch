@@ -1,5 +1,5 @@
 import { phrase } from '../text/i18n.ts'
-import type { TaskList } from '../api/tasks.js'
+import type { TaskList } from '../api/tasks.ts'
 
 const LONGEST: Partial<Record<TaskList['kind'], { title: number; notes: number }>> = { google: { title: 1024, notes: 8192 } }
 

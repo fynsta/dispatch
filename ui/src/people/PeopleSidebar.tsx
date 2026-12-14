@@ -6,7 +6,7 @@ import { t } from '../i18n'
 import { labelOf, titled, useKey } from '../keys'
 import type { ContactsShown } from './contactList'
 import { moved, useReorder } from '../order'
-import type { ContactGroup } from '../../../server/api/people.js'
+import type { ContactGroup } from '../../../server/api/people.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; icon: LucideIcon; title?: string }[] = [

@@ -13,10 +13,9 @@ import { EventEditor } from './EventEditor'
 import { colorCommands, defaultCalendar, NO_CALENDAR, notesOf, remember, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Booking, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.ts'
 import { dayKey } from '../../../server/text/dates.ts'
-import { CalendarEvent } from '../../../server/calendar/calendarEvent.ts'
 import { openEvent } from './openEvent'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -136,11 +135,12 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
     ...event.draft(booked),
   })
+  const cannotChange = (event: CalendarEvent) => event.inReadOnlyCalendar() && (notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) })), true)
   const organizerOf = (event: CalendarEvent) => displayName(event.organizer ?? {}) || t('its organizer')
   const opened = (id: string): Promise<Opened> =>
     openEvent(id).then((event) =>
       call('GET /api/event/booking', { id })
-        .then((booked) => ({ event: booked ? new CalendarEvent({ ...event, description: notesOf(event, booked) }) : event, booked }))
+        .then((booked) => ({ event: booked ? event.with({ description: notesOf(event, booked) }) : event, booked }))
         .catch(() => ({ event, booked: null })),
     )
 
@@ -163,15 +163,15 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
       opened(id)
         .then((open) => {
           const { event } = open
-          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
+          if (cannotChange(event)) return
           setDialog(event.fromGmail ? { name: 'editor', event: null, draft: copyOf(open), replaces: event } : { name: 'editor', event, draft: null })
         })
         .catch(failed(t('The event could not be opened'))),
     remove: (o, how) =>
       openEvent(o.id)
         .then((event) => {
-          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
-          if (!event.mine && !event.cancelled) {
+          if (cannotChange(event)) return
+          if (!event.mayDelete()) {
             if (event.answer === 'declined') return notify(t('You already said no to {event}. Only {organizer} can delete it.', { event: named(event), organizer: organizerOf(event) }))
             return setDialog({
               name: 'confirm',
@@ -223,7 +223,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     moveTo: (id) =>
       openEvent(id)
         .then((event) => {
-          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
+          if (cannotChange(event)) return
           if (!event.movable())
             return notify(event.mine ? t('Gmail made {event}, so it can’t be moved.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
           choose(
@@ -246,7 +246,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     colorTo: (id) =>
       openEvent(id)
         .then(async (event) => {
-          if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
+          if (cannotChange(event)) return
           const offered = await call('GET /api/calendars/:id/colors', { id: event.calendar })
           if (!offered.length) return notify(t('Events in {calendar} can’t have colors of their own.', { calendar: event.calendarName }))
           const recolor = (color: EventColor | null) =>

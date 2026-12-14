@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { keepLinks, linkOf, unlinkedBookings, withBookings } from './links.ts'
 import * as copy from './copy.ts'
+import { Occurrence } from '../api/calendar.ts'
 
 beforeEach(() => copy.open(mkdtempSync(join(tmpdir(), 'dispatch-links-'))))
 afterEach(() => copy.close())
@@ -26,7 +27,7 @@ describe('which message booked which event', () => {
   it('gives each event the kind of booking it is', () => {
     keepLinks('a1', '<tix@example.com>', 'tickets', [{ event: eventOf('final@google.com') }])
     keepLinks('a1', '<flix@example.com>', 'buses', [{ event: eventOf('flix@google.com') }])
-    const o = (uid, summary, allDay = false, kind?) => ({ uid, summary, allDay, ...(kind && { kind }) }) as any
+    const o = (uid, summary, allDay = false, kind?) => new Occurrence({ uid, summary, allDay, ...(kind && { kind }) })
     const kinds = withBookings([
       o('final@google.com', 'Cup final'),
       o('flix@google.com', 'Ride home'),
@@ -49,9 +50,9 @@ describe('which message booked which event', () => {
       { name: 'Krone', checkIn: '2026-12-10', checkOut: '2026-12-12', event: eventOf('krone@google.com') },
     ])
     const [days, krone, timed] = withBookings([
-      { uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: true },
-      { uid: 'krone@google.com', summary: 'Stay at Krone', allDay: true },
-      { uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: false },
+      new Occurrence({ uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: true }),
+      new Occurrence({ uid: 'krone@google.com', summary: 'Stay at Krone', allDay: true }),
+      new Occurrence({ uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: false }),
     ])
     expect(days.stay).toEqual({ checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', hotel: 'Pinecrest Inn' })
     expect(krone.stay).toBeUndefined()

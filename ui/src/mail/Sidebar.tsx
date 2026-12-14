@@ -10,14 +10,14 @@ import { shownColor } from '../../../server/mail/foldercolors.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { useContextMenu } from '../components/ContextMenu'
 import { folding, NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderAt, folderName, hasRole, isGmailLabel, isLabelFolder, roleName, sidebarFolders, TOGETHER, unfoldedFolders } from './folders'
+import { folderName, hasRole, isGmailLabel, isLabelFolder, roleName, sidebarFolders, TOGETHER, unfoldedFolders, viewedFolder } from './folders'
 import { totalOf } from './searches'
 import { moved, useDropInto, useReorder, type Spot } from '../order'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, Label } from '../../../server/api/mail.js'
-import type { Favorite, SavedSearch } from '../../../server/api/settings.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import { Folders, type Folder, type Label } from '../../../server/api/mail.ts'
+import type { Favorite, SavedSearch } from '../../../server/api/settings.ts'
 import { favoriteKey, favoriteOf } from './favorites'
 import { foldKey, mayIn } from '../../../server/mail/foldernames.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
@@ -37,7 +37,7 @@ const ICONS: Record<string, LucideIcon> = {
   trash: Trash2,
   history: MessagesSquare,
 }
-const FOLDERS_BEFORE_LOADED: Folder[] = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]
+const FOLDERS_BEFORE_LOADED = new Folders([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
 
 type Dragged = Spot & { account?: string }
 const ACCOUNTS = 'accounts'
@@ -47,7 +47,7 @@ const splitSpot = (inbox: View, id: string): Dragged => ({ group: `splits ${inbo
 
 type Props = {
   accounts: Account[]
-  folders: Record<string, Folder[]>
+  folders: Record<string, Folders>
   unread: Record<string, number>
   drafts?: Record<string, number>
   sharedUnread?: Record<string, Record<string, number>>
@@ -122,7 +122,7 @@ export function Sidebar({
   const { open, menu } = useContextMenu()
   const fold = folding(collapsed, onCollapse)
   const openPlaceMenu = (e: MouseEvent, to: View) => {
-    const own = to.account && to.label ? labelMenu?.(to.account, to.label) : folderMenu?.(to.account, to.account ? folderAt(folders, to)?.path : undefined, to.role)
+    const own = to.account && to.label ? labelMenu?.(to.account, to.label) : folderMenu?.(to.account, to.account ? viewedFolder(folders, to)?.path : undefined, to.role)
     open(e, [...(own ?? []), ...windowItem(inWindow(to)), ...(favorites ? [favorites.favoriteItem(favoriteOf(to))] : [])])
   }
   const listed = (a: Account) => sidebarFolders(folders[a.id] ?? FOLDERS_BEFORE_LOADED, folderOrder[a.id])
@@ -222,7 +222,7 @@ export function Sidebar({
       const l = labels[a.id]?.find((l) => l.name === f.label)
       return l ? labelItem(a, l, { spot, after }) : null
     }
-    const folder = folderAt(folders, f)
+    const folder = viewedFolder(folders, f)
     if (!folder) return null
     const row = { spot, after }
     return f.folder ? folderItem(a, folder, row) : inboxItem({ account: a.id }, unread[a.id], { ...row, title: accountName(a) })

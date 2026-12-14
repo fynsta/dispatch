@@ -22,7 +22,7 @@ import { connection, fetchUid, inMailbox, logOut, pack, type MailAccount } from 
 import { labelsAreFolders } from './providers.ts'
 import { listedId, withFiles } from './listed.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
-import type { Security } from '../api/trust.js'
+import type { Security } from '../api/mail.ts'
 
 export type Fetched = FetchMessageObject
 
@@ -121,7 +121,7 @@ export function flagsOf(m: { flags?: Iterable<string>; labels?: Iterable<string>
   return flags
 }
 
-export const isDrafts = (accountId: string, folder: string) => cached.keptFolderFor(accountId, 'drafts') === folder
+export const isDrafts = (accountId: string, folder: string) => cached.folderList(accountId)?.byRole('drafts')?.path === folder
 
 export const ownLabels = (labels: Iterable<string>) => [...labels].filter((l) => !l.startsWith('\\')).sort()
 

@@ -14,7 +14,7 @@ import { saveWithNewestUnread } from './items.ts'
 import { getFeed } from './web.ts'
 import { folderNames, keepFolder } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, list, type FeedRow } from './store.ts'
-import type { Feed, Imported, Offered } from '../api/feeds.js'
+import type { Feed, Imported, Offered } from '../api/feeds.ts'
 
 const UNREAD_IN_NEW_FEED = 10
 const UNREAD_IN_IMPORTED_FEED = 3

@@ -7,10 +7,11 @@ import { type RichText } from './Editor'
 import { mentionsAttachment } from './forgotten'
 import { filesOf, largestFile, withoutFile } from './largest'
 import { fixed, nudgesFor, type Nudge } from './nudges'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
-import type { Person } from '../../../server/api/mail.js'
-import type { Contact } from '../../../server/api/people.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { ClosedLink, Draft } from '../../../server/api/compose.ts'
+import type { Attachment } from '../../../server/api/files.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { Contact } from '../../../server/api/people.ts'
 
 export type Concern = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge }
 

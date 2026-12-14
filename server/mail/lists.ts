@@ -1,6 +1,6 @@
 import libmime from 'libmime'
 import { headerIn } from '../text/mime.ts'
-import type { MailingList } from '../api/mail.js'
+import type { MailingList } from '../api/mail.ts'
 
 const valueIn = (headers: string, name: string) => headerIn(headers, name) ?? ''
 

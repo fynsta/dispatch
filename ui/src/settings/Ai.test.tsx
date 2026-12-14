@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
-import { AiSettings, OFF } from './Ai'
+import { AiSettings } from './Ai'
 import { setLanguage } from '../i18n'
-import type { AiState } from '../../../server/api/ai.js'
+import { AI_OFF, type AiState } from '../../../server/api/ai.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')
@@ -11,7 +11,7 @@ const work = account('a2', 'me@work.org', 'Me at work')
 function open(start: Partial<AiState> = {}, listed?: object) {
   const server = new FakeServer({ accounts: [me, work] }).install()
   if (listed) server.on('POST ai/check', () => listed)
-  let state: AiState = { ...OFF, ...start }
+  let state: AiState = { ...AI_OFF, ...start }
   const onChange = vi.fn()
   server.on('PUT ai', ({ body }) => {
     const { key, ...changes } = body as Partial<AiState> & { key?: string }

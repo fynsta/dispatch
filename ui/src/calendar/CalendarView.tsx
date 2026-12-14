@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useWeekStart } from '../weekStart'
 import { daysOf, drawsHours, eventAfter, openingHour, spanOf, step, titleOf, type Mode } from './calendar'
-import { onDay, startOfDay } from '../../../server/text/dates.ts'
+import { startOfDay } from '../../../server/text/dates.ts'
 import { useDayGrid, useFollow, useHourHeight, useScrolledTo } from './grid'
 import { ANSWERS } from './answers'
 import type { Pending } from './eventDrafts'
@@ -21,9 +21,9 @@ import { EventDetail } from './EventDetail'
 import { EventPopover } from './EventPopover'
 import { useEventMenus } from './EventMenu'
 import { useDayDrag } from './useDayDrag'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
-import type { TaskMail } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
 const VIEWS: Mode[] = ['day', 'week', 'month', 'agenda']
 
@@ -59,7 +59,7 @@ function useOpenWhenFound(list: Occurrence[], loaded: boolean, open: (id: string
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
     if (!wanted || !loaded) return
-    const found = list.find((o) => o.uid === wanted.uid && onDay(o, new Date(wanted.day)))
+    const found = list.find((o) => o.uid === wanted.uid && o.onDay(new Date(wanted.day)))
     if (found) (open(found.id), setWanted(null))
   }, [list, wanted])
   useEffect(() => {

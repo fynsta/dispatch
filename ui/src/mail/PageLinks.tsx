@@ -6,7 +6,7 @@ import { titled, useKey } from '../keys'
 import { pageLink } from './reading'
 import type { Props } from './Reader'
 import { shownAddress, shownHost } from '../../../server/net/hosts.ts'
-import type { Message, Summary } from '../../../server/api/mail.js'
+import type { Message, Summary } from '../../../server/api/mail.ts'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)

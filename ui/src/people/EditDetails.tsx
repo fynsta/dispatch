@@ -1,17 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import {
-  birthdayFrom,
-  birthdayParts,
-  cleanDetails,
-  detailsRefusal,
-  KIND_NAMES,
-  PHONE_KINDS,
-  PLACE_KINDS,
-  type ContactDetails,
-  type Phone,
-  type Place,
-} from '../../../server/contacts/details.ts'
+import { birthdayFrom, birthdayParts, cleanDetails, detailsRefusal, KIND_NAMES, PHONE_KINDS, PLACE_KINDS } from '../../../server/contacts/details.ts'
+import type { ContactDetails, Phone, Place } from '../../../server/api/people.ts'
 import { t } from '../i18n'
 import { Action } from '../components/Action'
 import { Select } from '../components/Select'

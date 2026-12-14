@@ -4,7 +4,7 @@ import { summary, type MessageRow } from './cachePages.ts'
 import { oncePerMessage } from './listed.ts'
 import { withWoke } from './woken.ts'
 import { roleIn } from './foldernames.ts'
-import type { Folder, Summary } from '../api/mail.js'
+import { Folders, type Folder, type Summary } from '../api/mail.ts'
 
 export const isOpen = () => Boolean(database())
 
@@ -23,18 +23,16 @@ export const allCopied = (accountId: string, paths: string[]) => paths.length > 
 
 export const syncedSince = (accountId: string, paths: string[], date: string) => paths.every((path) => (folder(accountId, path)?.synced ?? '') > date)
 
-export function folderList(accountId: string): Folder[] | null {
+export function folderList(accountId: string): Folders | null {
   const row = database()?.prepare('SELECT folders FROM lists WHERE account = ?').get(accountId) as { folders: string } | undefined
-  return row ? JSON.parse(row.folders) : null
+  return row ? new Folders(JSON.parse(row.folders)) : null
 }
 
 const LEFT_OUT = ['spam', 'trash', 'drafts']
 
-export const leftOut = (accountId: string) => (folderList(accountId) ?? []).filter((f) => LEFT_OUT.includes(roleIn(f) ?? '')).map((f) => f.path)
+export const leftOut = (accountId: string) => (folderList(accountId)?.all ?? []).filter((f) => LEFT_OUT.includes(roleIn(f) ?? '')).map((f) => f.path)
 
-export const keptFolderFor = (accountId: string, role: string) => folderList(accountId)?.find((f) => f.role === role)?.path
-
-const inboxOf = (accountId: string) => keptFolderFor(accountId, 'inbox') ?? 'INBOX'
+const inboxOf = (accountId: string) => folderList(accountId)?.byRole('inbox')?.path ?? 'INBOX'
 
 export const recipientsText = (list: { name?: string; address?: string }[] = []) =>
   list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).filter(Boolean).join(', ')
@@ -166,8 +164,8 @@ export function whereIs(accountId: string, messageId: string | null | undefined)
   if (!db || !messageId) return null
   const inbox = inInbox(accountId, messageId)
   if (inbox) return inbox
-  const roles = new Map((folderList(accountId) ?? []).map((f) => [f.path, f.role]))
-  const rank = (path: string) => SHOWN_IN.indexOf(roles.get(path) ?? undefined)
+  const folders = folderList(accountId)
+  const rank = (path: string) => SHOWN_IN.indexOf(folders?.at(path)?.role ?? undefined)
   const rows = db.prepare('SELECT * FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId) as MessageRow[]
   const [best] = rows.filter((r) => rank(r.folder) >= 0).sort((a, b) => rank(a.folder) - rank(b.folder))
   return (best && withWoke(accountId, [summary(best)])[0]) ?? null
@@ -176,7 +174,7 @@ export function whereIs(accountId: string, messageId: string | null | undefined)
 export function placeOf(messageId: string, accountId?: string): (Summary & { place?: Folder }) | null {
   const found = (accountId ? [accountId] : accountsWith(messageId)).map((holder) => whereIs(holder, messageId)).find(Boolean)
   if (!found) return null
-  const place = folderList(found.accountId)?.find((f) => f.path === found.folder)
+  const place = folderList(found.accountId)?.at(found.folder)
   return { ...found, ...(place && { place }) }
 }
 

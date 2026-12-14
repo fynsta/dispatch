@@ -1,14 +1,16 @@
 import { gmail } from '../accounts/apis.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { settings, storedSetting, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
-import type { Favorite, Settings } from '../api/settings.js'
+import type { Settings } from '../api/settings.ts'
 import { folderColorOf } from './foldercolors.ts'
 import { foldKey } from './foldernames.ts'
 import { forgetGraphFolders } from './graphmail.ts'
 import { filters, forgetLabels, labels, saveFilter } from './mailbox.ts'
 import { labelsAreFolders, providerOf } from './providers.ts'
+
+const keptColors = () => storedSetting<Record<string, Record<string, string>>>('folderColors') ?? {}
 
 export async function folderColors(account: Account): Promise<Record<string, string>> {
   if (labelsAreFolders(account)) {
@@ -19,7 +21,7 @@ export async function folderColors(account: Account): Promise<Record<string, str
       return {}
     }
   }
-  return settings().folderColors?.[account.id] ?? {}
+  return keptColors()[account.id] ?? {}
 }
 
 export function folderColor(color: unknown) {
@@ -35,7 +37,7 @@ export async function setFolderColor(account: Account, path: string, color: stri
     await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : null } })
     forgetLabels(account.id)
   } else {
-    const all = settings().folderColors ?? {}
+    const all = keptColors()
     const { [path]: _, ...rest } = all[account.id] ?? {}
     updateSettings({ folderColors: { ...all, [account.id]: color ? { ...rest, [path]: color } : rest } })
   }
@@ -50,38 +52,36 @@ export function pathAfter(moved: Moved) {
 }
 
 type After = ReturnType<typeof pathAfter>
-type Sidebar = NonNullable<Settings['sidebar']>
+type Sidebar = Settings['sidebar']
 
 export const orderAfter = (order: string[] | undefined, after: After) => order?.map(after).filter((path) => path != null)
 
 export function placesAfter(sidebar: Sidebar, accountId: string, after: After): Pick<Sidebar, 'collapsed' | 'favorites'> {
   const ours = foldKey(accountId, '')
-  const collapsed = sidebar.collapsed?.flatMap((key: string) => {
+  const collapsed = sidebar.collapsed.flatMap((key) => {
     if (!key.startsWith(ours)) return [key]
     const to = after(key.slice(ours.length))
     return to ? [foldKey(accountId, to)] : []
   })
-  const favorites = sidebar.favorites?.flatMap((f: Favorite) => {
+  const favorites = sidebar.favorites.flatMap((f) => {
     if (!('folder' in f) || f.account !== accountId) return [f]
     const to = after(f.folder)
     return to ? [{ ...f, folder: to }] : []
   })
-  return { ...(collapsed && { collapsed }), ...(favorites && { favorites }) }
+  return { collapsed, favorites }
 }
 
 export function pathsChanged(account: Account, moved: Moved) {
   forgetLabels(account.id)
   forgetGraphFolders(account.id)
   const after = pathAfter(moved)
-  const { folderColors = {}, sidebar = {} } = settings()
-  const colors = Object.entries(folderColors[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
-  const order = orderAfter(sidebar.folders?.[account.id], after)
-  const places = placesAfter(sidebar, account.id, after)
+  const colored = keptColors()
+  const { sidebar } = settings()
+  const colors = Object.entries(colored[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
+  const order = orderAfter(sidebar.folders[account.id], after)
   updateSettings({
-    ...(!labelsAreFolders(account) && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
-    ...((order || places.collapsed || places.favorites) && {
-      sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...places },
-    }),
+    ...(!labelsAreFolders(account) && colored[account.id] && { folderColors: { ...colored, [account.id]: Object.fromEntries(colors) } }),
+    sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...placesAfter(sidebar, account.id, after) },
   })
 }
 

@@ -5,13 +5,13 @@ import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
 import { about, clients, imap, inMailbox, type MailAccount } from './imap.ts'
-import type { Folder, FolderSize } from '../api/mail.js'
+import type { Folder, FolderSize } from '../api/mail.ts'
 import { accountName } from '../accounts/names.ts'
 
 export type Tree = { list: Folder[]; delimiter: string }
 
 export async function folderTree(account: MailAccount): Promise<Tree> {
-  const list = await knownFolders(account)
+  const { all: list } = await knownFolders(account)
   const kept = cache.folderDelimiter(account.id)
   if (kept) return { list, delimiter: kept }
   const client = await clients.get(account.id)?.catch(() => null)

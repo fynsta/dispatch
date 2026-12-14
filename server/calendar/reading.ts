@@ -16,8 +16,7 @@ import { ownAnswer } from './answers.ts'
 import { remindersOf } from './choices.ts'
 import { kindOf, list, writableCalendars } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { EventData, Occurrence } from '../api/calendar.js'
-import { CalendarEvent } from './calendarEvent.ts'
+import { CalendarEvent, Occurrence } from '../api/calendar.ts'
 
 const MAX_RESULTS = 20
 const LOOKED = 5 * 12 * MONTH
@@ -64,7 +63,7 @@ export function onePerEvent(occurrences: Occurrence[]): Occurrence[] {
   const rank = (o: Occurrence) => 2 * Number(writable.has(o.calendar)) + Number(o.mine)
   return [...Map.groupBy(occurrences, (o) => `${o.uid}\n${o.start}`).values()].map((same) => {
     const [shown, ...others] = same.toSorted((a, b) => rank(b) - rank(a))
-    return others.length ? { ...shown, alsoIn: others.map((o) => o.calendar) } : shown
+    return others.length ? shown.with({ alsoIn: others.map((o) => o.calendar) }) : shown
   })
 }
 
@@ -92,13 +91,12 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
       ).map(shape)
       if (!all.length) continue
       const hits = dated ? all.filter((o) => matches(event, resource.calendar, o)) : all
-      const next = hits.find((o) => msOf(o.end) > now.getTime())
+      const next = hits.find((o) => !o.isOver(now.getTime()))
       if (next) coming.push(next)
       else if (hits.length) past.push(hits.at(-1) as Occurrence)
     }
   }
-  const startOf = (o: Occurrence) => msOf(o.start)
-  return onePerEvent([...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))]).slice(0, MAX_RESULTS)
+  return onePerEvent([...coming.sort(Occurrence.byStart), ...past.sort((a, b) => Occurrence.byStart(b, a))]).slice(0, MAX_RESULTS)
 }
 
 export function answerOf(accountId: string, uid: string) {
@@ -141,7 +139,7 @@ export function event(id: string): CalendarEvent | null {
     meeting: (mine && splitNotes(shown.description).link) || shown.meeting,
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     writable: Boolean(calendar?.writable),
-    kind: ((row && kindOf(row)) ?? null) as EventData['kind'],
+    kind: ((row && kindOf(row)) ?? null) as CalendarEvent['kind'],
     answer: ownAnswer(occurrence.event, ownAddresses),
     mine,
     reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),

@@ -6,7 +6,7 @@ import { named, type Command } from '../components/Palette'
 import { useData } from './data'
 import { useScreen } from './screen'
 import { toClipboard } from '../clipboard'
-import type { BookingLink, BookingState } from '../../../server/api/link.js'
+import type { BookingLink, BookingState } from '../../../server/api/link.ts'
 
 export function useBooking() {
   const { notify } = useData()

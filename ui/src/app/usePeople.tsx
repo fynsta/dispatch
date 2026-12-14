@@ -23,12 +23,13 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { imagesAllowed } from '../mail/reading'
 import { useCalled } from '../useCalled'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AddressBook, ContactGroup, Correspondent, PersonFile, PersonInfo } from '../../../server/api/people.js'
-import type { Person, Summary } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { AddressBook, ContactGroup, Correspondent, PersonFile, PersonInfo } from '../../../server/api/people.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { Summary } from '../../../server/api/mail.ts'
 import { toClipboard } from '../clipboard'
 import { personId } from '../list/entries'
-import type { Settings } from '../../../server/api/settings.js'
+import type { Settings } from '../../../server/api/settings.ts'
 
 export function usePeople({
   inContacts,
@@ -74,7 +75,7 @@ export function usePeople({
   const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
   const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
-  const groupOrder = settings.sidebar?.order?.peopleGroups
+  const groupOrder = settings.sidebar.order.peopleGroups
   const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, showPeople })
   const { everyone: contacts, shownGroup, order, selection, pickedContact, markedRows, showContacts } = list
@@ -92,7 +93,7 @@ export function usePeople({
   useEffect(refreshAddressBooks, [refreshAddressBooks])
 
 
-  const personSettings = settings.person ?? {}
+  const personSettings = settings.person
   const personThread = openThread && !isFeed(openThread) ? openThread : null
   const readList = personThread ? (openConversation ?? personThread.messages) : []
   const clickedHere = clickedIn && clickedIn.threadId === personThread?.id ? [clickedIn.person] : []
@@ -191,7 +192,7 @@ export function usePeople({
     searchFor(query)
   }
 
-  const vips = settings.notifications?.vips ?? []
+  const { vips } = settings.notifications
 
   function setVip(address: string, name: string, on: boolean) {
     saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) } })
@@ -211,7 +212,7 @@ export function usePeople({
       { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`${mailWith(address)} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
-      ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom ?? [], inOwnOrganisation)
+      ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom, inOwnOrganisation)
         ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
         : []),
       vips.includes(address)
@@ -233,7 +234,7 @@ export function usePeople({
       ...(inGroup
         ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void takeOut(inGroup, { name, address }) }]
         : []),
-      settings.blocked?.[address]
+      settings.blocked[address]
         ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address, name) }
         : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, danger: true, run: () => blockPerson(address, name) },
     ]

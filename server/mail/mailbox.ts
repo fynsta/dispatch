@@ -3,7 +3,7 @@ import { domainOf, isAddress } from '../text/addresses.ts'
 import { organisationOf } from '../net/hosts.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
-import { settings } from '../settings.ts'
+import { storedSetting } from '../settings.ts'
 import { serverRuns } from '../link.ts'
 import { gmail, graph } from '../accounts/apis.ts'
 import { forgetGraphFolders, graphFolders, type GraphFolders } from './graphmail.ts'
@@ -14,7 +14,7 @@ import * as sieve from './sieve.ts'
 import { providerOf } from './providers.ts'
 import { either, t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
-import type { AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.js'
+import type { AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.ts'
 import type { Account } from '../accounts/accounts.ts'
 import { describeFilter } from './filterwords.ts'
 import { tokens } from '../query.ts'
@@ -72,7 +72,7 @@ export async function capabilities(account: Account): Promise<{ autoReply: Reply
 export async function filters(account: Account) {
   const can = (await capabilities(account)).filters
   const { rules, foreign } = await keeper(can.where).list(account)
-  const blocking = new Set((settings().blockFilters?.[account.id] ?? []).map((f: { id: string }) => f.id))
+  const blocking = new Set((blockFilters()[account.id] ?? []).map((f) => f.id))
   return {
     ...can,
     ...(can.where === 'google' && { forwardsTo: await gmailForwardsTo(account) }),
@@ -128,6 +128,8 @@ const BLOCK_NAME = 'Blocked in Dispatch'
 const BLOCK_SIZE: Partial<Record<Keeper, number>> = { google: 50, microsoft: 100 }
 
 export type Made = { id: string; senders: string[] }
+
+export const blockFilters = () => storedSetting<Record<string, Made[]>>('blockFilters') ?? {}
 
 export async function setBlocked(account: Account, senders: string[], made: Made[] = []): Promise<Made[]> {
   const { where } = (await capabilities(account)).filters

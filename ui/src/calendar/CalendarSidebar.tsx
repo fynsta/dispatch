@@ -12,9 +12,9 @@ import { colorOf } from '../placing'
 import type { Command } from '../components/Palette'
 import type { CalendarSpot } from '../app/calendarMenus'
 import type { CalendarShown } from './CalendarView'
-import type { Account } from '../../../server/api/accounts.js'
-import type { CalendarInfo } from '../../../server/api/calendar.js'
-import type { TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { TaskList } from '../../../server/api/tasks.ts'
 
 const SUBSCRIPTIONS = 'calendar:subscriptions'
 

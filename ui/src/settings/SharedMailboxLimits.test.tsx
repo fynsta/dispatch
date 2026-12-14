@@ -4,7 +4,7 @@ import { AccountSettings } from './AccountSettings'
 import { CalendarSettings } from '../calendar/Calendars'
 import { AutoReplySheet } from './Mailbox'
 import { TaskListSettings } from '../tasks/TaskLists'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 const work: Account = { id: 'w', kind: 'microsoft', name: 'Fynn', email: 'fynn@work.org' }
 const info: Account = { id: 'i', kind: 'microsoft', via: 'w', name: 'Info', email: 'info@work.org' }
@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('a shared mailbox', () => {
   it('shows its calendars as its account does', async () => {
-    render(<CalendarSettings accounts={[work, info]} calendars={[]} onZone={() => {}} onWeekStart={() => {}} onSubscribe={() => {}} onChanged={async () => {}} />)
+    render(<CalendarSettings accounts={[work, info]} calendars={[]} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} />)
     expect(await screen.findAllByRole('button', { name: /Access its calendars/ })).toHaveLength(2)
   })
 

@@ -6,40 +6,40 @@ import { soundOf } from './notifications.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import * as tasks from '../tasks/tasks.ts'
-import type { Occurrence } from '../api/calendar.js'
-import type { Task } from '../api/tasks.js'
+import type { TaskFields } from '../api/tasks.ts'
 import { list } from '../calendar/sources.ts'
 import * as when from '../tasks/when.ts'
 import * as reading from '../tasks/reading.ts'
-import { addDays, dayKey, MORNING_AT, nextDay, shiftedBy } from '../text/dates.ts'
+import { addDays, dayKey, nextDay, shiftedBy } from '../text/dates.ts'
 import { dueDayKey } from '../tasks/due.ts'
 
 type Sound = ReturnType<typeof soundOf>
+export type Reminder = calendars.Due & { color?: string | null }
 
 export function startReminding({
   onReminder,
   onTaskReminder,
   onTasksDue,
 }: {
-  onReminder?: (occurrence: Occurrence & { color?: string | null }, sound: Sound) => void
-  onTaskReminder?: (task: Task & { color?: string | null }, sound: Sound) => void
-  onTasksDue?: (due: Task[], sound: Sound) => void
-}): { snoozeReminder: (occurrence: Occurrence, minutes?: number) => void } {
+  onReminder?: (reminder: Reminder, sound: Sound) => void
+  onTaskReminder?: (task: TaskFields & { color?: string | null }, sound: Sound) => void
+  onTasksDue?: (due: TaskFields[], sound: Sound) => void
+}): { snoozeReminder: (reminder: Reminder, minutes?: number) => void } {
   let remindedTo = Date.now()
-  let snoozedReminders: { occurrence: Occurrence; at: number }[] = []
-  const snoozeReminder = (occurrence: Occurrence, minutes = 5) => void snoozedReminders.push({ occurrence, at: Date.now() + minutes * 60_000 })
+  let snoozedReminders: { reminder: Reminder; at: number }[] = []
+  const snoozeReminder = (reminder: Reminder, minutes = 5) => void snoozedReminders.push({ reminder, at: Date.now() + minutes * 60_000 })
   scheduler.every(20_000, () => {
     const now = Date.now()
     const since = remindedTo
     remindedTo = now
-    const notifications = settings().notifications ?? {}
-    const sound = soundOf(settings(), { reminder: true })
+    const { notifications } = settings()
+    const sound = soundOf(notifications, { reminder: true })
     try {
-      if (isOn('calendar') && notifications.events !== false) {
-        const due = [...calendars.due(since, now), ...snoozedReminders.filter((snoozed) => snoozed.at <= now).map((snoozed) => snoozed.occurrence)]
+      if (isOn('calendar') && notifications.events) {
+        const due = [...calendars.due(since, now), ...snoozedReminders.filter((snoozed) => snoozed.at <= now).map((snoozed) => snoozed.reminder)]
         snoozedReminders = snoozedReminders.filter((snoozed) => snoozed.at > now)
         const shown = due.length ? list() : []
-        for (const occurrence of due) onReminder?.({ ...occurrence, color: ownedEventColor(occurrence, shown.find((calendar) => calendar.id === occurrence.calendar), listAccounts()) }, sound)
+        for (const reminder of due) onReminder?.({ ...reminder, color: ownedEventColor(reminder, shown.find((calendar) => calendar.id === reminder.calendar), listAccounts()) }, sound)
       }
     } catch (error) {
       log.warn('calendars: could not look for reminders', { error })
@@ -48,8 +48,8 @@ export function startReminding({
     try {
       const due = when.due(since, now)
       const lists = due.length ? reading.lists() : []
-      for (const task of due) onTaskReminder?.({ ...task, color: ownedColor(lists.find((list) => list.id === task.list), listAccounts()) }, sound)
-      const morning = notifications.tasksAt === undefined ? MORNING_AT : notifications.tasksAt
+      for (const task of due) onTaskReminder?.({ ...task, color: ownedColor(task.listIn(lists), listAccounts()) }, sound)
+      const morning = notifications.tasksAt
       if (morning && onTasksDue && when.morningDue(morning, new Date(now))) {
         const today = when.dueToday(new Date(now))
         if (today.length) onTasksDue(today, sound)

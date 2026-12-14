@@ -60,10 +60,7 @@ export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getM
 
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
-export function onDay(span: { start: string; end: string }, day: Date) {
-  const [start, end] = [msOf(span.start), msOf(span.end)]
-  return start < addDays(day, 1).getTime() && Math.max(end, start + 1) > startOfDay(day).getTime()
-}
+export const minutesUntil = (at: string, now: Date) => Math.ceil((msOf(at) - now.getTime()) / 60_000)
 
 export const minutesOfWall = (wall: string) => {
   const [hours, minutes] = wall.split(':').map(Number)

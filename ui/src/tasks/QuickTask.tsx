@@ -8,8 +8,8 @@ import { dueOf, dueText, lastList, listFor, listName, repeatsOf } from './tasks'
 import { colorOf } from '../placing'
 import { DueIcon } from './TaskPage'
 import type { NewTask } from './taskActions'
-import type { Account } from '../../../server/api/accounts.js'
-import type { TaskFields, TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { TaskChange, TaskList } from '../../../server/api/tasks.ts'
 import { tooLong } from '../../../server/tasks/limits.ts'
 
 export function QuickTask({
@@ -22,7 +22,7 @@ export function QuickTask({
   lists: TaskList[]
   accounts: Account[]
   from: NewTask
-  onMake: (list: string, fields: TaskFields, then: 'close' | 'done' | 'show') => Promise<void>
+  onMake: (list: string, fields: TaskChange, then: 'close' | 'done' | 'show') => Promise<void>
   onClose: () => void
 }) {
   const [text, setText] = useState(from.text ?? '')
@@ -80,7 +80,7 @@ export function QuickTask({
         </span>
         {line.repeat && (
           <span className="muted">
-            <Repeat size={12} /> {list?.keeps.repeat === false ? t('{list} keeps no repeats', { list: listName(list, accounts) }) : repeatsOf({ due }, line.repeat)}
+            <Repeat size={12} /> {list?.keeps.repeat === false ? t('{list} keeps no repeats', { list: listName(list, accounts) }) : repeatsOf(due, line.repeat)}
           </span>
         )}
         {line.important && list?.keeps.important === false && (

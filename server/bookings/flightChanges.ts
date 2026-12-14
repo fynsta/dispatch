@@ -4,10 +4,9 @@ import { AFTER, completedBy, type Mail } from './bookings.ts'
 import { domainOf } from '../text/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
-import { flightNumber } from './airports.ts'
 import { numbersIn, tripIn, writtenNumbers } from './itineraries.ts'
-import type { TaskMail } from '../api/tasks.js'
-import type { Flight } from '../api/mail.js'
+import type { TaskMail } from '../api/tasks.ts'
+import { flightCode, type Flight } from '../api/bookings.ts'
 import { DAY_MS } from '../text/dates.ts'
 
 export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }
@@ -47,9 +46,9 @@ export function withChanges(accountId: string, mail: Mail & { messageId?: string
   for (let round = 0; round < RENUMBER_ROUNDS; round++) {
     const others = flightsBesides(accountId, mail.messageId, around)
     const same = others.flatMap((m) => m.booked).filter((f) => booked.some((g) => sameFlight(g, f)))
-    const fresh = [...booked, ...same].filter((f) => !asked.has(flightNumber(f)))
+    const fresh = [...booked, ...same].filter((f) => !asked.has(flightCode(f)))
     if (!fresh.length) break
-    fresh.forEach((f) => asked.add(flightNumber(f)))
+    fresh.forEach((f) => asked.add(flightCode(f)))
     readMailAbout(accountId, fresh)
   }
   return changesFor(flights, { ...said, address: mail.address ?? '', sent: new Date(mail.sent ?? Date.now()).toISOString() }, flightsBesides(accountId, mail.messageId, around))
@@ -152,7 +151,7 @@ function changedOf(flight: Flight, other: Flight) {
 function bookedWith(mail: Mine, flight: Flight, all: Mine[]) {
   const shared = (codesA: string[], codesB: string[]) => codesA.some((code) => codesB.includes(code))
   const sameSender = (a: Mine, b: Mine) => related(domainOf(a.address), domainOf(b.address))
-  const namesFlight = (m: Mine) => m.named.includes(flightNumber(flight)) || m.booked.some((f) => sameFlight(flight, f))
+  const namesFlight = (m: Mine) => m.named.includes(flightCode(flight)) || m.booked.some((f) => sameFlight(flight, f))
   const vouchers = all.filter((c) => c.codes.length && namesFlight(c))
   const vouchingForMail = vouchers.filter((c) => sameSender(c, mail))
   const givingMailsCode = vouchers.filter((c) => shared(c.codes, mail.codes))

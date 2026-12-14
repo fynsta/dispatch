@@ -25,7 +25,8 @@ import { EntryPreview } from '../list/EntryPreview'
 import { listOf } from './sections'
 import { headsSplit, listHead, readerBar } from './toolbars'
 import type { AppLayoutScope } from './layout'
-import type { Person, Summary } from '../../../server/api/mail.js'
+import type { Person } from '../../../server/api/person.ts'
+import type { Summary } from '../../../server/api/mail.ts'
 
 export function besidePane(scope: AppLayoutScope) {
   const { openThread } = scope.list
@@ -164,14 +165,14 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
       bodies={bodies}
       safetyVersion={safetyVersion}
       images={images}
-      dismissed={settings.dismissedWarnings ?? []}
-      trustedSenders={settings.trustedSenders ?? []}
+      dismissed={settings.dismissedWarnings}
+      trustedSenders={settings.trustedSenders}
       onDismiss={scope.settingsOps.dismissWarning}
       muted={isMuted(thread)}
       labels={labels}
       onLabel={(path) => scope.nav.showLabel(thread.accountId, path)}
       folderOf={feed ? undefined : folderShown(scope, labels)}
-      ai={settings.ai?.ready === true && !feed}
+      ai={settings.ai.ready && !feed}
       translator={translatableOf(settings)}
       untranslated={settings.untranslated}
       onUntranslated={(language) => addToSetting('untranslated', language)}
@@ -203,7 +204,7 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
       feedIcons={feedIcons}
       onOpenLink={openPage}
       onOpenAs={desktop.open && mac ? openPage : undefined}
-      opensBehind={settings.feedsBehind === true}
+      opensBehind={settings.feedsBehind}
       onOpenMail={(messageId) => openMail(messageId, thread.accountId)}
       onShowEvent={calendarOn ? calendar.showEvent : undefined}
       onAddEvents={calendarOn ? (drafts) => calendar.dialogs.actions.makeAll(drafts, thread.accountId) : undefined}
@@ -214,10 +215,10 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
 }
 
 function folderShown(scope: AppLayoutScope, labels: { name: string }[]) {
-  const { roleOf, folderLabelOf } = scope.data
+  const { folders, folderLabelOf } = scope.data
   const { view, viewRole } = scope.looking
   const viewed = { folder: view.folder, role: viewRole, labels: labels.map((l) => l.name) }
-  return (m: Summary) => (namedInReader({ folder: m.folder, role: roleOf(m.accountId, m.folder) }, viewed) ? folderLabelOf(m.accountId, m.folder) : undefined)
+  return (m: Summary) => (namedInReader({ folder: m.folder, role: folders[m.accountId]?.roleOf(m.folder) ?? null }, viewed) ? folderLabelOf(m.accountId, m.folder) : undefined)
 }
 
 const previewsPerson = (scope: AppLayoutScope) => scope.besideList && scope.results.previewed?.kind === 'person'

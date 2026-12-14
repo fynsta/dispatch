@@ -4,7 +4,7 @@ import { download, downloadBlob } from '../files'
 import { failed } from './toast'
 import { useFilePicker } from '../useFilePicker'
 import { MAIL_ACCEPT } from '../mail/mailfiles'
-import { folderAt, folderName } from '../mail/folders'
+import { folderName, viewedFolder } from '../mail/folders'
 import { number, t, tn } from '../i18n'
 import { printDocument } from '../mail/print'
 import { messageFileName } from '../../../server/text/filenames.ts'
@@ -19,7 +19,7 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
 import { mailAccountOf } from './sections'
-import type { Folder, Message, Summary } from '../../../server/api/mail.js'
+import type { Folder, Message, Summary } from '../../../server/api/mail.ts'
 
 export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
   const { openThread, openConversation, latest } = useList()
@@ -107,7 +107,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   function folderShown() {
     const account = mailAccountOf(view)
     if (!account || view.label || (!view.folder && view.role && view.role !== 'inbox')) return undefined
-    const folder = folderAt(folders, view)
+    const folder = viewedFolder(folders, view)
     return folder && { account, folder, name: folderName(folder) }
   }
 
@@ -127,7 +127,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
       }
       let where = into.name
       if (made) {
-        where = folderAt(await refreshFolders(), { account: into.account, folder: made })?.name ?? where
+        where = (await refreshFolders())[into.account]?.at(made)?.name ?? where
         show({ account: into.account, folder: shown ?? made })
       }
       notify(importedNotice(total, where), false, 6000)

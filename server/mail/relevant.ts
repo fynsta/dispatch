@@ -2,7 +2,7 @@ import { knownOf, rankedMail, relevance } from '../relevance.ts'
 import { addressKey, ownBy } from '../text/addresses.ts'
 import { ownAddresses } from './identities.ts'
 import { writtenTo } from './written.ts'
-import type { Summary } from '../api/mail.js'
+import type { Summary } from '../api/mail.ts'
 
 const ownSender = () => ownBy(ownAddresses())
 

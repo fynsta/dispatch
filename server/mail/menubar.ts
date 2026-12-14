@@ -1,6 +1,6 @@
 import { listAccounts, type Account } from '../accounts/accounts.ts'
-import type { Summary } from '../api/mail.js'
-import type { SavedSearch } from '../api/settings.js'
+import type { Summary } from '../api/mail.ts'
+import type { SavedSearch } from '../api/settings.ts'
 import { accountName } from '../accounts/names.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { displayName } from '../text/addresses.ts'

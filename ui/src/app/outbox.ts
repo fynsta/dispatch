@@ -3,8 +3,8 @@ import { listed, t } from '../i18n'
 import { subjectOf } from '../mail/threads'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './screen'
-import type { Outbox } from '../../../server/api/compose.js'
-import type { Reminder, Scheduled } from '../../../server/api/later.js'
+import type { Outbox } from '../../../server/api/compose.ts'
+import type { Reminder, Scheduled } from '../../../server/api/later.ts'
 import { describe } from '../times'
 
 export const offlineLabel = (cutOff: boolean) => (cutOff ? t('Mail can’t get through') : t('Offline'))

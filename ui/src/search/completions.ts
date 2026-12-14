@@ -1,6 +1,6 @@
 import { suggest } from '../people/suggestions'
 import { PEOPLE_KEYS, SEARCH_TERMS } from '../../../server/query.ts'
-import type { Contact } from '../../../server/api/people.js'
+import type { Contact } from '../../../server/api/people.ts'
 
 const PEOPLE = new RegExp(`^(${PEOPLE_KEYS.join('|')}):(.*)$`, 'i')
 

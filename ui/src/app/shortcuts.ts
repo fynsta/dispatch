@@ -91,7 +91,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       return true
     case 'open-out':
     case 'fold-in':
-      if ((openThread && !besideList) || (scope.data.settings.appearance?.listing ?? 'row') !== 'messages' || !threads[index]) return false
+      if ((openThread && !besideList) || scope.data.settings.appearance.listing !== 'messages' || !threads[index]) return false
       openedOut.onToggle(threads[index], id === 'open-out')
       return true
     case 'menu': {

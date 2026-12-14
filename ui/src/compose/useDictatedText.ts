@@ -7,8 +7,8 @@ import type { RichText } from './Editor'
 import type { Edit } from './rich'
 import type { Writing } from './useWriteWithAi'
 import { useUndoText } from './useUndoText'
-import type { Draft } from '../../../server/api/compose.js'
-import type { VoiceState } from '../../../server/api/voice.js'
+import type { Draft } from '../../../server/api/compose.ts'
+import type { VoiceState } from '../../../server/api/voice.ts'
 
 type Scope = {
   voice?: VoiceState

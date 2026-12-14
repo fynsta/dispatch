@@ -1,6 +1,6 @@
 import { phrase } from '../text/i18n.ts'
 import { OPENAI, OTHER, type Provider } from '../ai/providers.ts'
-import type { SpeechProvider } from '../api/voice.js'
+import type { SpeechProvider } from '../api/voice.ts'
 
 export const SPEECH_PROVIDERS: Record<SpeechProvider, Provider & { model: string }> = {
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', keys: 'https://console.groq.com/keys', looks: 'gsk_…', model: 'whisper-large-v3-turbo' },

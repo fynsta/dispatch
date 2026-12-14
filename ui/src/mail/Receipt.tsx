@@ -6,7 +6,7 @@ import { subjectOf } from './threads'
 import { describe } from '../times'
 import { Note } from '../components/Note'
 import { Strip } from '../components/Strip'
-import type { Message, Receipt, Summary } from '../../../server/api/mail.js'
+import type { Message, Receipt, Summary } from '../../../server/api/mail.ts'
 import { receivedBy } from '../../../server/mail/reportWords.ts'
 
 const answered = new Map<string, 'sent' | 'refused'>()

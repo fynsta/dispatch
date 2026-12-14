@@ -19,8 +19,8 @@ import { demoAbilities, pageNotifications } from './desktop/demo.ts'
 import { appWindows, keptZoom } from './desktop/windows.ts'
 import { microphoneAccess, setUpSession } from './desktop/session.ts'
 import { login } from './desktop/login.ts'
-import type { Abilities } from './server/api/desktop.js'
-import type { Senders, ServerEvent } from './server/events.js'
+import type { Abilities } from './server/api/desktop.ts'
+import type { Senders, ServerEvent } from './server/events.ts'
 
 const headless = process.env.DISPATCH_HEADLESS === '1'
 const mac = process.platform === 'darwin'
@@ -284,7 +284,7 @@ app.whenReady().then(async () => {
           keyring,
           mailApp: app.isPackaged ? mailApp : undefined,
           login: app.isPackaged ? login : undefined,
-          theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
+          theme: (theme) => (nativeTheme.themeSource = theme),
           updates,
           keys: menu.keys,
           menuBar: tray.enable,

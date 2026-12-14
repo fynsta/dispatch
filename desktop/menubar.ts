@@ -2,7 +2,7 @@ import { BrowserWindow, Menu, nativeImage, screen, Tray, type MenuItemConstructo
 import { clamp } from '../server/numbers.ts'
 import { t } from '../server/text/words.ts'
 import { pageLook } from './windows.ts'
-import type { ServerEvent } from '../server/events.js'
+import type { ServerEvent } from '../server/events.ts'
 
 type Template = MenuItemConstructorOptions[]
 

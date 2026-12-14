@@ -2,7 +2,7 @@ import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, va
 import { addressOf, first, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import { bareSubject } from '../mail/subjects.ts'
-import type { Appointment, Restaurant, Ticket } from '../api/mail.js'
+import type { Appointment, Restaurant, Ticket } from '../api/bookings.ts'
 
 const NAME_WITHIN_TOP_LINES = 30
 const LARGEST_PARTY = 40

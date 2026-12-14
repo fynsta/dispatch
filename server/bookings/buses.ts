@@ -1,6 +1,6 @@
 import { bookingsIn, linked, withCancelled, type EventsFor, type Mail } from './bookings.ts'
 import { clean, connected, matchesJourney, reservation, type Found } from './journeys.ts'
-import type { Journey } from '../api/mail.js'
+import type { Journey } from '../api/bookings.ts'
 
 // A BusTrip's busName is left out: FlixBus puts where the line ends there ("Zürich HB").
 const BUS_TRIP = { number: 'busNumber', company: 'busCompany', departure: 'departureBusStop', arrival: 'arrivalBusStop' }

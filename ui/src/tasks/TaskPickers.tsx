@@ -3,7 +3,7 @@ import { Choose, type Option } from '../components/Choose'
 import { t, tn } from '../i18n'
 import { read } from '../typedTimes'
 import { dueText, remindTimes, snoozes } from './tasks'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Task } from '../../../server/api/tasks.ts'
 import { dayKey } from '../../../server/text/dates.ts'
 
 export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {

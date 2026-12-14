@@ -8,7 +8,7 @@ import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { markdownToHtml } from './markdown.ts'
 import { capabilities, setSieveVacation, sieveVacation, type ReplyCan } from './mailbox.ts'
-import type { Audience, AutoReply, AutoReplyState } from '../api/mail.js'
+import type { Audience, AutoReply, AutoReplyState } from '../api/mail.ts'
 import type { Account } from '../accounts/accounts.ts'
 
 export async function autoReply(account: Account): Promise<AutoReplyState> {

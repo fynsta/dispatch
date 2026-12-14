@@ -2,7 +2,7 @@ import { Ask } from '../components/Confirm'
 import { AllowAccess } from '../settings/Access'
 import type { ServerError } from '../api'
 import { t } from '../i18n'
-import type { Account } from '../../../server/api/accounts.js'
+import type { Account } from '../../../server/api/accounts.ts'
 
 export function SaveContactAccess({ account, title, error, onAllowed, onClose }: { account: Account; title: string; error: ServerError; onAllowed: () => void; onClose: () => void }) {
   return (

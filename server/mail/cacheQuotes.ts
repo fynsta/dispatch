@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { Person } from '../api/mail.js'
+import type { Person } from '../api/person.ts'
 import { database, inTransaction } from './cacheDb.ts'
 import { recipientsOf } from './cacheReading.ts'
 import { ZONES_APART_MS, mailAnswered, sentAt } from './quotedmail.ts'

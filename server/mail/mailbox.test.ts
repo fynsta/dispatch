@@ -12,7 +12,7 @@ import { localRules } from './rules.ts'
 import * as sieve from './sieve.ts'
 import * as link from '../link.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { settings, storedSetting, updateSettings } from '../settings.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
 vi.mock('./identities.ts', { spy: true })
@@ -588,7 +588,7 @@ describe('folder colors', () => {
     await folderPaths.setFolderColor(a, 'Receipts', '#4a86e8')
     expect(await folderPaths.folderColors(a)).toEqual({ Receipts: '#4a86e8' })
     await folderPaths.setFolderColor(a, 'Receipts', null)
-    expect(settings().folderColors).toEqual({ [a.id]: {} })
+    expect(storedSetting('folderColors')).toEqual({ [a.id]: {} })
     await expect(folderPaths.setFolderColor(a, 'Receipts', '#123456')).rejects.toThrow('not one of the colors')
   })
 })
@@ -616,6 +616,7 @@ describe('folders renamed or deleted', () => {
       collapsed: [other.id, `${a.id}:Job`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work'],
       folders: { [a.id]: ['Receipts', 'Job', 'Job/Projects'] },
       favorites: [{ account: a.id, folder: 'Job/Projects' }, ...favorites.slice(1)],
+      order: {},
     })
     expect(localRules()[a.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Job/Projects' } }])
     await folderPaths.foldersChanged(a, [{ from: 'Receipts', to: null }])
@@ -638,6 +639,6 @@ describe('folders renamed or deleted', () => {
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Job', type: 'user', color: { backgroundColor: '#16a766' } }] }
     await folderPaths.foldersChanged(a, [{ from: 'Work', to: 'Job' }])
     expect(await folderPaths.folderColors(a)).toEqual({ Job: '#16a766' })
-    expect(settings().folderColors).toBeUndefined()
+    expect(storedSetting('folderColors')).toBeUndefined()
   })
 })

@@ -1,5 +1,5 @@
 import { onForget, onSignedInAgain } from '../forget.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { settings, storedSetting, updateSettings } from '../settings.ts'
 import { gmail } from '../accounts/apis.ts'
 import { addressKey, answeringAs, isAddress } from '../text/addresses.ts'
 import * as cached from './cacheReading.ts'
@@ -9,7 +9,7 @@ import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
-import type { Identity } from '../api/accounts.js'
+import type { Identity } from '../api/accounts.ts'
 import { markdownToHtml } from './markdown.ts'
 import { providerOf } from './providers.ts'
 
@@ -18,16 +18,17 @@ const SEND_AS_RETRY = 30_000
 
 const sendAsLists = expiring<string, { list: Identity[]; failed?: boolean }>(({ failed }) => (failed ? SEND_AS_RETRY : SEND_AS_TTL), { stale: true })
 
-const typedIn = (accountId: string): { name?: string; email: string }[] => settings().identities?.[accountId] ?? []
+const typedIn = (accountId: string) => settings().identities[accountId] ?? []
+const keptGmailSignatures = () => storedSetting<Record<string, string>>('gmailSignatures') ?? {}
 
 const sharedBy = (account: Pick<Account, 'id'>) =>
-  [...new Set((cached.folderList(account.id) ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [addressKey(folder.shared.owner)] : [])))]
+  [...new Set((cached.folderList(account.id)?.all ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [addressKey(folder.shared.owner)] : [])))]
 
 function identitiesWith(account: Pick<Account, 'id' | 'email'> & { name?: string }, google: Identity[]): Identity[] {
   const listed: Identity[] = [
     { name: account.name ?? '', email: account.email, source: 'account' },
     ...google,
-    ...typedIn(account.id).map(({ name, email }) => ({ name: name ?? '', email, source: 'manual' }) as Identity),
+    ...typedIn(account.id).map(({ name, email }) => ({ name, email, source: 'manual' }) as Identity),
     ...sharedBy(account).map((email) => ({ name: '', email, source: 'shared' }) as Identity),
   ]
   const all = listed.map((identity) => ({ ...identity, email: addressKey(identity.email) }))
@@ -82,9 +83,7 @@ onSignedInAgain(forget)
 
 onForget((id: string) => {
   forget(id)
-  const { identities } = settings()
-  if (!identities) return
-  const { [id]: _, ...others } = identities
+  const { [id]: _, ...others } = settings().identities
   updateSettings({ identities: others })
 })
 
@@ -93,7 +92,8 @@ type SendAs = { sendAsEmail: string; displayName?: string; isPrimary?: boolean; 
 const signatureKey = (account: Pick<Account, 'id' | 'email'>, email: string) => (email === account.email ? account.id : `${account.id} ${email}`)
 
 function adoptSignatures(account: Account, sendAs: SendAs[]) {
-  const { signatures = {}, gmailSignatures = {} }: { signatures?: Record<string, string>; gmailSignatures?: Record<string, string> } = settings()
+  const { signatures } = settings()
+  const gmailSignatures = keptGmailSignatures()
   const nextSignatures = { ...signatures }
   const nextGmail = { ...gmailSignatures }
   for (const entry of sendAs) {
@@ -108,7 +108,7 @@ function adoptSignatures(account: Account, sendAs: SendAs[]) {
   log.info('identities: took signatures from Gmail', { account: account.id })
 }
 
-export async function pushSignatures(account: Account, before: Record<string, string> = {}, after: Record<string, string> = {}) {
+export async function pushSignatures(account: Account, before: Record<string, string>, after: Record<string, string>) {
   if (!providerOf(account).sendAs) return null
   const own = await sendAs(account)
   const emails = [account.email, ...own.map((identity) => identity.email)].filter((email, index, all) => all.indexOf(email) === index)
@@ -118,7 +118,7 @@ export async function pushSignatures(account: Account, before: Record<string, st
     if ((before[key] ?? '') === (after[key] ?? '')) continue
     try {
       const saved = await gmail(account, `settings/sendAs/${encodeURIComponent(email)}`, { method: 'PATCH', settings: true, body: { signature: after[key]?.trim() ? markdownToHtml(after[key]) : '' } })
-      updateSettings({ gmailSignatures: { ...settings().gmailSignatures, [key]: htmlToMarkdown(saved?.signature ?? '') } })
+      updateSettings({ gmailSignatures: { ...keptGmailSignatures(), [key]: htmlToMarkdown(saved?.signature ?? '') } })
       log.info('identities: gave Gmail a signature', { account: account.id })
     } catch (error) {
       log.warn('identities: Gmail would not take a signature', { account: account.id, error })
@@ -128,7 +128,7 @@ export async function pushSignatures(account: Account, before: Record<string, st
   return failed
 }
 
-export function pushSignaturesEverywhere(before: Record<string, string> | undefined, after: Record<string, string>, refused: (text: string) => void) {
+export function pushSignaturesEverywhere(before: Record<string, string>, after: Record<string, string>, refused: (text: string) => void) {
   for (const account of listAccounts()) {
     pushSignatures(account, before, after).then((result) => {
       const error = result as (Error & { access?: unknown }) | null

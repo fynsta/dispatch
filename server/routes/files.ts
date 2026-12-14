@@ -13,10 +13,12 @@ import { locale, t } from '../text/words.ts'
 import { dayKey } from '../text/dates.ts'
 import { refusal } from '../refusal.ts'
 import { attachmentAt, inert, misfit, needsApp, streamed, type Context } from './shared.ts'
-import type { App, MessageAt } from '../api/files.js'
 import * as mailMessages from '../mail/messages.ts'
 import { importInto } from '../mail/importing.ts'
 import * as mailFolders from '../mail/folders.ts'
+import { routes, type MessageAt } from '../api/files.ts'
+import { serving } from './serving.ts'
+import type { Express } from 'express'
 
 type Chosen = { accountId: string; folder: string; uid: number }[]
 
@@ -32,9 +34,8 @@ function taken(id: string) {
   return items
 }
 
-const page = (body: { html?: unknown; allowed?: unknown }): [html: string, allowed: string[]] => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
-
-export function filesRoutes(app: App, { broadcast, desktop }: Context) {
+export function filesRoutes(server: Express, { broadcast, desktop }: Context) {
+  const app = serving(server, routes)
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query
     const files = await listedFiles(getAccount(account), await readMessage(getAccount(account), folder, uid))
@@ -55,7 +56,7 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
   })
 
   app.post('/api/mbox', (req, res) => {
-    handed.set(String(req.body.selection), req.body.items)
+    handed.set(req.body.selection, req.body.items)
     res.json({})
   })
 
@@ -98,9 +99,9 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
 
   app.post('/api/export', async (req, res) => {
     const desk = needsApp(desktop, 'chooseFolder', t('Exporting is only in the app.'))
-    const { format } = req.body
-    const include = { mail: req.body.mail === true, contacts: req.body.contacts === true, calendars: req.body.calendars === true }
-    if ((format !== 'eml' && format !== 'mbox') || !Object.values(include).some(Boolean)) throw misfit()
+    const { format, mail, contacts, calendars } = req.body
+    const include = { mail, contacts, calendars }
+    if (!Object.values(include).some(Boolean)) throw misfit()
     const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((account) => !account.via)
     await streamed(res, 'export: could not write', async (say, signal) => {
       const into = await desk.chooseFolder(t('Export Mail'))
@@ -137,11 +138,13 @@ export function filesRoutes(app: App, { broadcast, desktop }: Context) {
     res.json({ folder: basename(into), files: await saveDownloads(into, attachments, (error) => log.warn('files: could not mark a saved attachment as downloaded', { error })) })
   })
   app.post('/api/print', async (req, res) => {
-    await needsApp(desktop, 'print', t('Printing is only in the app.')).print(...page(req.body), String(req.body.title ?? 'Message'))
+    const { html, allowed, title = 'Message' } = req.body
+    await needsApp(desktop, 'print', t('Printing is only in the app.')).print(html, allowed, title)
     res.json({})
   })
   app.post('/api/pdf', async (req, res) => {
-    const pdf = await needsApp(desktop, 'pdf', t('Saving as PDF is only in the app.')).pdf(...page(req.body))
+    const { html, allowed } = req.body
+    const pdf = await needsApp(desktop, 'pdf', t('Saving as PDF is only in the app.')).pdf(html, allowed)
     res.type('application/pdf').send(pdf)
   })
 }

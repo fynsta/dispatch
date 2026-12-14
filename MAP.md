@@ -5,7 +5,7 @@ moves updates this map in the same commit.
 
 ## How a feature runs through the code
 
-A feature is usually a route in `server/routes/<area>.ts`, typed once in `server/api/<area>.d.ts`, a module in the
+A feature is usually a route in `server/routes/<area>.ts`, listed once as schemas in `server/api/<area>.ts`, a module in the
 area's folder under `server/`, a `call('PATCH /api/tasks/:id', …)` from `ui/src/`, and a hook or component in the
 area's folder there. The route's name is written the same everywhere: grep for it. Server and UI folders share names
 by area (`mail/`, `calendar/`, `tasks/`, …). A module the server and the window both need lives in `server/` and
@@ -38,7 +38,7 @@ Use these rather than writing another:
 | --- | --- |
 | `main.ts`, `desktop/` | The Electron app: windows, menu bar, tray, notifications, printing, links, starting the server in its own process |
 | `server/` | The local server: what the whole app runs on (store, queue, scheduler, settings, events, search language, keys) |
-| `server/api/` | The route contracts, one `.d.ts` per area; `server/events.d.ts` the events |
+| `server/api/` | The route contracts as schemas, one file per area, with the classes of what they carry (`Occurrence`, `CalendarEvent`, `Task`, `TaskList`, `Folders`); `contract.ts` what they are made with, `person.ts` and `bookings.ts` what several areas share; `server/events.ts` the events |
 | `server/routes/` | The HTTP routes, one file per area |
 | `server/accounts/` | Accounts, signing in to Google and Microsoft, requests to their APIs |
 | `server/mail/` | IMAP, the copy of mail (mail.db), sync, sending, drafts, the outbox, filters, folders, quoting, threading |

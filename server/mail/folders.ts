@@ -8,7 +8,7 @@ import { t } from '../text/words.ts'
 import { about, imap, type MailAccount } from './imap.ts'
 import { labelsAreFolders, providerOf } from './providers.ts'
 import type { ImapFlow, ListResponse, NamespaceObject, StatusObject } from 'imapflow'
-import type { Folder } from '../api/mail.js'
+import { Folders, type Folder } from '../api/mail.ts'
 import { phrase } from '../text/i18n.ts'
 import { accountName } from '../accounts/names.ts'
 
@@ -25,18 +25,18 @@ const SPECIAL_USE_ROLES: Record<string, string> = {
 
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 
-export const folderCache: Map<string, Folder[]> = new Map()
+export const folderCache: Map<string, Folders> = new Map()
 
-const lastListed = (account: MailAccount): Folder[] | null => folderCache.get(account.id) ?? cached.folderList(account.id)
+const lastListed = (account: MailAccount) => folderCache.get(account.id) ?? cached.folderList(account.id)
 
-export const keptFolders = (account: MailAccount): Folder[] => lastListed(account) ?? []
+export const keptFolders = (account: MailAccount): Folder[] => lastListed(account)?.all ?? []
 
 export function keepFolders(account: MailAccount, list: Folder[], delimiter: string | null = null) {
-  folderCache.set(account.id, list)
+  folderCache.set(account.id, new Folders(list))
   cache.saveFolderList(account.id, list, delimiter)
 }
 
-export const knownFolders = async (account: MailAccount) => lastListed(account) ?? (await listFolders(account))
+export const knownFolders = async (account: MailAccount) => lastListed(account) ?? new Folders(await listFolders(account))
 
 let foldersHeld: (accountId: string) => boolean = () => false
 export const holdFolders = (held: (accountId: string) => boolean) => (foldersHeld = held)
@@ -58,7 +58,7 @@ export async function listFolders(account: MailAccount): Promise<Folder[]> {
     const kept = cached.folderList(account.id)
     if (!kept) throw error
     folderCache.set(account.id, kept)
-    return kept
+    return kept.all
   }
   const { client, list } = listed
   const own = await foldersOf(account, client, list)
@@ -123,7 +123,7 @@ export const onFoldersChanged = (changed: (accountId: string) => void) => (liste
 function keepListed(account: MailAccount, shown: Folder[], delimiter: string | null) {
   const before = lastListed(account)
   keepFolders(account, shown, delimiter)
-  if (before && JSON.stringify(before) !== JSON.stringify(shown)) listedOtherwise(account.id)
+  if (before && JSON.stringify(before.all) !== JSON.stringify(shown)) listedOtherwise(account.id)
 }
 
 const askedAgainWhileRelisting: Map<string, boolean> = new Map()
@@ -132,7 +132,7 @@ export async function shownFolders(account: MailAccount): Promise<Folder[]> {
   const kept = lastListed(account)
   if (!kept) return listFolders(account)
   relist(account)
-  return kept
+  return kept.all
 }
 
 function relist(account: MailAccount) {
@@ -211,18 +211,16 @@ function withRoles(folders: Folder[]) {
 }
 
 export async function isShared(account: MailAccount, path: string) {
-  const list = await knownFolders(account).catch(() => [])
-  return Boolean(list.find((f) => f.path === path)?.shared)
+  const list = await knownFolders(account).catch(() => new Folders([]))
+  return Boolean(list.at(path)?.shared)
 }
 
 export async function folderFor(account: MailAccount, role: string) {
-  const list = await knownFolders(account)
-  return list.find((f) => f.role === role)?.path
+  return (await knownFolders(account)).byRole(role)?.path
 }
 
 export async function roleOf(account: MailAccount, path: string) {
-  const list = await knownFolders(account)
-  return list.find((f) => f.path === path)?.role ?? null
+  return (await knownFolders(account)).roleOf(path)
 }
 
 export const noFolder = (account: MailAccount, role: string) => new Error(t('{account} has no {folder} folder.', { account: accountName(account), folder: ROLE_NAMES[role] ? t(ROLE_NAMES[role]) : role }))
@@ -231,11 +229,11 @@ const ROLE_WORDS: Record<string, string> = { inbox: phrase('inbox'), archive: ph
 
 export async function destinationFor(account: MailAccount, path: string, role: string) {
   const list = await knownFolders(account)
-  const from = list.find((f) => f.path === path)
+  const from = list.at(path)
   if (role === 'trash' && deletesForGood(from)) return path
   if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
   const shared = from.shared
-  const theirs = list.find((f) => f.shared && f.shared.owner === shared.owner && f.shared.role === role)?.path
+  const theirs = list.all.find((f) => f.shared && f.shared.owner === shared.owner && f.shared.role === role)?.path
   if (!theirs) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
   return theirs
 }

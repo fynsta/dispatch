@@ -1,7 +1,7 @@
 import { call } from '../api'
 import { queued, touched } from './prefetch'
-import { idsOf, oldestFirst, sameMessage, type Thread } from './threads'
-import type { Summary } from '../../../server/api/mail.js'
+import type { Thread } from './threads'
+import type { Summary } from '../../../server/api/mail.ts'
 
 export type Conversations = {
   ready: (thread: Thread) => Summary[] | undefined
@@ -17,11 +17,6 @@ const MAX_CONVERSATIONS_KEPT = 200
 
 const keyOf = (thread: Thread) => `${thread.id} ${thread.latest.id}`
 
-export function withListed(thread: Thread, found: Summary[]) {
-  const missing = thread.messages.filter((m) => !found.some((c) => sameMessage(c, m)))
-  return [...found, ...missing].sort(oldestFirst)
-}
-
 export function conversationStore(most = MAX_CONVERSATIONS_KEPT): Conversations {
   const kept = new Map<string, Entry>()
 
@@ -33,7 +28,7 @@ export function conversationStore(most = MAX_CONVERSATIONS_KEPT): Conversations 
 
   function refresh(thread: Thread) {
     const key = keyOf(thread)
-    const loading = call('POST /api/conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) }).catch(() => [])
+    const loading = call('POST /api/conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: thread.ids }).catch(() => [])
     const entry: Entry = { loading, found: kept.get(key)?.found }
     keep(key, entry)
     loading.then((found) => kept.get(key) === entry && (entry.found = found))

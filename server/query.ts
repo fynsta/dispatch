@@ -3,7 +3,7 @@ import { bracketed, idQuery, ownBy } from './text/addresses.ts'
 import { DAY_MS, dayOf, isDayOf, msOf } from './text/dates.ts'
 import { phrase } from './text/i18n.ts'
 import { KB } from './text/sizes.ts'
-import type { Person } from './api/mail.js'
+import type { Person } from './api/person.ts'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
 

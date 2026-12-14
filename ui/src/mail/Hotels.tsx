@@ -2,8 +2,8 @@ import { t, tx } from '../i18n'
 import { BookedBetween, BookedCard, BookedEnd, bookingCode, ChangedMail, ChangedValue, detailLine, useBooked, type BookedCardProps } from './Booked'
 import { at, dayIn, hotelNumbers, stayText } from './bookingText'
 import { dayOf, daysBetween, nextDay } from '../../../server/text/dates.ts'
-import type { EventDraft } from '../../../server/api/calendar.js'
-import type { Hotel } from '../../../server/api/mail.js'
+import type { EventDraft } from '../../../server/api/calendar.ts'
+import type { Hotel } from '../../../server/api/bookings.ts'
 
 const nightsOf = (stay: Hotel) => daysBetween(dayOf(stay.checkIn.slice(0, 10)), dayOf(stay.checkOut.slice(0, 10)))
 

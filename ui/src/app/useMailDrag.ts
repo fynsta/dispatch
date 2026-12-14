@@ -2,7 +2,7 @@ import { useRef, type DragEvent } from 'react'
 import { handOver } from '../api'
 import { downloadUrl } from '../components/FileCard'
 import { t, tn } from '../i18n'
-import { folderAt, folderName } from '../mail/folders'
+import { folderName, viewedFolder } from '../mail/folders'
 import { takesMail } from '../../../server/mail/foldernames.ts'
 import { messageFileName } from '../../../server/text/filenames.ts'
 import type { View } from './view'
@@ -42,7 +42,7 @@ export function useMailDrag({
   function takesThreads(to: View) {
     const list = dragged.current
     if (list && to.label) return list.every((t) => t.accountId === to.account)
-    const folder = folderAt(folders, to)
+    const folder = viewedFolder(folders, to)
     if (!list || !folder || !takesMail(folder)) return false
     return mayMove(list) && list.every((t) => t.accountId === to.account && t.folder !== folder.path)
   }
@@ -51,7 +51,7 @@ export function useMailDrag({
     const list = dragged.current
     dragged.current = null
     if (list && to.label) return labelAs(list, to.label)
-    const folder = folderAt(folders, to)
+    const folder = viewedFolder(folders, to)
     if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
   }
 

@@ -3,7 +3,8 @@ import { t } from '../i18n'
 import { below, useContextMenu } from '../components/ContextMenu'
 import { phrase } from '../../../server/text/i18n.ts'
 import { SCOPE_LABELS, SCOPES } from './results'
-import type { SearchOrder, SearchScope } from '../../../server/api/settings.js'
+import type { SearchOrder } from '../../../server/api/mail.ts'
+import type { SearchScope } from '../../../server/api/settings.ts'
 
 const ORDERS: Record<SearchOrder, string> = { best: phrase('Best match'), newest: phrase('Newest'), oldest: phrase('Oldest') }
 

@@ -12,8 +12,8 @@ import { onThisMac, ownName } from './tasks'
 import { ColorDot } from '../components/SideNav'
 import { colorOf } from '../placing'
 import type { SectionEntry } from '../settings/sections'
-import type { Account } from '../../../server/api/accounts.js'
-import type { TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { TaskList } from '../../../server/api/tasks.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
@@ -118,7 +118,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         ) : !reminders.here ? (
           lists && <CardEmpty>{t('This copy of Dispatch was built without Reminders.')}</CardEmpty>
         ) : reminders.shown ? (
-          rowsOr(listsWhere((l) => l.kind === 'reminders'))
+          rowsOr(listsWhere((l) => l.isReminders()))
         ) : (
           <Offer text={t('Your lists from Reminders.')}>
             <button className="ghost" disabled={busy} onClick={showReminders}>
@@ -136,7 +136,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         )}
       </Group>
 
-      <Group title={onThisMac()}>{listsWhere((l) => l.source === 'local').map(row)}</Group>
+      <Group title={onThisMac()}>{listsWhere((l) => l.isLocal()).map(row)}</Group>
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">

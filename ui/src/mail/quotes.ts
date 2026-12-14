@@ -1,5 +1,5 @@
 import { trimQuoteDocument, trimTextQuote } from '../../../server/mail/quoting.ts'
-import type { Message } from '../../../server/api/mail.js'
+import type { Message } from '../../../server/api/mail.ts'
 
 const said = (message: Message) => message.text.replace(/\s+/g, ' ').trim()
 const sender = (message: Message) => message.from.address?.toLowerCase()

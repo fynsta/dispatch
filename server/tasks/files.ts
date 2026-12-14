@@ -8,7 +8,7 @@ import { data, row, waiting, type FileRow } from './db.ts'
 import { task } from './reading.ts'
 import { writerFor } from './sources.ts'
 import { current, reaching, told, wait, waitingIn } from './waiting.ts'
-import type { TaskUpload } from '../api/tasks.js'
+import type { TaskUpload } from '../api/tasks.ts'
 
 export const LARGEST = 25 * MB
 

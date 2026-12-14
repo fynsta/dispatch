@@ -6,7 +6,9 @@ import { shortDate } from '../times'
 import { threadsOf, type Thread } from './threads'
 import { mailId } from '../list/entries'
 import { applyAppearance } from '../appearance'
-import type { Person, Summary } from '../../../server/api/mail.js'
+import { DEFAULT_SETTINGS } from '../../../server/api/settings.ts'
+import type { Person } from '../../../server/api/person.ts'
+import type { Summary } from '../../../server/api/mail.ts'
 
 const me = { name: 'Me', address: 'me@example.com' }
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -122,7 +124,7 @@ describe('MessageList', () => {
   })
 
   it('marks a conversation with files by a paperclip', () => {
-    applyAppearance({ density: 'compact' })
+    applyAppearance({ ...DEFAULT_SETTINGS.appearance, density: 'compact' })
     const { rows } = setup(threadsOf([message({ files: [{ name: 'a.pdf', size: 1, type: 'application/pdf' }] })]))
     expect(rows()[0].querySelector('.row-files')).toBeNull()
     expect(rows()[0].querySelector('.has-files')).toHaveAttribute('aria-label', '1 attachment')

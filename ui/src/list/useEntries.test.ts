@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { mailEntry, taskEntry, type Entry } from './entries'
 import { useEntries } from './useEntries'
 import { threadsOf } from '../mail/threads'
-import type { Summary } from '../../../server/api/mail.js'
-import type { Task } from '../../../server/api/tasks.js'
+import type { Summary } from '../../../server/api/mail.ts'
+import type { Task } from '../../../server/api/tasks.ts'
 
 const task = (id: string) => taskEntry({ id, title: id } as Task)
 const tasks = (...ids: string[]) => ids.map(task)

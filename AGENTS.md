@@ -7,7 +7,8 @@ setting up, running, testing, filming, packaging, releasing and deploying the se
 the few a user needs told about go in the reference (below).
 
 Change files with the Edit tool, not with shell commands (`sed`, `perl`, heredocs, `echo >`) or by rewriting a whole file
-with Write, so the user can see what changed. Write is for new files.
+with Write, so the user can see what changed. Write is for new files. The one exception is the same mechanical change
+in many files (an import path, a rename, a field added to every fixture), which a script may make.
 
 The website's reference, `site/reference.html` (an overview, served at dispatch.fynnstarke.com/reference.html) and its
 pages in `site/reference/` (one per part of the app), is for people using Dispatch. Its tables and lists hold every
@@ -65,7 +66,7 @@ the function, until it does. The one exception is a single line above code that 
 which no name could carry: what a mail server, provider, protocol, browser, OS or library does ("Gmail refuses logins
 past the connections an account may have"). Tool directives (`eslint-disable`, `@ts-expect-error`, `@vite-ignore`,
 `@vitest-environment`) and the JSDoc type tags that checked `.js` files need are code, not comments. The field docs in
-the API contracts (`server/api/*.d.ts`, `server/events.d.ts`, `extensions/dispatch.d.ts`) are the other exception.
+the API contracts (`server/api/*.ts`, `server/events.ts`, `extensions/dispatch.d.ts`) are the other exception.
 
 That rules out doc comments on functions, types, props and fields, file headers and overviews, section labels, "see X"
 pointers, TODOs, and narration in tests: a test's name says what it checks. Before committing, read every comment the
@@ -105,10 +106,27 @@ clashes or who someone is, find where the server or the window already does. Loo
 the app shows for it. A second way to do what the app already does is a second thing for the user to learn. When the one
 there can't serve, say why in your report.
 
-The same goes for what the API carries. A route is listed once, with what it is given and answers, in its area's
-`server/api/<area>.d.ts`; its route file takes `app` as that area's `App`, and the window calls it with `call('PATCH
-/api/tasks/:id', …)`, never with a type written at the call. An event the server sends is one of `server/events.d.ts`'s.
-`npm run typecheck` checks both sides.
+The same goes for what the API carries. A route is listed once, with what it is given and answers, as valibot schemas
+in its area's `server/api/<area>.ts`; its route file gets its `app` from `serving(server, routes)`, and the window calls it with
+`call('PATCH /api/tasks/:id', …)`, never with a type written at the call. A type there is its schema's
+(`export const Feed = v.object(…)`, `export type Feed = v.InferOutput<typeof Feed>`), never written beside it. An event
+the server sends is one of `server/events.ts`'s. `npm run typecheck` checks both sides.
+
+Both sides also check as the app runs: the server what a route is sent, before its handler (`serving`,
+`server/routes/serving.ts`), and the window what it answers, its stream's lines and the events (`call`). So a handler
+checks only what a schema can't say (a list isn't empty, an end comes after its start), never a type, and doesn't
+coerce; a key the schema doesn't list is dropped on the way, so a field a route carries is in its schema; and a test's
+or the fake backend's answer is a whole one. A setting's default is in its schema (`server/api/settings.ts`) and
+nowhere else.
+
+What can be asked of a thing is a method on its class, not a function beside it or an expression at each caller:
+`occurrence.isAllDay(day)`, `task.isLate(now)`, `folders.byRole('inbox')`, `thread.conversation()`. A class of the
+API's holds its schema's fields and never changes (`holding` and `made` in `server/api/contract.ts`, as `Occurrence`
+in `server/api/calendar.ts`); `with(change)` makes the copy, never a spread, which leaves the methods behind. The
+window gets instances from `call`; the server makes what it builds with `new`. What goes to `desktop/`, to an
+extension or into a file arrives plain, and is typed as plain. A function stays a function where its subject isn't
+one thing (several tasks, a thread and the folders), where callers have only a part (`timed(due)`), or where it needs
+the window's `t`.
 
 ## Text in the app
 

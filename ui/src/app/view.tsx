@@ -4,8 +4,8 @@ import { useData } from './data'
 import { usePlace } from './places'
 import { listOf, PEOPLE, sectionOf, type ListId } from './sections'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
-import type { SearchScope } from '../../../server/api/settings.js'
-import type { View as MailView } from '../../../server/api/mail.js'
+import type { SearchScope } from '../../../server/api/settings.ts'
+import type { View as MailView } from '../../../server/api/mail.ts'
 
 export type View = Omit<MailView, 'q'>
 
@@ -42,7 +42,7 @@ export function useView(): Looking {
 }
 
 export function ViewProvider({ children }: { children: ReactNode }) {
-  const { roleOf, settings } = useData()
+  const { folders, settings } = useData()
   const [section, setSection] = useState<SectionId>('mail')
   const [mail, setMail] = usePlace('mail', {})
   const [feeds, setFeeds] = usePlace('feeds', { account: FEEDS })
@@ -93,7 +93,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     if (!sectionOn(settings, section)) showSection('mail')
   }, [settings, section])
 
-  const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : view.label ? null : 'inbox')
+  const viewRole = view.role ?? (view.folder ? (folders[view.account ?? '']?.roleOf(view.folder) ?? null) : view.label ? null : 'inbox')
   const viewKey = listKey(view, search)
   const latestView = useRef(viewKey)
   latestView.current = viewKey

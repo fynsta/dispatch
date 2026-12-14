@@ -107,7 +107,7 @@ const TELLS = {
     mail.message.mockResolvedValue({ messageId: '<1@x>', headers: new Map([['disposition-notification-to', { value: [{ address: 'anna@example.com', name: 'Anna' }], text: 'Anna <anna@example.com>' }]]) })
     return [{ accountId: one.id, folder: 'INBOX', uid: 1, send: false }, 'mail']
   },
-  'POST /api/drafts': () => [{ accountId: one.id, to: '', text: 'Hello', attachments: [] }, 'mail'],
+  'POST /api/drafts': () => [{ accountId: one.id, to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: '' }, 'mail'],
   'POST /api/drafts/discard': () => [{ accountId: one.id, folder: 'Drafts', uid: 4 }, 'mail'],
   'POST /api/drafts/delete': () => [{ items: [{ accountId: one.id, folder: 'Drafts', uid: 4 }] }, 'mail'],
   'POST /api/drafts/undelete': async () => {
@@ -116,7 +116,7 @@ const TELLS = {
     await settled()
     return [{ undo: body.undo }, 'mail']
   },
-  'POST /api/kept': () => [{ id: 'k1', draft: { accountId: one.id, to: '', text: 'Hello' }, open: false }, 'kept'],
+  'POST /api/kept': () => [{ id: 'k1', draft: { accountId: one.id, to: '', text: 'Hello', cc: '', bcc: '', subject: '', attachments: [] }, open: false }, 'kept'],
   'DELETE /api/kept/:id': () => (kept.keep('k1', { accountId: one.id, to: '', text: 'Hello' }), [undefined, 'kept', 'kept/k1']),
   'POST /api/outbox/cancel': async () => {
     mail.reconnect.mockReturnValueOnce(new Promise(() => {}))
@@ -166,14 +166,14 @@ const TELLS = {
   'DELETE /api/tasks/reminders': () => [undefined, 'tasks', 'tasks/reminders'],
   'POST /api/tasks': () => [{ list: 'local', title: 'Book the room' }, 'tasks'],
   'PATCH /api/tasks/:id': async () => [{ done: true }, 'tasks', `tasks/${await localTask()}`],
-  'POST /api/tasks/:id/files': async () => [{ filename: 'a.txt', content: 'YQ==' }, 'tasks', `tasks/${await localTask()}/files`],
+  'POST /api/tasks/:id/files': async () => [{ filename: 'a.txt', contentType: 'text/plain', content: 'YQ==' }, 'tasks', `tasks/${await localTask()}/files`],
   'DELETE /api/tasks/:id/files/:file': async () => {
     const id = await localTask()
-    const { body } = await api(`tasks/${id}/files`, { filename: 'a.txt', content: 'YQ==' })
+    const { body } = await api(`tasks/${id}/files`, { filename: 'a.txt', contentType: 'text/plain', content: 'YQ==' })
     return [undefined, 'tasks', `tasks/${id}/files/${body.attachments[0].id}`]
   },
   'DELETE /api/tasks/:id': async () => [undefined, 'tasks', `tasks/${await localTask()}`],
-  'POST /api/tasks/restore': () => [{ gone: [{ list: 'local', title: 'Book the room', notes: '', due: null, important: false, done: null, parent: null }] }, 'tasks'],
+  'POST /api/tasks/restore': () => [{ gone: [{ id: 'gone', list: 'local', title: 'Book the room', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-01-01T00:00:00.000Z', attachments: [], mail: null }] }, 'tasks'],
   'DELETE /api/accounts/:id/tasks': () => [undefined, 'tasks', `accounts/${one.id}/tasks`],
   'PATCH /api/tasks/lists/:id': () => [{ hidden: true }, 'tasks', 'tasks/lists/local'],
   'POST /api/tasks/lists': () => [{ name: 'Errands' }, 'tasks'],
@@ -186,7 +186,7 @@ const TELLS = {
   'POST /api/feeds/folders/delete': async () => (await api('feeds/folders', { name: 'News' }), [{ name: 'News' }, 'folders']),
   'POST /api/read-all': () => [{ accountId: 'feeds' }, 'mail'],
   'POST /api/feeds/opml': () => [{ text: `<opml version="2.0"><body><outline type="rss" text="Notes" xmlUrl="http://127.0.0.1:${feed.address().port}/rss.xml"/></body></opml>` }, 'folders'],
-  'POST /api/accounts': () => [{ email: 'new@example.com', password: 'secret', imap: { host: 'imap.example.com', port: 993, secure: true }, smtp: { host: 'smtp.example.com', port: 465, secure: true } }, 'accounts'],
+  'POST /api/accounts': () => [{ email: 'new@example.com', name: '', username: '', password: 'secret', imap: { host: 'imap.example.com', port: 993, secure: true }, smtp: { host: 'smtp.example.com', port: 465, secure: true } }, 'accounts'],
   'PATCH /api/accounts/:id': () => [{ label: 'Work' }, 'accounts', `accounts/${one.id}`],
   'DELETE /api/accounts/:id': () => [undefined, 'accounts', `accounts/${one.id}`],
   'POST /api/tasks/order': async () => [{ ids: [await localTask()] }, 'tasks'],

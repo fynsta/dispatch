@@ -1,15 +1,17 @@
+import * as v from 'valibot'
+import { contracts } from '../../server/api/routes.ts'
 import { byLine } from '../../server/text/lines.ts'
 import { queryOf } from '../../server/system/dispatchLinks.ts'
-import type { Account } from '../../server/api/accounts.js'
-import type { StreamPart } from '../../server/api/ai.js'
-import type { Summary } from '../../server/api/mail.js'
-import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.js'
+import type { Account } from '../../server/api/accounts.ts'
+import type { StreamPart } from '../../server/api/ai.ts'
+import type { Summary } from '../../server/api/mail.ts'
+import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.ts'
 
 const token = new URLSearchParams(location.search).get('token') ?? sessionStorage.getItem('token') ?? ''
 sessionStorage.setItem('token', token)
 export const draftWindow = new URLSearchParams(location.search).get('window')
 export const menubarWindow = new URLSearchParams(location.search).get('menubar') === '1'
-const mainWindow =new URLSearchParams(location.search).get('main')
+const mainWindow = new URLSearchParams(location.search).get('main')
 export const poppedOut = Boolean(mainWindow) && new URLSearchParams(location.search).get('poppedOut') === '1'
 history.replaceState(
   null,
@@ -62,12 +64,16 @@ export async function call<K extends keyof All>(route: K, ...args: Args<K>): Pro
   const response = route.startsWith('GET ')
     ? await request(route, address(route, params, given as Record<string, string | undefined> | undefined))
     : await request(route, address(route, params), { json: given ?? {} })
-  return response.json().catch(() => ({}))
+  return answerOf(route, response)
 }
 
-async function eachLine<L>(response: Response, signal: AbortSignal, onLine: (line: L) => void): Promise<void> {
-  const reader = response.body!.getReader()
-  const take = byLine((line) => line.trim() && onLine(JSON.parse(line) as L))
+async function answerOf<K extends keyof All>(route: K, response: Response): Promise<Answer<K>> {
+  return v.parse(contracts[route].answer, await response.json().catch(() => ({}))) as Answer<K>
+}
+
+export async function apiLines<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onLine: (line: Lines<K>) => void): Promise<void> {
+  const reader = (await request(route, address(route), { json: body, signal })).body!.getReader()
+  const take = byLine((line) => line.trim() && onLine(v.parse(contracts[route].lines!, JSON.parse(line)) as Lines<K>))
   for (;;) {
     const { value, done } = await reader.read()
     if (signal.aborted) return
@@ -77,14 +83,11 @@ async function eachLine<L>(response: Response, signal: AbortSignal, onLine: (lin
 }
 
 export async function apiStream<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onText: (text: string, part: Lines<K>) => void): Promise<void> {
-  await eachLine<StreamPart>(await request(route, address(route), { json: body, signal }), signal, (part) => {
+  await apiLines(route, body, signal, (line) => {
+    const part = line as StreamPart
     if (part.error) throw Object.assign(new Error(part.error), { part })
-    onText(part.text ?? '', part as Lines<K>)
+    onText(part.text ?? '', line)
   })
-}
-
-export async function apiLines<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onLine: (line: Lines<K>) => void): Promise<void> {
-  await eachLine(await request(route, address(route), { json: body, signal }), signal, onLine)
 }
 
 export async function apiBytes<K extends keyof All>(route: K, params: Params<K>, bytes: ArrayBuffer): Promise<void> {
@@ -122,8 +125,7 @@ export function handOver(messages: Summary[], name: string, { eml = false } = {}
 }
 
 export async function importMail(account: string, folder: string, file: File): Promise<Answer<'POST /api/import'>> {
-  const response = await request('POST /api/import', urlOf('POST /api/import', { account, folder, name: file.name }), { bytes: file })
-  return response.json().catch(() => ({}))
+  return answerOf('POST /api/import', await request('POST /api/import', urlOf('POST /api/import', { account, folder, name: file.name }), { bytes: file }))
 }
 
 export const pictureUrl = (address: string) => urlOf('GET /api/picture', { address })

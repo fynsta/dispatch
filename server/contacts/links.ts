@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { storedSetting, updateSettings } from '../settings.ts'
 import { applied, contentOf, editsOf, fingerprint, recordId, unchanged } from './duplicates.ts'
-import type { Content, ContactRecord, Edits, Where } from './duplicates.ts'
+import type { Content, Edits } from './duplicates.ts'
+import type { ContactRecord, Where } from '../api/people.ts'
 import { readSoon, savedRecords } from './saved.ts'
 import * as addressBooks from './addressbooks.ts'
 import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
@@ -17,7 +18,7 @@ const MISSING_READS_BEFORE_DELETED = 3
 type Member = { id: string; place: Where; seen: { fingerprint: string; content: Content } | null; missing: number }
 export type Link = { id: string; members: Member[] }
 
-export const contactLinks = (): Link[] => settings().contactLinks ?? []
+export const contactLinks = () => storedSetting<Link[]>('contactLinks') ?? []
 export const saveLinks = (list: Link[]) => updateSettings({ contactLinks: list.filter((l) => l.members.length > 1) })
 
 export function link(places: Where[]) {

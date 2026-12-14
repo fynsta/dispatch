@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { safeName } from '../server/text/filenames.ts'
 import { writeFresh } from '../server/freshFile.ts'
 import { pdf } from './print.ts'
-import type { Abilities } from '../server/api/desktop.js'
-import type { Broadcast } from '../server/events.js'
+import type { Abilities } from '../server/api/desktop.ts'
+import type { Broadcast } from '../server/events.ts'
 
 const made = (folder: string) => (mkdirSync(folder, { recursive: true }), folder)
 

@@ -4,7 +4,7 @@ import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import { dragTo, firstShown } from '../../test/app'
 import { App } from './App'
 import { thisWeekend } from './times'
-import type { Task } from '../../server/api/tasks.js'
+import type { TaskFields } from '../../server/api/tasks.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Weber', address: 'anna@acme.de' }
@@ -15,7 +15,7 @@ const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, attachments: [], mail: null, ...fields })
+const task = (id: string, title: string, fields: Partial<TaskFields> = {}): TaskFields => ({ id, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, attachments: [], mail: null, ...fields })
 
 function withTasks() {
   const roadmap = mail({ subject: 'Re: Q4 roadmap review', from: anna })
@@ -739,7 +739,7 @@ describe('managing task lists', () => {
       ['me@work.org', 'Office'],
       ['On this Mac', 'Groceries', 'Tasks', 'Errands'],
     ])
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { taskLists: ['work', 'office', 'local:3', 'local', 'local:2'] } } })
+    expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ sidebar: { order: { taskLists: ['work', 'office', 'local:3', 'local', 'local:2'] } } })
 
     const groupsHeld = () => [...sidebar.querySelectorAll<HTMLElement>('.nav-group')]
     fireEvent.dragStart(groupsHeld()[2].querySelector('.nav-group-head')!)

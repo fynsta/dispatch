@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react'
 import { setLanguage, useLanguage } from './i18n'
 import { watched } from './watched'
-import type { Appearance, Settings } from '../../server/api/settings.js'
+import { DEFAULT_SETTINGS, type Appearance, type Settings } from '../../server/api/settings.ts'
 
-const current = watched<Appearance>({})
+const current = watched(DEFAULT_SETTINGS.appearance)
 
-export function applyAppearance(appearance: Appearance = {}) {
-  const root = document.documentElement.dataset
-  const set = (name: 'theme' | 'text' | 'density', value: string | undefined, standard: string) => {
-    if (value && value !== standard) root[name] = value
-    else delete root[name]
-  }
-  set('theme', appearance.theme, 'system')
-  set('text', appearance.textSize, 'medium')
-  set('density', appearance.density, 'comfortable')
+export function applyAppearance(appearance: Appearance = DEFAULT_SETTINGS.appearance) {
+  Object.assign(document.documentElement.dataset, { theme: appearance.theme, text: appearance.textSize, density: appearance.density })
   current.set(appearance)
 }
 
@@ -28,7 +21,7 @@ export function useWindowLooks({ appearance, language }: Pick<Settings, 'appeara
 export const motionAllowed = (view: Window | null = window) => Boolean(view?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)
 
 export function useDarkScheme() {
-  const { theme = 'system' } = useAppearance()
+  const { theme } = useAppearance()
   const [scheme] = useState(() => matchMedia('(prefers-color-scheme: dark)'))
   const [systemDark, setSystemDark] = useState(scheme.matches)
   useEffect(() => {

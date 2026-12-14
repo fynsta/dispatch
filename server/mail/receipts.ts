@@ -19,7 +19,7 @@ export function askedBy(parsed: ParsedMail) {
 }
 
 export function receiptAsked(parsed: ParsedMail, { flags, own, careful }: { flags: Set<string>; own: string[]; careful: boolean }) {
-  const how = settings().receipts ?? 'ask'
+  const how = settings().receipts
   const asked = askedBy(parsed)
   if (how === 'never' || !asked) return null
   if (flags.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null

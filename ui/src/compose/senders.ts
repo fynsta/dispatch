@@ -1,8 +1,8 @@
 import type * as React from 'react'
 import type { ChangeEvent } from 'react'
 import { signatureOf, swapSignature } from './signatures'
-import type { Account, Identity } from '../../../server/api/accounts.js'
-import type { Draft } from '../../../server/api/compose.js'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import type { Draft } from '../../../server/api/compose.ts'
 
 type Scope = {
   accounts: Account[]

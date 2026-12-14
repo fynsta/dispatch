@@ -2,7 +2,7 @@ import { A_REFERENCE, plain, sameName, short, startsAt, type BookingEvent } from
 import { first, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
 import { placesOf, type Guess } from './places.ts'
 import { instantOf } from '../text/zones.ts'
-import type { Journey } from '../api/mail.js'
+import type { Journey } from '../api/bookings.ts'
 
 const LONGEST_JOURNEY_HOURS = 30
 

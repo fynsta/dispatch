@@ -23,12 +23,12 @@ export function moveToFolder(id: string, folder: string | null) {
   })
 }
 
-const folderName = (name: string | null | undefined) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
+const spacedOut = (name: string | null | undefined) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
 
 const storedName = (name: string) => folderNames().find((n) => sameName(n, name))
 
 export function keepFolder(name: string | null | undefined) {
-  const named = folderName(name)
+  const named = spacedOut(name)
   if (!named) return null
   const stored = storedName(named)
   if (stored) return stored
@@ -37,21 +37,21 @@ export function keepFolder(name: string | null | undefined) {
 }
 
 export function addFolder(name: string) {
-  const named = folderName(name)
+  const named = spacedOut(name)
   if (!named) throw new Error(t('A folder needs a name.'))
   if (storedName(named)) throw new Error(t('There is already a folder named {name}.', { name: named }))
   return inTransaction(() => (keepFolder(named) as string))
 }
 
 function keepSidebarPlace(from: string, to: string) {
-  const { sidebar = {} } = settings()
+  const { sidebar } = settings()
   const after = pathAfter([{ from: folderPath(from), to: folderPath(to) }])
-  const order = orderAfter(sidebar.order?.feeds, after)
+  const order = orderAfter(sidebar.order.feeds, after)
   updateSettings({ sidebar: { ...sidebar, ...placesAfter(sidebar, FEEDS, after), ...(order && { order: { ...sidebar.order, feeds: order } }) } })
 }
 
 export function renameFolder(from: string, to: string) {
-  const named = folderName(to)
+  const named = spacedOut(to)
   if (!named) throw new Error(t('A folder needs a name.'))
   const renamed = inTransaction(() => {
     const oldName = storedName(from)

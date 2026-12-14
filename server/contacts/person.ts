@@ -14,14 +14,14 @@ import { recordId } from './duplicates.ts'
 import { needsNoAnswer } from './no-answer.ts'
 import { whereabouts } from './zones.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { Contact, Correspondent } from '../api/people.js'
+import type { Contact, Correspondent } from '../api/people.ts'
 import type { Profile } from './sources.ts'
-import type { Summary } from '../api/mail.js'
+import type { Summary } from '../api/mail.ts'
 import * as cachePages from '../mail/cachePages.ts'
 import { conversationsOf } from '../mail/threading.ts'
 import { contacts as mailContacts } from '../mail/correspondents.ts'
 import { perAccount } from '../accounts/peraccount.ts'
-import { msOf } from '../text/dates.ts'
+import { Occurrence } from '../api/calendar.ts'
 
 const CONVERSATIONS = 8
 const FILES = 6
@@ -272,18 +272,18 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
 
 function meetingsWith(addresses: Iterable<string>) {
   const now = new Date()
-  const found = new Map()
+  const found = new Map<string, Occurrence>()
   for (const address of addresses) {
     try {
-      for (const o of searchEvents(`with:${address}`, now)) if (o.status !== 'cancelled') found.set(o.id, o)
+      for (const o of searchEvents(`with:${address}`, now)) if (!o.isCancelled) found.set(o.id, o)
     } catch {
     }
   }
   const all = [...found.values()]
-  const isComing = (o: (typeof all)[number]) => msOf(o.end) > now.getTime()
+  const isOver = (o: Occurrence) => o.isOver(now.getTime())
   return {
-    coming: all.filter(isComing).sort((a, b) => msOf(a.start) - msOf(b.start)).slice(0, EVENTS),
-    past: all.filter((o) => !isComing(o)).sort((a, b) => msOf(b.start) - msOf(a.start)).slice(0, EVENTS),
+    coming: all.filter((o) => !isOver(o)).sort(Occurrence.byStart).slice(0, EVENTS),
+    past: all.filter(isOver).sort((a, b) => Occurrence.byStart(b, a)).slice(0, EVENTS),
   }
 }
 

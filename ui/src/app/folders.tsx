@@ -2,7 +2,7 @@ import { call } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { holdsFolders, mayIn, refusal } from '../../../server/mail/foldernames.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
-import { folderAt, folderName, roleName, withRole } from '../mail/folders'
+import { folderName, NO_FOLDERS, roleName, viewedFolder } from '../mail/folders'
 import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
@@ -15,8 +15,8 @@ import { failed } from './toast'
 import { markAllRead, markReadCommand, type Place } from './markAllRead'
 import type { useMailFiles } from './useMailFiles'
 import type { SectionId } from '../../../server/sections.ts'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Folder } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Folder } from '../../../server/api/mail.ts'
 
 type Marked = { places: Place[]; name: string }
 
@@ -35,7 +35,7 @@ export function folderRefuses(account: Account, list: Folder[], name: string, pa
 }
 
 export function trashesOfView(view: View, accounts: Account[], folders: Data['folders'], folderOfView: Folder | undefined): Trash[] {
-  if (view.role === 'trash') return accounts.flatMap((account) => withRole(folders[account.id], 'trash').map((folder) => ({ account, folder })))
+  if (view.role === 'trash') return accounts.flatMap((account) => (folders[account.id] ?? NO_FOLDERS).withRole('trash').map((folder) => ({ account, folder })))
   const account = accounts.find((a) => a.id === view.account)
   return account && folderOfView?.role === 'trash' ? [{ account, folder: folderOfView }] : []
 }
@@ -62,8 +62,8 @@ export function folderActions({
   pickImport,
   exportFolder,
 }: Shared & Pick<ReturnType<typeof useMailFiles>, 'folderShown' | 'pickImport' | 'exportFolder'> & {
-  folders: Record<string, Folder[]>
-  refreshFolders: () => Promise<Record<string, Folder[]>>
+  folders: Data['folders']
+  refreshFolders: Data['refreshFolders']
   makeFolder: Data['makeFolder']
   refreshSettings: Data['refreshSettings']
   section: SectionId
@@ -84,7 +84,7 @@ export function folderActions({
 
   function inEveryAccount(role: string): Marked | undefined {
     const places = (accounts ?? []).flatMap((a) => {
-      const [folder] = withRole(folders[a.id], role)
+      const folder = folders[a.id]?.byRole(role)
       return folder && mayIn(folder, 'seen') ? [{ accountId: a.id, folder: folder.path }] : []
     })
     return places.length ? { places, name: t('{folder}, all accounts', { folder: roleName(role) }) } : undefined
@@ -98,7 +98,7 @@ export function folderActions({
     const account = accountOf(view.account)
     if (!account || view.role) return undefined
     if (!view.folder) return inboxOf(account)
-    const folder = folderAt(folders, view)
+    const folder = viewedFolder(folders, view)
     return folder && mayIn(folder, 'seen') ? { places: [{ accountId: account.id, folder: folder.path }], name: folderName(folder) } : undefined
   }
 
@@ -119,7 +119,7 @@ export function folderActions({
 
   function chooseOwnFolder(placeholder: string, fits: (folder: Folder) => boolean, onPick: (account: Account, folder: Folder) => void) {
     const commands = (accounts ?? []).flatMap((a) =>
-      (folders[a.id] ?? []).filter(fits).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
+      (folders[a.id] ?? NO_FOLDERS).all.filter(fits).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
     )
     if (!commands.length) return notify(shown(t('No folders of your own yet. Make one with ⌘K → New folder.')))
     setOverlay({ name: 'palette', commands, placeholder })
@@ -141,7 +141,7 @@ export function folderActions({
           notify((e as Error).message)
         }
       },
-      refused: (name) => folderRefuses(account, folders[account.id] ?? [], name, parent?.path ?? null),
+      refused: (name) => folderRefuses(account, (folders[account.id] ?? NO_FOLDERS).all, name, parent?.path ?? null),
     })
   }
 
@@ -164,17 +164,17 @@ export function folderActions({
       folder.name,
       t('Folder'),
       (name, done) => changeFolder(account, folder, { name }, done),
-      (name) => folderRefuses(account, folders[account.id] ?? [], name, folder.parent ?? null, folder.path),
+      (name) => folderRefuses(account, (folders[account.id] ?? NO_FOLDERS).all, name, folder.parent ?? null, folder.path),
     )
   }
 
   function moveFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Move folder…'), changeable, (a, f) => moveFolder(a, f))
-    const list = folders[account.id] ?? []
+    const list = (folders[account.id] ?? NO_FOLDERS).all
     const delimiter = delimiterIn(list)
     const inIt = (f: Folder) => f.path === folder.path || Boolean(delimiter && f.path.startsWith(folder.path + delimiter))
     const places = list.filter((f) => holdsFolders(account, f) && !inIt(f) && f.path !== folder.parent)
-    const parent = folder.parent ? folderAt(folders, { account: account.id, folder: folder.parent }) : undefined
+    const parent = folder.parent ? folders[account.id]?.at(folder.parent) : undefined
     const from = parent ? folderName(parent) : (folder.parent ?? '')
     const move = (to: Folder | null) =>
       changeFolder(
@@ -244,7 +244,7 @@ export function folderActions({
     if (accountId === undefined) return [...read(inEveryAccount(role)), { id: 'menu:new', label: t('New folder…'), group: '', run: () => newFolder() }]
     const account = accountOf(accountId)
     if (!account) return []
-    const folder = path ? folderAt(folders, { account: accountId, folder: path }) : undefined
+    const folder = path ? folders[accountId]?.at(path) : undefined
     const canHold = (!folder || holdsFolders(account, folder)) && mayIn(folder, 'create')
     const changes = folder && changeable(folder)
     return [

@@ -3,7 +3,7 @@ import { Choice, Group, Hint, PictureChoice, Switch } from '../components/Contro
 import { t } from '../i18n'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import type { SectionEntry } from './sections'
-import type { Appearance } from '../../../server/api/settings.js'
+import type { Appearance } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const appearanceSection: SectionEntry = {
@@ -23,7 +23,7 @@ export const appearanceSection: SectionEntry = {
 }
 
 export function AppearanceSettings({ appearance, single, onChange }: { appearance: Appearance; single: boolean; onChange: (appearance: Appearance) => void }) {
-  const set = (change: Appearance) => onChange({ ...appearance, ...change })
+  const set = (change: Partial<Appearance>) => onChange({ ...appearance, ...change })
   return (
     <div className="appearance">
       <h2>{t('Appearance')}</h2>
@@ -31,7 +31,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       <Group>
         <Choice
           label={t('Theme')}
-          value={appearance.theme ?? 'system'}
+          value={appearance.theme}
           options={[
             ['system', t('System')],
             ['light', t('Light')],
@@ -39,10 +39,10 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
           ]}
           onChange={(theme) => set({ theme })}
         />
-        <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
+        <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail} onChange={(darkMail) => set({ darkMail })} />
         <Choice
           label={t('Text size')}
-          value={appearance.textSize ?? 'medium'}
+          value={appearance.textSize}
           options={[
             ['small', t('Small')],
             ['medium', t('Medium')],
@@ -52,7 +52,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         />
         <Choice
           label={t('Rows in the list')}
-          value={appearance.density ?? 'comfortable'}
+          value={appearance.density}
           options={[
             ['comfortable', t('Comfortable')],
             ['compact', t('Compact')],
@@ -64,7 +64,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       <Group title={t('Layout')}>
         <PictureChoice
           label={t('Open mail')}
-          value={appearance.readingPane ?? 'off'}
+          value={appearance.readingPane}
           options={[
             ['off', t('In place of the list'), <OpenMail where="off" />],
             ['right', t('To the right of the list'), <OpenMail where="right" />],
@@ -74,7 +74,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         />
         <PictureChoice
           label={t('Messages in a conversation')}
-          value={appearance.conversation ?? 'time'}
+          value={appearance.conversation}
           options={[
             ['time', t('By time'), <ConversationLayout layout="time" />],
             ['tree', t('As a tree'), <ConversationLayout layout="tree" />],
@@ -84,7 +84,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         />
         <PictureChoice
           label={t('Conversations in the list')}
-          value={appearance.listing ?? 'row'}
+          value={appearance.listing}
           options={[
             ['row', t('A row each'), <Listing listing="row" />],
             ['messages', t('With their messages'), <Listing listing="messages" />],
@@ -92,7 +92,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
           onChange={(listing) => set({ listing })}
         />
         {appearance.listing === 'messages' && <Hint>{t('→ and ← open and fold a conversation.')}</Hint>}
-        <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
+        <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
       </Group>
     </div>
   )

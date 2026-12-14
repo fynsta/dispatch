@@ -6,7 +6,7 @@ import { handOverEach } from '../link.ts'
 import { isPictogram } from './pictograms.ts'
 import { isHue } from '../colors.ts'
 import { t } from '../text/words.ts'
-import type { Account as ApiAccount, Server } from '../api/accounts.js'
+import type { Account as ApiAccount, Server } from '../api/accounts.ts'
 
 export type Account = Omit<ApiAccount, 'calendar'> & { calendar?: { url: string } | null; username?: string; imap?: Server; smtp?: Server; sieve?: Server; contacts?: unknown }
 

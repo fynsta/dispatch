@@ -8,9 +8,10 @@ import { ToldBy } from '../components/ToldBy'
 import { t, tx } from '../i18n'
 import { Confirm } from '../components/Confirm'
 import { lengthText } from '../times'
-import type { Booked, BookedEvent, Message, Summary } from '../../../server/api/mail.js'
-import type { EventDraft } from '../../../server/api/calendar.js'
-import type { TaskMail } from '../../../server/api/tasks.js'
+import type { Booked, BookedEvent } from '../../../server/api/bookings.ts'
+import type { Message, Summary } from '../../../server/api/mail.ts'
+import type { EventDraft } from '../../../server/api/calendar.ts'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
 export type BookedCardProps = {
   message: Message

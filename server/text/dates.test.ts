@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dayKey, daysIn, isDay, isDayOf, later, startOfWeek, thisMonth } from './dates.ts'
+import { dayKey, daysIn, isDay, isDayOf, later, minutesUntil, startOfWeek, thisMonth } from './dates.ts'
 
 afterEach(() => vi.useRealTimers())
+
+describe('the minutes until a time', () => {
+  it('count a started minute as a whole one', () => {
+    const now = new Date('2026-10-22T10:00:00Z')
+    expect(['2026-10-22T10:09:20Z', '2026-10-22T10:10:00Z', '2026-10-22T09:58:30Z'].map((at) => minutesUntil(at, now))).toEqual([10, 10, -1])
+  })
+})
 
 describe('a day here', () => {
   it('is written as YYYY-MM-DD', () => {

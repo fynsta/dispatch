@@ -1,26 +1,25 @@
 import { between } from '../calendar/calendars.ts'
-import { msOf } from '../text/dates.ts'
 import { languagesOf, patternsFor } from '../text/languages.ts'
-import { sameName } from './bookings.ts'
+import { sameName, type BookingEvent } from './bookings.ts'
 import { matchesStay } from './hotels.ts'
-import type { Occurrence } from '../api/calendar.js'
+import type { Occurrence } from '../api/calendar.ts'
 import { event } from '../calendar/reading.ts'
 import { titledFlight, type FlightsWanted } from './flights.ts'
-import { flightNumber } from './airports.ts'
+import { flightCode } from '../api/bookings.ts'
 
 export type Title = string | null | undefined
 
 const starting = (from: number, to: number) =>
-  between(from, to + 1, { hidden: true }).filter((o) => o.status !== 'cancelled' && msOf(o.start) >= from && msOf(o.start) <= to)
+  between(from, to + 1, { hidden: true }).filter((o) => !o.isCancelled && o.startMs >= from && o.startMs <= to)
 
-const bookingEvent = (found: Occurrence) => ({ ...found, fromGmail: Boolean(event(found.id)?.fromGmail) })
+const bookingEvent = (found: Occurrence): BookingEvent => ({ ...found, fromGmail: Boolean(event(found.id)?.fromGmail) })
 
 export function flightEvents({ numbers, reference }: FlightsWanted, from: number, to: number) {
   const wanted = new Set(numbers)
   const booked = reference && new RegExp(`\\b${reference}\\b`)
   return starting(from, to).flatMap((found) => {
     const titled = titledFlight(found.summary)
-    const number = titled && flightNumber(titled)
+    const number = titled && flightCode(titled)
     const isWanted = number && (wanted.has(number) || (booked && booked.test(event(found.id)?.description ?? '')))
     return isWanted ? [{ number, event: bookingEvent(found) }] : []
   })

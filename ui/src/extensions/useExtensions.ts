@@ -5,7 +5,7 @@ import type { Command } from '../components/Palette'
 import type { Shared } from '../app/screen'
 import type { Asked } from './ExtensionDialogs'
 import type { Command as Added } from '../../../extensions/dispatch'
-import type { Extension } from '../../../server/api/extensions.js'
+import type { Extension } from '../../../server/api/extensions.ts'
 import { extensionShortcut, type Keymap } from '../../../server/keys.ts'
 
 export function useExtensions({ settings, saveSettings, notify, remember, keymap }: Pick<Shared, 'settings' | 'saveSettings' | 'notify' | 'remember'> & { keymap: Keymap }) {
@@ -16,8 +16,8 @@ export function useExtensions({ settings, saveSettings, notify, remember, keymap
   live.current = loaded
   const started = useRef(new Set<string>())
   const aiReady = useRef(false)
-  aiReady.current = settings.ai?.ready === true
-  const on = settings.extensions ?? []
+  aiReady.current = settings.ai.ready
+  const on = settings.extensions
 
   useEffect(() => void call('GET /api/extensions').then(setExtensions, () => {}), [on.join()])
 

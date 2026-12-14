@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { components, contentText, escapeText, PRODID, quotedPrintable, unescape, unfoldedLines, type Component, type Line } from '../text/contentlines.ts'
 import { givenAndFamily, isAddress, mailtoAddress } from '../text/addresses.ts'
-import type { AddressLabels } from './address-labels.ts'
+import type { AddressLabels } from '../api/people.ts'
 import { birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
-import type { ContactDetails, Phone, Place } from './details.ts'
+import type { ContactDetails, Phone, Place } from '../api/people.ts'
 import type { Photo, Picture } from './photos.ts'
 
 export function readCards(text: string) {

@@ -1,8 +1,8 @@
 import { useRef, useState, type HTMLAttributes } from 'react'
-import { daysBetween, msOf, shiftedBy } from '../../../server/text/dates.ts'
+import { daysBetween, shiftedBy } from '../../../server/text/dates.ts'
 import { takesTasks, type CalendarTasks } from '../tasks/DayTasks'
 import type { EventActions } from './Events'
-import type { Occurrence } from '../../../server/api/calendar.js'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 const DRAGGED = 'application/x-dispatch-event'
 
@@ -17,8 +17,8 @@ export function useDayDrag(occurrences: Occurrence[], movable: (o: Occurrence) =
     const o = was && occurrences.find((x) => x.id === was.id)
     const by = o ? daysBetween(was.day, day) : 0
     if (!o || !by) return
-    const shift = (at: string) => shiftedBy(new Date(msOf(at)), by)
-    void move(o, shift(o.start), shift(o.end), o.allDay)
+    const shift = (ms: number) => shiftedBy(new Date(ms), by)
+    void move(o, shift(o.startMs), shift(o.endMs), o.allDay)
   }
 
   return {

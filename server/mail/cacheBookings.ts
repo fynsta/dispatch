@@ -1,6 +1,6 @@
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
-import type { TaskMail } from '../api/tasks.js'
+import type { TaskMail } from '../api/tasks.ts'
 import type { Said } from '../bookings/flightChanges.ts'
 import type { SaidOfStays } from '../bookings/stayChanges.ts'
 import type { SaidOfInvite } from '../calendar/inviteChanges.ts'

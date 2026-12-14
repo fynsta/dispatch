@@ -10,8 +10,8 @@ import { PaletteFrame } from '../components/Palette'
 import { AnswerText } from './AnswerText'
 import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
-import type { AskFound } from '../../../server/api/ai.js'
-import type { VoiceState } from '../../../server/api/voice.js'
+import type { AskFound } from '../../../server/api/ai.ts'
+import type { VoiceState } from '../../../server/api/voice.ts'
 
 function QueryLinks({ queries, onSearch }: { queries: string[]; onSearch: (query: string) => void }) {
   return queries.map((q, i) => (

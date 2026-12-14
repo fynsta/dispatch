@@ -93,12 +93,12 @@ export async function searchPage(account: MailAccount, path: string, query: stri
 
 export async function searchFolders(account: MailAccount, path: string, query: string) {
   const gmail = labelsAreFolders(account)
-  const list = await knownFolders(account)
+  const folders = await knownFolders(account)
   const { places, without } = scope(query)
   const named = (place: string) =>
-    list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
-  const binned = list.filter(deletesForGood)
-  const kept = list.filter((f) => (gmail ? f.role === 'all' : f.role !== 'starred' && !deletesForGood(f)))
+    folders.byRole(place) ?? folders.all.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
+  const binned = folders.all.filter(deletesForGood)
+  const kept = folders.all.filter((f) => (gmail ? f.role === 'all' : f.role !== 'starred' && !deletesForGood(f)))
   type Place = { path: string | undefined; also?: string; outOf?: string }
   const where = (places ?? [null]).flatMap((place): Place[] => {
     if (!place) return [{ path }, ...kept.map((f) => ({ path: f.path }))]

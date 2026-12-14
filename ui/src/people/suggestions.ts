@@ -1,7 +1,7 @@
 import { fold, foldedWords, variants } from '../../../server/text/fold.ts'
 import { call } from '../api'
 import { cached } from '../cached'
-import type { Contact, ContactGroup } from '../../../server/api/people.js'
+import type { Contact, ContactGroup } from '../../../server/api/people.ts'
 
 const contacts = cached(() => call('GET /api/contacts'), [] as Contact[])
 const groups = cached(() => call('GET /api/groups'), [] as ContactGroup[])

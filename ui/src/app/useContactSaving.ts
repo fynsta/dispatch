@@ -9,9 +9,9 @@ import { addressesOf, hasAddress } from '../people/contactList'
 import { useData } from './data'
 import { useScreen } from './screen'
 import type { SavedContact, usePeopleList } from './usePeopleList'
-import type { Account } from '../../../server/api/accounts.js'
-import type { AddressBook, PersonInfo } from '../../../server/api/people.js'
-import type { Person } from '../../../server/api/mail.js'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { AddressBook, PersonInfo } from '../../../server/api/people.ts'
+import type { Person } from '../../../server/api/person.ts'
 
 export function useContactSaving({
   people,
