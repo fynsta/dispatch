@@ -56,6 +56,28 @@ function failed(parsed: Headed, results: AuthResult[], aligned: (d?: string) => 
   return spfFailed && !dkimPassed.some((r) => aligned(signer(r)))
 }
 
+export function signedBySender(parsed: Headed, account: Receiver | undefined, headers: string[]) {
+  const address = senderOf(parsed)?.address
+  if (!address?.includes('@')) return false
+  const aligned = alignedWith(asciiDomainOf(address))
+  const passed = (trustedResults(parsed.headerLines ?? [], account) ?? []).filter((r) => r.method === 'dkim' && r.result === 'pass' && aligned(signer(r))).map(signer)
+  return (parsed.headerLines ?? [])
+    .filter((l) => l.key === 'dkim-signature')
+    .map((l) => signatureTags(l.line))
+    .some((tags) => passed.includes(tags.d) && headers.every((name) => tags.h.split(':').includes(name)))
+}
+
+function signatureTags(line: string) {
+  const tags = Object.fromEntries(
+    unfold(line)
+      .replace(/^[^:]*:/, '')
+      .split(';')
+      .map((tag) => tag.replace(/\s+/g, ''))
+      .map((tag) => [tag.slice(0, tag.indexOf('=')).toLowerCase(), tag.slice(tag.indexOf('=') + 1)]),
+  )
+  return { d: (tags.d ?? '').toLowerCase(), h: (tags.h ?? '').toLowerCase() }
+}
+
 export function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
   const address = senderOf(parsed)?.address?.toLowerCase()
   if (!address || !own.some((o) => o.toLowerCase() === address)) return false

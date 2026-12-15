@@ -4,7 +4,7 @@ import * as https from 'node:https'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 import * as smtp from './send.ts'
-import { offers, unsubscribe } from './unsubscribe.ts'
+import { unsubscribe } from './unsubscribe.ts'
 
 vi.mock('node:https', { spy: true })
 vi.mock('node:dns', { spy: true })
@@ -49,34 +49,6 @@ beforeEach(() => {
       }
       return req
     },
-  })
-})
-
-describe('offers', () => {
-  it('finds the link, the address and one-click', () => {
-    expect(offers(headers(['mailto:unsub@list.example?subject=stop', 'https://list.example/u/1']))).toEqual({
-      url: 'https://list.example/u/1',
-      mailto: 'mailto:unsub@list.example?subject=stop',
-      oneClick: true,
-    })
-  })
-
-  it('reads headers folded over several lines, whatever their case', () => {
-    const folded = 'list-unsubscribe: <mailto:unsub@list.example>,\r\n <https://list.example/u/2>\r\nLIST-UNSUBSCRIBE-POST:\r\n\tList-Unsubscribe=One-Click\r\n'
-    expect(offers(folded)).toEqual({ url: 'https://list.example/u/2', mailto: 'mailto:unsub@list.example', oneClick: true })
-  })
-
-  it('takes the first web link and the first address of several', () => {
-    const found = offers(headers(['http://list.example/a', 'https://list.example/b', 'MAILTO:one@list.example', 'mailto:two@list.example'], false))
-    expect(found).toEqual({ url: 'http://list.example/a', mailto: 'MAILTO:one@list.example', oneClick: false })
-  })
-
-  it('finds nothing without the header', () => {
-    expect(offers('Subject: Hi\r\nX-List-Unsubscribe: <https://list.example/u>\r\n')).toEqual({ url: undefined, mailto: undefined, oneClick: false })
-  })
-
-  it('does not take another List-Unsubscribe-Post value for one-click', () => {
-    expect(offers('List-Unsubscribe: <https://list.example/u>\r\nList-Unsubscribe-Post: Something=Else\r\n').oneClick).toBe(false)
   })
 })
 

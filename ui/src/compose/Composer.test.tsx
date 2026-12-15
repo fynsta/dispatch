@@ -1465,7 +1465,7 @@ describe('write with AI', () => {
   })
 
   it('gives the model the plain-text mail a forward passes on', async () => {
-    const mail = { subject: 'Lunch', from: { name: 'Anna', address: 'anna@example.com' }, replyTo: [], to: [], cc: [], date: '2026-10-20T10:00:00.000Z', references: [], html: null, text: 'Can we meet on Thursday?', attachments: [], unsubscribe: false }
+    const mail = { subject: 'Lunch', from: { name: 'Anna', address: 'anna@example.com' }, replyTo: [], to: [], cc: [], date: '2026-10-20T10:00:00.000Z', references: [], html: null, text: 'Can we meet on Thursday?', attachments: [], unsubscribe: 'none' }
     const { server } = open(replyDraft('forward', mail as Message, me, 'Fynn'), { ai: true, signatures: { a1: 'Fynn' } })
     server.on('POST ai/write', () => new Response('{"text":"See below."}\n'))
     press(body(), 'j', { metaKey: true })

@@ -8,7 +8,7 @@ import type { Message, Receipt } from '../../../server/api/mail.ts'
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 
 const message = (asksReceipt: Message['asksReceipt']) =>
-  ({ subject: 'The plan', from: { name: 'Anna', address: 'anna@example.org' }, replyTo: [], to: [], cc: [], date: '2026-10-22T09:30:00.000Z', references: [], html: null, text: 'Here', attachments: [], unsubscribe: false, asksReceipt }) as Message
+  ({ subject: 'The plan', from: { name: 'Anna', address: 'anna@example.org' }, replyTo: [], to: [], cc: [], date: '2026-10-22T09:30:00.000Z', references: [], html: null, text: 'Here', attachments: [], unsubscribe: 'none', asksReceipt }) as Message
 
 function asking(asks: Message['asksReceipt']) {
   const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()

@@ -72,7 +72,7 @@ export function occurrence(summary: string, start: string, end: string, fields: 
 
 export const day = (n: number, hour = 9) => new Date(Date.UTC(2026, 9, n, hour)).toISOString()
 
-export const message = (fields: Partial<Message> = {}): Message => ({ subject: '', from: {}, replyTo: [], to: [], cc: [], date: '', references: [], html: null, text: '', attachments: [], unsubscribe: false, ...fields })
+export const message = (fields: Partial<Message> = {}): Message => ({ subject: '', from: {}, replyTo: [], to: [], cc: [], date: '', references: [], html: null, text: '', attachments: [], unsubscribe: 'none', ...fields })
 
 export const booked = (fields: Partial<Booked> = {}): Booked => ({ flights: [], hotels: [], trains: [], buses: [], restaurants: [], tickets: [], appointments: [], ...fields })
 

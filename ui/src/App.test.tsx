@@ -834,7 +834,7 @@ describe('the toolbar', () => {
 
   it('reading, offers to unsubscribe beside the sender only for a list message', async () => {
     const server = inbox()
-    server.bodies.set('<sale@test>', { unsubscribe: true })
+    server.bodies.set('<sale@test>', { unsubscribe: 'offered' })
     await start(server)
     await readLunch()
     const reader = () => within(document.querySelector('.reader') as HTMLElement)

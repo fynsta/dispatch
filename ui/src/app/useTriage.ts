@@ -296,7 +296,21 @@ export function useTriage({
   function toggleSpam(list: Thread[]) {
     if (feedsCannot(list, t('Feed items can’t be marked spam.'), notify)) return
     if (viewRole === 'spam') move(list, 'inbox', tn(list.length, 'Moved to Inbox', '{n} moved to Inbox'))
-    else move(list, 'spam', tn(list.length, 'Marked spam', '{n} marked spam'))
+    else {
+      const confirmed = list.filter((thread) => bodies.ready(unsubscribingThrough(thread))?.unsubscribe === 'one-click')
+      if (confirmed.length) void markSpamUnsubscribing(list, confirmed)
+      else move(list, 'spam', tn(list.length, 'Marked spam', '{n} marked spam'))
+    }
+  }
+
+  async function markSpamUnsubscribing(list: Thread[], confirmed: Thread[]) {
+    notify(t('Unsubscribing…'), false, 15 * SECOND_MS)
+    const results = await Promise.all(confirmed.map(unsubscribeFrom))
+    const count = results.filter((r) => r.how === 'one-click' || r.how === 'mail').length
+    const done = count
+      ? tn(list.length, 'Marked spam and unsubscribed', '{n} marked spam, unsubscribed from {count}', { count })
+      : tn(list.length, 'Marked spam, but couldn’t unsubscribe', '{n} marked spam, unsubscribed from {count}', { count })
+    move(list, 'spam', done)
   }
 
   function snooze(list: Thread[]) {
@@ -362,9 +376,13 @@ export function useTriage({
     )
   }
 
-  async function unsubscribeFrom(thread: Thread): Promise<Unsubscribed> {
+  function unsubscribingThrough(thread: Thread) {
     const theirs = thread.fromOthers(isOwn)
-    const m = theirs.findLast((m) => bodies.ready(m)?.unsubscribe) ?? theirs.at(-1) ?? thread.latest
+    return theirs.findLast((m) => (bodies.ready(m)?.unsubscribe ?? 'none') !== 'none') ?? theirs.at(-1) ?? thread.latest
+  }
+
+  async function unsubscribeFrom(thread: Thread): Promise<Unsubscribed> {
+    const m = unsubscribingThrough(thread)
     const sender = displayName(m.from)
     try {
       return { thread, sender, ...(await call('POST /api/unsubscribe', itemOf(m))) }

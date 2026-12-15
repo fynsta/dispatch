@@ -607,6 +607,40 @@ describe('mailing lists', () => {
 })
 
 describe('unsubscribing', () => {
+  async function markSpam(unsubscribe: 'offered' | 'one-click', answer = () => ({ how: 'one-click' })) {
+    const server = inbox()
+    server.bodies.set('<sale@test>', { unsubscribe })
+    server.unsubscribe = answer
+    await start(server)
+    press('j')
+    press('j')
+    press('Enter')
+    await screen.findByText('Text of Autumn sale')
+    const sale = itemsOf(server, 'Autumn sale')[0]
+    press('!')
+    await waitFor(() => expect(server.requests('POST move')[0]?.body.to).toBe('spam'))
+    return { server, sale }
+  }
+
+  it('unsubscribes too when marking a confirmed sender spam', async () => {
+    const { server, sale } = await markSpam('one-click')
+    await toasted('Marked spam and unsubscribed')
+    expect(server.requests('POST unsubscribe').map((c) => c.body)).toEqual([sale])
+  })
+
+  it('says when it marked spam but couldn’t unsubscribe', async () => {
+    await markSpam('one-click', () => {
+      throw new Refusal('The sender refused the unsubscribe (500).')
+    })
+    await toasted('Marked spam, but couldn’t unsubscribe')
+  })
+
+  it('only marks spam where the sender isn’t confirmed', async () => {
+    const { server } = await markSpam('offered')
+    await toasted('Marked spam')
+    expect(server.requests('POST unsubscribe')).toHaveLength(0)
+  })
+
   it('unsubscribes with ⌘U and marks it done', async () => {
     const server = await start()
     press('j')
@@ -672,7 +706,7 @@ describe('unsubscribing', () => {
 
   it('unsubscribes through the newest message that offers a way', async () => {
     const server = inbox()
-    server.bodies.set('<lunch-1@test>', { unsubscribe: true })
+    server.bodies.set('<lunch-1@test>', { unsubscribe: 'offered' })
     await start(server)
     press('j')
     press('o')

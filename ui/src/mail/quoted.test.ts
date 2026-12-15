@@ -25,7 +25,7 @@ const summary = (id: string, over: Partial<Summary> = {}): Summary => ({
   snippet: '',
   ...over,
 })
-const body = (html: string): Message => ({ subject: 'Re: Plan', from: {}, replyTo: [], to: [], cc: [], date: '', references: [], html, text: '', attachments: [], unsubscribe: false })
+const body = (html: string): Message => ({ subject: 'Re: Plan', from: {}, replyTo: [], to: [], cc: [], date: '', references: [], html, text: '', attachments: [], unsubscribe: 'none' })
 
 const outlook = `<div class="WordSection1"><p>Passt, ich bin dabei.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Von:</b> Tom Berger &lt;tom@example.org&gt;<br><b>Gesendet:</b> Montag, 3. November 2026 14:20<br><b>An:</b> Clara Weber &lt;clara@example.org&gt;<br><b>Cc:</b> Ben Okafor &lt;ben@example.org&gt;; Mila Krause &lt;mila@example.org&gt;<br><b>Betreff:</b> AW: Plan</p></div><p>Dann Donnerstag um zehn?</p><div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Von:</b> Clara Weber &lt;clara@example.org&gt;<br><b>Gesendet:</b> Montag, 3. November 2026 09:05<br><b>An:</b> Tom Berger &lt;tom@example.org&gt;<br><b>Betreff:</b> Plan</p></div><p>Wann passt es euch?</p></div>`
 

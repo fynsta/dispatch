@@ -174,8 +174,11 @@ export const Message = v.object({
   language: v.optional(v.string()),
   /** `locked`: password-protected, so its content hasn't been checked. */
   attachments: v.array(v.object({ index: v.number(), filename: v.string(), contentType: v.string(), size: v.number(), locked: v.optional(v.boolean()), pages: v.optional(v.number()) })),
-  /** Whether it came through a list that says how to unsubscribe. */
-  unsubscribe: v.boolean(),
+  /**
+   * Whether it came through a list that says how to unsubscribe: `one-click` where its sender is confirmed and the list
+   * takes a one-click unsubscribe, which marking it spam does too.
+   */
+  unsubscribe: v.picklist(['none', 'offered', 'one-click']),
   /** The mailing list it came through (List-Id) and, if the list takes mail, its posting address (List-Post). */
   list: v.optional(MailingList),
   /** The calendar invitation it carries, or an answer to one. */

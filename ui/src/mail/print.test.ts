@@ -10,7 +10,7 @@ const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
 
 function body(fields: Partial<Message> = {}): Message {
-  return { subject: 'Lunch?', from: anna, replyTo: [], to: [me], cc: [], date: '2026-10-01T09:00:00Z', references: [], html: null, text: '', attachments: [], unsubscribe: false, ...fields }
+  return { subject: 'Lunch?', from: anna, replyTo: [], to: [me], cc: [], date: '2026-10-01T09:00:00Z', references: [], html: null, text: '', attachments: [], unsubscribe: 'none', ...fields }
 }
 const printed = (message: Partial<Message>, summary: Partial<Summary> = {}, images = false): Printed => ({ summary: mail(summary), message: body(message), images })
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')

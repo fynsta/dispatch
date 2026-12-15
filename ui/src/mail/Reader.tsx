@@ -191,7 +191,7 @@ export function Reader(props: Props) {
   const [told, setTold] = useState(new Map<string, Told>())
   const loaded: Props['onLoaded'] = (summary, message) => {
     if (isQuoted(summary)) return
-    const now = { by: message.by, unsubscribe: Boolean(message.unsubscribe) }
+    const now = { by: message.by, unsubscribe: message.unsubscribe !== 'none' }
     setTold((known) => (sameTold(known.get(summary.id), now) ? known : new Map(known).set(summary.id, now)))
     translateAsOpened(summary, message.language)
     onLoaded(summary, message)

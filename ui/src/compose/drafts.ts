@@ -164,6 +164,6 @@ export function sentAs(draft: Draft, account: Account, identities: Identity[], i
   const references = draft.references ?? []
   return {
     summary: { id, accountId: draft.accountId, folder: '', uid: 0, messageId: null, parents: references, threadId: null, from, to, subject: draft.subject, date, woke: null, seen: true, starred: false, draft: true, snippet: '' },
-    message: { subject: draft.subject, from, replyTo: [], to, cc: peopleOnLine(draft.cc), bcc: peopleOnLine(draft.bcc), date, references, html: isFormatted(draft.text, draft.quote) ? messageHtml(draft.text, draft.quote) : null, text: plainOf(draft.text), attachments: [], unsubscribe: false },
+    message: { subject: draft.subject, from, replyTo: [], to, cc: peopleOnLine(draft.cc), bcc: peopleOnLine(draft.bcc), date, references, html: isFormatted(draft.text, draft.quote) ? messageHtml(draft.text, draft.quote) : null, text: plainOf(draft.text), attachments: [], unsubscribe: 'none' },
   }
 }

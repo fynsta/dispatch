@@ -100,6 +100,6 @@ function messageOf(m: QuotedSummary, mail: QuotedMail | undefined): Message {
     html: mail?.html || null,
     text: mail?.text ?? '',
     attachments: [],
-    unsubscribe: false,
+    unsubscribe: 'none',
   }
 }

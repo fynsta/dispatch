@@ -887,7 +887,7 @@ describe('a message', () => {
       references: ['<1@x>', '<2@x>'],
       html: null,
       text: 'The report.',
-      unsubscribe: true,
+      unsubscribe: 'offered',
       attachments: [
         { index: 0, filename: 'report.pdf', contentType: 'application/pdf', size: 8 },
         { index: 1, filename: 'attachment-2', contentType: 'application/octet-stream', size: 3 },
@@ -908,7 +908,7 @@ describe('a message', () => {
     expect(body.html).toContain('data:image/png;base64,')
     expect(body.attachments).toEqual([{ index: 1, filename: 'prices.csv', contentType: 'text/csv', size: 10 }])
     expect(body.references).toEqual(['<only@x>'])
-    expect(body.unsubscribe).toBe(false)
+    expect(body.unsubscribe).toBe('none')
     expect(body.replyTo).toEqual([])
     expect(body.cc).toEqual([])
   })

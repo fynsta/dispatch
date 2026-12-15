@@ -14,7 +14,7 @@ const zermatt: Hotel = { name: 'Pension Bergsicht', checkIn: '2027-01-08', check
 const event = { id: 'ev1', start: '2026-12-10', end: '2026-12-12', summary: 'Stay at Pinecrest Inn' }
 
 const message = (hotels: Hotel[]) =>
-  ({ subject: 'Booked', from: { name: 'Stays', address: 'noreply@stays.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, hotels }) as Message
+  ({ subject: 'Booked', from: { name: 'Stays', address: 'noreply@stays.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: 'none', hotels }) as Message
 const card = (hotels: Hotel[], props: { version?: number; onShowEvent?: (event: BookedEvent) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
   <HotelsCard message={message(hotels)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvents={props.onAddEvents} />
 )

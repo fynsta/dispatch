@@ -85,7 +85,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect((await api('unread')).accounts[account.id]).toBe(1)
 
     const opened = await api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid })}`)
-    expect(opened).toMatchObject({ subject: 'Lunch on Friday?', from: { address: 'anna@example.com', name: 'Anna Schmidt' }, html: null, unsubscribe: false })
+    expect(opened).toMatchObject({ subject: 'Lunch on Friday?', from: { address: 'anna@example.com', name: 'Anna Schmidt' }, html: null, unsubscribe: 'none' })
     expect(opened.text.trim()).toBe('There is a new place by the river.')
     expect((await api('unread')).accounts[account.id]).toBe(1)
     await api('flag', { items: [itemOf(message)], flag: 'seen', value: true })

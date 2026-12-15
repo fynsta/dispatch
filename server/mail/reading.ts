@@ -18,7 +18,7 @@ import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
 import { roleOf } from './folders.ts'
 import { writtenTo } from './written.ts'
-import { listOf } from './lists.ts'
+import { howToUnsubscribe, listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
 import { messageFileName } from '../text/filenames.ts'
@@ -114,6 +114,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     gmailAdds: gmailAddsUntil(account, parsed.date, Object.values(holds).flat()),
     language: checked('its language', () => writtenIn(ownOf(parsed)), undefined),
     list: listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n')),
+    unsubscribe: howToUnsubscribe(parsed, account),
   }
 }
 
@@ -121,7 +122,7 @@ function messageOf(parsed: Parsed, found: Found): Message {
   const from: Person = people(parsed.from)[0] ?? {}
   const onBehalf = people(parsed.headers.get('sender') as Field)[0]
   const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null
-  const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list, pages } = found
+  const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list, unsubscribe, pages } = found
   return {
     subject: parsed.subject ?? '',
     from,
@@ -136,7 +137,7 @@ function messageOf(parsed: Parsed, found: Found): Message {
     html: parsed.html || null,
     text: parsed.text ?? '',
     ...(language && { language }),
-    unsubscribe: Boolean((parsed.headers.get('list') as { unsubscribe?: unknown } | undefined)?.unsubscribe),
+    unsubscribe,
     ...(list && { list }),
     ...(invite && { invite }),
     ...(meeting && { meeting }),

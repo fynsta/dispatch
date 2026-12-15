@@ -17,7 +17,7 @@ const bike: Appointment = { name: 'Swapfiets', start: '2026-11-12T17:30', addres
 const event = { id: 'ev1', start: '2026-11-20T09:58:00.000Z', end: '2026-11-20T10:36:00.000Z', summary: 'Train to Mannheim Hbf' }
 
 const message = (booked: Partial<Message>) =>
-  ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, ...booked }) as Message
+  ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: 'none', ...booked }) as Message
 const card = (booked: Partial<Message>, props: { version?: number; onShowEvent?: (event: BookedEvent) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
   <BookingsCard message={message(booked)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvents={props.onAddEvents} />
 )

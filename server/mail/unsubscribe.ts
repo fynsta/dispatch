@@ -1,28 +1,21 @@
 import { request } from 'node:https'
 import * as log from '../log.ts'
 import { pointsInside, publicLookup } from '../net/public-only.ts'
-import { headerIn } from '../text/mime.ts'
 import * as smtp from './send.ts'
 import { parseMailto } from './mailto.ts'
+import { offers, oneClickUrl } from './lists.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Unsubscribed } from '../api/mail.ts'
 import { SECOND_MS } from '../text/dates.ts'
 
-export function offers(headers: string) {
-  const uris = [...(headerIn(headers, 'list-unsubscribe') ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())
-  return {
-    url: uris.find((u) => /^https?:\/\//i.test(u)),
-    mailto: uris.find((u) => /^mailto:/i.test(u)),
-    oneClick: /^List-Unsubscribe=One-Click/i.test(headerIn(headers, 'list-unsubscribe-post') ?? ''),
-  }
-}
-
 export async function unsubscribe(account: MailAccount, headers: string): Promise<Unsubscribed> {
-  const { url, mailto, oneClick } = offers(headers)
+  const offered = offers(headers)
+  const { url, mailto } = offered
+  const oneClick = oneClickUrl(offered)
   let refused: (Error & { code?: string }) | null = null
-  if (url && oneClick && /^https:/i.test(url)) {
-    refused = await post(url).then(
+  if (oneClick) {
+    refused = await post(oneClick).then(
       () => null,
       (e) => e,
     )

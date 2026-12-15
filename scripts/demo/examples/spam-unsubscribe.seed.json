@@ -1,0 +1,31 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Deals Daily <offers@deals-daily.test>",
+      "subject": "You have been selected!!!",
+      "text": "Claim your prize today.",
+      "headers": ["List-Unsubscribe: <https://deals-daily.test/u>, <mailto:stop@deals-daily.test>", "List-Unsubscribe-Post: List-Unsubscribe=One-Click"],
+      "minutesAgo": 60
+    },
+    {
+      "from": "Angelshop <news@angelshop.test>",
+      "subject": "Tenkara, knife or hoodie as a gift?",
+      "text": "Our Tenkara set is back.\n\nAngelshop",
+      "headers": [
+        "Authentication-Results: mx.test.local; dkim=pass header.d=angelshop.test; dmarc=pass header.from=angelshop.test",
+        "DKIM-Signature: v=1; a=rsa-sha256; d=angelshop.test; s=k1; h=From:To:Subject:List-Unsubscribe:List-Unsubscribe-Post; bh=abc=; b=def==",
+        "List-Unsubscribe: <https://angelshop.test/unsubscribe>, <mailto:leave@angelshop.test?subject=unsubscribe>",
+        "List-Unsubscribe-Post: List-Unsubscribe=One-Click",
+        "List-Id: Angelshop news <news.angelshop.test>"
+      ],
+      "minutesAgo": 30
+    }
+  ]
+}

@@ -19,7 +19,7 @@ const message = (fields: Partial<Message> = {}): Message => ({
   html: null,
   text: 'Please find the report attached.\nIt is in the attachment.',
   attachments: [],
-  unsubscribe: false,
+  unsubscribe: 'none',
   ...fields,
 })
 

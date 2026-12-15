@@ -25,7 +25,7 @@ const message = (fields: Partial<Message> = {}): Message => ({
   html: null,
   text: 'Line one\nLine two',
   attachments: [],
-  unsubscribe: false,
+  unsubscribe: 'none',
   ...fields,
 })
 const when = (m: Message) => keptTime(new Date(m.date))

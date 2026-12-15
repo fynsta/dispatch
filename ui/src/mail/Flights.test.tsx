@@ -15,7 +15,7 @@ const lisbon: Flight = { airline: 'TP', number: '350', from: { code: 'SFO', city
 const event = { id: 'ev1', start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', summary: 'Flight to Doha (QR 124)' }
 
 const message = (flights: Flight[]) =>
-  ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, flights }) as Message
+  ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: 'none', flights }) as Message
 
 describe('the flights a message books', () => {
   it('shows a stub for each flight', () => {
