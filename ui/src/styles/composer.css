@@ -527,12 +527,16 @@
 }
 
 .ask > svg,
-.ask-row > svg {
+.ask-text > svg {
   flex: none;
   color: var(--accent);
 }
 
-.ask-stack {
+.ask button {
+  white-space: nowrap;
+}
+
+.ask-stack:has(> .ask-row + .ask-row) {
   gap: 0;
   padding: 0;
 }
@@ -540,21 +544,24 @@
 .ask-row {
   display: flex;
   flex: 1 1 100%;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: var(--s2) var(--s2) var(--s2) var(--s3);
 }
 
 .ask-row:only-of-type {
-  flex-basis: 0;
-  min-width: min(100%, 320px);
+  display: contents;
 }
 
 .ask-text {
-  flex: 1;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
 }
 
-.ask-stack > .ask-actions {
+.ask-stack:has(> .ask-row + .ask-row) > .ask-actions {
   padding: var(--s2);
 }
 

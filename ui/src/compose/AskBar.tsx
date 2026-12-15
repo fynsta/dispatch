@@ -14,8 +14,10 @@ export function AskBar({ rows, then, onAnyway }: Props) {
     <div className="ask ask-stack" role="alertdialog" aria-label={listed([...new Set(rows.map((row) => row.label))])}>
       {rows.map(({ label, icon, text, fixes }, i) => (
         <div key={i} className="ask-row" role="group" aria-label={label}>
-          {icon}
-          <span className="ask-text">{text}</span>
+          <span className="ask-text">
+            {icon}
+            <span>{text}</span>
+          </span>
           {fixes}
         </div>
       ))}
