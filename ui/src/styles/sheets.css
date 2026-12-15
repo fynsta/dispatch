@@ -7,6 +7,8 @@
   background: var(--scrim);
   backdrop-filter: blur(3px);
   animation: fade var(--fast) ease-out;
+  /* Electron hands the mouse to a drag region even under what is drawn over it. */
+  -webkit-app-region: no-drag;
 }
 
 .dialog:focus {
@@ -16,6 +18,11 @@
 .scrim.welcome {
   background: var(--bg);
   backdrop-filter: none;
+  -webkit-app-region: drag;
+}
+
+.scrim.welcome > * {
+  -webkit-app-region: no-drag;
 }
 
 .scrim.welcome .sheet:has(.welcome-start) {
