@@ -104,9 +104,9 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-type Told = { by?: Person; list?: string; unsubscribe: boolean }
+type Told = { by?: Person; unsubscribe: boolean }
 
-const sameTold = (was: Told | undefined, now: Told) => was?.by?.address === now.by?.address && was?.list === now.list && Boolean(was?.unsubscribe) === now.unsubscribe
+const sameTold = (was: Told | undefined, now: Told) => was?.by?.address === now.by?.address && Boolean(was?.unsubscribe) === now.unsubscribe
 
 const sentOn = (m: Summary, said: (date: string) => string) => (isQuoted(m) && m.quoted.date) || said(m.date)
 
@@ -191,7 +191,7 @@ export function Reader(props: Props) {
   const [told, setTold] = useState(new Map<string, Told>())
   const loaded: Props['onLoaded'] = (summary, message) => {
     if (isQuoted(summary)) return
-    const now = { by: message.by, list: message.list?.name, unsubscribe: Boolean(message.unsubscribe) }
+    const now = { by: message.by, unsubscribe: Boolean(message.unsubscribe) }
     setTold((known) => (sameTold(known.get(summary.id), now) ? known : new Map(known).set(summary.id, now)))
     translateAsOpened(summary, message.language)
     onLoaded(summary, message)
@@ -507,24 +507,25 @@ function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, newTag, 
         avatar
       )}
       <div className="reader-who">
-        <div>
-          <Named person={m.from} onPerson={onSender} title={m.feed && feedTitle(m)} onMenu={onPersonMenu}>
-            <strong>{senderName(m.from, isOwn)}</strong>
-          </Named>{' '}
-          <span className="muted">{isFeed(m) && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
-          <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
-          {by && (
-            <span className="muted via by">
-              {tx('by {name}', {
-                name: (
-                  <Named key="by" person={by} onPerson={isOwn(by) ? undefined : onPerson} onMenu={onPersonMenu}>
-                    {isOwn(by) ? t('you') : displayName(by)}
-                  </Named>
-                ),
-              })}
-            </span>
-          )}
-          {told?.list && <span className="muted via">{t('via {list}', { list: told.list })}</span>}
+        <div className="reader-who-line">
+          <span className="reader-who-said">
+            <Named person={m.from} onPerson={onSender} title={m.feed && feedTitle(m)} onMenu={onPersonMenu}>
+              <strong>{senderName(m.from, isOwn)}</strong>
+            </Named>{' '}
+            <span className="muted">{isFeed(m) && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
+            <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
+            {by && (
+              <span className="muted by">
+                {tx('by {name}', {
+                  name: (
+                    <Named key="by" person={by} onPerson={isOwn(by) ? undefined : onPerson} onMenu={onPersonMenu}>
+                      {isOwn(by) ? t('you') : displayName(by)}
+                    </Named>
+                  ),
+                })}
+              </span>
+            )}
+          </span>
           {onUnsubscribe && told?.unsubscribe && (
             <button className="link unsubscribe" title={titled(t('Unsubscribe'), key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
               {t('Unsubscribe')}

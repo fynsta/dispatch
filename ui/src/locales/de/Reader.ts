@@ -3,7 +3,6 @@ export default {
   'Your mail provider validated a brand mark for {domain}.': 'Dein E-Mail-Anbieter hat ein Markenlogo für {domain} geprüft.',
   Muted: 'Stummgeschaltet',
   'Show {feed}': '{feed} anzeigen',
-  'via {list}': 'über {list}',
   'Not sent yet': 'Noch nicht gesendet',
   'Edit draft': 'Entwurf bearbeiten',
   'Delete draft': 'Entwurf löschen',

@@ -35,7 +35,23 @@
   text-overflow: ellipsis;
 }
 
-.reader-who .via,
+.reader-who-line {
+  display: flex;
+  align-items: baseline;
+}
+
+.reader-who-line > * {
+  flex: none;
+}
+
+.reader-who-line > .reader-who-said {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reader-who .by,
 .reader-who .to-group,
 .reader-who .unsubscribe {
   margin-left: var(--s2);

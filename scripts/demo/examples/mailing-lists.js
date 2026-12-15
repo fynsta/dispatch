@@ -1,16 +1,13 @@
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, row, field, recipients, top, setValue, deliver, sent }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
-  const via = () => $('.reader .reader-who .via')?.textContent ?? 'nothing'
   const toast = () => $('.toast')?.textContent.trim() ?? ''
 
   await until('the inbox', () => row(/Async closures/) && row(/Team offsite/)).catch(() => null)
   await say('Mail from a mailing list', 1600)
   await click(row(/Async closures/))
-  await until('the list’s name', () => $('.reader .reader-who .via')).catch(() => null)
+  await until('the message', () => $('.reader .reader-who')).catch(() => null)
   await sleep(600)
-  seen.push(`after the sender: ${via()}`)
-  await say('says which list it came through, after its sender', 2200)
 
   await say('⇧L replies to the list, not to the sender')
   await press('⇧L', () => keydown(document.body, 'L', { shiftKey: true }))

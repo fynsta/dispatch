@@ -573,14 +573,8 @@ describe('mailing lists', () => {
     await screen.findByText('Text of Autumn sale')
   }
 
-  it('says after the sender which list a message came through', async () => {
-    await readSale(inbox())
-    expect(await within(reading() as HTMLElement).findByText('via Shop Talk')).toBeInTheDocument()
-  })
-
   it('replies to the list with ⇧L, at the address it takes mail at', async () => {
     await readSale(inbox())
-    await within(reading() as HTMLElement).findByText('via Shop Talk')
     press('L', { shiftKey: true })
     await waitFor(() => expect(recipientsIn('To')).toBe('Shop Talk <talk@shop.example>'))
     expect(field('Subject')?.value).toBe('Re: Autumn sale')
@@ -600,7 +594,6 @@ describe('mailing lists', () => {
   it('mutes the list from ⌘K', async () => {
     const server = inbox()
     await readSale(server)
-    await within(reading() as HTMLElement).findByText('via Shop Talk')
     pickCommand('Mute the list Shop Talk')
     await toasted('Muted Shop Talk and marked its mail done')
     expect(server.requests('POST mute-list')[0].body.list).toEqual({ accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' })
