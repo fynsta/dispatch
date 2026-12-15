@@ -3,15 +3,28 @@ import type { PDFLinkService } from 'pdfjs-dist/types/web/pdf_link_service'
 import type { AnnotationStorage } from 'pdfjs-dist/types/src/display/annotation_storage'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
-const bundled: Record<string, string> = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>(['../../../node_modules/pdfjs-dist/cmaps/{*.bcmap,LICENSE}', '../../../node_modules/pdfjs-dist/standard_fonts/{*.pfb,*.ttf,LICENSE_*}'], {
-      query: '?url&no-inline',
-      import: 'default',
-      eager: true,
-    }),
-  ).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]),
+const byFilename = (urls: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(urls).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
+
+const bundled = byFilename(
+  import.meta.glob<string>(['../../../node_modules/pdfjs-dist/cmaps/{*.bcmap,LICENSE}', '../../../node_modules/pdfjs-dist/standard_fonts/{*.pfb,*.ttf,LICENSE_*}'], {
+    query: '?url&no-inline',
+    import: 'default',
+    eager: true,
+  }),
 )
+
+const noteIcons = byFilename(
+  import.meta.glob<string>('../../../node_modules/pdfjs-dist/web/images/annotation-*.svg', { query: '?url&no-inline', import: 'default', eager: true }),
+)
+
+// pdf.js names a note's icon by a path prefix, which bundled files with hashed names don't share.
+function showNoteIcons(container: HTMLElement) {
+  for (const icon of container.querySelectorAll<HTMLImageElement>('.textAnnotation > img')) {
+    icon.src = noteIcons[icon.getAttribute('src')!] ?? noteIcons['annotation-note.svg']
+    icon.alt = ''
+  }
+}
 
 class BundledFiles {
   async fetch({ filename }: { filename: string }) {
@@ -75,4 +88,5 @@ export async function writePageAnnotations(page: PDFPageProxy, container: HTMLDi
   const shared = { div: container, page, viewport: flat, linkService, annotationStorage: storage, annotationCanvasMap: canvases }
   const layer = new pdfjs.AnnotationLayer({ ...shared, accessibilityManager: null, annotationEditorUIManager: null, structTreeLayer: null, commentManager: null })
   await layer.render({ ...shared, annotations: await page.getAnnotations(), renderForms: true, enableScripting: false })
+  showNoteIcons(container)
 }

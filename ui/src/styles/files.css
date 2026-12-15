@@ -483,6 +483,65 @@
   border-radius: 50%;
 }
 
+.pdf-annotations .popupTriggerArea {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.pdf-annotations .textAnnotation > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pdf-annotations .popupAnnotation {
+  width: max-content;
+  max-width: min(320px, 45%);
+}
+
+.pdf-annotations .popup {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  pointer-events: auto;
+  user-select: text;
+  animation: pop var(--fast) var(--ease-out);
+}
+
+.pdf-annotations .popupAnnotation.focused .popup {
+  box-shadow: var(--shadow), var(--focus-ring);
+}
+
+.pdf-annotations .popup > .header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.pdf-annotations .popup > .header > .title {
+  font-weight: 600;
+}
+
+.pdf-annotations .popup .popupDate {
+  color: var(--muted);
+}
+
+.pdf-annotations .popupContent {
+  margin-top: var(--s1);
+}
+
+.pdf-annotations .richText > * {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .pdf-annotations [data-canvas-name] {
   position: absolute;
   inset: 0;
