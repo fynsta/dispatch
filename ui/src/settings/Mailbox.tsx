@@ -13,10 +13,10 @@ import { Select } from '../components/Select'
 import { TextArea, TextBox } from '../components/TextBox'
 import { addDays, dayKey } from '../../../server/text/dates.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
-import { folderName } from '../mail/folders'
+import { folderName, NO_FOLDERS } from '../mail/folders'
 import { either, listed, t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder, Folders } from '../../../server/api/mail.ts'
+import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folders } from '../../../server/api/mail.ts'
 import type { SavedSearch } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { describeFilter, filterOf, termOf } from '../../../server/mail/filterwords.ts'
@@ -178,9 +178,9 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   )
 }
 
-const described = (filter: Pick<Filter, 'when' | 'then'>, folders: Folder[]) =>
+const described = (filter: Pick<Filter, 'when' | 'then'>, folders: Folders) =>
   describeFilter(filter, { t, either }, (path) => {
-    const folder = folders.find((f) => f.path === path)
+    const folder = folders.at(path)
     return folder ? folderName(folder) : path
   })
 
@@ -204,7 +204,7 @@ type Draft = Pick<Filter, 'when' | 'then'> & { id?: string }
 
 const onlyOf = (when: FilterWhen, can: (keyof FilterWhen)[]): FilterWhen => Object.fromEntries(Object.entries(when).filter(([key]) => can.includes(key as keyof FilterWhen)))
 
-const targetsOf = (folders: Folder[]) => folders.filter(filtersMoveInto).map((f) => f.path)
+const targetsOf = (folders: Folders) => folders.all.filter(filtersMoveInto).map((f) => f.path)
 
 type Can = Pick<Filters, 'where' | 'when' | 'then' | 'forwardsTo'>
 type Together = Omit<Can, 'where'> & { note: string | null }
@@ -317,7 +317,7 @@ function FilterForm({ draft, can, targets, busy, label, onChange, onSave, onCanc
   )
 }
 
-function AccountFilters({ account, start, folders, heading, onNew }: { account: Account; start: Each<Filters>; folders: Folder[]; heading: boolean; onNew: () => void }) {
+function AccountFilters({ account, start, folders, heading, onNew }: { account: Account; start: Each<Filters>; folders: Folders; heading: boolean; onNew: () => void }) {
   const [loaded, setLoaded] = useState(start)
   const [editing, setEditing] = useState<Draft | null>(null)
   const [deleting, setDeleting] = useState<{ id: string; filter: string } | null>(null)
@@ -406,7 +406,7 @@ export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: 
         <p className="muted">{t('Loading the filters…')}</p>
       ) : (
         loaded.map((each) => (
-          <AccountFilters key={each.account.id} account={each.account} start={each} folders={folders[each.account.id]?.all ?? []} heading={accounts.length > 1} onNew={() => onNew(each.account)} />
+          <AccountFilters key={each.account.id} account={each.account} start={each} folders={folders[each.account.id] ?? NO_FOLDERS} heading={accounts.length > 1} onNew={() => onNew(each.account)} />
         ))
       )}
       <button className="primary wide" onClick={onClose}>
@@ -438,7 +438,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   if (!ready.length) return <Sheet title={title} onClose={onClose}><Problems problems={problems} named={accounts.length > 1} onAllowed={reload} /></Sheet>
   const can = together(ready.map((r) => r.can))
   const { when, then } = can
-  const targets = targetsOf(folders[ready[0].account.id]?.all ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id]?.all ?? []).includes(path)))
+  const targets = targetsOf(folders[ready[0].account.id] ?? NO_FOLDERS).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? NO_FOLDERS).includes(path)))
   const whole = when.includes('search')
   const fromSearch = start ? filterOf(start, { whole }) : null
   const draft = edited ?? { when: fromSearch?.when ?? {}, then: {} }

@@ -108,7 +108,11 @@ function fieldsOf(given: TaskChange) {
   return fields
 }
 
-export async function create(listId: string, given: TaskChange, { mail }: { mail?: Partial<TaskMail> } = {}): Promise<Task | { id: string }> {
+export async function create(...args: Parameters<typeof make>) {
+  return task(await make(...args))
+}
+
+async function make(listId: string, given: TaskChange, { mail }: { mail?: Partial<TaskMail> } = {}) {
   const fields = ({ done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) } as Required<Fields>)
   if (!fields.title) throw new Error(t('Give the task a name.'))
   const parent = fields.parent ? row(fields.parent) : null
@@ -139,7 +143,7 @@ export async function create(listId: string, given: TaskChange, { mail }: { mail
   if (mail?.messageId) link(id, mail)
   log.info('tasks: made', { list: list.id })
   told()
-  return task(id) ?? { id }
+  return id
 }
 
 function insertRow(id: string, list: string, parent: string | null, fields: Required<Fields>) {
@@ -170,12 +174,12 @@ async function changeTask(id: string, given: TaskChange) {
   if (following) fields.repeat = null
   const changed = await changeFields(id, before, fields)
   if (!following) return changed
-  const next = await create(before.list, following, { mail: task(id)?.mail ?? undefined })
+  const next = await make(before.list, following, { mail: task(id)?.mail ?? undefined })
   const { typed } = following
-  if (typed.due || typed.remind) data().prepare('INSERT OR REPLACE INTO typed (task, due, remind) VALUES (?, ?, ?)').run(next.id, typed.due, typed.remind)
-  for (const step of (data().prepare('SELECT title FROM tasks WHERE parent = ? ORDER BY created').all(id) as Pick<TaskRow, 'title'>[])) await create(before.list, { title: step.title, parent: next.id })
+  if (typed.due || typed.remind) data().prepare('INSERT OR REPLACE INTO typed (task, due, remind) VALUES (?, ?, ?)').run(next, typed.due, typed.remind)
+  for (const step of (data().prepare('SELECT title FROM tasks WHERE parent = ? ORDER BY created').all(id) as Pick<TaskRow, 'title'>[])) await make(before.list, { title: step.title, parent: next })
   log.info('tasks: next made', { list: before.list })
-  return (task(id) as Task).with({ next: next.id })
+  return task(id)?.with({ next })
 }
 
 async function changeFields(id: string, before: TaskRow, fields: Fields) {
@@ -230,9 +234,9 @@ function setRow(id: string, before: Pick<TaskRow, 'done'>, fields: Fields) {
 
 async function remake(before: TaskRow, fields: Fields) {
   const was = (task(before.id) as Task)
-  const made = await create(before.list, { title: was.title, notes: was.notes, due: was.due, remind: was.remind, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
+  const made = await make(before.list, { title: was.title, notes: was.notes, due: was.due, remind: was.remind, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
   await removeRows([before])
-  return made
+  return task(made)
 }
 
 const NOT_KEPT: { keeps: keyof TaskList['keeps']; has: (task: Task) => boolean; text: string }[] = [
@@ -252,11 +256,11 @@ async function move(before: TaskRow, to: string) {
   const files = (data().prepare('SELECT id FROM files WHERE task = ?').all(before.id) as Pick<FileRow, 'id'>[])
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id) as TaskRow[])
   const made = await makeAgain(to, was, null)
-  for (const { id } of files) await attachCopy(made.id, (await file(id) as Opened))
-  for (const step of steps) await makeAgain(to, task(step.id) as Task, made.id)
+  for (const { id } of files) await attachCopy(made, (await file(id) as Opened))
+  for (const step of steps) await makeAgain(to, task(step.id) as Task, made)
   await removeRows([...steps, before])
   log.info('tasks: moved', { from: before.list, to })
-  return task(made.id)
+  return task(made)
 }
 
 export async function remove(id: string) {
@@ -304,17 +308,17 @@ async function removeRows(rows: TaskRow[]) {
 
 async function makeAgain(list: string, item: GoneTask, parent: string | null) {
   const { title, notes, due, remind, repeat, important, done } = item
-  const made = await create(list, { title, notes, due, remind, repeat, important, done: Boolean(done), parent }, { mail: item.mail ?? undefined })
-  if (item.position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(made.id, item.position)
-  data().prepare('UPDATE tasks SET created = COALESCE(?, created), done = COALESCE(?, done) WHERE id = ?').run(item.created ?? null, done ?? null, made.id)
+  const made = await make(list, { title, notes, due, remind, repeat, important, done: Boolean(done), parent }, { mail: item.mail ?? undefined })
+  if (item.position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(made, item.position)
+  data().prepare('UPDATE tasks SET created = COALESCE(?, created), done = COALESCE(?, done) WHERE id = ?').run(item.created ?? null, done ?? null, made)
   return made
 }
 
 export async function restore(gone: GoneTask[]) {
   const [first, ...steps] = gone
   const made = await makeAgain(first.list, first, first.parent && task(first.parent) ? first.parent : null)
-  for (const step of steps) await makeAgain(first.list, step, made.id)
-  for (const upload of first.files ?? []) await attach(made.id, upload).catch((error) => log.warn('tasks: could not give a file back', { error }))
+  for (const step of steps) await makeAgain(first.list, step, made)
+  for (const upload of first.files ?? []) await attach(made, upload).catch((error) => log.warn('tasks: could not give a file back', { error }))
   told()
-  return task(made.id)
+  return task(made)
 }

@@ -24,6 +24,7 @@ let listening = 0
 const streams = new Set()
 let jobsAsked = 0
 const refuse = new Set()
+const openLink = { id: 'o-abcdef', url: 'https://dispatch.example/book/o-abcdef', made: '2026-10-21T10:00:00Z', until: '2026-10-28T10:00:00Z', length: 30, days: [], to: [], calendar: null, booked: null }
 let pages = true
 
 beforeAll(async () => {
@@ -31,7 +32,8 @@ beforeAll(async () => {
   app.use(express.json())
   app.get('/book', (req, res) => (pages ? res.set('x-dispatch', 'booking').send('') : res.status(404).end()))
   app.use((req, res, next) => (down ? res.status(503).json({ error: 'Down for a moment.' }) : req.get('x-dispatch-token') === 'tok' ? next() : res.status(401).end()))
-  app.get('/api/link', (req, res) => res.json({ dispatch: true }))
+  app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: 0, jobs: 0 }))
+  app.get('/other/api/link', (req, res) => res.json({ status: 'ok' }))
   app.put('/api/link/accounts/:id', (req, res) => (refuse.has(req.params.id) ? res.status(400).json({ error: 'Refused.' }) : ((held.accounts[req.params.id] = req.body), res.json({}))))
   app.delete('/api/link/accounts/:id', (req, res) => (delete held.accounts[req.params.id], res.json({})))
   app.put('/api/link/oauth', (req, res) => ((held.oauth = req.body.clients), res.json({})))
@@ -39,7 +41,7 @@ beforeAll(async () => {
   app.put('/api/link/rules', (req, res) => ((held.rules = req.body.rules), res.json({})))
   app.put('/api/link/calendars', (req, res) => ((held.calendars = req.body.choices), res.json({})))
   app.put('/api/link/booking', (req, res) => ((held.booking = req.body), res.json({})))
-  app.get('/api/link/booking/links', (req, res) => res.json([{ id: 'o-abcdef' }]))
+  app.get('/api/link/booking/links', (req, res) => res.json([openLink]))
   app.get('/api/link/jobs', (req, res) => (jobsAsked++, res.json(held.jobs)))
   app.get('/api/link/woken', (req, res) => res.json(held.woken))
   app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
@@ -110,6 +112,11 @@ describe('where passwords may go', () => {
   it('refuses an address that would carry passwords in the clear', async () => {
     await expect(link.link('http://dispatch.example.com', 'tok')).rejects.toThrow(/https/)
     await expect(link.link(url, 'wrong')).rejects.toThrow(/token/)
+    expect(link.linked()).toBe(false)
+  })
+
+  it('refuses a server that is not Dispatch', async () => {
+    await expect(link.link(`${url}/other`, 'tok')).rejects.toThrow('isn’t a Dispatch server')
     expect(link.linked()).toBe(false)
   })
 })
@@ -316,7 +323,7 @@ describe('linked', () => {
     expect(held.booking.address).toBe('https://book.example.com')
     expect(held.booking.personal).toEqual({ id: expect.stringMatching(/^me-[2-9a-z]{6}$/), open: true })
     expect(held.booking.settings).toMatchObject({ name: 'Me', title: '{name} and Me', lengths: [30, 60], zone: expect.any(String) })
-    expect(await link.booking('GET /api/link/booking/links')).toEqual([{ id: 'o-abcdef' }])
+    expect(await link.booking('GET /api/link/booking/links')).toEqual([openLink])
     updateSettings({ calendar: false })
     await handedOver()
     expect(held.booking).toEqual({ settings: null })

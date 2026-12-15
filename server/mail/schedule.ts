@@ -12,10 +12,10 @@ import * as smtp from './send.ts'
 import { afterSent, failureOf, draftName, onSent, reason, sentNotice, type Failure } from './sending.ts'
 import { t } from '../text/words.ts'
 import type { Draft, Sent } from '../api/compose.ts'
-import type { Action, Back, Moved } from './outboxActions.ts'
+import type { Action, Back } from './outboxActions.ts'
 import type { Loop } from '../scheduler.ts'
 import type { Broadcast } from '../events.ts'
-import type { Conversation, Restored, Snoozing, Summary } from '../api/mail.ts'
+import type { Conversation, Moved, Restored, Snoozing, Summary } from '../api/mail.ts'
 import type { Went } from './send.ts'
 import * as folders from './folders.ts'
 import { deletesForGood } from './foldernames.ts'
@@ -122,7 +122,7 @@ export async function snooze(threads: Conversation[], at: string) {
       continue
     }
     const folder = await outbox.snoozeFolder(account)
-    let record: Pick<Moved, 'accountId' | 'from' | 'messages'> & { queued?: string }
+    let record: Pick<Moved, 'accountId' | 'from' | 'messages' | 'queued'>
     if (items[0].folder === folder) {
       forget(account.id, folder, items)
       record = { accountId: account.id, from: folder, messages: items.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null })) }

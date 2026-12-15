@@ -14,7 +14,7 @@ import * as sieve from './sieve.ts'
 import { providerOf } from './providers.ts'
 import { either, t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
-import type { AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.ts'
+import { Folders, type AutoReply, type AutoReplyState, type Filter, type Filters, type FilterThen, type FilterWhen, type Keeper } from '../api/mail.ts'
 import type { Account } from '../accounts/accounts.ts'
 import { describeFilter } from './filterwords.ts'
 import { tokens } from '../query.ts'
@@ -197,7 +197,7 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
 }
 
 async function ownFolder(account: Account, path: string, refusal: string) {
-  const folder = (await mailFolders.listFolders(account)).find((f) => f.path === path)
+  const folder = new Folders(await mailFolders.listFolders(account)).at(path)
   if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: path }))
   if (!filtersMoveInto(folder)) throw new Error(refusal)
 }

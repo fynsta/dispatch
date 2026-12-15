@@ -6,8 +6,7 @@ import { handOver } from '../link.ts'
 import * as cached from './cacheReading.ts'
 import { intoInbox, moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
-import type { Conversation, Item, Muted, MutedList } from '../api/mail.ts'
-import type { Moved } from './outboxActions.ts'
+import type { Conversation, Item, Moved, Muted, MutedList } from '../api/mail.ts'
 import * as finding from './finding.ts'
 import { mutes } from './muting.ts'
 
@@ -43,7 +42,7 @@ export async function mute(threads: (Conversation & { subject?: string })[]) {
   return undo
 }
 
-const waiting = (id: string, moved: Moved) => moved.queued && saveMuted(stored().map((e) => (e.id === id ? { ...e, queued: [...(e.queued ?? []), (moved.queued as string)] } : e)))
+const waiting = (id: string, { queued }: Moved) => queued && saveMuted(stored().map((e) => (e.id === id ? { ...e, queued: [...(e.queued ?? []), queued] } : e)))
 
 outbox.onCancelled((action) => {
   if (action.kind === 'move' && stored().some((e) => e.queued?.includes(action.id))) saveMuted(stored().filter((e) => !e.queued?.includes(action.id)))

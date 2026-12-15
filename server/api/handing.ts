@@ -3,11 +3,12 @@
 import * as v from 'valibot'
 import { nothing, unchecked, type Contracts } from './contract.ts'
 import { BookingHanded, BookingLink, BookingLinkFields, FreeTimes, FreeTimesAsked, Woken } from './link.ts'
-import { Filter, Muted } from './mail.ts'
+import { Muted } from './mail.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { OauthClients } from '../accounts/oauth.ts'
 import type { CalendarChoices } from '../calendar/choices.ts'
 import type { Item, Job } from '../mail/schedule.ts'
+import type { Rule } from '../mail/mailbox.ts'
 
 const StoredJob = unchecked<Job>()
 
@@ -20,7 +21,7 @@ export const routes = {
   'PUT /api/link/oauth': { body: v.object({ clients: unchecked<OauthClients>() }), answer: nothing },
   'PUT /api/link/muted': { body: v.object({ muted: v.array(Muted) }), answer: nothing },
   // Dispatch's own filters, by account.
-  'PUT /api/link/rules': { body: v.object({ rules: v.record(v.string(), v.array(Filter)) }), answer: nothing },
+  'PUT /api/link/rules': { body: v.object({ rules: v.record(v.string(), v.array(unchecked<Rule>())) }), answer: nothing },
   'GET /api/link/jobs': { answer: v.array(StoredJob) },
   // `taken`: how many jobs were new and runnable.
   'POST /api/link/jobs': { body: v.object({ jobs: v.array(StoredJob) }), answer: v.object({ taken: v.number() }) },

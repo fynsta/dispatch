@@ -4,7 +4,7 @@ import * as cached from './cacheReading.ts'
 import * as outbox from './outbox.ts'
 import { labelsAreFolders } from './providers.ts'
 import * as sync from './sync.ts'
-import type { Item, Moved, MoveTo, Snoozing } from '../api/mail.ts'
+import { Folders, type Item, type Moved, type MoveTo, type Snoozing } from '../api/mail.ts'
 import type { Back, To } from './outboxActions.ts'
 import { mayIn, takesMail } from './foldernames.ts'
 import { refusal } from '../refusal.ts'
@@ -54,9 +54,9 @@ export async function labelMail(account: Account, conversations: { threadId?: st
 }
 
 async function refuseUnallowed(source: Source, folder: string, to: To) {
-  const list = await source.folders()
-  const from = list.find((f) => f.path === folder)
+  const folders = new Folders(await source.folders())
+  const from = folders.at(folder)
   if (from && !mayIn(from, 'move')) throw refusal(403, t('You may read mail in {folder}, but not move or delete it.', { folder: from.name }))
-  const into = to.path ? list.find((f) => f.path === to.path) : undefined
+  const into = to.path ? folders.at(to.path) : undefined
   if (into && !takesMail(into)) throw refusal(403, t('Mail can’t be moved into {folder}.', { folder: into.name }))
 }

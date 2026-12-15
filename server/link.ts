@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import * as v from 'valibot'
 import { BlockList, isIPv4 } from 'node:net'
 import { hostIn, hostOf, typedUrl } from './net/hosts.ts'
 import { isLoopback, isPrivateAddress } from './net/public-only.ts'
@@ -18,7 +19,7 @@ import type { Broadcast, ServerEvent } from './events.ts'
 import { serverCaller, type Caller } from './net/serverCall.ts'
 import type { ServerState } from './api/link.ts'
 import type { Called } from './api/contract.ts'
-import type { routes } from './api/handing.ts'
+import { routes } from './api/handing.ts'
 
 const TOKEN = 'dispatch-server'
 const EVERY = 20_000
@@ -192,7 +193,7 @@ export const booking: Caller<Handing> = async (name, input, options) => {
 const base = () => (server() as Linked).url
 
 function reaching(url: string, token: string): Caller<Handing> {
-  const call = serverCaller<Handing>(url, token, (address, init) => fetchFrom(hostOf(url), address, init))
+  const call = serverCaller<Handing>(routes, url, token, (address, init) => fetchFrom(hostOf(url), address, init))
   return (name, input, options) =>
     call(name, input, options).catch((error) => {
       const { status, location } = error
@@ -211,10 +212,10 @@ export const call: Caller<Handing> = (name, input, options) => reaching(base(), 
 export async function link(url: string, token: string) {
   url = addressFrom(url)
   if (!safe(url)) throw new Error(computer(t('Use an https:// address, or http:// on this Mac or over Tailscale.')))
-  const hello = await reaching(url, String(token ?? '').trim())('GET /api/link').catch((error) => {
-    throw error.status ? error : new Error(t('No Dispatch server answers at {host}.', { host: hostOf(url) }))
+  await reaching(url, String(token ?? '').trim())('GET /api/link').catch((error) => {
+    if (error.status) throw error
+    throw new Error(error instanceof v.ValiError ? t('What answers at {host} isn’t a Dispatch server.', { host: hostOf(url) }) : t('No Dispatch server answers at {host}.', { host: hostOf(url) }))
   })
-  if (!hello?.dispatch) throw new Error(t('What answers at {host} isn’t a Dispatch server.', { host: hostOf(url) }))
   setSecret(TOKEN, String(token).trim())
   const open = !publicProblem(url) && (await answersAt(url))
   updateSettings({ server: { url, ...(open && { public: url }) } })

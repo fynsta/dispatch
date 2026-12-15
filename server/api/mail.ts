@@ -233,9 +233,9 @@ export type Snoozing = v.InferOutput<typeof Snoozing>
 /**
  * How to undo a move: the messages, now in `from`, go back to `to`. `here` (a snooze job's ID) marks a snooze for the
  * user alone, which moved nothing. `snoozes` are those the move ended by taking mail out of Snoozed, which undoing it
- * puts back.
+ * puts back. `queued`: the outbox's job for a move that may still be waiting, which undoing it calls off.
  */
-export const Moved = v.object({ accountId: v.string(), from: v.string(), to: v.string(), messages: v.array(MovedMessage), here: v.optional(v.string()), snoozes: v.optional(v.array(Snoozing)) })
+export const Moved = v.object({ accountId: v.string(), from: v.string(), to: v.string(), messages: v.array(MovedMessage), here: v.optional(v.string()), snoozes: v.optional(v.array(Snoozing)), queued: v.optional(v.string()) })
 export type Moved = v.InferOutput<typeof Moved>
 /** A message by location. */
 export const Item = v.object({ accountId: v.string(), folder: v.string(), uid: v.number(), messageId: v.optional(v.nullable(v.string())) })

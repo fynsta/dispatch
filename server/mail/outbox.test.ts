@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
-import { Folders } from '../api/mail.ts'
+import * as v from 'valibot'
+import { Folders, Moved } from '../api/mail.ts'
 import { jobs } from './schedule.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
@@ -330,7 +331,7 @@ describe('while it cannot be reached', () => {
 
   it('undoes a waiting move by calling it off, without the server', async () => {
     await goOffline()
-    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    const undo = v.parse(Moved, await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' }))
     expect(await outbox.restore(account, undo)).toEqual([{ was: 1, uid: 1 }])
     expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 2])
     expect(inFolder('Archive')).toEqual([])

@@ -79,7 +79,7 @@ export async function attachmentAt({ account, folder, uid, index }: { account: s
   return { attachment, name: attachmentName(attachment, Number(index)) }
 }
 
-export const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, label, color, calendar, tasks }: Omit<MailAccount, 'calendar'> & { calendar?: unknown }) => {
+export const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, label, color, pictogram, calendar, tasks }: Omit<MailAccount, 'calendar'> & { calendar?: unknown }) => {
   const [smime, pgp] = [smimeInfo(id), pgpInfo(id)]
   const home = (calendar as { url: string } | null | undefined)?.url ?? null
   return {
@@ -92,6 +92,7 @@ export const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, 
     email,
     label,
     color,
+    pictogram,
     calendar: home,
     ...(tasks && { tasks: true }),
     smime: smime && { addresses: smime.addresses, sign: smime.sign },

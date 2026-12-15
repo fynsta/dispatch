@@ -77,8 +77,7 @@ export function linkRoutes(server: Express, { calendarNews }: Context) {
     res.json({ job })
   })
   app.put('/api/link/calendars', (req, res) => {
-    const { subscriptions, names, colors, hidden } = req.body.choices
-    saveCalendarChoices({ subscriptions: subscriptions ?? [], names: names ?? {}, colors: colors ?? {}, hidden: hidden ?? [] })
+    saveCalendarChoices(req.body.choices)
     calendarNews()
     res.json({})
   })

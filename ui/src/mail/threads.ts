@@ -33,6 +33,8 @@ export const newestFromOthers = <M extends Summary>(messages: M[], isOwn: (p: Pe
 
 export const writtenTo = (message: Pick<Summary, 'to'>, isOwn: (p: Person) => boolean) => message.to.find((p) => p.address && !isOwn(p))
 
+export const correspondentOf = (message: Pick<Summary, 'from' | 'to'>, isOwn: (p: Person) => boolean) => (isOwn(message.from) ? writtenTo(message, isOwn) : message.from)
+
 export class Thread {
   readonly date: string
   readonly woke: boolean
@@ -161,8 +163,6 @@ export const threadsOf = (messages: Summary[]) =>
   conversationsOf(messages)
     .map((group) => new Thread(group.toSorted(oldestFirst)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.latest.uid - a.latest.uid)
-
-export const correspondentOf = (message: Pick<Summary, 'from' | 'to'>, isOwn: (p: Person) => boolean) => (isOwn(message.from) ? writtenTo(message, isOwn) : message.from)
 
 export function othersAmong(people: Person[], isOwn: (p: Person) => boolean) {
   const byAddress = new Map<string, Person>()

@@ -750,6 +750,7 @@ export const GERMAN = {
   'That is not a color.': 'Das ist keine Farbe.',
   'There is nothing to put in order.': 'Es gibt nichts zu ordnen.',
   'That task is no longer there.': 'Diese Aufgabe ist nicht mehr da.',
+  'The task is made but doesn’t show yet.': 'Die Aufgabe ist angelegt, wird aber noch nicht angezeigt.',
   'That is not a day or a time.': 'Das ist kein Tag und keine Uhrzeit.',
   'That is not a time to remind at.': 'Das ist keine Zeit für eine Erinnerung.',
   'That is not a way to repeat.': 'So kann nicht wiederholt werden.',

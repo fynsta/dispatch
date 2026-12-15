@@ -1,5 +1,5 @@
 import { token, base, port, shortcutsKey, api, events, withHost, account, summary, staticDir, server, broadcast, tell, close, settled, draftAt, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
-import { mkdtempSync, chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
 import { describe, expect, it, vi, afterAll, beforeAll, beforeEach, afterEach } from 'vitest'
@@ -438,9 +438,9 @@ describe('accounts', () => {
 
   it('changes what is set for an account in Dispatch', async () => {
     const one = account('one@example.com', { name: 'One' })
-    const { status, body } = await api(`accounts/${one.id}`, { label: 'Work', color: 35, name: 'One Person', email: 'evil@example.com' }, 'PATCH')
+    const { status, body } = await api(`accounts/${one.id}`, { label: 'Work', color: 35, pictogram: 'rocket', name: 'One Person', email: 'evil@example.com' }, 'PATCH')
     expect(status).toBe(200)
-    expect(body).toEqual({ id: one.id, kind: 'password', name: 'One Person', email: 'one@example.com', label: 'Work', color: 35, calendar: null, smime: null, pgp: null })
+    expect(body).toEqual({ id: one.id, kind: 'password', name: 'One Person', email: 'one@example.com', label: 'Work', color: 35, pictogram: 'rocket', calendar: null, smime: null, pgp: null })
     expect((await api('accounts')).body).toEqual([body])
     expect(listAccounts()[0].imap).toEqual(one.imap)
   })
@@ -3722,15 +3722,14 @@ describe('dictation', () => {
     'asks macOS for speech recognition only where the older recognizer needs it',
     async () => {
       const { tmpdir } = await import('node:os')
-      const fake = join(tmpdir(), `fake-speech-${process.pid}`)
+      const fake = join(tmpdir(), `fake-speech-${process.pid}.ts`)
       const asked = `${fake}.asked`
       const helper = (engine) =>
         writeFileSync(
           fake,
-          `#!/usr/bin/env node\nconst fs = require('fs')\nconst [command] = process.argv.slice(2)\nif (command === 'authorize') fs.writeFileSync(${JSON.stringify(asked)}, 'yes')\nconsole.log(JSON.stringify(command === 'authorize' ? { authorized: 'authorized' } : { authorized: 'notDetermined', engine: '${engine}', locales: {} }))\n`,
+          `import { writeFileSync } from 'node:fs'\nconst [command] = process.argv.slice(2)\nif (command === 'authorize') writeFileSync(${JSON.stringify(asked)}, 'yes')\nconsole.log(JSON.stringify(command === 'authorize' ? { authorized: 'authorized' } : { authorized: 'notDetermined', engine: '${engine}', locales: {} }))\n`,
         )
       helper('analyzer')
-      chmodSync(fake, 0o755)
       const before = process.env.DISPATCH_SPEECH_HELPER
       process.env.DISPATCH_SPEECH_HELPER = fake
       try {

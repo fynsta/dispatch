@@ -11,5 +11,5 @@ export const routes = {
   // An extension's main.js, only while it is on.
   'GET /api/extensions/:id/main.js': { answer: elsewhere },
   'GET /api/extensions/:id/data': { answer: v.object({ data: v.unknown() }) },
-  'PUT /api/extensions/:id/data': { body: v.object({ data: v.unknown() }), answer: nothing },
+  'PUT /api/extensions/:id/data': { body: v.object({ data: v.optional(v.unknown()) }), answer: nothing },
 } satisfies Contracts

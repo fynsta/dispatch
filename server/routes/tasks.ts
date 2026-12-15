@@ -16,6 +16,11 @@ import { routes, type Task } from '../api/tasks.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
 
+function found(task: Task | null | undefined, missing = t('That task is no longer there.')) {
+  if (!task) throw refusal(404, missing)
+  return task
+}
+
 export function tasksRoutes(server: Express, { openExternal }: Context) {
   const app = serving(server, routes)
   app.get('/api/tasks', (req, res) =>
@@ -45,14 +50,14 @@ export function tasksRoutes(server: Express, { openExternal }: Context) {
   app.post('/api/tasks', async (req, res) => {
     const { list, mail: from, ...fields } = req.body
     const mail = from?.messageId ? from : undefined
-    res.json((await tasks.create(list ?? reading.firstList(), fields, { mail })) as Task)
+    res.json(found(await tasks.create(list ?? reading.firstList(), fields, { mail }), t('The task is made but doesn’t show yet.')))
   })
 
-  app.patch('/api/tasks/:id', async (req, res) => res.json((await tasks.change(req.params.id, req.body)) as Task))
+  app.patch('/api/tasks/:id', async (req, res) => res.json(found(await tasks.change(req.params.id, req.body))))
 
-  app.post('/api/tasks/:id/files', async (req, res) => res.json((await files.attach(req.params.id, req.body)) as Task))
+  app.post('/api/tasks/:id/files', async (req, res) => res.json(found(await files.attach(req.params.id, req.body))))
 
-  app.delete('/api/tasks/:id/files/:file', async (req, res) => res.json((await files.detach(req.params.id, req.params.file)) as Task))
+  app.delete('/api/tasks/:id/files/:file', async (req, res) => res.json(found(await files.detach(req.params.id, req.params.file))))
 
   app.get('/api/tasks/files/:file', async (req, res) => {
     const file = await files.file(req.params.file)
@@ -64,7 +69,7 @@ export function tasksRoutes(server: Express, { openExternal }: Context) {
 
   app.post('/api/tasks/restore', async (req, res) => {
     if (!req.body.gone.length) throw refusal(400, t('There is nothing to make again.'))
-    res.json((await tasks.restore(req.body.gone)) as Task)
+    res.json(found(await tasks.restore(req.body.gone)))
   })
 
   app.post('/api/accounts/:id/tasks', async (req, res) => res.json(shown(await showTasks(getAccount(req.params.id)))))

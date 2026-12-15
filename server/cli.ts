@@ -8,7 +8,7 @@ import { addDays, dayKey, isDay, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
 import { serverCaller, type Caller } from './net/serverCall.ts'
-import type { All as Routes } from './api/routes.ts'
+import { contracts, type All as Routes } from './api/routes.ts'
 import { Occurrence } from './api/calendar.ts'
 import type { Message } from './api/mail.ts'
 import type { ShortcutsMessage } from './api/desktop.ts'
@@ -55,7 +55,7 @@ function connection(env: Terminal['env']) {
 
 function caller(env: Terminal['env']): Call {
   const { url, token } = connection(env)
-  const call = serverCaller<Routes>(url, token, (address, init) =>
+  const call = serverCaller<Routes>(contracts, url, token, (address, init) =>
     fetch(address, init).catch((error) => {
       if ((error as Error).name === 'AbortError') throw error
       throw new Unreachable(`Dispatch didn't answer at ${new URL(url).origin}. Open it, or check DISPATCH_URL.`)
@@ -236,7 +236,7 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
   const today = now?.() ?? new Date()
   const from = startOfDay(today)
   const to = addDays(today, days)
-  const events = (await call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })).map((o) => new Occurrence(o)).sort(Occurrence.byStart)
+  const events = (await call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })).sort(Occurrence.byStart)
   if (one(options, 'json')) return out(`${JSON.stringify(events, null, 2)}\n`)
   for (let day = 0; day < days; day++) {
     const start = addDays(from, day)

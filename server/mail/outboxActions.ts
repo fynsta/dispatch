@@ -3,15 +3,13 @@ import { nameIn } from './folders.ts'
 import { phrase } from '../text/i18n.ts'
 import { t, tn } from '../text/words.ts'
 import type { Taken } from './gmail-copy.ts'
-import type { Folder, Moved as ApiMoved } from '../api/mail.ts'
+import type { Folder } from '../api/mail.ts'
 
 export type Flag = '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded' | '$MDNSent'
 
 export type To = { role?: string; path?: string; forGood?: boolean }
 
 export type Thread = { threadId?: string | null; ids?: string[] }
-
-export type Moved = ApiMoved & { queued?: string }
 
 export type Back = { was: number | null; uid: number | null }
 

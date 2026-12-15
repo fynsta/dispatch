@@ -18,6 +18,7 @@ let base = ''
 
 beforeAll(async () => {
   const app = express()
+  app.use(express.json())
   extensionsRoutes(app)
   server = app.listen(0, '127.0.0.1')
   await new Promise((resolve) => server.once('listening', resolve))
@@ -32,4 +33,10 @@ it('serves a script kept under a folder whose name starts with a dot', async () 
   const response = await fetch(`${base}/api/extensions/cleanup/main.js`)
   expect(response.status).toBe(200)
   expect(await response.text()).toBe('export default () => {}')
+})
+
+it('keeps nothing for an extension that saves undefined', async () => {
+  const response = await fetch(`${base}/api/extensions/cleanup/data`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: undefined }) })
+  expect(response.status).toBe(200)
+  expect(await (await fetch(`${base}/api/extensions/cleanup/data`)).json()).toEqual({ data: null })
 })
