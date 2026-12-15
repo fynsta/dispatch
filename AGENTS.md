@@ -182,7 +182,7 @@ draft or opens a page to look at has none. A command says the same label everywh
   `Fix saving a blanked reply as a draft`, `Move the outbox into mail.db`), not how things stand after it; the whole of
   it, what the user sees and why, goes in the message's body below a blank line.
 - No merge commits. Bring a branch up to date by rebasing it onto `main`, and land it on `main` as a fast-forward, so history stays one straight line.
-- Once the user agrees to land a branch, finish in one go, without asking between the steps: rebase it onto `main`, fast-forward `main`, push `main`, then remove the worktree and delete the branch.
+- Once the user agrees to land a branch, finish in one go, without asking between the steps: rebase it onto `main`, fast-forward `main`, push `main`, then move the session back to the main checkout (`mcp__ccd_directory__change_directory`), remove the worktree and delete the branch.
 
 ## Fixing bugs
 
