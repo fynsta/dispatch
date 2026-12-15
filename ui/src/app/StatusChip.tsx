@@ -6,11 +6,10 @@ import { useCalled } from '../useCalled'
 import { useEvent } from '../calendar/openEvent'
 import { useNow } from '../useNow'
 import { offlineHint, offlineLabel } from './outbox'
-import { minutesUntil } from '../../../server/text/dates.ts'
+import { MINUTE_MS, minutesUntil } from '../../../server/text/dates.ts'
 import { Occurrence } from '../../../server/api/calendar.ts'
 
-const MINUTE = 60_000
-const SOON = 30 * MINUTE
+const SOON = 30 * MINUTE_MS
 
 export function nextEvent(occurrences: Occurrence[], now: Date): Occurrence | null {
   const at = now.getTime()

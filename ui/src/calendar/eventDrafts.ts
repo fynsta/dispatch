@@ -4,7 +4,7 @@ import type { Command } from '../components/Palette'
 import { shownEventColor } from '../../../server/colors.ts'
 import { t } from '../i18n'
 import { bookingText } from '../mail/bookingText'
-import { addDays, dayKey, startOfDay } from '../../../server/text/dates.ts'
+import { addDays, dayKey, HOUR_MS, startOfDay } from '../../../server/text/dates.ts'
 import { placeFor } from '../placing'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -29,7 +29,7 @@ export const notesOf = (event: { description?: string | null }, booked: Booking 
 
 export const slotDraft = (at: Date): Partial<EventDraft> => ({
   start: at.toISOString(),
-  end: new Date(at.getTime() + 3600_000).toISOString(),
+  end: new Date(at.getTime() + HOUR_MS).toISOString(),
   allDay: false,
 })
 

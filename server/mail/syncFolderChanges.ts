@@ -7,12 +7,12 @@ import * as imap from './imap.ts'
 import * as mailMessages from './messages.ts'
 import { labelsAreFolders } from './providers.ts'
 import { alive, connection, openPath, type Run, type Status } from './syncConnection.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, HOUR_MS } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 
 const FLAGS = 2000
 const ALL_FLAGS_EVERY = DAY_MS
-const FLAGS_EVERY = 60 * 60_000
+const FLAGS_EVERY = HOUR_MS
 
 type Box = MailboxObject & { qresync?: boolean }
 

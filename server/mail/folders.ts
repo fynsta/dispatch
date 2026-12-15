@@ -11,6 +11,7 @@ import type { ImapFlow, ListResponse, NamespaceObject, StatusObject } from 'imap
 import { Folders, type Folder } from '../api/mail.ts'
 import { phrase } from '../text/i18n.ts'
 import { accountName } from '../accounts/names.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 const SPECIAL_USE_ROLES: Record<string, string> = {
   '\\Inbox': 'inbox',
@@ -149,7 +150,7 @@ function relist(account: MailAccount) {
 
 export const graphFailedAt: Map<string, number> = new Map()
 
-const GRAPH_RETRY = 10 * 60_000
+const GRAPH_RETRY = 10 * MINUTE_MS
 
 const graphFailedLately = (account: MailAccount) => (graphFailedAt.get(account.id) ?? 0) > Date.now() - GRAPH_RETRY
 

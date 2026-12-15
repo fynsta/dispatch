@@ -11,8 +11,9 @@ import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
 import { say, told, wait, waitingOf } from './writing.ts'
 import { t } from '../text/words.ts'
 import { mayRead } from '../onScreen.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
-const COMPARE_EVERY = 60_000
+const COMPARE_EVERY = MINUTE_MS
 const MISSING_READS_BEFORE_DELETED = 3
 
 type Member = { id: string; place: Where; seen: { fingerprint: string; content: Content } | null; missing: number }

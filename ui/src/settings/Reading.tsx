@@ -11,6 +11,7 @@ import type { SectionEntry } from './sections'
 import type { LinkSafety } from '../../../server/api/trust.ts'
 import type { Settings, SettingsChange, ShownSettings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 const imagesAllowedFrom = (settings: Settings) => (settings.images === 'ask' ? settings.imagesFrom : [])
 
@@ -128,7 +129,7 @@ export function ReadingSettings({ settings, onSave }: { settings: ShownSettings;
 function LinkSafetySetting({ enabled, onSave }: { enabled: boolean; onSave: (changes: SettingsChange) => void }) {
   const [status, setStatus] = useState<Pick<LinkSafety, 'current' | 'error' | 'checked' | 'expires'> | null>(null)
   useCalled('GET /api/link-safety', enabled ? [] : null, [enabled], setStatus, {
-    every: 15_000,
+    every: 15 * SECOND_MS,
     failed: () => setStatus({ current: false, error: true, checked: null, expires: null }),
   })
   return <>

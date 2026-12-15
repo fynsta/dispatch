@@ -10,6 +10,7 @@ import { accountName, loginOf } from '../accounts/names.ts'
 import { expiring } from '../expiring.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export type MailAccount = Account & { username?: string; imap?: Server; smtp?: Server }
 
@@ -39,7 +40,7 @@ async function signIn(account: MailAccount, auth: ImapFlowOptions['auth'], optio
 }
 
 // A host that reports too many connections (Gmail allows 15 across all apps) keeps counting ones that dropped unnoticed until it times them out; reconnecting meanwhile gets the same error.
-const CROWDED_FOR = 3 * 60_000
+const CROWDED_FOR = 3 * MINUTE_MS
 const CROWDED = /too many simultaneous connections/i
 const crowded = expiring<string, unknown>(CROWDED_FOR)
 

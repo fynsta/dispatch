@@ -6,14 +6,14 @@ import { pool, type Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import { data, feedOf, FEEDS, feedsWhere, inTransaction, type FeedRow } from './store.ts'
 import { mayRead } from '../onScreen.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 import { getFeed } from './web.ts'
 import { forgetOldRead, NOTHING_SAVED, saveItems, type Saved } from './items.ts'
 import { findIcon, iconDue } from './icons.ts'
 
-const FETCH_EVERY = 15 * 60_000
-const LONGEST_CACHE_HONOURED = 60 * 60_000
-const FETCHED_JUST_NOW = 2 * 60_000
+const FETCH_EVERY = 15 * MINUTE_MS
+const LONGEST_CACHE_HONOURED = HOUR_MS
+const FETCHED_JUST_NOW = 2 * MINUTE_MS
 const LONGEST = DAY_MS
 const AT_ONCE = 4
 
@@ -106,7 +106,7 @@ export function start(onChange: () => void) {
   loop = rounds('feeds', async () => {
     forgetOldRead()
     if (mayRead('feeds')) await told(fetchEach(dueFeeds()))
-  }, { firstAfter: 5_000 })
+  }, { firstAfter: 5 * SECOND_MS })
 }
 
 export function stop() {

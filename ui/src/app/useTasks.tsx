@@ -23,6 +23,7 @@ import { TaskStrip } from '../tasks/TaskStrip'
 import { shownInCalendar } from '../tasks/DayTasks'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.ts'
 import type { TaskSuggestion } from '../../../server/api/ai.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
@@ -74,7 +75,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     setData: (change) => setTaskData((d) => (d ? change(d) : d)),
     reload: () => refreshTasks(),
     accounts: all,
-    notify: (text, undo) => notify(text, undo, 6000),
+    notify: (text, undo) => notify(text, undo, 6 * SECOND_MS),
     remember: (run) => remember({ run }),
     onShow: showTask,
   })
@@ -205,7 +206,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     const lists = taskData?.lists ?? []
     const isNamed = (l: TaskList) => [l.id, l.name, listName(l, all)].some((n) => sameName(n, link.list))
     const list = link.list ? lists.find(isNamed) : undefined
-    if (link.list && !list) notify(t('There is no list {list}; the task goes in the one shown.', { list: link.list }), false, 6000)
+    if (link.list && !list) notify(t('There is no list {list}; the task goes in the one shown.', { list: link.list }), false, 6 * SECOND_MS)
     return taskActions.create({ text: link.title, due: link.due, notes: link.notes, list: list?.id })
   }
 

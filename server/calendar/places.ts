@@ -1,7 +1,8 @@
 import { language } from '../text/words.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
 const photon = () => process.env.DISPATCH_PHOTON || 'https://photon.komoot.io/api/'
-const TIMEOUT = 5_000
+const TIMEOUT = 5 * SECOND_MS
 
 export function lineOf({ properties: props }: { properties: Record<string, string | undefined> }) {
   const street = [props.street, props.housenumber].filter(Boolean).join(' ')

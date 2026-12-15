@@ -3,6 +3,7 @@ import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 import { writtenIn } from '../text/languages.ts'
 import type { Piece, Translating } from './translators.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 const translator = helper(
   'dispatch-translate',
@@ -12,7 +13,7 @@ const translator = helper(
     slow: t('Apple’s translation took too long.'),
     silent: t('Apple’s translation gave no answer.'),
   }),
-  120_000,
+  2 * MINUTE_MS,
 )
 
 const known = new Map<string | undefined, Promise<string[]>>()
@@ -37,7 +38,7 @@ export async function translate({ texts, to, from = writtenIn(texts.join('\n\n')
 
 export async function download(from: string, to: string, frame: { x: number; y: number; width: number; height: number } | null): Promise<boolean> {
   try {
-    await translator.run('prepare', { from, to, ...(frame && { frame }) }, { silence: 15 * 60_000 })
+    await translator.run('prepare', { from, to, ...(frame && { frame }) }, { silence: 15 * MINUTE_MS })
     return true
   } catch (error) {
     if ((error as { code?: string }).code === 'cancelled') return false

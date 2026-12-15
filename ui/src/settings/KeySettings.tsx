@@ -8,6 +8,7 @@ import { Hint } from '../components/Controls'
 import { SheetSearch } from '../components/SheetSearch'
 import type { SectionEntry } from './sections'
 import { phrase } from '../../../server/text/i18n.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export const shortcutsSection: SectionEntry = {
   id: 'shortcuts',
@@ -16,7 +17,7 @@ export const shortcutsSection: SectionEntry = {
   find: [{ label: phrase('Shortcuts'), also: 'keys keyboard bindings rebind' }],
 }
 
-const SEQUENCE_WAIT = 1000
+const SEQUENCE_WAIT = SECOND_MS
 
 type Added = { id: string; label: string; group: string }
 

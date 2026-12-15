@@ -2,6 +2,7 @@ import { quotedMails, sentAt, type QuotedMail } from '../../../server/mail/quote
 import { answeringMissing } from '../../../server/mail/answering.ts'
 import type { Message, Summary } from '../../../server/api/mail.ts'
 import type { Person } from '../../../server/api/person.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export type QuotedSummary = Summary & { quoted: { in: Summary; index: number; date: string | null; cc: Person[] } }
 
@@ -70,7 +71,7 @@ export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | un
       const messageId = quotedIdOf(reply, index)
       if (messageId === undefined || (messageId && held.has(messageId)) || [...list, ...added].some((m) => isQuotedMail(m, mail))) break
       if (messageId) held.add(messageId)
-      date = Math.min(mail.sent ? Date.parse(mail.sent) : date, date - 1000)
+      date = Math.min(mail.sent ? Date.parse(mail.sent) : date, date - SECOND_MS)
       added.push(quotedSummary(reply, mail, index, messageId, date))
     }
   }

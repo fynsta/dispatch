@@ -7,6 +7,7 @@ import { about, connection, logOut, opened, pack, type MailAccount } from './ima
 import { htmlOf, summaries, textAndHead } from './messages.ts'
 import type { FetchMessageObject, ImapFlow } from 'imapflow'
 import { BODY, SUMMARY, type Listed } from './finding.ts'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 type OnNew = (account: MailAccount, arrived: Listed[], about: { uidvalidity: string; late?: boolean }) => Promise<unknown>
 type Watcher = { account: MailAccount; onNew: OnNew; onChange?: (account: MailAccount) => void; client: ImapFlow | null; timer: scheduler.Loop | undefined; failures: number; known: number | null; validity: string | null; queue: Promise<void> }
@@ -34,9 +35,9 @@ function connectLater(watcher: Watcher, error?: unknown) {
   if (!stillWatched(watcher)) return
   watcher.client = null
   watcher.timer?.stop()
-  const wait = scheduler.backoff(30_000, watcher.failures++, 10 * 60_000)
+  const wait = scheduler.backoff(30 * SECOND_MS, watcher.failures++, 10 * MINUTE_MS)
   watcher.timer = scheduler.after(wait, () => connect(watcher))
-  const retry = `${wait / 1000}s`
+  const retry = `${wait / SECOND_MS}s`
   if (error) log.warn('watcher: could not connect', { ...about(watcher.account), retry, error })
   else log.info('watcher: connection closed', { ...about(watcher.account), retry })
 }
@@ -46,7 +47,7 @@ async function connect(watcher: Watcher) {
   let client: ImapFlow | null = null
   try {
     // Some hosts drop a connection that idles too long; breaking IDLE every few minutes keeps it open.
-    const live = await connection(account, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
+    const live = await connection(account, { maxIdleTime: 4 * MINUTE_MS, autoIdleDelay: 0 })
     client = live
     if (!stillWatched(watcher)) return logOut(client)
     watcher.client = client

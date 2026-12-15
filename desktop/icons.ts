@@ -3,15 +3,15 @@ import { hueFor, initialsOf } from '../server/colors.ts'
 import type { PhotoData } from '../server/contacts/photos.ts'
 import type { Occurrence } from '../server/api/calendar.ts'
 import { locale } from '../server/text/words.ts'
-import { msOf } from '../server/text/dates.ts'
+import { MINUTE_MS, msOf, SECOND_MS } from '../server/text/dates.ts'
 import { within } from '../server/scheduler.ts'
 import { expiring } from '../server/expiring.ts'
 
 const SIZE = 256
-const WAIT = 2_000
-const IDLE = 60_000
+const WAIT = 2 * SECOND_MS
+const IDLE = MINUTE_MS
 const BLUE = '#245acb'
-const KEPT = 10 * 60_000
+const KEPT = 10 * MINUTE_MS
 
 type Icon =
   | { kind: 'person'; picture?: string | null; hue: number; initials: string }

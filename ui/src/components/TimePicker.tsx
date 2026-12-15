@@ -3,16 +3,16 @@ import { useFadingRef } from '../fadesOut'
 import { clock } from '../times'
 import { read } from '../typedTimes'
 import { stepOf, stepped } from '../listKeys'
-import { minutesOfWall } from '../../../server/text/dates.ts'
+import { minutesOfDay, minutesOfWall, wallOfMinutes } from '../../../server/text/dates.ts'
 
 const STEP = 15
-const TIMES = Array.from({ length: (24 * 60) / STEP }, (_, i) => `${String(Math.floor((i * STEP) / 60)).padStart(2, '0')}:${String((i * STEP) % 60).padStart(2, '0')}`)
+const TIMES = Array.from({ length: (24 * 60) / STEP }, (_, i) => wallOfMinutes(i * STEP))
 const shownAs = (time: string) => clock(new Date(`2000-01-01T${time}:00`))
 
 function typed(text: string) {
   const got = read(text, new Date(2000, 0, 1), { past: true })
   if (!got?.timed) return null
-  return `${String(got.at.getHours()).padStart(2, '0')}:${String(got.at.getMinutes()).padStart(2, '0')}`
+  return wallOfMinutes(minutesOfDay(got.at))
 }
 
 export function TimePicker({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {

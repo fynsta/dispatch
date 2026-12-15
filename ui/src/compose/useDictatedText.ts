@@ -9,6 +9,7 @@ import type { Writing } from './useWriteWithAi'
 import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { VoiceState } from '../../../server/api/voice.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 type Scope = {
   voice?: VoiceState
@@ -26,7 +27,7 @@ type Scope = {
   tidyUp: (given: Writing) => void
 }
 
-const AFTERWORD_SHOWN_MS = 12_000
+const AFTERWORD_SHOWN_MS = 12 * SECOND_MS
 
 export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, body, subject, placed, quoteText, names, apply, tidyUp }: Scope) {
   const into = useRef<'body' | 'subject'>('body')

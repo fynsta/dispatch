@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react'
 import type { Attachment } from '../../server/api/files.ts'
+import { MINUTE_MS } from '../../server/text/dates.ts'
 
 export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
 
@@ -23,5 +24,5 @@ export function download(href: string, name = '') {
 export function downloadBlob(blob: Blob, name: string) {
   const href = URL.createObjectURL(blob)
   download(href, name)
-  setTimeout(() => URL.revokeObjectURL(href), 60_000)
+  setTimeout(() => URL.revokeObjectURL(href), MINUTE_MS)
 }

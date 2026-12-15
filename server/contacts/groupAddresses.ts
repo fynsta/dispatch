@@ -11,6 +11,7 @@ import { expiring } from '../expiring.ts'
 import { askGraph, graphPages } from '../accounts/apis.ts'
 import { mayUse } from '../accounts/oauth.ts'
 import type { GroupAddress } from '../api/people.ts'
+import { HOUR_MS, MINUTE_MS } from '../text/dates.ts'
 
 type Member = { name: string; address: string }
 type FoundGroup = GroupAddress & { account?: string }
@@ -39,8 +40,8 @@ function renewing(ms: number, find: (failed: () => void) => Promise<FoundGroup[]
   }
 }
 
-const asked = renewing(30 * 60_000, findGroupAddresses)
-const learnt = renewing(5 * 60_000, (failed) => fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), failed(), [])))
+const asked = renewing(30 * MINUTE_MS, findGroupAddresses)
+const learnt = renewing(5 * MINUTE_MS, (failed) => fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), failed(), [])))
 
 export const groupAddresses = async () => byAddressOnce([...(await asked.get()), ...(await learnt.get())])
 
@@ -97,7 +98,7 @@ async function microsoftGroups(account: Account): Promise<FoundGroup[]> {
 }
 
 const MEMBER_PAGES = 5
-const MEMBERS_FRESH = 60 * 60_000
+const MEMBERS_FRESH = HOUR_MS
 const members = expiring<string, Promise<Member[] | null>>(MEMBERS_FRESH)
 
 export async function groupMembers(address: string) {

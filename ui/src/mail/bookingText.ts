@@ -1,7 +1,7 @@
 import { countryName, t } from '../i18n'
 import { clock, dayText, keptDay } from '../times'
 import { fold } from '../../../server/text/fold.ts'
-import { dayOf, hereZone } from '../../../server/text/dates.ts'
+import { dayOf, hereZone, MINUTE_MS } from '../../../server/text/dates.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 import { flightNumber, type Appointment, type Flight, type Hotel, type Journey, type Restaurant, type Stop, type Ticket } from '../../../server/api/bookings.ts'
 import type { Booking } from '../../../server/api/calendar.ts'
@@ -12,7 +12,7 @@ export const dayIn = (time: string) => dayText(dayOf(time.slice(0, 10)))
 
 export function minutesBetween(from?: string, to?: string, fromZone = hereZone(), toZone = fromZone) {
   if (!from || !to || from.length <= 10 || to.length <= 10) return null
-  const minutes = Math.round((instantOf(to, toZone) - instantOf(from, fromZone)) / 60_000)
+  const minutes = Math.round((instantOf(to, toZone) - instantOf(from, fromZone)) / MINUTE_MS)
   return minutes > 0 ? minutes : null
 }
 

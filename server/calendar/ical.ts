@@ -1,7 +1,7 @@
 import { byDayOf, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
 import { components, line, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { instantOf, knownZone, offsetMs } from '../text/zones.ts'
-import { DAY_MS, day, daysIn } from '../text/dates.ts'
+import { day, DAY_MS, daysIn, MINUTE_MS, roundedToDays, SECOND_MS } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
 import { meetingLinksIn } from './meetings.ts'
 import { cssColor } from '../colors.ts'
@@ -78,7 +78,7 @@ function endOf(event: Component, zones: Component[], start: { at: string; allDay
   if (end) return end.at
   const length = duration(text(event, 'DURATION'))
   if (length == null) return null
-  if (start.allDay) return day(Date.parse(start.at) + Math.round(length / DAY_MS) * DAY_MS)
+  if (start.allDay) return day(Date.parse(start.at) + roundedToDays(length))
   return new Date(Date.parse(start.at) + length).toISOString()
 }
 
@@ -86,7 +86,7 @@ export function duration(value: string | null | undefined) {
   const match = value?.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/)
   if (!value || !match || value.endsWith('P') || value.endsWith('T')) return null
   const [, sign, w = 0, d = 0, h = 0, m = 0, s = 0] = match
-  return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * 1000
+  return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * SECOND_MS
 }
 
 export const dateValue = (at: string | number) => (typeof at === 'number' ? day(at) : at.slice(0, 10)).replace(/-/g, '')
@@ -146,7 +146,7 @@ function definedOffset(zone: Component, wall: number): number | undefined {
 
 const offsetOf = (value: string) => {
   const match = value.match(/^([+-])(\d{2})(\d{2})(\d{2})?$/)
-  return match ? (match[1] === '-' ? -1 : 1) * ((+match[2] * 60 + +match[3]) * 60 + +(match[4] ?? 0)) * 1000 : 0
+  return match ? (match[1] === '-' ? -1 : 1) * ((+match[2] * 60 + +match[3]) * 60 + +(match[4] ?? 0)) * SECOND_MS : 0
 }
 
 function onsetIn(part: Component, year: number): number | null {
@@ -186,7 +186,7 @@ export const cn = (name: string | null | undefined) => (name ?`;CN="${name.repla
 
 
 const offsetText = (ms: number) => {
-  const minutes = Math.round(Math.abs(ms) / 60_000)
+  const minutes = Math.round(Math.abs(ms) / MINUTE_MS)
   return `${ms < 0 ? '-' : '+'}${String(Math.floor(minutes / 60)).padStart(2, '0')}${String(minutes % 60).padStart(2, '0')}`
 }
 
@@ -202,8 +202,8 @@ export function zoneBlock(zone: string, around: number | string | Date) {
     if (next === before) continue
     let low = at
     let high = at + DAY_MS
-    while (high - low > 60_000) {
-      const middle = Math.floor((low + high) / 2 / 60_000) * 60_000
+    while (high - low > MINUTE_MS) {
+      const middle = Math.floor((low + high) / 2 / MINUTE_MS) * MINUTE_MS
       if (offset(middle) === before) low = middle
       else high = middle
     }

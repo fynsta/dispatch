@@ -2,7 +2,7 @@ import { instantOf, localTimeIn } from '../text/zones.ts'
 import { AFTER, bookingsIn, calledOff, callsOff, chosenOf, completedBy, eventOf, itemsIn, sentOf, short, valueAfter, withCancelled, type BookingEvent, type Mail } from './bookings.ts'
 import { airportNamed, flightsNamed, fromText, numbersIn, zoneNamed } from './itineraries.ts'
 import { AIRLINE, airlines, airports, airportZone } from './airports.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 import { BEFORE } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
 import { first, itemName, referenceOf, wall, type Item } from '../text/markup.ts'
@@ -150,7 +150,7 @@ function flightOfEvent(event: BookingEvent): Flight | null {
 }
 
 const minutesOf = (event: Pick<BookingEvent, 'start' | 'end'>) => {
-  const minutes = event.end ? (Date.parse(event.end) - Date.parse(event.start)) / 60_000 : 0
+  const minutes = event.end ? (Date.parse(event.end) - Date.parse(event.start)) / MINUTE_MS : 0
   return minutes > 0 && minutes <= LONGEST_FLIGHT_MINUTES ? minutes : 0
 }
 
@@ -164,7 +164,7 @@ export function landedByEvent(flight: Flight): Flight {
   const minutes = flight.event ? minutesOf(flight.event) : 0
   const [fromZone, toZone] = [airportZone(flight.from.code), airportZone(flight.to.code)]
   if (flight.arrives || !minutes || !fromZone || !toZone || flight.departs.length < 16) return flight
-  return { ...flight, arrives: localTimeIn(instantOf(flight.departs, fromZone) + minutes * 60_000, toZone), minutes }
+  return { ...flight, arrives: localTimeIn(instantOf(flight.departs, fromZone) + minutes * MINUTE_MS, toZone), minutes }
 }
 
 const keyOf = (flight: Flight) => `${flightCode(flight)} ${flight.departs.slice(0, 10)}`
@@ -239,7 +239,7 @@ const LONGEST_FLIGHT_MINUTES = 20 * 60
 function duration(departs: string, from: string | undefined, arrives: string, to: string | undefined) {
   const [fromZone, toZone] = [airportZone(from), airportZone(to)]
   if (!fromZone || !toZone || departs.length < 16 || arrives.length < 16) return null
-  const minutes = (instantOf(arrives, toZone) - instantOf(departs, fromZone)) / 60_000
+  const minutes = (instantOf(arrives, toZone) - instantOf(departs, fromZone)) / MINUTE_MS
   return minutes > 0 && minutes <= LONGEST_FLIGHT_MINUTES ? minutes : null
 }
 
@@ -247,7 +247,7 @@ export function spanned(flight: Flight): Flight {
   if (!flight.minutes || !flight.from.code || !flight.to.code) return flight
   const [timeZone, endTimeZone] = [airports[flight.from.code][3], airports[flight.to.code][3]]
   const start = instantOf(flight.departs, timeZone)
-  return { ...flight, span: { start: new Date(start).toISOString(), end: new Date(start + flight.minutes * 60_000).toISOString(), timeZone, endTimeZone } }
+  return { ...flight, span: { start: new Date(start).toISOString(), end: new Date(start + flight.minutes * MINUTE_MS).toISOString(), timeZone, endTimeZone } }
 }
 
 function isEventOf(flight: Flight, event: Attached) {

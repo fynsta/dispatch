@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { writeFresh } from '../freshFile.ts'
 import { safeName } from '../text/filenames.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
 const NOT_YET_OPENED = '0081'
-const quarantine = () => `${NOT_YET_OPENED};${Math.floor(Date.now() / 1000).toString(16)};Dispatch;`
+const quarantine = () => `${NOT_YET_OPENED};${Math.floor(Date.now() / SECOND_MS).toString(16)};Dispatch;`
 const FROM_THE_INTERNET = '[ZoneTransfer]\r\nZoneId=3\r\n'
 
 // macOS and Windows ask before opening a file marked as downloaded.

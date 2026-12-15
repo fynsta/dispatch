@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useWeekStart } from '../weekStart'
 import { daysOf, drawsHours, eventAfter, openingHour, spanOf, step, titleOf, type Mode } from './calendar'
-import { startOfDay } from '../../../server/text/dates.ts'
+import { SECOND_MS, startOfDay } from '../../../server/text/dates.ts'
 import { useDayGrid, useFollow, useHourHeight, useScrolledTo } from './grid'
 import { ANSWERS } from './answers'
 import type { Pending } from './eventDrafts'
@@ -27,7 +27,7 @@ import type { TaskMail } from '../../../server/api/tasks.ts'
 
 const VIEWS: Mode[] = ['day', 'week', 'month', 'agenda']
 
-const WANTED_FOR = 5000
+const WANTED_FOR = 5 * SECOND_MS
 
 const selectedShown = () => document.querySelector('.calendar .selected')
 

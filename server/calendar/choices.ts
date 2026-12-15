@@ -1,5 +1,6 @@
 import { readData, writeData } from '../files.ts'
 import { handOver } from '../link.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export type Subscription = { id: string; url: string; added: string }
 
@@ -11,7 +12,7 @@ export const saveCalendarChoices = (changes: Partial<CalendarChoices>) => writeD
 export const ownReminders = (calendar: string, uid: string) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
 
 export function remindersOf(calendar: string, uid: string, alarms: number[] | null) {
-  const ours = ownReminders(calendar, uid).map((minutes) => minutes * 60_000)
+  const ours = ownReminders(calendar, uid).map((minutes) => minutes * MINUTE_MS)
   return alarms || ours.length ? [...(alarms ?? []), ...ours] : null
 }
 

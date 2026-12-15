@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { freeTimes, isFree, isLength, MOST_GUESTS, withDefaults, type Busy } from './availability.ts'
-import { DAY_MS, isDay } from '../text/dates.ts'
+import { DAY_MS, HOUR_MS, isDay, MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 import { clock, clockSpan, describe, fixedDay } from '../text/days.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../text/fold.ts'
@@ -47,7 +47,6 @@ export function linkId(name: string) {
   return `${word || 'book'}-${randomLetters(6)}`
 }
 
-const MINUTE = 60_000
 const SINGLE_USE_LINK_LIFETIME = 14 * DAY_MS
 const HOURLY = 5
 const LIMITS = { one: 60, all: 600 }
@@ -183,7 +182,7 @@ const refused = (why: string, message = why) => Object.assign(new Error(message)
 
 export async function takesMail(domain: string) {
   if (process.env.DISPATCH_MAIL_DNS === 'none') return true
-  const dns = new Resolver({ timeout: 3000, tries: 2 })
+  const dns = new Resolver({ timeout: 3 * SECOND_MS, tries: 2 })
   const none = (error: any) => ['ENODATA', 'ENOTFOUND'].includes(error.code)
   try {
     const mx = await dns.resolveMx(domain)
@@ -244,13 +243,13 @@ async function booking(id: string, form: Form, now: number) {
   if (!link.lengths.includes(length)) throw refused('taken')
   const unreached = await firstUnreached([address, ...guests])
   if (unreached) throw Object.assign(refused('address'), { address: unreached })
-  if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - 3600_000).length >= HOURLY) throw refused('later')
+  if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - HOUR_MS).length >= HOURLY) throw refused('later')
   const counting = deps.counting(config.busy ?? {})
   if (!(await deps.refresh(counting)) || (link.calendar && !(await deps.refresh([link.calendar])))) throw refused('later', 'A calendar that counts could not be fetched.')
   if (!isFree(config, String(form.start), length, { busy: busyFor(data, now, link.calendar), booked: booked(data), now, days: link.days, anyLength: true })) throw refused('taken')
   const start = new Date(Date.parse(String(form.start))).toISOString()
   const calendar = (link.calendar as string)
-  const end = new Date(Date.parse(start) + length * MINUTE).toISOString()
+  const end = new Date(Date.parse(start) + length * MINUTE_MS).toISOString()
   const token = randomLetters(20)
   const cancelUrl = cancelLink(data, token)
   const draft = {
@@ -328,7 +327,7 @@ const hits: Map<string, number[]> = new Map()
 let allHits: number[] = []
 
 export function allowed(ip: string, now = Date.now()) {
-  const since = now - MINUTE
+  const since = now - MINUTE_MS
   allHits = allHits.filter((at) => at > since)
   const fromIp = (hits.get(ip) ?? []).filter((at) => at > since)
   if (fromIp.length >= LIMITS.one || allHits.length >= LIMITS.all) return false

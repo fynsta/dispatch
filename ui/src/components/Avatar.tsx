@@ -4,9 +4,10 @@ import { pictureUrl } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { FeedIcon } from './FeedIcon'
 import type { Person } from '../../../server/api/person.ts'
+import { MINUTE_MS } from '../../../server/text/dates.ts'
 
 const noPicture = new Map<string, number>()
-const NO_PICTURE_FOR = 10 * 60_000
+const NO_PICTURE_FOR = 10 * MINUTE_MS
 export const forgetMissingPictures = () => noPicture.clear()
 const loadedPictures = new Set<string>()
 

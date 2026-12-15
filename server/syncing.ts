@@ -6,6 +6,7 @@ import { during } from './stalls.ts'
 import { mayRead, whenShownAgain } from './onScreen.ts'
 import { nobodysFault, unreachable } from './net/reach.ts'
 import type { Failure } from './net/http.ts'
+import { MINUTE_MS } from './text/dates.ts'
 
 export type Kind = { area: string; table: 'calendars' | 'lists' | 'feeds'; one: string; many: string }
 
@@ -135,7 +136,7 @@ export function fetchRounds<R extends { id: string }>(
   })
 }
 
-export function rounds(area: string, round: () => Promise<unknown>, { every = 60_000, firstAfter = 0 } = {}): scheduler.Loop {
+export function rounds(area: string, round: () => Promise<unknown>, { every = MINUTE_MS, firstAfter = 0 } = {}): scheduler.Loop {
   let busy = false
   const go = () =>
     during(area, async () => {

@@ -6,6 +6,7 @@ import { OUTLOOK_ROLES } from './foldernames.ts'
 import { bracketed } from '../text/addresses.ts'
 import { expiring } from '../expiring.ts'
 import { t } from '../text/words.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export async function sendMime(token: string, raw: Buffer, shared?: string) {
   const from = shared ? graphUser(shared) : 'me'
@@ -36,7 +37,7 @@ export async function graphMessages(account: Account, messageId: string, { folde
 }
 
 export type GraphFolders = { byPath: Map<string, string>; byId: Map<string, string>; builtIn: Map<string, string>; archive: string | null }
-const graphFolderCache = expiring<string, GraphFolders>(10 * 60_000)
+const graphFolderCache = expiring<string, GraphFolders>(10 * MINUTE_MS)
 
 export async function graphFolders(account: Account, { fresh = false } = {}): Promise<GraphFolders> {
   const known = graphFolderCache.get(account.id)

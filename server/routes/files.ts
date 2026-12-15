@@ -10,7 +10,7 @@ import { accountName } from '../accounts/names.ts'
 import { saveDownloads } from '../system/downloaded.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
 import { locale, t } from '../text/words.ts'
-import { dayKey } from '../text/dates.ts'
+import { dayKey, HOUR_MS } from '../text/dates.ts'
 import { refusal } from '../refusal.ts'
 import { attachmentAt, inert, misfit, needsApp, streamed, type Context } from './shared.ts'
 import * as mailMessages from '../mail/messages.ts'
@@ -23,7 +23,7 @@ import type { Express } from 'express'
 type Chosen = { accountId: string; folder: string; uid: number }[]
 
 // The Finder fetches mail dragged out of the window without a token, so it is served by its random ID alone, once (macOS records where a download came from).
-const handed = expiring<string, Chosen>(60 * 60_000)
+const handed = expiring<string, Chosen>(HOUR_MS)
 
 export const isHanded = (id: string) => handed.get(id) !== undefined
 

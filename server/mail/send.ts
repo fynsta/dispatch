@@ -15,7 +15,7 @@ import { sender } from './identities.ts'
 import { encryptionTo } from '../trust/keys.ts'
 import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, SECOND_MS } from '../text/dates.ts'
 import * as pgp from '../trust/pgp.ts'
 import { coverNote, protect } from '../trust/protect.ts'
 import { sendRefused } from './sharedMailboxes.ts'
@@ -66,7 +66,7 @@ export async function largest(account: MailAccount): Promise<number | null> {
   if (!account.smtp?.host) return null
   const kept = largestKnown.get(account.id)
   if (kept !== undefined) return kept
-  const connection = new SMTPConnection({ ...reaching(account), connectionTimeout: 10_000, greetingTimeout: 10_000 })
+  const connection = new SMTPConnection({ ...reaching(account), connectionTimeout: 10 * SECOND_MS, greetingTimeout: 10 * SECOND_MS })
   try {
     await new Promise((resolve, reject) => {
       connection.once('error', reject)

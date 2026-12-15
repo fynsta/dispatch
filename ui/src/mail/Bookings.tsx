@@ -6,7 +6,7 @@ import { lengthText } from '../times'
 import type { Appointment, Booked, Journey, Restaurant, Ticket } from '../../../server/api/bookings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import type { EventDraft } from '../../../server/api/calendar.ts'
-import { hereZone } from '../../../server/text/dates.ts'
+import { hereZone, HOUR_MS } from '../../../server/text/dates.ts'
 import { instantOf } from '../../../server/text/zones.ts'
 
 type Props = Omit<BookedCardProps, 'onOpenMail'>
@@ -21,7 +21,7 @@ const timed = (summary: string, start: string, end: string | undefined, hours: n
     description: '',
     ...rest,
     start: new Date(from).toISOString(),
-    end: new Date(end && end.length > 10 ? instantOf(end, endTimeZone ?? hereZone()) : from + hours * 3_600_000).toISOString(),
+    end: new Date(end && end.length > 10 ? instantOf(end, endTimeZone ?? hereZone()) : from + hours * HOUR_MS).toISOString(),
     allDay: false,
     ...(timeZone && { timeZone }),
     ...(endTimeZone !== timeZone && { endTimeZone }),

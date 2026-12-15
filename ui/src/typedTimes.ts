@@ -1,12 +1,11 @@
 import { language } from './i18n'
 import { ahead, nextWeek, weekendDay } from './times'
-import { addDays, addMonths, DAY_MS, isDayOf, MORNING, namesIn, on, startOfDay } from '../../server/text/dates.ts'
+import { addDays, addMonths, DAY_MS, HOUR_MS, isDayOf, MINUTE_MS, MORNING, namesIn, on, startOfDay } from '../../server/text/dates.ts'
 import type { Language } from '../../server/text/i18n.ts'
 import { TIME_WORDS } from '../../server/text/vocabulary.ts'
 import { anyOf } from '../../server/text/patterns.ts'
 import { monthComesFirst } from '../../server/text/maildates.ts'
 
-const MINUTE = 60_000
 const DASH = '[-–—]'
 
 const whole = (source: string) => new RegExp(`^(?:${source})$`, 'u')
@@ -32,8 +31,8 @@ function compile(tongue: Language) {
     weekdays,
     months,
     units: [
-      [whole(words.minute), MINUTE],
-      [whole(words.hour), 60 * MINUTE],
+      [whole(words.minute), MINUTE_MS],
+      [whole(words.hour), HOUR_MS],
       [whole(words.day), DAY_MS],
       [whole(words.week), 7 * DAY_MS],
     ] as [RegExp, number][],
@@ -204,8 +203,8 @@ export function parseEvent(input: string, now = new Date()): EventLine {
       end = addDays(start, Math.max(1, Math.round((length ?? DAY_MS) / DAY_MS)))
     } else {
       const ends = until && read(until, start, { past: true })
-      end = ends ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), ends.at.getHours(), ends.at.getMinutes()) : new Date(start.getTime() + (length ?? 60 * MINUTE))
-      const later = new Date(end.getTime() + 12 * 60 * MINUTE)
+      end = ends ? on(start, 0, ends.at.getHours(), ends.at.getMinutes()) : new Date(start.getTime() + (length ?? HOUR_MS))
+      const later = new Date(end.getTime() + 12 * HOUR_MS)
       if (end <= start && /^\d{1,2}(:\d{2})?$/.test(until!.trim()) && end.getHours() < 12 && later > start && later.getDate() === start.getDate()) end = later
       if (end <= start) end = new Date(end.getTime() + DAY_MS)
     }

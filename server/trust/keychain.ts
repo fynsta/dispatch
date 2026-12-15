@@ -1,5 +1,6 @@
 import { helper } from '../system/helper.ts'
 import { t } from '../text/words.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 const keychain = helper(
   'dispatch-keychain',
@@ -8,7 +9,7 @@ const keychain = helper(
     unreachable: (error) => t('Couldn’t ask the Keychain: {error}', { error }),
     slow: t('The Keychain took too long to answer.'),
     silent: t('The Keychain gave no answer.'),  }),
-  120_000,
+  2 * MINUTE_MS,
 )
 
 export const available = keychain.available

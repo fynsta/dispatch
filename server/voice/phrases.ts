@@ -1,3 +1,4 @@
+import { SECOND_MS } from '../text/dates.ts'
 export const RATE = 16000
 const FRAME = 480
 const BEFORE = 10
@@ -21,7 +22,7 @@ export function phrases({ onPhrase, onPartial, partialMs = 1200 }: { onPhrase: (
   let loud = 0
   let quiet = 0
   let sincePartial = 0
-  const partialFrames = Math.round((partialMs / 1000) * (RATE / FRAME))
+  const partialFrames = Math.round((partialMs / SECOND_MS) * (RATE / FRAME))
 
   const join = (frames: Int16Array[]) => {
     const out = new Int16Array(frames.reduce((total, chunk) => total + chunk.length, 0))

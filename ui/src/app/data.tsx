@@ -24,6 +24,7 @@ import { DEFAULT_SHOWN_SETTINGS, type Settings, type SettingsChange, type ShownS
 import type { Language } from '../../../server/text/i18n.ts'
 import { defaultSendingAccountOf } from '../../../server/accounts/sending.ts'
 import type { Desktop } from '../../../server/api/desktop.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export type Counts = {
   unread: Record<string, number>
@@ -186,7 +187,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     sendingOnBehalf.current = new Map(accounts.map((a) => [a.id, a.sendsOnBehalf]))
     for (const a of accounts)
       if (was?.has(a.id) && a.sendsOnBehalf && !was.get(a.id))
-        notify(t('Sent on behalf of {mailbox}; its copy is in your own Sent.', { mailbox: a.email }), false, 9000)
+        notify(t('Sent on behalf of {mailbox}; its copy is in your own Sent.', { mailbox: a.email }), false, 9 * SECOND_MS)
   }, [accounts])
 
   const refreshingAccounts = useRef<Promise<void> | null>(null)

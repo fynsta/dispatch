@@ -21,14 +21,15 @@ import { alive, connection, newSyncer, release, uidsIn, wasStopped, type Run, ty
 import { changesIn, selected, statusOf, unchanged, type Found } from './syncFolderChanges.ts'
 import { headersOf, inTurn } from './syncFailSafeFetch.ts'
 import { backfill, wantingAny } from './syncBeyondHeaders.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 const FIRST = 200
 const BATCH = 1000
-const EVERY = 5 * 60_000
-const LABELS_EVERY = 60_000
+const EVERY = 5 * MINUTE_MS
+const LABELS_EVERY = MINUTE_MS
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
-export const timing = { idle: 60_000 }
+export const timing = { idle: MINUTE_MS }
 
 const syncers: Map<string, Syncer> = new Map()
 let onChange: ((accountId: string) => void) | null = null

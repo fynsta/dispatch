@@ -17,7 +17,7 @@ import { t } from '../text/words.ts'
 import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { fromFile, get, SUBSCRIPTION, subscriptionCalendars } from './subscriptions.ts'
-import { DAY_MS, msOf } from '../text/dates.ts'
+import { DAY_MS, HOUR_MS, MINUTE_MS, msOf } from '../text/dates.ts'
 import { allResources, apply, BIRTHDAYS, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, keptSpan, occurrencesOfResource, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, kindOfSource, list, ownerOf, sourceOf, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
@@ -29,7 +29,7 @@ import { birthdaysByOwner, birthdaysCalendar } from './birthdays.ts'
 import { countsAsBusy } from './availability.ts'
 import { Occurrence, type CalendarChange, type CalendarInfo, type OccurrenceFields } from '../api/calendar.ts'
 
-const FETCH_EVERY = { subscription: 3600_000, account: 5 * 60_000 }
+const FETCH_EVERY = { subscription: HOUR_MS, account: 5 * MINUTE_MS }
 const LONGEST = DAY_MS
 
 export function update(id: string, { name, color, hidden }: CalendarChange) {
@@ -246,7 +246,7 @@ export function start() {
   stopListeningToReach = onReach((accountId: string, up: boolean) => {
     if (!up) return
     for (const { id } of idsOf(accountId)) if (waitsIn(id)) retry(id)
-    hurry(accountId, Date.now() + 2 * 60_000)
+    hurry(accountId, Date.now() + 2 * MINUTE_MS)
   })
 }
 
@@ -371,12 +371,12 @@ export function ownOccurrence(accountId: string, uid: string, at: string | null 
   return row ? idOf(row) : null
 }
 
-const defaultAlarms = (allDay: boolean) => defaultReminders(allDay).map((minutes) => minutes * 60_000)
+const defaultAlarms = (allDay: boolean) => defaultReminders(allDay).map((minutes) => minutes * MINUTE_MS)
 
 function alarmAt(o: OccurrenceRow, ms: number) {
   if (!o.all_day) return o.start_ms - ms
   const at = new Date(o.start_ms)
-  at.setMinutes(at.getMinutes() - Math.round(ms / 60_000))
+  at.setMinutes(at.getMinutes() - Math.round(ms / MINUTE_MS))
   return at.getTime()
 }
 
@@ -393,7 +393,7 @@ export function due(since: number, until: number): Due[] {
   )
   const keptRows = Object.entries(calendarChoices().reminders ?? {}).flatMap(([calendar, uids]) =>
     Object.entries(uids).flatMap(([uid, minutes]) =>
-      (askOurs.all(calendar, uid, until, until + Math.max(0, ...minutes) * 60_000 + 3_600_000) as OccurrenceRow[]),
+      (askOurs.all(calendar, uid, until, until + Math.max(0, ...minutes) * MINUTE_MS + HOUR_MS) as OccurrenceRow[]),
     ),
   )
   const seen = new Set()

@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { getDomain } from 'tldts'
 import { asciiHost } from '../net/hosts.ts'
 import type { Assertion } from './identity.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 
 const HOLDS = 90 * DAY_MS
 
@@ -36,7 +36,7 @@ let path: string | undefined
 function currentOwnership(): Ownership | null {
   const file = process.env.DISPATCH_OWNERSHIP_FILE
   if (!file) return null
-  if (file !== path || Date.now() - checked > 60_000) {
+  if (file !== path || Date.now() - checked > MINUTE_MS) {
     path = file
     checked = Date.now()
     cached = readOwnership(file)

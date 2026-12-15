@@ -8,6 +8,7 @@ import { hasScope } from '../accounts/oauth.ts'
 import { DRIVE, GOOGLE_DRIVE_SCOPE } from '../accounts/google.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { ClosedLink } from '../api/compose.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 const UNSEEN = [403, 404]
 
@@ -15,7 +16,7 @@ export type Document = { provider: 'google'; id: string } | { provider: 'microso
 
 export type Readers = { anyone: boolean; domains: string[]; people: string[]; unsure: boolean }
 
-const known = expiring<string, string>(10 * 60_000)
+const known = expiring<string, string>(10 * MINUTE_MS)
 
 export function documentOf(link: string): Document | null {
   let url

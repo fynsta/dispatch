@@ -14,8 +14,9 @@ import { withSources } from './sources.ts'
 import { noPeople } from './people.ts'
 import type { ContactSource, Lookup, People, Profile, Unaddressed } from './sources.ts'
 import type { AccountContacts } from '../api/people.ts'
+import { HOUR_MS, MINUTE_MS } from '../text/dates.ts'
 
-const FRESH = 6 * 3600_000
+const FRESH = 6 * HOUR_MS
 
 const inBooks = () => addressBooks.people().catch(noPeople)
 
@@ -68,7 +69,7 @@ export async function googleGroups() {
 }
 
 // Google keeps listing a label for a while after it is deleted.
-const DELETED_LISTED = 10 * 60_000
+const DELETED_LISTED = 10 * MINUTE_MS
 const deleted: Map<string, number> = new Map()
 
 export const labelDeleted = (accountId: string, id: string) => void deleted.set(`${accountId} ${id}`, Date.now() + DELETED_LISTED)

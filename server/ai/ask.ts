@@ -11,7 +11,7 @@ import * as tasksReading from '../tasks/reading.ts'
 import { byRelevanceTo } from '../mail/relevant.ts'
 import * as log from '../log.ts'
 import { isOn, settings, storedSetting } from '../settings.ts'
-import { addDays, dayKey, hereZone, startOfWeek } from '../text/dates.ts'
+import { addDays, dayKey, hereZone, minutesOfDay, startOfWeek, wallOfMinutes } from '../text/dates.ts'
 import { languagesOf } from '../text/languages.ts'
 import { matchesPerson, SEARCH_TERMS } from '../query.ts'
 import type { MailAccount } from '../mail/imap.ts'
@@ -157,12 +157,11 @@ export function queriesIn(text: string, most = 3) {
   return [...new Set(lines)].slice(0, most)
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
 const local = (when: string | null | undefined) => {
   if (!String(when ?? '').includes('T')) return when ?? ''
   const d = new Date((when as string))
   const offset = -d.getTimezoneOffset()
-  return `${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())} ${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+  return `${dayKey(d)} ${wallOfMinutes(minutesOfDay(d))} ${offset < 0 ? '-' : '+'}${wallOfMinutes(Math.abs(offset))}`
 }
 
 export function weeks(now: Date) {

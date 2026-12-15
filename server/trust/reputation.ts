@@ -13,8 +13,9 @@ import { dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
 import { hopsOf } from './links.ts'
 import { followed } from '../net/http.ts'
+import { HOUR_MS, MINUTE_MS } from '../text/dates.ts'
 
-const HOUR = 3600_000, LIMIT = 100_000_000
+const LIMIT = 100_000_000
 const TRANSFER_LIMIT = 10_000_000, unzip = promisify(gunzip)
 type Snapshot = { version: 1; updated: number; expires: number; urls: string[]; etag?: string }
 export function urlKey(value: string) {
@@ -43,9 +44,9 @@ const onCdn = (url: URL) => url.protocol === 'https:' && url.hostname === 'cdn.p
 export function createReputation({ file, fetcher = globalThis.fetch, now = Date.now, key = '' }: { file: string; fetcher?: typeof fetch; now?: () => number; key?: string }) {
   let enabled = false, timer: scheduler.Loop | null = null, pending: Promise<LinkSafety> | null = null, controller: AbortController | undefined
   let epoch = 0, lastAttempt = 0, error = false, snapshot: Snapshot | null = null, listed = new Set<string>(), changed = () => {}
-  const interval = key ? HOUR : 12 * HOUR
-  const ttl = key ? 4 * HOUR : 24 * HOUR
-  const usable = () => snapshot && snapshot.updated <= now() + 300_000 && snapshot.expires > now()
+  const interval = key ? HOUR_MS : 12 * HOUR_MS
+  const ttl = key ? 4 * HOUR_MS : 24 * HOUR_MS
+  const usable = () => snapshot && snapshot.updated <= now() + 5 * MINUTE_MS && snapshot.expires > now()
   const state = (): LinkSafety => ({ enabled, source: 'PhishTank', checked: snapshot?.updated ?? null, expires: snapshot?.expires ?? null,
     current: Boolean(enabled && usable()), error, count: enabled && usable() ? listed.size : 0 })
   function load() {
@@ -66,7 +67,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     lastAttempt = now()
     const generation = epoch
     controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)])
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(MINUTE_MS)])
     pending = (async () => {
       try {
         const first = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json.gz`
@@ -99,7 +100,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
         const urls = parseFeed(decoded.toString('utf8'))
         const dated = response.headers.get('last-modified') ?? response.headers.get('date')
         const updated = Date.parse(dated ?? '')
-        if (!Number.isFinite(updated) || updated > now() + 300_000 || updated + ttl <= now()) throw new Error('feed-expired')
+        if (!Number.isFinite(updated) || updated > now() + 5 * MINUTE_MS || updated + ttl <= now()) throw new Error('feed-expired')
         const etag = response.headers.get('etag')
         const next: Snapshot = { version: 1, updated, expires: updated + ttl, urls,
           ...(etag && /^[\x21-\x7e]{1,256}$/.test(etag) && { etag }) }

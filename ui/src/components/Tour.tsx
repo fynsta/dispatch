@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { t } from '../i18n'
 import { clamp } from '../../../server/numbers.ts'
 import { inField, titled } from '../keys'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export type TourStep = {
   target?: string
@@ -18,7 +19,7 @@ type Box = { left: number; top: number; width: number; height: number }
 
 const PAD = 6
 const OPTIONAL_WAIT = 1500
-const READY_WAIT = 10000
+const READY_WAIT = 10 * SECOND_MS
 const GAP = 14
 const sameBox = (a: Box | null, b: Box | null | undefined) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
 

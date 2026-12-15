@@ -1,5 +1,5 @@
 import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
-import { isDay, nextDay, weekdayOf } from '../text/dates.ts'
+import { isDay, MINUTE_MS, nextDay, weekdayOf } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.ts'
 
 export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
@@ -12,7 +12,6 @@ export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'a
   gap: 0,
 }
 
-const MINUTE = 60_000
 
 export const isLength = (minutes: number) => Number.isFinite(minutes) && minutes >= 5 && minutes <= 8 * 60
 
@@ -61,9 +60,9 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
   const resolved = withDefaults(given)
   const { zone } = resolved
   if (length === undefined || !(length > 0)) return []
-  step = (step ?? Math.min(length, 30)) * MINUTE
-  const gap = resolved.gap * MINUTE
-  const earliest = now + resolved.notice * MINUTE
+  step = (step ?? Math.min(length, 30)) * MINUTE_MS
+  const gap = resolved.gap * MINUTE_MS
+  const earliest = now + resolved.notice * MINUTE_MS
   const busyDays: Set<string> = new Set()
   const busyTimes: [ number, number ][] = []
   for (const b of busy) {
@@ -89,8 +88,8 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
     for (const [from, to] of resolved.hours[weekdayOf(day)]) {
       const opens = (instantAt(day, from, zone, { forward: true }) as number)
       const closes = (to === '24:00' ? instantAt(nextDay(day), '00:00', zone, { forward: true }) : instantAt(day, to, zone, { forward: true })) as number
-      for (let start = opens; start + length * MINUTE <= closes; start += step) {
-        const end = start + length * MINUTE
+      for (let start = opens; start + length * MINUTE_MS <= closes; start += step) {
+        const end = start + length * MINUTE_MS
         if (start < earliest) continue
         if (busyTimes.some(([b, e]) => b < end && e > start)) continue
         free.push({ start: new Date(start).toISOString(), end: new Date(end).toISOString() })

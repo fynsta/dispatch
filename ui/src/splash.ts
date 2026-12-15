@@ -1,4 +1,5 @@
-export const SPLASH_LONGEST_STAY = 3000
+import { SECOND_MS } from '../../server/text/dates.ts'
+export const SPLASH_LONGEST_STAY = 3 * SECOND_MS
 
 let hiding: Promise<void> | undefined
 

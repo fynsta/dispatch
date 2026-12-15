@@ -12,7 +12,7 @@ import { isTaskMode, type TaskMode } from './tasks/tasks'
 import type { Account, Identity } from '../../server/api/accounts.ts'
 import type { EventDraft } from '../../server/api/calendar.ts'
 import type { Folders } from '../../server/api/mail.ts'
-import { dayOf, isDay, nextDay, startOfDay } from '../../server/text/dates.ts'
+import { dayOf, HOUR_MS, isDay, nextDay, startOfDay } from '../../server/text/dates.ts'
 import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
 import { accountNamed, senderNamed } from '../../server/system/dispatchLinks.ts'
 import { accountName } from '../../server/accounts/names.ts'
@@ -100,7 +100,7 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   const from = instantIn(start)
   if (!from) return draft
   const to = instantIn(end)
-  const until = to && to > from ? to : new Date(from.getTime() + 3600_000)
+  const until = to && to > from ? to : new Date(from.getTime() + HOUR_MS)
   return { ...draft, allDay: false, start: from.toISOString(), end: until.toISOString() }
 }
 

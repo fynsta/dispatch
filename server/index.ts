@@ -46,6 +46,7 @@ import type { NextFunction as Next, Request as Req, Response as Res } from 'expr
 import type { Abilities } from './api/desktop.ts'
 import type { AddressInfo } from 'node:net'
 import * as connections from './mail/connections.ts'
+import { MINUTE_MS } from './text/dates.ts'
 
 type Options = Omit<Running, 'broadcast' | 'tell' | 'bookingPages'> & {
   platform?: Platform
@@ -135,7 +136,7 @@ export async function startServer({
     }
   }
   const wrong: Map<string, number[]> = new Map()
-  const wrongLately = (ip: string) => (wrong.get(ip) ?? []).filter((at) => at > Date.now() - 10 * 60_000)
+  const wrongLately = (ip: string) => (wrong.get(ip) ?? []).filter((at) => at > Date.now() - 10 * MINUTE_MS)
   app.use('/api', (req: Req, res: Res, next: Next) => {
     const ip = req.ip ?? ''
     if (!isLoopback(ip) && wrongLately(ip).length >= 20) return res.status(429).json({ error: t('Too many wrong tokens from here. Try again in a few minutes.') })

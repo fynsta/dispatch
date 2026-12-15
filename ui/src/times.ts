@@ -1,11 +1,10 @@
 import { locale, t } from './i18n'
 import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, describe as sharedDescribe, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
-import { addDays, addMonths, dayOf, laterToday, MORNING, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
+import { addDays, addMonths, dayOf, HOUR_MS, laterToday, MORNING, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
 import { weekStart } from './weekStart'
 
 export type Choice = { label: string; at: Date }
 
-const MINUTE = 60_000
 
 export const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
 
@@ -33,7 +32,7 @@ const distinct = (choices: Choice[]) => choices.filter((c, i) => !choices.slice(
 
 export const sendChoices = (now = new Date()): Choice[] =>
   distinct([
-    { label: t('In an hour'), at: new Date(now.getTime() + 60 * MINUTE) },
+    { label: t('In an hour'), at: new Date(now.getTime() + HOUR_MS) },
     { label: t('Tomorrow morning'), at: on(now, 1, MORNING) },
     { label: t('Tomorrow afternoon'), at: on(now, 1, 13) },
     { label: t('Monday morning'), at: on(now, ahead(now, 1), MORNING) },

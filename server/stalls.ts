@@ -5,8 +5,9 @@ import * as scheduler from './scheduler.ts'
 import type { ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Loop } from './scheduler.ts'
+import { SECOND_MS } from './text/dates.ts'
 
-export const limits = { call: 1000, held: 3000, every: 500 }
+export const limits = { call: SECOND_MS, held: 3 * SECOND_MS, every: SECOND_MS / 2 }
 
 export type Entry = { name: () => string; from: number }
 
@@ -80,7 +81,7 @@ export function start() {
   timer = scheduler.every(limits.every, () => {
     const now = performance.now()
     const held = now - last - limits.every
-    if (held >= limits.held) log.warn('stall: Dispatch was held up', { seconds: (held / 1000).toFixed(1), during: named([...underway, ...ended].filter((entry) => entry.from <= now - held)) })
+    if (held >= limits.held) log.warn('stall: Dispatch was held up', { seconds: (held / SECOND_MS).toFixed(1), during: named([...underway, ...ended].filter((entry) => entry.from <= now - held)) })
     ended = []
     last = now
   })

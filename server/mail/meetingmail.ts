@@ -6,6 +6,7 @@ import { ianaZone } from '../calendar/iana.ts'
 import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
 import type { MailAccount } from './imap.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export type Meeting = {
   type: string
@@ -22,7 +23,7 @@ export type Meeting = {
   alone?: boolean
 }
 
-const FAILED_FOR = 10 * 60_000
+const FAILED_FOR = 10 * MINUTE_MS
 const kept = expiring<string, { meeting: Meeting | null; lasting: boolean }>(({ lasting }) => (lasting ? Infinity : FAILED_FOR), { most: 500 })
 
 const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => (allDay ? (time?.dateTime?.slice(0, 10) ?? null) : fromGraph(time))

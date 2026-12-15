@@ -11,9 +11,10 @@ import { computer, mac, system } from '../platform'
 import { download, listen, VoiceError, type Listening } from './voice'
 import { store, stored } from '../stored'
 import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export const ownName = (language: VoiceLanguage) => Object.fromEntries(LANGUAGES)[language]
-const STOP_AFTER_SILENCE_MS = 20_000
+const STOP_AFTER_SILENCE_MS = 20 * SECOND_MS
 const REMEMBERED = 'voice.languages'
 
 const languages = () => stored<Record<string, VoiceLanguage>>(REMEMBERED) ?? {}
@@ -201,7 +202,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
       if (Date.now() - lastSound.current < STOP_AFTER_SILENCE_MS) return
       stop('silence')
       setProblem({ text: t('Stopped after 20 seconds without a word.'), reason: 'silence' })
-    }, 1000)
+    }, SECOND_MS)
     return () => clearInterval(timer)
   }, [phase])
 

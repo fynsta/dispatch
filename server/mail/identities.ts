@@ -12,9 +12,10 @@ import { listAccounts, type Account } from '../accounts/accounts.ts'
 import type { Identity } from '../api/accounts.ts'
 import { markdownToHtml } from './markdown.ts'
 import { providerOf } from './providers.ts'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
-const SEND_AS_TTL = 10 * 60_000
-const SEND_AS_RETRY = 30_000
+const SEND_AS_TTL = 10 * MINUTE_MS
+const SEND_AS_RETRY = 30 * SECOND_MS
 
 const sendAsLists = expiring<string, { list: Identity[]; failed?: boolean }>(({ failed }) => (failed ? SEND_AS_RETRY : SEND_AS_TTL), { stale: true })
 

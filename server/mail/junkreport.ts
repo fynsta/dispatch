@@ -6,8 +6,9 @@ import * as log from '../log.ts'
 import { folderFor } from './folders.ts'
 import { providerOf } from './providers.ts'
 import type { Account } from '../accounts/accounts.ts'
+import { HOUR_MS } from '../text/dates.ts'
 
-const REFUSED_FOR = 3600_000
+const REFUSED_FOR = HOUR_MS
 const refused: Map<string, number> = new Map()
 
 export async function reportMoved(account: Account, from: string, to: string, messageIds: (string | null | undefined)[]) {

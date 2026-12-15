@@ -20,6 +20,7 @@ import { routes, type Draft, type Saved, type Sent } from '../api/compose.ts'
 import { serving } from './serving.ts'
 import type { Res } from '../api/routes.ts'
 import type { Express } from 'express'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export function composeRoutes(server: Express, { broadcast }: Context) {
   const app = serving(server, routes)
@@ -111,7 +112,7 @@ export function composeRoutes(server: Express, { broadcast }: Context) {
     if (draft.remind) needsTime(draft.remind)
     getAccount(draft.accountId)
     if (after === undefined) return res.json(await sendNow(draft))
-    if (!(after >= 0 && after <= 60_000) || !id) throw misfit()
+    if (!(after >= 0 && after <= MINUTE_MS) || !id) throw misfit()
     // A demo's page runs DISPATCH_TIME_SCALE times faster than this clock, and `after` is in page time.
     const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
     if (draft.kept) kept.forget(draft.kept)

@@ -13,7 +13,7 @@ import { Dialog } from '../components/Dialog'
 import { Select } from '../components/Select'
 import type { BookingLink, FreeTimes } from '../../../server/api/link.ts'
 import { Timed, type CalendarInfo } from '../../../server/api/calendar.ts'
-import { addDays, dayKey, minutesOfWall } from '../../../server/text/dates.ts'
+import { addDays, dayKey, MINUTE_MS, minutesOfWall } from '../../../server/text/dates.ts'
 import { DEFAULTS } from '../../../server/calendar/availability.ts'
 
 const DAYS = 14
@@ -170,7 +170,7 @@ function openingOf(times: FreeTimes | null): Opening {
 }
 
 function onBar({ from, until }: Opening, start: number, end: number, day: number) {
-  const fraction = (at: number) => ((at - day) / 60_000 - from) / (until - from)
+  const fraction = (at: number) => ((at - day) / MINUTE_MS - from) / (until - from)
   const [left, right] = [Math.max(0, fraction(start)), Math.min(1, fraction(end))]
   return right > left ? { left: `${left * 100}%`, width: `${(right - left) * 100}%` } : null
 }

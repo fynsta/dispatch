@@ -35,8 +35,9 @@ import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
 import * as drafts from './drafts.ts'
 import * as imap from './imap.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
-const RETRY_WAITING_EVERY = 30_000
+const RETRY_WAITING_EVERY = 30 * SECOND_MS
 
 type OutboxEvent = ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
 let emit: (event: OutboxEvent) => void = (): void => {}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MINUTE_MS } from '../../server/text/dates.ts'
 
 export function useNow() {
   const [now, setNow] = useState(() => new Date())
@@ -6,9 +7,9 @@ export function useNow() {
     let timer: ReturnType<typeof setTimeout>
     const tick = () => {
       setNow(new Date())
-      timer = setTimeout(tick, 60_000 - (Date.now() % 60_000))
+      timer = setTimeout(tick, MINUTE_MS - (Date.now() % MINUTE_MS))
     }
-    timer = setTimeout(tick, 60_000 - (Date.now() % 60_000))
+    timer = setTimeout(tick, MINUTE_MS - (Date.now() % MINUTE_MS))
     return () => clearTimeout(timer)
   }, [])
   return now

@@ -7,7 +7,7 @@ import { phrases, RATE, wav } from './phrases.ts'
 import { refusal } from '../refusal.ts'
 import * as speech from './speech.ts'
 import * as whisper from './whisper.ts'
-import { thisMonth } from '../text/dates.ts'
+import { MINUTE_MS, SECOND_MS, thisMonth } from '../text/dates.ts'
 import { language as shownLanguage, t } from '../text/words.ts'
 import { nameIn } from '../text/i18n.ts'
 import { lastFour } from '../net/asking.ts'
@@ -29,7 +29,7 @@ const recognizer = helper(
     unreachable: (error) => t('Speech recognition couldn’t start: {error}', { error }),
     slow: t('Dictation stopped.'),
     silent: t('Dictation stopped.'),  }),
-  60_000,
+  MINUTE_MS,
 )
 const hasHelper = recognizer.available
 
@@ -200,10 +200,10 @@ function phrased({ say, hear, partials }: { say: Say; hear: (audio: Buffer, sign
         if (stop.signal.aborted || failed) return
         failed = true
         say({ error: (error as Error).message })
-        scheduler.after(3000, () => (failed = false))
+        scheduler.after(3 * SECOND_MS, () => (failed = false))
       }
       const seconds = samples.length / RATE
-      if (!warned && Date.now() - started > Math.max(4000, seconds * 2000) && n === current) (warned = true), say({ notice: 'slow' })
+      if (!warned && Date.now() - started > Math.max(4 * SECOND_MS, 2 * seconds * SECOND_MS) && n === current) (warned = true), say({ notice: 'slow' })
     })
   }
 

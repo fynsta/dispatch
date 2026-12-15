@@ -26,6 +26,7 @@ import type { Named } from './system/notified.ts'
 import type { Listed } from './mail/finding.ts'
 import * as mailWatch from './mail/watch.ts'
 import { enrich, readMessage } from './mail/reading.ts'
+import { MINUTE_MS } from './text/dates.ts'
 
 const READ_MOST = 2_000_000
 
@@ -36,7 +37,7 @@ const foundIn = async (account: Account, m: Listed) => {
     .catch((error) => (log.warn('notifications: could not read new mail', { account: account.id, error }), null))
 }
 
-const LATE_NEWS = 10 * 60_000
+const LATE_NEWS = 10 * MINUTE_MS
 
 let withdraw: (items: Named[]) => void = () => {}
 onMoved(({ items, to }) => {
@@ -73,7 +74,7 @@ export function startArrivals({
 
   function withdrawRead(items: Named[] = []) {
     if (!onRead) return
-    const done = (notification: { accountId: string; uid: number; at: number }) => cached.isOpen() && (cached.seen(notification.accountId, 'INBOX', notification.uid) ?? Date.now() - notification.at > 120_000)
+    const done = (notification: { accountId: string; uid: number; at: number }) => cached.isOpen() && (cached.seen(notification.accountId, 'INBOX', notification.uid) ?? Date.now() - notification.at > 2 * MINUTE_MS)
     for (const notification of notifiedMail.withdraw({ items, done })) onRead(notification.accountId, notification.uid)
   }
   withdraw = withdrawRead

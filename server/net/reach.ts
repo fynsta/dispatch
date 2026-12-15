@@ -2,6 +2,7 @@ import { subscribe } from 'node:diagnostics_channel'
 import { t } from '../text/words.ts'
 import type { Socket } from 'node:net'
 import { isPrivate } from './public-only.ts'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 const CODES = new Set(
   ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EPIPE', 'ECONNABORTED']
@@ -26,9 +27,9 @@ export const notReached = (host: string) => (error: Error) => {
   throw Object.assign(new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Couldn’t reach {host}.', { host }), { cause: error }), { unreachable: true })
 }
 
-export const UPLOADING = 10 * 60_000
+export const UPLOADING = 10 * MINUTE_MS
 
-export const fetchFrom = (host: string, url: string | URL, init: RequestInit = {}, within = 30_000) =>
+export const fetchFrom = (host: string, url: string | URL, init: RequestInit = {}, within = 30 * SECOND_MS) =>
   fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(within) }).catch(notReached(host))
 
 export function refusedForNow(error: unknown) {
@@ -42,7 +43,7 @@ export function refusedForNow(error: unknown) {
 
 export function retryAfter(headers: Headers | { get(name: string): string | null }) {
   const value = headers.get('retry-after')?.trim() ?? ''
-  if (/^\d+$/.test(value)) return Number(value) * 1000
+  if (/^\d+$/.test(value)) return Number(value) * SECOND_MS
   const at = Date.parse(value)
   return Number.isNaN(at) ? 0 : Math.max(0, at - Date.now())
 }
@@ -65,7 +66,7 @@ export function wentDown(accountId: string) {
   listeners.forEach((listener) => listener(accountId, false))
 }
 
-const SLEPT = 5 * 60_000
+const SLEPT = 5 * MINUTE_MS
 
 export const sleptSince = (from: number) => Date.now() - from > SLEPT
 
@@ -75,7 +76,7 @@ export function missed(accountId: string, error: unknown, from: number) {
 
 let answeredFromTheWeb = 0
 let webAnswers = false
-const QUIET = 5 * 60_000
+const QUIET = 5 * MINUTE_MS
 
 const onTheWeb = (socket: Socket) => Boolean(socket.remoteAddress && !isPrivate(socket.remoteAddress, socket.remoteFamily ?? ''))
 

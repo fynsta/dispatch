@@ -20,9 +20,10 @@ import { serverCaller, type Caller } from './net/serverCall.ts'
 import type { ServerState } from './api/link.ts'
 import type { Called } from './api/contract.ts'
 import { routes } from './api/handing.ts'
+import { MINUTE_MS, SECOND_MS } from './text/dates.ts'
 
 const TOKEN = 'dispatch-server'
-const EVERY = 20_000
+const EVERY = 20 * SECOND_MS
 
 export type Part = {
   hand(): Promise<unknown>
@@ -177,7 +178,7 @@ export async function setPublic(address: string) {
 
 async function answersAt(address: string) {
   try {
-    const res = await fetch(`${address}/book`, { signal: AbortSignal.timeout(10_000), redirect: 'follow' })
+    const res = await fetch(`${address}/book`, { signal: AbortSignal.timeout(10 * SECOND_MS), redirect: 'follow' })
     return res.headers.get('x-dispatch') === 'booking'
   } catch {
     return false
@@ -302,7 +303,7 @@ function listen() {
     } finally {
       listening = false
     }
-    again(scheduler.backoff(5_000, failures++, 5 * 60_000))
+    again(scheduler.backoff(5 * SECOND_MS, failures++, 5 * MINUTE_MS))
   })
 }
 

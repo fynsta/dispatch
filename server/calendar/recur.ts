@@ -1,5 +1,5 @@
 import { duration, first, text, time, wallTime, type Wall } from './ical.ts'
-import { DAY_MS, day, daysIn, msOf } from '../text/dates.ts'
+import { DAY_MS, day, daysIn, msOf, roundedToDays } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { byDayOf, FREQUENCIES, ruleOfParts, ruleParts, weekdayPosition, WEEKDAYS } from './rrule.ts'
 import { ianaZone } from './iana.ts'
@@ -128,7 +128,7 @@ function lengthOf(event: Component, zones: Component[], start: Wall) {
   const end = wallTime(first(event, 'DTEND'), zones)
   if (end) return start.allDay ? Math.max(0, end.wall - start.wall) : Math.max(0, end.instant(end.wall) - start.instant(start.wall))
   const length = duration(text(event, 'DURATION'))
-  if (length != null) return start.allDay ? Math.round(length / DAY_MS) * DAY_MS : length
+  if (length != null) return start.allDay ? roundedToDays(length) : length
   return start.allDay ? DAY_MS : 0
 }
 

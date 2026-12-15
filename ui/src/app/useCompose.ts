@@ -22,6 +22,7 @@ import { type Attaching } from '../compose/useComposerFiles'
 import { readFile } from '../files'
 import type { Stored } from '../compose/useDraftSaving'
 import { listedId } from '../../../server/mail/listed.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean; thread?: Thread }
 
@@ -217,7 +218,7 @@ export function useCompose({
     const id = draft.kept ?? crypto.randomUUID()
     const subject = subjectOf(draft.subject)
     call('POST /api/kept', { id, draft: { ...draft, kept: id }, open: false })
-      .then(() => notify(error ? t('“{subject}” was not sent ({error}), and goes to Drafts.', { subject, error }) : t('“{subject}” goes to Drafts.', { subject }), false, 8000))
+      .then(() => notify(error ? t('“{subject}” was not sent ({error}), and goes to Drafts.', { subject, error }) : t('“{subject}” goes to Drafts.', { subject }), false, 8 * SECOND_MS))
       .catch((e) => notify((e as Error).message))
   }
 
@@ -259,7 +260,7 @@ export function useCompose({
 
   function writeLink(accountId: string, from: string | undefined, { body: plain, ...fields }: MailLink) {
     const body = plain && plainAsMarkdown(plain)
-    if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6000)
+    if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6 * SECOND_MS)
     const draft = newDraft(accountId, from)
     if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
     setOverlay(null)
@@ -275,12 +276,12 @@ export function useCompose({
       send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })
       await call('POST /api/flag', { items: [item], flag: 'seen', value: true })
     } catch (e) {
-      notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6000)
+      notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6 * SECOND_MS)
     }
   }
 
   function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error }), saving?: Promise<Saved | undefined>) {
-    const delay = settings.undoSend * 1000
+    const delay = settings.undoSend * SECOND_MS
     const started = Date.now()
     // Gmail's All Mail holds a copy of a reply draft while Drafts has another.
     const { saved, inReplyTo } = draft
@@ -325,9 +326,9 @@ export function useCompose({
         }
         if (queued) {
           const email = accountOf(draft.accountId)?.email
-          notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
+          notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6 * SECOND_MS)
         }
-        else if (warning) notify(warning, false, 6000)
+        else if (warning) notify(warning, false, 6 * SECOND_MS)
         else notifySent(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: describe(new Date(draft.remind), new Date(), { inSentence: true }) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
         const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)
@@ -379,7 +380,7 @@ export function useCompose({
   async function closeComposer(stored?: Promise<Stored>) {
     setComposing((composingNow.current = null))
     const { saved, kept } = (await stored) ?? {}
-    if (kept) notify(t('Drafts can’t be reached now. It goes there once it can.'), false, 6000)
+    if (kept) notify(t('Drafts can’t be reached now. It goes there once it can.'), false, 6 * SECOND_MS)
     else if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') reload()
     refreshUnread()

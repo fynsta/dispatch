@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import { signatureFor } from './signatures'
 import { ownText } from './forgotten'
 import type { Draft, Saved } from '../../../server/api/compose.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export type Stored = { saved?: Saved; kept?: boolean }
 
@@ -40,7 +41,7 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
   }
 
   useEffect(() => {
-    const timer = setTimeout(() => save(draft), 2000)
+    const timer = setTimeout(() => save(draft), 2 * SECOND_MS)
     return () => clearTimeout(timer)
   }, [draft])
 

@@ -9,11 +9,12 @@ import { loginOf } from '../accounts/names.ts'
 import type { MailAccount } from './imap.ts'
 import type { Server } from '../api/accounts.ts'
 import { isLoopback } from '../net/public-only.ts'
+import { HOUR_MS, MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 const PORT = 4190
-const TIMEOUT = 10_000
-const RETRY = 3600_000
-const FRESH = 10 * 60_000
+const TIMEOUT = 10 * SECOND_MS
+const RETRY = HOUR_MS
+const FRESH = 10 * MINUTE_MS
 
 type SieveAccount = MailAccount & { sieve?: Server }
 

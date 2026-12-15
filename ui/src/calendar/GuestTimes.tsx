@@ -10,10 +10,9 @@ import type { Account } from '../../../server/api/accounts.ts'
 import { Timed, type FreeBusy, type Span } from '../../../server/api/calendar.ts'
 import type { Person } from '../../../server/api/person.ts'
 import { clamp } from '../../../server/numbers.ts'
-import { addDays, dayKey, msOf, startOfDay } from '../../../server/text/dates.ts'
+import { addDays, dayKey, HOUR_MS, msOf, startOfDay } from '../../../server/text/dates.ts'
 
-const HOUR = 3_600_000
-const HALF_HOUR = HOUR / 2
+const HALF_HOUR = HOUR_MS / 2
 const FIRST = 8
 const LAST = 19
 
@@ -93,7 +92,7 @@ export function GuestTimes({
 
   function moveTo(e: MouseEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect()
-    const ms = day.getTime() + (first + ((e.clientX - box.left) / box.width) * (last - first)) * HOUR
+    const ms = day.getTime() + (first + ((e.clientX - box.left) / box.width) * (last - first)) * HOUR_MS
     onMove(new Date(Math.min(Math.round(ms / HALF_HOUR) * HALF_HOUR, addDays(day, 1).getTime() - length)))
   }
 
@@ -103,8 +102,8 @@ export function GuestTimes({
         <span />
         <div className="guest-times-hours" aria-hidden>
           {hours.map((h) => (
-            <span key={h} style={{ left: at(day.getTime() + h * HOUR) }}>
-              {hour.format(new Date(day.getTime() + h * HOUR))}
+            <span key={h} style={{ left: at(day.getTime() + h * HOUR_MS) }}>
+              {hour.format(new Date(day.getTime() + h * HOUR_MS))}
             </span>
           ))}
         </div>

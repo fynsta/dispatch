@@ -23,6 +23,7 @@ import type { MailingList, MutedList, Summary } from '../../../server/api/mail.t
 import { deletesForGood, mayIn, takesMail } from '../../../server/mail/foldernames.ts'
 import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
@@ -227,7 +228,7 @@ export function useTriage({
   function readOnOpen(summary: Summary) {
     const when = settings.markRead
     if (when === 'open') flag([summary], 'seen', true)
-    else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
+    else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3 * SECOND_MS))
   }
 
   function star(list: Thread[]) {
@@ -331,14 +332,14 @@ export function useTriage({
     if (!list.length) return
     if (list.some(isFeed)) return unfollow([...new Set(list.filter(isFeed).map((t) => t.latest.feed).filter((id): id is string => Boolean(id)))])
     if (asksFirst(list, tn(list.length, 'Unsubscribe from {n} conversation?', 'Unsubscribe from {n} conversations?', { n: many(list) }), t('Unsubscribe'), () => unsubscribe(list))) return
-    notify(t('Unsubscribing…'), false, 15_000)
+    notify(t('Unsubscribing…'), false, 15 * SECOND_MS)
     const results = await Promise.all(list.map(unsubscribeFrom))
     for (const r of results) if (r.how === 'page' && r.url) openPage(r.url, false)
     const done = results.filter((r) => r.how !== 'none' && r.how !== 'failed')
     const left = results.length - done.length
     const [one] = results
     if (results.length > 1) {
-      if (!done.length) return notify(t('None of the {n} could be unsubscribed from', { n: left }), false, 6000)
+      if (!done.length) return notify(t('None of the {n} could be unsubscribed from', { n: left }), false, 6 * SECOND_MS)
       return move(
         done.map((r) => r.thread),
         'archive',
@@ -347,8 +348,8 @@ export function useTriage({
           : tn(done.length, 'Unsubscribed from {n} and marked it done', 'Unsubscribed from {n} and marked them done'),
       )
     }
-    if (one.how === 'failed') return notify(t('Couldn’t unsubscribe: {error}', { error: one.error ?? '' }), false, 6000)
-    if (one.how === 'none') return notify(t('{sender} offers no way to unsubscribe', { sender: one.sender }), false, 6000)
+    if (one.how === 'failed') return notify(t('Couldn’t unsubscribe: {error}', { error: one.error ?? '' }), false, 6 * SECOND_MS)
+    if (one.how === 'none') return notify(t('{sender} offers no way to unsubscribe', { sender: one.sender }), false, 6 * SECOND_MS)
     const vars = { sender: one.sender }
     move(
       [one.thread],

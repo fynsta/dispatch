@@ -10,7 +10,7 @@ import type { TaskFields } from '../api/tasks.ts'
 import { list } from '../calendar/sources.ts'
 import * as when from '../tasks/when.ts'
 import * as reading from '../tasks/reading.ts'
-import { addDays, dayKey, nextDay, shiftedBy } from '../text/dates.ts'
+import { addDays, dayKey, MINUTE_MS, nextDay, SECOND_MS, shiftedBy } from '../text/dates.ts'
 import { dueDayKey } from '../tasks/due.ts'
 
 type Sound = ReturnType<typeof soundOf>
@@ -27,8 +27,8 @@ export function startReminding({
 }): { snoozeReminder: (reminder: Reminder, minutes?: number) => void } {
   let remindedTo = Date.now()
   let snoozedReminders: { reminder: Reminder; at: number }[] = []
-  const snoozeReminder = (reminder: Reminder, minutes = 5) => void snoozedReminders.push({ reminder, at: Date.now() + minutes * 60_000 })
-  scheduler.every(20_000, () => {
+  const snoozeReminder = (reminder: Reminder, minutes = 5) => void snoozedReminders.push({ reminder, at: Date.now() + minutes * MINUTE_MS })
+  scheduler.every(20 * SECOND_MS, () => {
     const now = Date.now()
     const since = remindedTo
     remindedTo = now

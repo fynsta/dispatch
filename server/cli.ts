@@ -4,7 +4,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { addDays, dayKey, isDay, startOfDay } from './text/dates.ts'
+import { addDays, dayKey, isDay, SECOND_MS, startOfDay } from './text/dates.ts'
 import { dueDayKey } from './tasks/due.ts'
 import { formatPerson } from './text/addresses.ts'
 import { serverCaller, type Caller } from './net/serverCall.ts'
@@ -191,7 +191,7 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   if (seconds) err(`Sending in ${seconds} s. Ctrl-C takes it back.\n`)
   process.once('SIGINT', onInterrupt)
   try {
-    report(await call('POST /api/cli/send', { ...draft, id, after: seconds * 1000 }, { signal: waiting.signal }), out, err, one(options, 'json'))
+    report(await call('POST /api/cli/send', { ...draft, id, after: seconds * SECOND_MS }, { signal: waiting.signal }), out, err, one(options, 'json'))
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error
   } finally {

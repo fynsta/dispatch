@@ -1,8 +1,9 @@
 import * as scheduler from '../scheduler.ts'
 import type { Updates } from '../api/desktop.ts'
+import { HOUR_MS, SECOND_MS } from '../text/dates.ts'
 
-const SIX_HOURS = 6 * 3600_000
-const AT_START = 30_000
+const SIX_HOURS = 6 * HOUR_MS
+const AT_START = 30 * SECOND_MS
 
 export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }: { autoUpdater: any; version: string; automatic?: () => boolean | Promise<boolean>; onChange?: (state: Updates) => void; log?: { info: (...args: any[]) => void; warn: (...args: any[]) => void } }) {
   let state: Updates = { status: 'idle', version }

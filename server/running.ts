@@ -45,6 +45,7 @@ import { reputation } from './trust/reputation.ts'
 import { resumeEvery } from './queue.ts'
 import type { SavedSearch, SettingsChange } from './api/settings.ts'
 import type { Broadcast, ServerEvent, Tell } from './events.ts'
+import { SECOND_MS } from './text/dates.ts'
 
 type Arrivals = Parameters<typeof startArrivals>[0]
 type Reminders = Parameters<typeof startReminding>[0]
@@ -139,7 +140,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
         spotlight.soon()
       })
       onOriginals((account, path, uids) => isOn('calendar') && void readBookings(account, path, uids))
-      spotlight.soon(5_000)
+      spotlight.soon(5 * SECOND_MS)
     }
     watchAll()
     onArrival({ watch: watchAll })

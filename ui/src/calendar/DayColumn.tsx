@@ -1,7 +1,7 @@
 import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { DAY_MINUTES, eventClass, HOUR_LINES, layoutDay, minuteOn, minutesOfDay } from './calendar'
+import { DAY_MINUTES, eventClass, HOUR_LINES, layoutDay, minuteOn } from './calendar'
 import { clamp } from '../../../server/numbers.ts'
-import { daysBetween, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
+import { daysBetween, MINUTE_MS, minutesOfDay, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
 import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import type { EmptyMenu } from './EventMenu'
@@ -67,7 +67,7 @@ function Block({ className, style, label, title, when }: { className: string; st
 
 function dragged(o: Occurrence, drag: Drag): [Date, Date] {
   const [start, end] = [new Date(o.startMs), new Date(o.endMs)]
-  if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000))]
+  if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * MINUTE_MS, start.getTime() + SNAP * MINUTE_MS))]
   return [shiftedBy(start, drag.days, drag.minutes), shiftedBy(end, drag.days, drag.minutes)]
 }
 

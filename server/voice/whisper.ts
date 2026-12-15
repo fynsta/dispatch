@@ -11,13 +11,14 @@ import * as scheduler from '../scheduler.ts'
 import type { Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import type { VoiceState } from '../api/voice.ts'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 export const MODELS = {
   turbo: { file: 'ggml-large-v3-turbo-q5_0.bin', size: 574041195, sha256: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2' },
   small: { file: 'ggml-small-q5_1.bin', size: 190085487, sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb' },
 }
 const SOURCE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main'
-const IDLE = 5 * 60_000
+const IDLE = 5 * MINUTE_MS
 
 const folder = () => join(dataDir(), 'models')
 const exe = process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server'
@@ -133,7 +134,7 @@ export async function serve(name: string): Promise<string> {
         if ((await fetch(url)).ok) return resolve(url)
       } catch {
       }
-      if (Date.now() - started > 90_000) return reject(new Error(t('Whisper took too long to start.')))
+      if (Date.now() - started > 90 * SECOND_MS) return reject(new Error(t('Whisper took too long to start.')))
       scheduler.after(250, poll)
     }
     scheduler.after(250, poll)

@@ -1,11 +1,12 @@
 import { expiring } from '../../server/expiring.ts'
+import { MINUTE_MS } from '../../server/text/dates.ts'
 
 const every = new Set<() => void>()
 
 export const forgetCached = () => every.forEach((forget) => forget())
 
 export function cached<T>(fetch: () => Promise<T>, failed: T) {
-  const kept = expiring<0, Promise<T>>(10 * 60_000)
+  const kept = expiring<0, Promise<T>>(10 * MINUTE_MS)
   every.add(() => kept.delete(0))
   return {
     load() {

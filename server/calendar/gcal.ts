@@ -11,7 +11,7 @@ import { addressKey, bareId, midOf } from '../text/addresses.ts'
 import { hasScope } from '../accounts/oauth.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE } from '../accounts/google.ts'
 import { movedRule } from './recur.ts'
-import { DAY_MS, day, hereZone } from '../text/dates.ts'
+import { DAY_MS, day, hereZone, startOfDayMs } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { Resource } from './copy.ts'
@@ -231,7 +231,7 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
   if (list == null) return line
   const values = list.split(',').map((v) => v.trim()).filter(Boolean)
   if (allDay !== wasAllDay) {
-    const shifted = values.map(exdateOf).filter((read) => read != null).map(({ at, utc }) => Math.floor((utc && zone ? clockMs(at, zone) : at) / DAY_MS) * DAY_MS + days * DAY_MS)
+    const shifted = values.map(exdateOf).filter((read) => read != null).map(({ at, utc }) => startOfDayMs(utc && zone ? clockMs(at, zone) : at) + days * DAY_MS)
     if (allDay) return `EXDATE;VALUE=DATE:${shifted.map(dateValue).join(',')}`
     const clock = (zone ? clockMs(begins, zone) : begins) % DAY_MS
     return zone ? `EXDATE;TZID=${zone}:${shifted.map((d) => wallValue(d + clock)).join(',')}` : `EXDATE:${shifted.map((d) => `${wallValue(d + clock)}Z`).join(',')}`
@@ -270,7 +270,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const begins = new Date(movedSeries(Date.parse(from), Date.parse(was.start), Date.parse(draft.start), clock).begins)
     body.start = draft.allDay ? { date: day(begins) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
     body.end = draft.allDay ? { date: day(begins.getTime() + Math.max(length, DAY_MS)) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
-    const dayOf = (instant: number) => Math.floor((clock ? clockMs(instant, clock) : instant) / DAY_MS) * DAY_MS
+    const dayOf = (instant: number) => startOfDayMs(clock ? clockMs(instant, clock) : instant)
     const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]
     const timed = { allDay: Boolean(draft.allDay), zone: clock, begins: begins.getTime() }
     const wallShift = clock ? clockMs(begins.getTime(), clock) - clockMs(Date.parse(from), clock) : by

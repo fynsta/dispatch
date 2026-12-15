@@ -7,7 +7,7 @@ import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
 import { numbersIn, tripIn, writtenNumbers } from './itineraries.ts'
 import type { TaskMail } from '../api/tasks.ts'
 import { flightCode, type Flight } from '../api/bookings.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 
 export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }
 
@@ -18,7 +18,7 @@ type Was = NonNullable<Flight['was']>
 const MOVED_DAYS = 3
 const RENUMBER_ROUNDS = 3
 // Gotogate's mail follows Booking.com's within seconds.
-const SAME_NEWS_MS =15 * 60_000
+const SAME_NEWS_MS =15 * MINUTE_MS
 
 export function saidOf(mail: Mail, booked: Flight[] = flightsOf(mail)): Said {
   return {

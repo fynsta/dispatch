@@ -22,6 +22,7 @@ import { forGmail } from './criteria.ts'
 import * as mailFolders from './folders.ts'
 import { ATTACHED } from './messages.ts'
 import { filtersMoveInto } from './foldernames.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export type Rule = Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
 
@@ -40,7 +41,7 @@ const BY_SEARCH = WHEN.map((w) => (w === 'words' ? 'search' : w))
 const THEN: (keyof FilterThen)[] = ['folder', 'label', 'archive', 'read', 'star', 'trash', 'forward']
 const UNLABELLED = THEN.filter((t) => t !== 'label')
 const keptHere = (): FilterCan => ({ where: 'dispatch', when: BY_SEARCH, then: UNLABELLED.filter((t) => t !== 'forward' || serverRuns()) })
-const LABELS_TTL = 10 * 60_000
+const LABELS_TTL = 10 * MINUTE_MS
 const SCRIPT = 'dispatch'
 const REPLY_DAYS = 4
 

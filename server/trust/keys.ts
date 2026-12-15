@@ -10,6 +10,7 @@ import * as keychain from './keychain.ts'
 import { listed, t } from '../text/words.ts'
 import { domainOf, localOf } from '../text/addresses.ts'
 import type { Attachment } from 'mailparser'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 export type KeyFrom = 'mail' | 'attachment' | 'gossip' | 'directory' | 'keys.openpgp.org'
 
@@ -66,7 +67,7 @@ function savePgp(address: string, key: string, from: KeyFrom) {
 
 export const keysOf = (address: string) => ([peopleKeys().pgp[address]?.key].filter(Boolean) as string[])
 
-const keychainCache = expiring<'all', Buffer[]>(60_000)
+const keychainCache = expiring<'all', Buffer[]>(MINUTE_MS)
 
 async function inKeychain(): Promise<Buffer[]> {
   if (!keychain.available()) return []
@@ -167,7 +168,7 @@ export function directoryUrls(address: string) {
 }
 
 async function fetched(url: string) {
-  const response = (await followed(url, 4, (address) => fetchPublic(address, { signal: AbortSignal.timeout(8000) })).catch(() => null))?.res
+  const response = (await followed(url, 4, (address) => fetchPublic(address, { signal: AbortSignal.timeout(8 * SECOND_MS) })).catch(() => null))?.res
   return response?.ok ? Buffer.from(await response.arrayBuffer()) : null
 }
 

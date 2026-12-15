@@ -3,6 +3,7 @@ import type { AppScope } from './scope'
 import { below } from '../components/ContextMenu'
 import { offNotice, turnedOffFor } from './sections'
 import { isExtensionShortcut } from '../../../server/keys.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 const GO_TO: Record<string, string> = {
   inbox: 'inbox',
@@ -26,7 +27,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   const { setOverlay } = scope.screen
   const { personThread, shownPerson } = people
   const off = turnedOffFor(id, scope.data.settings)
-  if (off) return scope.data.notify(offNotice(off), false, 6000), true
+  if (off) return scope.data.notify(offNotice(off), false, 6 * SECOND_MS), true
   if (isSectionsOwn(id, section)) return actInSection(id, scope)
   if (isExtensionShortcut(id)) return scope.extensions.run(id)
   if (GO_TO[id]) return goTo(GO_TO[id]), true

@@ -15,6 +15,7 @@ import { useCompose } from './useCompose'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 import { accountOfListed } from '../../../server/mail/listed.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
@@ -71,9 +72,9 @@ export function useServerEvents(scope: UseServerEventsScope) {
         return draftsChanged()
       case 'update':
         setDesktop((d) => ({ ...d, updates: event.update }))
-        if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
+        if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8 * SECOND_MS)
         else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
-        else if (event.update.status === 'error') notify(t('Couldn’t look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
+        else if (event.update.status === 'error') notify(t('Couldn’t look for a new version: {error}', { error: event.update.error ?? '' }), false, 6 * SECOND_MS)
         return
       case 'link-safety':
         return recheckSafety()
@@ -117,7 +118,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'accounts':
         return refreshAccounts()
       case 'notice':
-        return notify(event.text, false, 6000)
+        return notify(event.text, false, 6 * SECOND_MS)
       case 'server':
         return booking.refreshBooking()
       case 'demo-window':

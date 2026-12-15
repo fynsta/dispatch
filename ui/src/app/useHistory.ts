@@ -4,13 +4,14 @@ import { placeAgain, placeHome, placeNow } from './places'
 import { useLists } from './listing'
 import { listKey, useView, type View } from './view'
 import type { SectionId } from '../../../server/sections.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 type Step = { section: SectionId; place: unknown; search: string; open: string | null; from?: SectionId; to?: SectionId }
 type Trail = { steps: Step[]; at: number }
 type Trails = Partial<Record<SectionId, Trail>>
 
 const keyOf = ({ section, place, search, open }: Step) => JSON.stringify({ section, place, search, open })
-const RETURNING_MS = 1000
+const RETURNING_MS = SECOND_MS
 const NO_TRAIL: Trail = { steps: [], at: -1 }
 const isListed = (section: SectionId) => listOf(section) === section
 

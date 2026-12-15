@@ -1,6 +1,6 @@
 import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, PhoneKind, PlaceKind } from '../api/people.ts'
-import { day } from '../text/dates.ts'
+import { day, HOUR_MS } from '../text/dates.ts'
 
 const isEmpty = (value: unknown) => value == null || value === '' || (typeof value === 'object' && !Object.keys(value).length)
 
@@ -71,7 +71,7 @@ export const OUTLOOK_DETAILS = 'mobilePhone,homePhones,businessPhones,homeAddres
 const outlookDay = (instant: string | null | undefined) => {
   const at = instant && new Date(instant)
   if (!at || Number.isNaN(at.getTime())) return null
-  return day(at.getTime() + (at.getUTCHours() >= 12 ? 12 * 3600_000 : 0))
+  return day(at.getTime() + (at.getUTCHours() >= 12 ? 12 * HOUR_MS : 0))
 }
 
 type OutlookAddress = { street?: string; city?: string; state?: string; postalCode?: string; countryOrRegion?: string }

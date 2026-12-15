@@ -24,9 +24,21 @@ export function namesIn(language: string, kind: 'month' | 'weekday', { full = fa
 
 export const isTime = (at: unknown): at is string => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
-export const DAY_MS = 86_400_000
+const twoDigits = (n: number) => String(n).padStart(2, '0')
 
-export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+export const SECOND_MS = 1000
+
+export const MINUTE_MS = 60 * SECOND_MS
+
+export const HOUR_MS = 60 * MINUTE_MS
+
+export const DAY_MS = 24 * HOUR_MS
+
+export const roundedToDays = (ms: number) => Math.round(ms / DAY_MS) * DAY_MS
+
+export const startOfDayMs = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS
+
+export const dayKey = (date: Date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 
 export const thisMonth = () => dayKey(new Date()).slice(0, 7)
 
@@ -60,16 +72,20 @@ export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getM
 
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
-export const minutesUntil = (at: string, now: Date) => Math.ceil((msOf(at) - now.getTime()) / 60_000)
+export const minutesUntil = (at: string, now: Date) => Math.ceil((msOf(at) - now.getTime()) / MINUTE_MS)
 
 export const minutesOfWall = (wall: string) => {
   const [hours, minutes] = wall.split(':').map(Number)
   return hours * 60 + minutes
 }
 
+export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
+
+export const wallOfMinutes = (minutes: number) => `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`
+
 export const MORNING = 8
 
-export const MORNING_AT = `${String(MORNING).padStart(2, '0')}:00`
+export const MORNING_AT = wallOfMinutes(MORNING * 60)
 
 export function on(base: Date, days: number, hour: number, minute = 0) {
   const date = addDays(base, days)

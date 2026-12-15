@@ -5,7 +5,7 @@ import { hostIn, shownHost, siteOf, webUrl } from '../net/hosts.ts'
 import { absolute, srcset } from './pages.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 import { URL_PATTERN } from '../text/links.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 import { monthKey, monthsFor } from '../text/maildates.ts'
 import { anyOf } from '../text/patterns.ts'
 
@@ -106,7 +106,7 @@ function readRss(channel: Parsed, items: Parsed[], url: string): Feed {
     siteUrl,
     icon: absolute(textOf(channel.image?.url), url),
     // RSS <ttl> is in minutes.
-    ...(ttl > 0 && { ttl: ttl * 60_000 }),
+    ...(ttl > 0 && { ttl: ttl * MINUTE_MS }),
     items: items.filter((item) => item && typeof item === 'object').map((item) => {
       const guid = [item.guid].flat()[0]
       // A guid is the item's page unless isPermaLink="false"; a guid that is not an http(s) URL is never a link.

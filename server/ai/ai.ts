@@ -4,7 +4,7 @@ import { findAccount, listAccounts } from '../accounts/accounts.ts'
 import { storedSetting, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import { expiring } from '../expiring.ts'
-import { thisMonth } from '../text/dates.ts'
+import { HOUR_MS, SECOND_MS, thisMonth } from '../text/dates.ts'
 import { eventData } from '../text/lines.ts'
 import { baseOf, bearer, keepKey, keyAt, keyId, lastFour, listModels, reach, refused, refusedWith, unanswered } from '../net/asking.ts'
 import { isLoopback } from '../net/public-only.ts'
@@ -186,7 +186,7 @@ export function catalog() {
   return { names: (Object.fromEntries(listing.filter((m) => m.name).map((m) => [m.id, m.name])) as Record<string, string>), families, resolved: { model: known(c, c.model), quick: known(c, c.quick) } }
 }
 
-const MODEL_LIST_FRESH_FOR = 6 * 60 * 60 * 1000
+const MODEL_LIST_FRESH_FOR = 6 * HOUR_MS
 const lists = expiring<string, Listed[]>(MODEL_LIST_FRESH_FOR, { stale: true })
 const listKey = (c: AiConfig) => `${c.provider} ${baseFor(c)}`
 
@@ -211,7 +211,7 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
     const data: { models?: { name: string; displayName?: string; supportedGenerationMethods?: string[] }[] } = await response.json()
     found = (data.models ?? []).filter((m) => m.supportedGenerationMethods?.includes('generateContent')).map((m) => ({ id: m.name.replace(/^models\//, ''), name: m.displayName, created: 0 }))
   } else {
-    found = (await listModels(asked(c.provider), base, key)).map((m) => ({ id: m.id, created: (m.created ?? 0) * 1000 }))
+    found = (await listModels(asked(c.provider), base, key)).map((m) => ({ id: m.id, created: (m.created ?? 0) * SECOND_MS }))
   }
   found.sort(newer)
   lists.set(listKey(c), found)

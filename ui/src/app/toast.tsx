@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Send } from 'lucide-react'
 import { t } from '../i18n'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 type Shown = { text: string; undo?: boolean; sent?: boolean; leaving?: boolean } | null
 
@@ -47,12 +48,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       showing.current = false
       const text = next.current
       next.current = null
-      if (text) show({ text }, 5000)
+      if (text) show({ text }, 5 * SECOND_MS)
     }
     return {
       notify: (text: string, undo = false, duration?: number) => show({ text, undo }, duration),
       notifySent: (text: string) => show({ text, sent: true }),
-      notifyAfter: (text: string) => (showing.current ? (next.current = text) : show({ text }, 5000)),
+      notifyAfter: (text: string) => (showing.current ? (next.current = text) : show({ text }, 5 * SECOND_MS)),
       clearToast: () => (clearTimeout(timer.current), gone()),
     }
   }, [])

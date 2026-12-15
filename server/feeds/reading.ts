@@ -7,7 +7,7 @@ import { writtenIn } from '../text/languages.ts'
 import { withEmbedsLinked } from './pages.ts'
 import { isAbout, readArticle, showsMedia } from './article.ts'
 import { stripTags } from '../text/html.ts'
-import { addDays } from '../text/dates.ts'
+import { addDays, SECOND_MS } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { getPage } from './web.ts'
 import { folderPath } from './spanning.ts'
@@ -18,7 +18,7 @@ import { cursorAt, FEEDS, listedId, positionAt, type Position } from '../mail/li
 
 const PAGE = 50
 const FOUND = 200
-const ARTICLE_WAIT = 1000
+const ARTICLE_WAIT = SECOND_MS
 const WHOLE_ARTICLE_RATIO = 1.2
 
 function ofFeeds(path: string): Condition {

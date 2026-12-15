@@ -9,10 +9,11 @@ import { during } from '../stalls.ts'
 import { messageLink } from './dispatchLinks.ts'
 import { keptSince } from '../mail/mailKeptSince.ts'
 import { t } from '../text/words.ts'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 type Item = { id: string; domain: string; subject: string; from: { name: string; address: string }; to: string[]; date: string; text: string }
 
-const TIMEOUT = 60_000
+const TIMEOUT = MINUTE_MS
 const MOST = 20_000
 const BATCH = 500
 
@@ -83,7 +84,7 @@ export const update = scheduler.oneAtATime(() => during('spotlight', () => step(
 
 let waiting: scheduler.Loop | undefined
 
-export function soon(wait = 20_000) {
+export function soon(wait = 20 * SECOND_MS) {
   if (!on() && !indexed().size) return
   waiting?.stop()
   waiting = scheduler.after(wait, update)

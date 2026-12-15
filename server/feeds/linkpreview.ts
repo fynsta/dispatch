@@ -6,8 +6,9 @@ import { shownHost } from '../net/hosts.ts'
 import { absolute, iconLinks } from './pages.ts'
 import { throughTracker } from '../trust/links.ts'
 import type { LinkPreview } from '../api/feeds.ts'
+import { HOUR_MS } from '../text/dates.ts'
 
-const KEPT = 60 * 60_000
+const KEPT = HOUR_MS
 const LARGEST = 2 * 1024 * 1024
 
 const known = expiring<string, Promise<LinkPreview | null>>(KEPT)

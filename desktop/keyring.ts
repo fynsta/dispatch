@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { SECOND_MS } from '../server/text/dates.ts'
 
 const SECRET_SERVICE = 'org.freedesktop.secrets'
 
@@ -13,7 +14,7 @@ function hasSecretService() {
   const names = (method: string) =>
     execFileSync('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.DBus', '/org/freedesktop/DBus', `org.freedesktop.DBus.${method}`], {
       encoding: 'utf8',
-      timeout: 1000,
+      timeout: SECOND_MS,
       stdio: ['ignore', 'pipe', 'ignore'],
     })
   try {

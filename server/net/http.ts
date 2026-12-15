@@ -5,8 +5,9 @@ import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { textIn } from '../text/mime.ts'
 import type { Response as UndiciResponse } from 'undici'
+import { SECOND_MS } from '../text/dates.ts'
 
-const TIMEOUT = 20_000
+const TIMEOUT = 20 * SECOND_MS
 const LARGEST = 5 * 1024 * 1024
 const ICON_LARGEST = 256 * 1024
 export const AGENT = 'Dispatch (+https://dispatch.fynnstarke.com)'
@@ -76,7 +77,7 @@ function keepFor(res: Answer) {
   const control = res.headers.get('cache-control') ?? ''
   if (/\b(?:no-cache|no-store)\b/i.test(control)) return 0
   const age = control.match(/\bmax-age\s*=\s*(\d+)/i)
-  if (age) return Number(age[1]) * 1000
+  if (age) return Number(age[1]) * SECOND_MS
   const expires = Date.parse(res.headers.get('expires') ?? '')
   return Number.isNaN(expires) ? 0 : Math.max(0, expires - (Date.parse(res.headers.get('date') ?? '') || Date.now()))
 }

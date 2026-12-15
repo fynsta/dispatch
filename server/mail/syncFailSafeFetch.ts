@@ -4,10 +4,11 @@ import * as imap from './imap.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { alive, reopened, uidsIn, type Run } from './syncConnection.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
 // After a few hang-ups in a row Gmail refuses all sign-ins for a while ("Temporary system problem").
 const HANG_UPS = 6
-export const pauses = { afterHangUp: 2000 }
+export const pauses = { afterHangUp: 2 * SECOND_MS }
 
 export type Fetch<F> = (client: ImapFlow, uids: number[]) => Promise<Map<number, F>>
 

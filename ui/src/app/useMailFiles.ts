@@ -20,6 +20,7 @@ import { useList } from './listing'
 import { useView } from './view'
 import { mailAccountOf } from './sections'
 import type { Folder, Message, Summary } from '../../../server/api/mail.ts'
+import { HOUR_MS, SECOND_MS } from '../../../server/text/dates.ts'
 
 export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
   const { openThread, openConversation, latest } = useList()
@@ -119,7 +120,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
       let made: string | undefined
       let shown: string | undefined
       for (const file of files) {
-        notify(t('Importing {file} into {folder}…', { file: file.name, folder: into.name }), false, 3_600_000)
+        notify(t('Importing {file} into {folder}…', { file: file.name, folder: into.name }), false, HOUR_MS)
         const counts = await importMail(into.account, into.folder.path, file)
         for (const key of ['imported', 'skipped', 'failed'] as const) total[key] += counts[key]
         made = counts.folder ?? made
@@ -130,9 +131,9 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
         where = (await refreshFolders())[into.account]?.at(made)?.name ?? where
         show({ account: into.account, folder: shown ?? made })
       }
-      notify(importedNotice(total, where), false, 6000)
+      notify(importedNotice(total, where), false, 6 * SECOND_MS)
     } catch (e) {
-      notify((e as Error).message, false, 6000)
+      notify((e as Error).message, false, 6 * SECOND_MS)
     }
     latest.current.refresh()
   }

@@ -7,6 +7,7 @@ import { startServer } from './index.ts'
 import { isLoopback } from './net/public-only.ts'
 import { keyOf, sealer } from './sealing.ts'
 import { within } from './scheduler.ts'
+import { SECOND_MS } from './text/dates.ts'
 
 let key
 try {
@@ -45,7 +46,7 @@ if (!isLoopback(host) && !process.env.DISPATCH_TRUST_PROXY) {
 
 // As PID 1 in Docker, Node would otherwise ignore SIGTERM.
 for (const signal of ['SIGTERM', 'SIGINT'])
-  process.on(signal, () => within(server.close(), 3000).finally(() => process.exit(0)))
+  process.on(signal, () => within(server.close(), 3 * SECOND_MS).finally(() => process.exit(0)))
 
 function kept(file: string) {
   const found = existsSync(file) ? readFileSync(file, 'utf8').trim() : ''

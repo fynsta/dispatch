@@ -4,7 +4,7 @@ import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, isMine, seriesZone } 
 import { calendarOf, colorIn, first, personOf, readEvent, text, tzidOf } from './ical.ts'
 import { messageOfLink } from '../text/addresses.ts'
 import { knownZone } from '../text/zones.ts'
-import { DAY_MS, msOf } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { isDated, matchesEvent } from '../query.ts'
 import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
@@ -142,7 +142,7 @@ export function event(id: string): CalendarEvent | null {
     kind: ((row && kindOf(row)) ?? null) as CalendarEvent['kind'],
     answer: ownAnswer(occurrence.event, ownAddresses),
     mine,
-    reminders: reminders && reminders.map((ms) => Math.round(ms / 60_000)),
+    reminders: reminders && reminders.map((ms) => Math.round(ms / MINUTE_MS)),
     timeZone: knownZone(tzid) ? (tzid as string) : seriesZone(series),
     endTimeZone: knownZone(endTzid) && endTzid !== tzid ? (endTzid as string) : null,
     id,

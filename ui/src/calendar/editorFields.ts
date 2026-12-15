@@ -3,7 +3,7 @@ import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { instantIn, wallOf } from '../dates'
 import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.ts'
-import { addDays, dayKey, hereZone, msOf, nextDay } from '../../../server/text/dates.ts'
+import { addDays, dayKey, hereZone, HOUR_MS, msOf, nextDay } from '../../../server/text/dates.ts'
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 import { defaultReminders } from '../../../server/calendar/reminders.ts'
 
@@ -44,14 +44,14 @@ export function meetingLinkOf(typed: string) {
 export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
   const endZone = event?.endTimeZone ?? draft?.endTimeZone ?? zone
-  const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
+  const nextHour = new Date(Math.ceil(Date.now() / HOUR_MS) * HOUR_MS)
   const source = event ?? draft
   const { notes, link, block } = splitNotes(source?.description ?? '')
   const allDay = Boolean(source?.allDay)
   const start = source?.start ? new Date(msOf(source.start)) : nextHour
   const rule = event ? event.repeat : (draft?.repeat ?? null)
   const ending = rule ? endOf(rule, event?.timeZone ?? draft?.timeZone) : null
-  const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + 3600_000)
+  const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + HOUR_MS)
   const [from, to] = allDay
     ? [
         { date: dayKey(start), time: '09:00' },

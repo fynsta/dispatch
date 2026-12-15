@@ -3,6 +3,7 @@ import { first, itemName, referenceOf, wall, type Item } from '../text/markup.ts
 import { placesOf, type Guess } from './places.ts'
 import { instantOf } from '../text/zones.ts'
 import type { Journey } from '../api/bookings.ts'
+import { HOUR_MS } from '../text/dates.ts'
 
 const LONGEST_JOURNEY_HOURS = 30
 
@@ -38,7 +39,7 @@ export function clean(leg: Found, needsLine: boolean): Journey | null {
   if (needsLine && !line) return null
   const [fromAt, toAt] = placesOf(from.name, to.name)
   const arrives = leg.arrives && wall(leg.arrives)
-  const hours = arrives && arrives.length > 10 && (instantOf(arrives, toAt.timeZone ?? 'UTC') - instantOf(departs, fromAt.timeZone ?? 'UTC')) / 3_600_000
+  const hours = arrives && arrives.length > 10 && (instantOf(arrives, toAt.timeZone ?? 'UTC') - instantOf(departs, fromAt.timeZone ?? 'UTC')) / HOUR_MS
   const operator = short(leg.operator, 60)
   const coach = short(leg.coach, 8)
   const seat = short(leg.seat, 12)

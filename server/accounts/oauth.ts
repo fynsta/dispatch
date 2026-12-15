@@ -15,6 +15,7 @@ import { fetchFrom } from '../net/reach.ts'
 import { refusal } from '../refusal.ts'
 import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.ts'
 import { GMAIL_SCOPE, GMAIL_SETTINGS_SCOPE, GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_READ_SCOPE, GOOGLE_CONTACTS_WRITE_SCOPE, GOOGLE_DRIVE_SCOPE, GOOGLE_FREE_BUSY_SCOPE, GOOGLE_TASKS_SCOPE, GOOGLE_UPLOAD_SCOPE } from './google.ts'
+import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 
 export type Provider = 'google' | 'microsoft'
 export type Permission = { id: string; what: string; scopes: string[]; atSignIn?: boolean; admin?: boolean; work?: boolean }
@@ -79,7 +80,7 @@ export const PERMISSIONS: Record<Provider, Permission[]> = {
 const scopesOf = (provider: Provider, ids: string[]) => PERMISSIONS[provider].filter((permission) => ids.includes(permission.id)).flatMap((permission) => permission.scopes)
 
 const signIns: Map<string, SignIn> = new Map()
-const accessTokens = expiring<string, Tokens>((tokens) => tokens.expires_in * 1000 - 60_000)
+const accessTokens = expiring<string, Tokens>((tokens) => tokens.expires_in * SECOND_MS - MINUTE_MS)
 const tokenKey = (account: Pick<Account, 'id'>, scope: string = '') => `${account.id} ${scope}`
 const keepToken = (account: Pick<Account, 'id'>, scope: string | undefined, tokens: Tokens) => accessTokens.set(tokenKey(account, scope), tokens)
 const refreshing: Map<string, Promise<string>> = new Map()

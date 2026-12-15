@@ -5,8 +5,9 @@ import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { mailProxies } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
-const TIMEOUT = 10_000
+const TIMEOUT = 10 * SECOND_MS
 const PEOPLE_PER_SEARCH = 25
 const PEOPLE_PER_GROUP = 500
 const ATTRIBUTES = ['cn', 'displayName', 'givenName', 'sn', 'mail', 'mailAlternateAddress', 'proxyAddresses', 'title', 'o', 'company', 'department', 'ou']

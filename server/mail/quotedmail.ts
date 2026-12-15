@@ -4,11 +4,11 @@ import { quotedHeaderIn, trimStart, writtenPerson } from './forwarded.ts'
 import { QUOTES, RULE_LINE, headerAt, isBlank, linesWithNodes, quoteStart, type Line } from './quoting.ts'
 import { LANGUAGES, wordsFor } from '../text/languages.ts'
 import { datesIn, timesOn } from '../text/maildates.ts'
+import { HOUR_MS, MINUTE_MS } from '../text/dates.ts'
 
 const MOST = 30
-const MINUTE_MS = 60_000
 const ZONE_STEP_MS = 15 * MINUTE_MS
-export const ZONES_APART_MS = 26 * 60 * MINUTE_MS
+export const ZONES_APART_MS = 26 * HOUR_MS
 
 // A quote header gives the writer's clock to the minute without a zone, which is read here as this Mac's.
 export function sentAt(sent: string, date: string) {

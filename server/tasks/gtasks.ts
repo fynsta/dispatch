@@ -7,10 +7,11 @@ import type { ListRow } from './db.ts'
 import { dueDayKey } from './due.ts'
 import { phrase } from '../text/i18n.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 const API = 'https://tasks.googleapis.com/tasks/v1'
 const NO_ACCESS = phrase('Sign in again to let Dispatch see this account’s tasks.')
-const REFETCH_MARGIN = 2 * 60_000
+const REFETCH_MARGIN = 2 * MINUTE_MS
 
 export const KEEPS = { time: false, important: false, steps: true, reminder: false, repeat: false, files: false }
 

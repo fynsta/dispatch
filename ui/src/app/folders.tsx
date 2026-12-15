@@ -17,6 +17,7 @@ import type { useMailFiles } from './useMailFiles'
 import type { SectionId } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Folder } from '../../../server/api/mail.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 type Marked = { places: Place[]; name: string }
 
@@ -224,7 +225,7 @@ export function folderActions({
   }
 
   async function confirmClearTrash(trashes: Trash[]) {
-    notify(t('Clearing Trash…'), false, 15_000)
+    notify(t('Clearing Trash…'), false, 15 * SECOND_MS)
     let deleted = 0
     const failed: string[] = []
     for (const { account, folder } of trashes) {

@@ -8,10 +8,11 @@ import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import type { Draft, KeptDraft, Saved } from '../api/compose.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
 export type Kept = { id: string; draft: Draft; open: boolean; at: string; version: string; error?: string; quit?: boolean }
 
-const RETRY = 30_000
+const RETRY = 30 * SECOND_MS
 const dir = () => join(dataDir(), 'kept')
 const file = (id: string) => join(dir(), `${id}.json`)
 const valid = (id: unknown) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)

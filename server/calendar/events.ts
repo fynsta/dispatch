@@ -6,7 +6,7 @@ import { block, components, escapeText, line, PRODID, written, type Component, t
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { addressKey, midOf } from '../text/addresses.ts'
-import { DAY_MS, day, hereZone, later } from '../text/dates.ts'
+import { day, DAY_MS, hereZone, later, roundedToDays, SECOND_MS, startOfDayMs } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Draft } from './sources.ts'
 
@@ -24,7 +24,7 @@ const lineOf = (name: string, params: Record<string, string>, value: string) => 
 const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Draft) => content
 const occurrenceOf = (master: Component): Component => ({ name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) })
 
-const isSecond = (instant: number, zone: string | null | undefined) => knownZone(zone) && instantOf(clockMs(instant, zone as string), zone as string) !== Math.floor(instant / 1000) * 1000
+const isSecond = (instant: number, zone: string | null | undefined) => knownZone(zone) && instantOf(clockMs(instant, zone as string), zone as string) !== Math.floor(instant / SECOND_MS) * SECOND_MS
 
 export function movedSeries(from: number, was: number, now: number, zone: string | false | null | undefined) {
   if (!zone || !knownZone(zone)) return { begins: from + now - was, wall: now - was }
@@ -200,7 +200,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
   const values = l.value.split(',').map((value) => {
     const read = wallTime(l, zones, value.trim())
     if (!read) return value
-    if (read.allDay) return dateValue(read.wall + Math.round(by / DAY_MS) * DAY_MS)
+    if (read.allDay) return dateValue(read.wall + roundedToDays(by))
     const instant = value.endsWith('Z') ? (zone ? instantOf(clockMs(read.wall, zone) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = tzidOf(l)
     if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, hereZone())
@@ -210,7 +210,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
   return lineOf(l.name, !l.params.VALUE && TZID && !knownZone(tzidOf(l)) ? rest : l.params, values.join(','))
 }
 
-const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wallTime(l, zones, value) as Wall).wall / DAY_MS) * DAY_MS
+const dayOf = (l: Line, zones: Component[], value = l.value) => startOfDayMs((wallTime(l, zones, value) as Wall).wall)
 
 function wallOf(instant: number, l: Line) {
   const tzid = tzidOf(l)
@@ -265,9 +265,9 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       const before = (first(master, 'DTSTART') as Line)
       const zone = [patch.timeZone, tzidOf(before)].find((z) => !allDay && knownZone(z))
       const { begins: starts, wall } = movedSeries(Date.parse(start.at), Date.parse(was.start), Date.parse(patch.start), zone)
-      let begins = allDay ? day(Date.parse(start.at) + Math.round(by / DAY_MS) * DAY_MS) : new Date(starts).toISOString()
+      let begins = allDay ? day(Date.parse(start.at) + roundedToDays(by)) : new Date(starts).toISOString()
       if (zone && !allDay && wallIn(Date.parse(begins), zone) === wallIn(Date.parse(patch.start), zone)) begins = patch.start
-      const ends = allDay ? day(Date.parse(begins) + Math.max(DAY_MS, Math.round(length / DAY_MS) * DAY_MS)) : new Date(Date.parse(begins) + length).toISOString()
+      const ends = allDay ? day(Date.parse(begins) + Math.max(DAY_MS, roundedToDays(length))) : new Date(Date.parse(begins) + length).toISOString()
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
       rerule(master, before, zones)
       master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by, { wall, zone }) : l))
@@ -281,7 +281,7 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
     }
     const before = (first(master, 'DTSTART') as Line)
     const firstDay = dayOf(before, zones)
-    const wasDay = was.start.length === 10 ? Date.parse(was.start) : Math.floor(wallOf(Date.parse(was.start), before) / DAY_MS) * DAY_MS
+    const wasDay = was.start.length === 10 ? Date.parse(was.start) : startOfDayMs(wallOf(Date.parse(was.start), before))
     const moved = apply(master, calendar, patch, { organizer })
     const starts = (first(master, 'DTSTART') as Line)
     const days = dayOf(starts, zones) - wasDay

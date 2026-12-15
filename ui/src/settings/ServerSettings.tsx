@@ -11,6 +11,7 @@ import type { SectionEntry } from './sections'
 import { hostOf } from '../../../server/net/hosts.ts'
 import type { ServerState } from '../../../server/api/link.ts'
 import { phrase } from '../../../server/text/i18n.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export const serverSection: SectionEntry = {
   id: 'server',
@@ -32,7 +33,7 @@ export function ServerSettings() {
   const [answers, setAnswers] = useState<boolean | null>(null)
   const [changing, setChanging] = useState(false)
 
-  useCalled('GET /api/server', [], [], setState, { every: 5_000 })
+  useCalled('GET /api/server', [], [], setState, { every: 5 * SECOND_MS })
 
   function link() {
     if (!url.trim() || !token.trim()) return

@@ -1,8 +1,9 @@
 import { showsArrival } from './mail/splits.ts'
 import type { View } from './api/mail.ts'
+import { MINUTE_MS } from './text/dates.ts'
 
-const QUIET_AFTER = 5 * 60_000
-const QUIET_EVERY = 30 * 60_000
+const QUIET_AFTER = 5 * MINUTE_MS
+const QUIET_EVERY = 30 * MINUTE_MS
 
 let hiddenSince: number | null = null
 const lastRead: Map<string, number> = new Map()

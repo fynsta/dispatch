@@ -1,6 +1,7 @@
 import { deserialize, serialize } from 'node:v8'
 import * as db from './db.ts'
 import { told } from './writing.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export type Keeping<T> = {
   fresh: number
@@ -10,8 +11,8 @@ export type Keeping<T> = {
   failed?: (error: Error) => void
 }
 
-export const CONTACTS_EVERY = 5 * 60_000
-export const RETRY_FAILED_READ_AFTER = 10 * 60_000
+export const CONTACTS_EVERY = 5 * MINUTE_MS
+export const RETRY_FAILED_READ_AFTER = 10 * MINUTE_MS
 
 type Entry<T> = { value: Promise<T>; until?: number; standing?: Promise<T> }
 

@@ -12,6 +12,7 @@ import type { useCalendar } from './useCalendar'
 import type { useCompose } from './useCompose'
 import type { useNavigation } from './useNavigation'
 import type { useTasks } from './useTasks'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export function useLinks({ composer, calendar, tasks, nav, writingAccount }: {
   composer: Pick<ReturnType<typeof useCompose>, 'composing' | 'writeLink'>
@@ -38,13 +39,13 @@ export function useLinks({ composer, calendar, tasks, nav, writingAccount }: {
   function openLink(url: string) {
     setArrived(true)
     const link = parseLink(url)
-    if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6000)
+    if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6 * SECOND_MS)
     const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, writingAccount: writingAccount() })
-    if ('error' in target) return notify(target.error, false, 6000)
+    if ('error' in target) return notify(target.error, false, 6 * SECOND_MS)
     if ('compose' in target) return composer.writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     const to = 'calendar' in target ? 'calendar' : 'tasks' in target ? 'tasks' : 'view' in target ? sectionOf(target.view) : 'mail'
-    if (!sectionOn(settings, to)) return notify(offNotice(to), false, 6000)
-    if (composer.composing) return notify(t('Send or close this message first.'), false, 6000)
+    if (!sectionOn(settings, to)) return notify(offNotice(to), false, 6 * SECOND_MS)
+    if (composer.composing) return notify(t('Send or close this message first.'), false, 6 * SECOND_MS)
     if ('calendar' in target) return calendar.openLink(target.calendar)
     if ('tasks' in target) return tasks.openLink(target.tasks)
     if ('message' in target) return setOverlay(null), setLone(poppedOut), void nav.openMail(target.message.messageId, target.message.accountId)

@@ -5,9 +5,10 @@ import { isDown as accountDown, refusedForNow, sleptSince, unreachable } from '.
 import * as scheduler from './scheduler.ts'
 import { t } from './text/words.ts'
 import { phrase } from './text/i18n.ts'
+import { SECOND_MS } from './text/dates.ts'
 
 export const TRIES = 10
-const RETRY = 30_000
+const RETRY = 30 * SECOND_MS
 
 export type Listed = { id: string; line: string; accountId?: string; place: string; what: string }
 

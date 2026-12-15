@@ -7,6 +7,7 @@ import { parseMailto } from './mailto.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Unsubscribed } from '../api/mail.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
 export function offers(headers: string) {
   const uris = [...(headerIn(headers, 'list-unsubscribe') ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())
@@ -47,7 +48,7 @@ function post(url: string) {
     const req = request(url, {
       method: 'POST',
       lookup: publicLookup,
-      timeout: 15_000,
+      timeout: 15 * SECOND_MS,
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(body) },
     })
     req.on('response', (res) => {

@@ -13,8 +13,9 @@ import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
 import { t } from '../text/words.ts'
 import * as log from '../log.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
-const UNDO_WINDOW = 10_000
+const UNDO_WINDOW = 10 * SECOND_MS
 
 function laidOver(records: ContactRecord[]): ContactRecord[] {
   const merging = waitingOf('edit').filter((a) => a.merge)

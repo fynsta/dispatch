@@ -13,6 +13,7 @@ import type { TaskFields } from '../server/api/tasks.ts'
 import type { ServerEvent } from '../server/events.ts'
 import type { Conversation } from '../server/api/mail.ts'
 import type { Account } from '../server/api/accounts.ts'
+import { MINUTE_MS, SECOND_MS } from '../server/text/dates.ts'
 
 const mac = process.platform === 'darwin'
 
@@ -37,7 +38,7 @@ type Button = { text: string; run: () => void }
 type RemindedTask = TaskFields & { color?: string | null }
 
 export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
-  const minutes = Math.round((Date.parse(start) - now.getTime()) / 60_000)
+  const minutes = Math.round((Date.parse(start) - now.getTime()) / MINUTE_MS)
   if (allDay || minutes > 60) return startText({ start, allDay }, now)
   const time = clock(new Date(start), { locale })
   if (minutes <= 0) return t('Now, {time}', { time })
@@ -147,7 +148,7 @@ export function notifier({
     missed.get(occurrence.id)?.notification.close()
     missed.delete(occurrence.id)
     const icon = await drawn.event(occurrence)
-    const minutes = Math.round((Date.parse(occurrence.start) - Date.now()) / 60_000)
+    const minutes = Math.round((Date.parse(occurrence.start) - Date.now()) / MINUTE_MS)
     const when = reminderWhen(occurrence)
     const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => open((occurrence.meeting as string)) }] : []), { text: t('Snooze'), run: () => server().snoozeReminder(occurrence) }]
     const now = !occurrence.allDay && minutes <= 0
@@ -177,7 +178,7 @@ export function notifier({
         notification.close()
         if (Date.parse(occurrence.end) > Date.now()) remind(occurrence, sound)
       }
-    }, 10_000)
+    }, 10 * SECOND_MS)
   }
 
   async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {

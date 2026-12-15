@@ -3,7 +3,7 @@ import { inOrder } from '../order'
 import { call } from '../api'
 import type { Command } from '../components/Palette'
 import type { Mode } from '../calendar/calendar'
-import { startOfDay } from '../../../server/text/dates.ts'
+import { SECOND_MS, startOfDay } from '../../../server/text/dates.ts'
 import type { CalendarHandle, CalendarShown } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
 import { t } from '../i18n'
@@ -54,7 +54,7 @@ export function useCalendar() {
   const eventDialogs = useEventActions({
     calendars,
     accounts: accounts ?? [],
-    notify: (text) => notify(text, false, 6000),
+    notify: (text) => notify(text, false, 6 * SECOND_MS),
     choose: (commands, placeholder) => setOverlay({ name: 'palette', commands, placeholder }),
   })
   const [calendarMode, setCalendarMode] = usePlace('calendar', 'week')

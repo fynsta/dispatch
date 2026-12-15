@@ -3,9 +3,10 @@ import { inMailbox, opened, type MailAccount } from './imap.ts'
 import type { MessageAddressObject } from 'imapflow'
 import { expiring } from '../expiring.ts'
 import { addressKey } from '../text/addresses.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export type Contact = { name: string; address: string; weight: number }
-const contactCache = expiring<string, Contact[]>(15 * 60_000)
+const contactCache = expiring<string, Contact[]>(15 * MINUTE_MS)
 
 export const forgetCorrespondents = (accountId: string) => contactCache.delete(accountId)
 

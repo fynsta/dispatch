@@ -6,6 +6,7 @@ import { kindOf } from './sources.ts'
 import { remove } from './writing.ts'
 import type { Component } from '../text/contentlines.ts'
 import type { EventKind, Occurrence } from '../api/calendar.ts'
+import { MINUTE_MS } from '../text/dates.ts'
 
 export function keepLinks(accountId: string, messageId: string | null | undefined, kind: string, bookings: { event?: { id: string } | null }[]) {
   if (!messageId) return
@@ -33,7 +34,7 @@ export function unlinkedBookings(since: number) {
   return rows.filter((r) => r.made || titledBooking({ summary: r.summary, allDay: Boolean(r.all_day) })).map(idOf)
 }
 
-const UNCHANGED_WITHIN_MS = 60_000
+const UNCHANGED_WITHIN_MS = MINUTE_MS
 
 export function replacedByGmail(since: number) {
   const rows = data()

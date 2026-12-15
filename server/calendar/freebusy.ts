@@ -1,5 +1,5 @@
 import { keptBooking } from './bookingSettings.ts'
-import { DAY_MS, hereZone, msOf } from '../text/dates.ts'
+import { DAY_MS, hereZone, MINUTE_MS, msOf } from '../text/dates.ts'
 import { freeTimes, instantAt, type Busy } from './availability.ts'
 import { dayIn } from '../text/zones.ts'
 import { busyBetween } from './calendars.ts'
@@ -11,7 +11,7 @@ import type { FreeBusy } from '../api/calendar.ts'
 const FREE_BUSY_DAYS = 7
 
 const freeFor = ({ start, end }: { start: string; end: string }, { busy, days, now }: { busy: Busy[]; days: number; now: number }) =>
-  freeTimes({ ...keptBooking().settings, zone: hereZone(), notice: 0, ahead: days, perDay: null, gap: 0 }, { busy, now, length: Math.round((msOf(end) - msOf(start)) / 60_000), step: 30 })
+  freeTimes({ ...keptBooking().settings, zone: hereZone(), notice: 0, ahead: days, perDay: null, gap: 0 }, { busy, now, length: Math.round((msOf(end) - msOf(start)) / MINUTE_MS), step: 30 })
 
 export async function freeBusy({ calendar, guests, start, end, uid }: { calendar: string; guests: string[]; start: string; end: string; uid?: string }, now = Date.now()): Promise<FreeBusy> {
   const zone = hereZone()

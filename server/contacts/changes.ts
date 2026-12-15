@@ -2,6 +2,7 @@ import { deserialize, serialize } from 'node:v8'
 import { googlePages, graphPages } from '../accounts/apis.ts'
 import type { Refusal } from '../accounts/apis.ts'
 import * as db from './db.ts'
+import { HOUR_MS } from '../text/dates.ts'
 
 type Kept = { token: string; items: Map<string, any> }
 const KEEPER = 'changes'
@@ -13,7 +14,7 @@ const keepAt = (key: string, kept: Kept) => db.keep(KEEPER, key, serialize(kept)
 const forgetAt = (key: string) => db.unkeep(KEEPER, [key])
 
 const SELDOM_KEEPER = 'seldom'
-const SELDOM_FOR = 3600_000
+const SELDOM_FOR = HOUR_MS
 
 export function forgetChanges(accountId: string) {
   for (const keeper of [KEEPER, SELDOM_KEEPER]) db.unkeep(keeper, db.keptKeys(keeper).filter((key) => key.split(' ')[0] === accountId))

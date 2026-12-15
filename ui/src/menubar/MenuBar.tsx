@@ -10,8 +10,9 @@ import { useWindowLooks } from '../appearance'
 import { clamp } from '../../../server/numbers.ts'
 import type { MenuBarMail as Mail } from '../../../server/api/desktop.ts'
 import { DEFAULT_SHOWN_SETTINGS } from '../../../server/api/settings.ts'
+import { SECOND_MS } from '../../../server/text/dates.ts'
 
-const AGAIN = 20_000
+const AGAIN = 20 * SECOND_MS
 const CAUGHT_UP = 1500
 
 export function MenuBar() {

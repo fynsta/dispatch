@@ -8,8 +8,9 @@ import { byLine } from '../text/lines.ts'
 import type { Changes, FoundList, SourceFields, SourceTask, TaskAccount } from './sources.ts'
 import type { ListRow } from './db.ts'
 import { DONE_SHOWN } from './due.ts'
+import { SECOND_MS } from '../text/dates.ts'
 
-const TIMEOUT = 30_000
+const TIMEOUT = 30 * SECOND_MS
 
 type Reminder = { remote: string; title?: string; notes?: string; due?: string; important?: boolean; done?: string; created?: string; remind?: string; repeat?: string; url?: string }
 

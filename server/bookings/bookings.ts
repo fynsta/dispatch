@@ -1,5 +1,5 @@
 import { foldedWords } from '../text/fold.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 import { BEFORE, datesIn, timesOn } from '../text/maildates.ts'
 import { linesOf } from './text.ts'
 import { languagesOf, wordsFor } from '../text/languages.ts'
@@ -9,7 +9,7 @@ import type { OccurrenceFields } from '../api/calendar.ts'
 
 export const AFTER = 400 * DAY_MS
 
-export const GMAIL_EVENT_DELAY_MS = 10 * 60_000
+export const GMAIL_EVENT_DELAY_MS = 10 * MINUTE_MS
 
 export type Mail = { html?: string | false | null; text?: string | null; subject?: string | null; date?: Date | string | null; sender?: string | null }
 

@@ -17,6 +17,7 @@ import { addressKey } from '../text/addresses.ts'
 import type { AddressBook } from '../api/people.ts'
 import type { People } from './sources.ts'
 import { addSaved, noPeople } from './people.ts'
+import { HOUR_MS } from '../text/dates.ts'
 
 export type Book = AddressBook & { site?: string | null }
 export type BookContents = Awaited<ReturnType<typeof carddav.contacts>>
@@ -25,7 +26,7 @@ export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
 export const addressBooks = (): Book[] => readData('address-books.json', [])
 export const saveAddressBooks = (list: Book[]) => writeData('address-books.json', list)
 
-const DIRECTORY_ANSWER_FRESH = 3600_000
+const DIRECTORY_ANSWER_FRESH = HOUR_MS
 
 const cached = keeper('address books')
 const status: Map<string, { count?: number; writable?: boolean; error?: string; checked: string }> = new Map()

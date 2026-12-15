@@ -21,6 +21,7 @@ import { microphoneAccess, setUpSession } from './desktop/session.ts'
 import { login } from './desktop/login.ts'
 import type { Abilities } from './server/api/desktop.ts'
 import type { Senders, ServerEvent } from './server/events.ts'
+import { SECOND_MS } from './server/text/dates.ts'
 
 const headless = process.env.DISPATCH_HEADLESS === '1'
 const mac = process.platform === 'darwin'
@@ -164,7 +165,7 @@ function openDraft(id: string) {
     if (quitting || !drafts.has(id)) return
     event.preventDefault()
     server.toWindow(id, { type: 'close' })
-    setTimeout(() => drafts.get(id) === window && closeDraft(id), 3000)
+    setTimeout(() => drafts.get(id) === window && closeDraft(id), 3 * SECOND_MS)
   })
   window.on('closed', () => drafts.get(id) === window && drafts.delete(id))
   drafts.set(id, window)
@@ -251,7 +252,7 @@ app.on('will-quit', (event) => {
     .holding()
     .catch(() => false)
     // Servers keep counting a cut-off connection against the account's limit (Gmail allows 15).
-    .then((holding: boolean) => within(server.close(), holding ? 15_000 : 3000))
+    .then((holding: boolean) => within(server.close(), holding ? 15 * SECOND_MS : 3 * SECOND_MS))
     .catch(() => {})
     .finally(() => app.quit())
 })

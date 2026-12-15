@@ -8,9 +8,9 @@ import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
 import { flush, told } from './waiting.ts'
 import type { Loop } from '../scheduler.ts'
-import { DAY_MS } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 
-const FETCH_EVERY = 5 * 60_000
+const FETCH_EVERY = 5 * MINUTE_MS
 const LONGEST = DAY_MS
 
 async function flushAll(source?: string) {

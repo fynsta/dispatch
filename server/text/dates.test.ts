@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dayKey, daysIn, isDay, isDayOf, later, minutesUntil, startOfWeek, thisMonth } from './dates.ts'
+import { DAY_MS, dayKey, daysIn, isDay, isDayOf, later, minutesOfWall, minutesUntil, roundedToDays, startOfDayMs, startOfWeek, thisMonth, wallOfMinutes } from './dates.ts'
 
 afterEach(() => vi.useRealTimers())
 
@@ -17,6 +17,14 @@ describe('a day here', () => {
   })
 })
 
+describe('a time of day', () => {
+  it('is written as HH:MM and read back', () => {
+    expect(wallOfMinutes(0)).toBe('00:00')
+    expect(wallOfMinutes(9 * 60 + 5)).toBe('09:05')
+    expect(minutesOfWall(wallOfMinutes(23 * 60 + 45))).toBe(23 * 60 + 45)
+  })
+})
+
 describe('the month it is', () => {
   it('is this clock’s month just after midnight on the 1st', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 1, 0, 30) })
@@ -28,6 +36,12 @@ describe('day arithmetic', () => {
   it('moves a day or an instant, keeping its form', () => {
     expect(later('2026-03-30', 2 * 86_400_000)).toBe('2026-04-01')
     expect(later('2026-03-30T10:00:00.000Z', 3_600_000)).toBe('2026-03-30T11:00:00.000Z')
+  })
+
+  it('rounds a length to whole days and finds a day’s start', () => {
+    expect(roundedToDays(DAY_MS + 11 * 3_600_000)).toBe(DAY_MS)
+    expect(roundedToDays(DAY_MS + 13 * 3_600_000)).toBe(2 * DAY_MS)
+    expect(startOfDayMs(Date.UTC(2026, 11, 15, 23, 59))).toBe(Date.UTC(2026, 11, 15))
   })
 
   it('counts a month’s days', () => {

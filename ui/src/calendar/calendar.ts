@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from 'react'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import { accountName } from '../../../server/accounts/names.ts'
-import { addDays, addMonths, monthWeeks, sameDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
+import { addDays, addMonths, MINUTE_MS, minutesOfDay, monthWeeks, sameDay, startOfDay, startOfWeek } from '../../../server/text/dates.ts'
 import { meetingService } from '../../../server/calendar/meetings.ts'
 import { locale, t } from '../i18n'
 import { spanText, type Span } from '../times'
@@ -54,7 +54,7 @@ export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
 const DAYS_SHOWN: Record<Exclude<Mode, 'month'>, number> = { day: 1, week: 7, agenda: 14 }
 
-const STAY_PART = 30 * 60_000
+const STAY_PART = 30 * MINUTE_MS
 
 export function withStayTimes(list: Occurrence[]): Occurrence[] {
   return list.flatMap((o) => {
@@ -108,7 +108,7 @@ export function layoutDay(occurrences: Occurrence[], day: Date): Placed[] {
     .map((o) => {
       const top = minutes(o.startMs)
       const [from, to] = [o.startMs, o.endMs]
-      const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / 60_000
+      const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / MINUTE_MS
       return { occurrence: o, top, bottom: Math.max(end, top + SHORTEST) }
     })
     .sort((a, b) => a.top - b.top || b.bottom - a.bottom)
@@ -144,12 +144,10 @@ export const spanOf = (days: Date[]) => ({ from: startOfDay(days[0]), to: addDay
 
 export const DAY_MINUTES = 24 * 60
 
-export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
-
 export function minuteOn(day: Date, ms: number) {
   if (ms <= startOfDay(day).getTime()) return 0
   if (ms >= addDays(day, 1).getTime()) return DAY_MINUTES
-  return minutesOfDay(new Date(ms)) + (ms % 60_000) / 60_000
+  return minutesOfDay(new Date(ms)) + (ms % MINUTE_MS) / MINUTE_MS
 }
 
 export const HOUR_LINES = Array.from({ length: 23 }, (_, i) => i + 1)

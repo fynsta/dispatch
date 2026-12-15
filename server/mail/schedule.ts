@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { wokenNow } from './woken.ts'
-import { DAY_MS, isTime } from '../text/dates.ts'
+import { DAY_MS, isTime, MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 import { findAccount, getAccount, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
@@ -44,7 +44,7 @@ function saveTaken(list: { id: string; at: string }[]) {
   writeData('taken.json', list.filter((entry) => entry.at > since))
 }
 
-const RETRY = 60_000
+const RETRY = MINUTE_MS
 const retryAt = () => new Date(Date.now() + RETRY).toISOString()
 let timer: Loop | null = null
 let emit: Broadcast = () => {}
@@ -65,7 +65,7 @@ export function start(onEvent: Broadcast, { leave, send: sender }: { leave: (job
   outbox.onSettled(settled)
   outbox.onCancelled(cancelled)
   timer?.stop()
-  timer = scheduler.every(20_000, run)
+  timer = scheduler.every(20 * SECOND_MS, run)
   run()
 }
 
@@ -355,7 +355,7 @@ async function wake(job: Snooze) {
     emit({ type: 'mail', accountId: account.id })
   } catch (e) {
     setJob(job.id, { retry: retryAt(), error: reason(e) })
-    log.warn('schedule: could not wake a snoozed conversation', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+    log.warn('schedule: could not wake a snoozed conversation', { job: job.id, account: account.id, retry: `${RETRY / SECOND_MS}s`, error: e })
   }
   changed()
 }
@@ -415,7 +415,7 @@ async function send(job: Send) {
       const gone = failure === 'mayHaveGone'
       if (job.soon && failure === 'later') {
         setAside({ sending: undefined, retry: retryAt(), error: reason(e) })
-        log.warn('schedule: not sent yet, the server cannot take it now', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+        log.warn('schedule: not sent yet, the server cannot take it now', { job: job.id, account: account.id, retry: `${RETRY / SECOND_MS}s`, error: e })
         return changed()
       }
       try {
@@ -425,7 +425,7 @@ async function send(job: Send) {
         emit({ type: 'notice', text: notSent(draft, gone, reason(e)), alert: true })
       } catch (drafts) {
         setAside({ sending: gone ? sending : undefined, retry: retryAt(), error: reason(e) })
-        log.error('schedule: not sent, nor put back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e, drafts })
+        log.error('schedule: not sent, nor put back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / SECOND_MS}s`, error: e, drafts })
       }
       return changed()
     }
@@ -485,7 +485,7 @@ async function unsure(job: Send) {
     emit({ type: 'notice', text: t('{name} may not have been sent: Dispatch quit while sending it. It is in Drafts; check Sent before sending it again.', { name: draftName(draft) }), alert: true })
   } catch (e) {
     setJob(job.id, { retry: retryAt(), error: reason(e) })
-    log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+    log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / SECOND_MS}s`, error: e })
   }
   changed()
 }

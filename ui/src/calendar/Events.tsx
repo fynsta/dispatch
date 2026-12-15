@@ -15,7 +15,7 @@ import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.ts'
-import { dayKey } from '../../../server/text/dates.ts'
+import { dayKey, SECOND_MS } from '../../../server/text/dates.ts'
 import { openEvent } from './openEvent'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -96,7 +96,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
   const [pending, setPending] = useState<Pending | null>(null)
   useEffect(() => {
     if (!pending?.made) return
-    const timer = setTimeout(() => setPending(null), 8000)
+    const timer = setTimeout(() => setPending(null), 8 * SECOND_MS)
     return () => clearTimeout(timer)
   }, [pending?.made])
   const settle = () => setPending((p) => (p?.made ? null : p))

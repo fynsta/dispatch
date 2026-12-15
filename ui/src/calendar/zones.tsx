@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { HOUR_LINES } from './calendar'
 import { hourIn, placeName } from '../dates'
-import { hereZone } from '../../../server/text/dates.ts'
+import { hereZone, on } from '../../../server/text/dates.ts'
 import type { Settings, SettingsChange } from '../../../server/api/settings.ts'
 import type { Whereabouts } from '../../../server/api/people.ts'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -26,7 +26,7 @@ const mostOf = (values: string[]) => {
 }
 
 function zoneHours(days: Date[], zone: string): ZoneHours {
-  const byDay = days.map((d) => HOUR_LINES.map((h) => hourIn(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h), zone)))
+  const byDay = days.map((d) => HOUR_LINES.map((h) => hourIn(on(d, 0, h), zone)))
   const shared = HOUR_LINES.map((_, i) => mostOf(byDay.map((labels) => labels[i])))
   return { zone, shared, apart: byDay.map((labels) => labels.map((label, i) => (label === shared[i] ? null : label))) }
 }

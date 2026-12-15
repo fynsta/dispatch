@@ -55,6 +55,7 @@ import type { Draft, Saved } from '../../server/api/compose.ts'
 import type { Invite } from '../../server/api/calendar.ts'
 import { useFileDrop } from './app/useFileDrop'
 import { useTour } from './app/useTour'
+import { MINUTE_MS } from '../../server/text/dates.ts'
 
 export function App() {
   return (
@@ -189,7 +190,7 @@ function Main() {
       refreshUnread()
       refreshScheduled()
       if (!search) refreshList()
-    }, 60_000)
+    }, MINUTE_MS)
     return () => clearInterval(timer)
   }, [search, refreshList, refreshUnread, refreshScheduled])
 
