@@ -18,8 +18,8 @@ describe('completing a search', () => {
 
   it('completes a person only after an operator that takes one', () => {
     const people = [
-      { name: 'Ben Okafor', address: 'ben@example.com', weight: 9 },
-      { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
+      { name: 'Ben Okafor', address: 'ben@example.com', weight: 9, yours: [] },
+      { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5, yours: [] },
     ]
     expect(wantsPeople('x to:an')).toBe(true)
     expect(wantsPeople('x -to:an')).toBe(true)
@@ -30,6 +30,6 @@ describe('completing a search', () => {
   })
 
   it('offers no person already typed in full', () => {
-    expect(completions('with:anna@example.com', [{ name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 }])).toEqual([])
+    expect(completions('with:anna@example.com', [{ name: 'Anna Schmidt', address: 'anna@example.com', weight: 5, yours: [] }])).toEqual([])
   })
 })

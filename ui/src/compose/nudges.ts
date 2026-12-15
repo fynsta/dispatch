@@ -15,6 +15,7 @@ export type Nudge =
   | { about: 'list'; name: string }
   | { about: 'typo'; typed: string; suggestion: string }
   | { about: 'external'; addresses: string[] }
+  | { about: 'from'; sending: string; people: string[]; usual: string }
 
 const DOMAIN_TYPOS: Record<string, string> = {
   'gmial.com': 'gmail.com',
@@ -39,8 +40,10 @@ const DOMAIN_TYPOS: Record<string, string> = {
   'web.ed': 'web.de',
 }
 
+const contactOf = (address: string, contacts: Contact[]) => contacts.find((c) => c.address.toLowerCase() === address)
+
 export function typoOf(address: string, contacts: Contact[]): string | undefined {
-  if (contacts.some((c) => c.address.toLowerCase() === address)) return undefined
+  if (contactOf(address, contacts)) return undefined
   const fixed = DOMAIN_TYPOS[domainOf(address)]
   if (fixed) return `${localOf(address)}@${fixed}`
   const domain = domainOf(address)
@@ -73,6 +76,10 @@ export function nudgesFor(
     if (outsiders.length) nudges.push({ about: 'external', addresses: outsiders })
   }
 
+  const sender = from.toLowerCase()
+  const elsewhere = all.flatMap((a) => contactOf(a, contacts) ?? []).filter((c) => sender && c.yours.length && !c.yours.includes(sender))
+  if (elsewhere.length) nudges.push({ about: 'from', sending: sender, people: elsewhere.map((c) => c.address), usual: elsewhere[0].yours[0] })
+
   return nudges
 }
 
@@ -81,7 +88,7 @@ export const corrected = (line = '', typed: string, suggestion: string) =>
 
 type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
 
-export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Nudge): Lines | undefined {
+export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Exclude<Nudge, { about: 'from' }>): Lines | undefined {
   const sender = draft.answering?.sender
   if (nudge.about === 'many') return sender ? { to: sender, cc: '', bcc: draft.bcc } : undefined
   if (nudge.about === 'list') {

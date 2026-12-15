@@ -7,6 +7,7 @@ import { type RichText } from './Editor'
 import { mentionsAttachment } from './forgotten'
 import { filesOf, largestFile, withoutFile } from './largest'
 import { fixed, nudgesFor, type Nudge } from './nudges'
+import type { Sender } from './senders'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { ClosedLink, Draft } from '../../../server/api/compose.ts'
 import type { Attachment } from '../../../server/api/files.ts'
@@ -23,6 +24,8 @@ type Scope = {
   setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
   sendingAccount: Account | undefined
   fromAddress: string
+  senderFor: (address: string) => Sender | undefined
+  sendAs: (sender: Sender) => void
   isOwn: (p: Person) => boolean
   nudges: boolean
   arriving: string[]
@@ -37,7 +40,7 @@ type Scope = {
 }
 
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, setAsking, sendingAccount, fromAddress, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
+  const { draft, setDraft, setAsking, sendingAccount, fromAddress, senderFor, sendAs, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
   const waived = useRef(new Set<Concern['about']>())
   const [addressError, setAddressError] = useState('')
 
@@ -82,11 +85,13 @@ export function usePreSendQuestions(scope: Scope) {
     setAsking(null)
   }
 
-  function answer(change: (d: Draft) => Draft) {
+  function answered(change: () => void) {
     setAsking(null)
-    setDraft(change)
+    change()
     body.current?.focus()
   }
+
+  const answer = (change: (d: Draft) => Draft) => answered(() => setDraft(change))
 
   const removeNoReply = () => answer((d) => ({ ...d, to: lineWithout(d.to, noReply), cc: lineWithout(d.cc, noReply), bcc: lineWithout(d.bcc, noReply) }))
 
@@ -96,6 +101,10 @@ export function usePreSendQuestions(scope: Scope) {
   }
 
   function fixFor(nudge: Nudge) {
+    if (nudge.about === 'from') {
+      const sender = senderFor(nudge.usual)
+      return sender && (() => answered(() => sendAs(sender)))
+    }
     const lines = fixed(draft, nudge)
     return lines && (() => answer((d) => ({ ...d, ...lines })))
   }

@@ -72,7 +72,7 @@ export function AddressInput({
   useEffect(() => {
     Promise.all([loadContacts(), loadGroupAddresses()]).then(([found, groups]) => {
       const known = new Set(found.map((c) => c.address))
-      setPeople([...found, ...[...groups.values()].filter((g) => !known.has(g.address)).map((g) => ({ name: g.name, address: g.address, weight: 0 }))])
+      setPeople([...found, ...[...groups.values()].filter((g) => !known.has(g.address)).map((g) => ({ name: g.name, address: g.address, weight: 0, yours: [] }))])
       setGroupAddresses(groups)
     })
     loadGroups().then(setGroupList)
@@ -86,7 +86,7 @@ export function AddressInput({
   const left = focused ? typed.trimStart() : ''
   const [found, setFound] = useState<{ term: string; people: Contact[] }>({ term: '', people: [] })
   const asking = open && term.length >= 2 && !term.includes('@') && found.term !== term ? term : null
-  useDirectory(asking, (list) => setFound({ term: asking!, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0 })) }))
+  useDirectory(asking, (list) => setFound({ term: asking!, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0, yours: [] })) }))
   const taken = new Set(chips.map(addressIn))
   const knownPeople = open ? suggest(people, typed, taken) : []
   const directoryPeople = open && found.term === term ? found.people.filter((p) => !isTaken(taken, p.address) && !knownPeople.some((k) => k.address === p.address)) : []

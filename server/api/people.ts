@@ -42,7 +42,13 @@ export type ContactRecord = v.InferOutput<typeof ContactRecord>
 export const DuplicateGroup = v.object({ id: v.string(), records: v.array(v.object({ ...ContactRecord.entries, where: v.string() })) })
 export type DuplicateGroup = v.InferOutput<typeof DuplicateGroup>
 
-export const Contact = v.object({ name: v.string(), address: v.string(), weight: v.number() })
+export const Contact = v.object({
+  name: v.string(),
+  address: v.string(),
+  weight: v.number(),
+  /** The user's own addresses that mail with them was sent from or to, most used first. */
+  yours: v.array(v.string()),
+})
 export type Contact = v.InferOutput<typeof Contact>
 /** Where a contact group is stored: a Google account's labels, or a CardDAV book. */
 const GroupPlace = v.union([v.object({ account: v.string() }), v.object({ book: v.string() })])

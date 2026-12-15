@@ -413,11 +413,11 @@ describe('suggestions', () => {
     cache.put(work.id, 'Trash', [record({ from: { address: 'me@work.example' }, to: [{ address: 'gone@acme.de' }] })])
     vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }]]))
     expect(await suggestionsOf([work, home])).toEqual([
-      { name: 'Anna Weber', address: 'anna@acme.de', weight: 4 },
-      { name: 'Carla', address: 'carla@example.com', weight: 3 },
-      { name: 'Ben', address: 'ben@gmail.com', weight: 1 },
-      { name: 'Spammer', address: 'spam@else.example', weight: 1 },
-      { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0 },
+      { name: 'Anna Weber', address: 'anna@acme.de', weight: 4, yours: ['me@work.example'] },
+      { name: 'Carla', address: 'carla@example.com', weight: 3, yours: ['alias@home.example'] },
+      { name: 'Ben', address: 'ben@gmail.com', weight: 1, yours: ['me@work.example'] },
+      { name: 'Spammer', address: 'spam@else.example', weight: 1, yours: ['me@work.example'] },
+      { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0, yours: [] },
     ])
     expect((await suggestionsOf([home])).map((p) => p.address)).toEqual(['carla@example.com', 'zoe@quiet.example'])
   })
@@ -425,16 +425,23 @@ describe('suggestions', () => {
   it('names people fetched from a server as those from the copy', async () => {
     vi.mocked(saved.savedContacts).mockResolvedValue(new Map([['carla@example.com', { name: 'Carla Rossi', saved: true }], ['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }]]))
     const fetched = [
-      { name: 'carla', address: 'carla@example.com', weight: 3 },
-      { name: 'Weber, Jonas', address: 'jonas.weber@acme.de', weight: 1 },
-      { name: 'Me', address: 'alias@home.example', weight: 3 },
-      { name: 'Shop', address: 'billing-noreply@shop.example', weight: 1 },
+      { name: 'carla', address: 'carla@example.com', weight: 3, yours: ['me@home.example'] },
+      { name: 'Weber, Jonas', address: 'jonas.weber@acme.de', weight: 1, yours: ['me@work.example'] },
+      { name: 'Me', address: 'alias@home.example', weight: 3, yours: ['me@home.example'] },
+      { name: 'Shop', address: 'billing-noreply@shop.example', weight: 1, yours: ['me@home.example'] },
     ]
     expect(await suggestionsOf([], fetched)).toEqual([
-      { name: 'Carla Rossi', address: 'carla@example.com', weight: 3 },
-      { name: 'Jonas Weber', address: 'jonas.weber@acme.de', weight: 1 },
-      { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0 },
+      { name: 'Carla Rossi', address: 'carla@example.com', weight: 3, yours: ['me@home.example'] },
+      { name: 'Jonas Weber', address: 'jonas.weber@acme.de', weight: 1, yours: ['me@work.example'] },
+      { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0, yours: [] },
     ])
+  })
+
+  it('names your addresses that mail with each person went through, most used first', async () => {
+    cache.put(work.id, 'INBOX', [record(), record()])
+    cache.put(home.id, 'Sent', [record({ from: { address: 'Me@Home.example' }, to: [{ name: 'Anna', address: 'anna@acme.de' }] })])
+    const [anna] = await suggestionsOf([work, home])
+    expect(anna.yours).toEqual(['me@work.example', 'me@home.example'])
   })
 })
 

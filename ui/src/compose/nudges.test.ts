@@ -7,8 +7,11 @@ const own = { from: me, isOwn: ownBy([me]) }
 const people = (names: string[]) => names.map((n) => `${n}@firma.de`)
 const answering = (extra: Partial<Answering> = {}): Answering => ({ sender: 'Anna <anna@firma.de>', people: people(['anna', 'mila']), ...extra })
 const contacts = [
-  { name: 'Lena', address: 'lena.vogel@firma.de', weight: 12 },
-  { name: 'Rare', address: 'rarely@firma.de', weight: 1 },
+  { name: 'Lena', address: 'lena.vogel@firma.de', weight: 12, yours: [me] },
+  { name: 'Rare', address: 'rarely@firma.de', weight: 1, yours: [me] },
+  { name: 'Ole', address: 'ole@web.de', weight: 6, yours: ['mila@privat.de'] },
+  { name: 'Ida', address: 'ida@web.de', weight: 9, yours: ['mila@privat.de', me] },
+  { name: 'Saved', address: 'saved@web.de', weight: 0, yours: [] },
 ]
 
 describe('typoOf', () => {
@@ -23,7 +26,7 @@ describe('typoOf', () => {
     expect(typoOf('lena.vogl@other.de', contacts)).toBeUndefined()
     expect(typoOf('rarely@firma.de', contacts)).toBeUndefined()
     expect(typoOf('rarel@firma.de', contacts)).toBeUndefined()
-    expect(typoOf('len@firma.de', [{ name: '', address: 'len2@firma.de', weight: 30 }])).toBeUndefined()
+    expect(typoOf('len@firma.de', [{ name: '', address: 'len2@firma.de', weight: 30, yours: [] }])).toBeUndefined()
   })
 })
 
@@ -51,6 +54,13 @@ describe('nudgesFor', () => {
   it('does not call an address mistyped once its suggestion is in', () => {
     expect(ask({ to: 'lena.vogl@firma.de, lena.vogel@firma.de', cc: '', bcc: '' })).toEqual([])
     expect(ask(reply('lena.vogl@firma.de', '', { answering: answering({ people: ['lena.vogl@firma.de'] }) }))).toEqual([])
+  })
+  it('names whom you have only written to from another address of yours', () => {
+    expect(ask({ to: 'Ole <ole@web.de>, lena.vogel@firma.de', cc: '', bcc: '' })).toEqual([{ about: 'from', sending: me, people: ['ole@web.de'], usual: 'mila@privat.de' }])
+  })
+  it('lets be whom you have written to from this address, or not at all', () => {
+    expect(ask({ to: 'ida@web.de, saved@web.de, new@web.de', cc: '', bcc: '' })).toEqual([])
+    expect(nudgesFor({ to: 'ole@web.de', cc: '', bcc: '' }, { from: 'Mila@Privat.de', isOwn: ownBy([me, 'mila@privat.de']), contacts })).toEqual([])
   })
   it('names an outsider added to a thread of the company’s own', () => {
     expect(ask(reply('anna@firma.de', 'Ben <ben@extern.com>'))).toEqual([{ about: 'external', addresses: ['ben@extern.com'] }])

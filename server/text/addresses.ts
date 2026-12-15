@@ -156,11 +156,13 @@ export const givenAndFamily = (name: string) => {
   return { given, family: rest.join(' ') }
 }
 
-export function mostOften(names: (string | null | undefined)[]) {
+export function byUse(texts: (string | null | undefined)[]): string[] {
   const counts = new Map<string, number>()
-  for (const name of names) if (name?.trim()) counts.set(name.trim(), (counts.get(name.trim()) ?? 0) + 1)
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+  for (const text of texts) if (text?.trim()) counts.set(text.trim(), (counts.get(text.trim()) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([text]) => text)
 }
+
+export const mostOften = (names: (string | null | undefined)[]) => byUse(names)[0] ?? ''
 
 export function named<P extends { name?: string; address?: string }>(person: P): P {
   const name = nameOf(person.name, person.address)

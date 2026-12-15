@@ -5,7 +5,7 @@ import { everyOwnAddress } from '../mail/identities.ts'
 import { profileOf, savedContacts } from './saved.ts'
 import { addressesOfProfile, together } from './together.ts'
 import { labelled } from './address-labels.ts'
-import { addressKey, isRobot, ownBy, mostOften, nameOf, workDomain } from '../text/addresses.ts'
+import { addressKey, byUse, isRobot, ownBy, mostOften, nameOf, workDomain } from '../text/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { placeName } from './save-contact.ts'
 import { linkedWith } from './links.ts'
@@ -37,6 +37,7 @@ type Tally = {
   last: string | null
   lastYou: string | null
   lastThem: { date: string; waits: boolean } | null
+  yours: string[]
 }
 type Addresses = Set<string | undefined>
 
@@ -169,7 +170,7 @@ export async function contactsOf({ senders = false } = {}) {
   return contacts.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || (a.name || a.address).localeCompare(b.name || b.address))
 }
 
-const blank = (address: string): Tally => ({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null, lastYou: null, lastThem: null })
+const blank = (address: string): Tally => ({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null, lastYou: null, lastThem: null, yours: [] })
 
 const later = (last: string | null, date: string) => (!last || date > last ? date : last)
 
@@ -184,6 +185,7 @@ const merge = (a: Tally, b: Tally): Tally => ({
   fromThem: a.fromThem + b.fromThem,
   last: b.last ? later(a.last, b.last) : a.last,
   lastYou: b.lastYou ? later(a.lastYou, b.lastYou) : a.lastYou,
+  yours: [...a.yours, ...b.yours],
   lastThem: [a.lastThem, b.lastThem].filter((l): l is NonNullable<Tally['lastThem']> => Boolean(l)).sort((x, y) => x.date.localeCompare(y.date)).at(-1) ?? null,
 })
 
@@ -191,14 +193,14 @@ export async function suggestionsOf(accounts: Account[], fetched: Contact[] = []
   const own: Addresses = await everyOwnAddress()
   const saved = await savedContacts().catch(() => new Map<string, Profile>())
   const people = new Map<string, Contact>()
-  const add = ({ name, address, weight }: Contact) => {
+  const add = ({ name, address, weight, yours }: Contact) => {
     if (own.has(address) || isRobot(address)) return
     const known = people.get(address)
-    people.set(address, { name: known?.name || name, address, weight: (known?.weight ?? 0) + weight })
+    people.set(address, { name: known?.name || name, address, weight: (known?.weight ?? 0) + weight, yours: [...new Set([...(known?.yours ?? []), ...yours])] })
   }
-  for (const p of correspondents(accounts, own).values()) add({ name: nameFromMail(p), address: p.address, weight: 3 * p.fromYou + p.fromThem })
+  for (const p of correspondents(accounts, own).values()) add({ name: nameFromMail(p), address: p.address, weight: 3 * p.fromYou + p.fromThem, yours: byUse(p.yours) })
   for (const p of fetched) add({ ...p, name: nameOf(p.name, p.address) })
-  for (const address of saved.keys()) add({ name: '', address, weight: 0 })
+  for (const address of saved.keys()) add({ name: '', address, weight: 0, yours: [] })
   return [...people.values()].map((p) => ({ ...p, name: savedName(saved.get(p.address), p.address) || p.name })).sort((a, b) => b.weight - a.weight)
 }
 
@@ -229,12 +231,14 @@ function correspondents(accounts: Pick<Account, 'id'>[], own: Addresses) {
           person.fromYou++
           person.last = later(person.last, m.date)
           person.lastYou = later(person.lastYou, m.date)
+          person.yours.push(sender)
         }
       } else if (sender) {
         const person = tallyFor(sender)
         person.count++
         person.fromThem++
         if (m.from.name?.trim()) person.names.push(m.from.name)
+        person.yours.push(...m.to.map((p) => p.address).filter((a) => own.has(a)))
         person.last = later(person.last, m.date)
         if (!person.lastThem || m.date > person.lastThem.date) person.lastThem = { date: m.date, waits: m.inbox && !m.bulk && !m.answered && m.direct.some((a) => own.has(a)) && !needsNone(account.id, m.messageId) }
       }

@@ -846,21 +846,21 @@ describe('contacts', () => {
   it('weighs the people written to above the people who wrote', async () => {
     host.add('Sent', [
       { from: 'Me <me@example.com>', to: 'Carla <carla@example.com>', cc: 'David Lee <david@example.com>' },
-      { from: 'Me <me@example.com>', to: 'carla@example.com' },
+      { from: 'Me <alias@example.com>', to: 'carla@example.com' },
     ])
     host.add('INBOX', [{ from: 'Carla Gomez <Carla@Example.com>' }, { from: 'Anna <anna@example.com>' }])
     const people = await correspondents.contacts(imapAccount())
     expect(people.toSorted((a, b) => b.weight - a.weight)).toEqual([
-      { name: 'Carla', address: 'carla@example.com', weight: 7 },
-      { name: 'David Lee', address: 'david@example.com', weight: 3 },
-      { name: 'Anna', address: 'anna@example.com', weight: 1 },
+      { name: 'Carla', address: 'carla@example.com', weight: 7, yours: ['me@example.com', 'alias@example.com'] },
+      { name: 'David Lee', address: 'david@example.com', weight: 3, yours: ['me@example.com'] },
+      { name: 'Anna', address: 'anna@example.com', weight: 1, yours: ['me@example.com'] },
     ])
   })
 
   it('reads only the newest 500 messages of each folder', async () => {
     host.add('INBOX', [...Array.from({ length: 5 }, () => ({ from: 'old@example.com' })), ...Array.from({ length: 500 }, () => ({ from: 'new@example.com' }))])
     const people = await correspondents.contacts(imapAccount())
-    expect(people).toEqual([{ name: '', address: 'new@example.com', weight: 500 }])
+    expect(people).toEqual([{ name: '', address: 'new@example.com', weight: 500, yours: ['me@example.com'] }])
   })
 
   it('works without a Sent folder and with empty folders', async () => {

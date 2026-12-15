@@ -8,11 +8,11 @@ import type { Contact, ContactGroup, DirectoryPerson, GroupAddress } from '../..
 type Module = typeof import('./AddressInput')
 
 const people: Contact[] = [
-  { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
-  { name: 'Annabel Lee', address: 'annabel@example.org', weight: 9 },
-  { name: 'Ben Anders', address: 'ben@example.com', weight: 3 },
-  { name: '', address: 'hannah@example.net', weight: 1 },
-  { name: 'Carla', address: 'carla@example.com', weight: 2 },
+  { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5, yours: [] },
+  { name: 'Annabel Lee', address: 'annabel@example.org', weight: 9, yours: [] },
+  { name: 'Ben Anders', address: 'ben@example.com', weight: 3, yours: [] },
+  { name: '', address: 'hannah@example.net', weight: 1, yours: [] },
+  { name: 'Carla', address: 'carla@example.com', weight: 2, yours: [] },
 ]
 
 let module: Module
@@ -112,9 +112,9 @@ describe('AddressInput', () => {
 
   it('folds as search does: ß and ss, ø and o, and ae, oe, ue for ä, ö, ü', () => {
     const list = [
-      { name: 'Jürgen Müller', address: 'jm@example.de', weight: 1 },
-      { name: 'Søren Strauß', address: 'ss@example.dk', weight: 1 },
-      { name: 'Miller Smith', address: 'ms@example.com', weight: 1 },
+      { name: 'Jürgen Müller', address: 'jm@example.de', weight: 1, yours: [] },
+      { name: 'Søren Strauß', address: 'ss@example.dk', weight: 1, yours: [] },
+      { name: 'Miller Smith', address: 'ms@example.com', weight: 1, yours: [] },
     ] as Contact[]
     const found = (text: string) => suggest(list, text, new Set()).map((c) => c.address)
     expect(found('mueller')).toEqual(['jm@example.de'])
@@ -141,7 +141,7 @@ describe('AddressInput', () => {
   })
 
   it('suggests six people at most', async () => {
-    serve(Array.from({ length: 8 }, (_, i) => ({ name: `Zed ${i}`, address: `zed${i}@example.com`, weight: i })))
+    serve(Array.from({ length: 8 }, (_, i) => ({ name: `Zed ${i}`, address: `zed${i}@example.com`, weight: i, yours: [] })))
     vi.resetModules()
     module = await import('./AddressInput')
     const { input, options, user } = setup()
@@ -157,7 +157,7 @@ describe('AddressInput', () => {
   })
 
   it('suggests a person whose address is inside the address of someone in the field', async () => {
-    serve([...people, { name: 'Johanna Weber', address: 'johanna@example.com', weight: 1 }])
+    serve([...people, { name: 'Johanna Weber', address: 'johanna@example.com', weight: 1, yours: [] }])
     vi.resetModules()
     module = await import('./AddressInput')
     const { input, options, user } = setup('Johanna Weber <johanna@example.com>, ')
@@ -294,7 +294,7 @@ describe('AddressInput', () => {
   })
 
   it('takes a whole address typed on Enter or Tab, not one that merely starts with it, unless it is picked', async () => {
-    serve([{ name: 'Tom Long', address: 'tom@example.com.au', weight: 9 }])
+    serve([{ name: 'Tom Long', address: 'tom@example.com.au', weight: 9, yours: [] }])
     vi.resetModules()
     module = await import('./AddressInput')
     const { input, chips, user } = setup()

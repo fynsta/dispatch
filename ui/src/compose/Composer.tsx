@@ -126,7 +126,7 @@ export function Composer(props: Props) {
   const exposure = useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed })
   const links = useClosedLinks(draft)
   const questions = usePreSendQuestions({
-    draft, setDraft, setAsking, sendingAccount, fromAddress: security.fromAddress, isOwn, nudges,
+    draft, setDraft, setAsking, sendingAccount, fromAddress: security.fromAddress, senderFor: choices.senderFor, sendAs: choices.sendAs, isOwn, nudges,
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
     unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
   })

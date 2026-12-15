@@ -1,7 +1,10 @@
 {
   "account": { "name": "Mila Krause", "email": "mila@test.local" },
   "signature": "Mila",
+  "others": [{ "name": "Mila Krause", "email": "mila.krause@home.local" }],
   "messages": [
+    { "account": "mila.krause@home.local", "from": "Mila Krause <mila.krause@home.local>", "to": "Ole Brandt <ole@friends.local>", "subject": "Climbing on Sunday?", "text": "Hi Ole", "folder": "Sent", "seen": true, "minutesAgo": 4000 },
+    { "account": "mila.krause@home.local", "from": "Ole Brandt <ole@friends.local>", "subject": "Re: Climbing on Sunday?", "text": "Sure!", "seen": true, "minutesAgo": 3900 },
     { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena.vogel@test.local>", "subject": "Offsite", "text": "Hi Lena", "folder": "Sent", "seen": true, "minutesAgo": 3000 },
     { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena.vogel@test.local>", "subject": "Budget", "text": "Hi Lena", "folder": "Sent", "seen": true, "minutesAgo": 2900 },
     { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena.vogel@test.local>", "subject": "Agenda", "text": "Hi Lena", "folder": "Sent", "seen": true, "minutesAgo": 2800 },

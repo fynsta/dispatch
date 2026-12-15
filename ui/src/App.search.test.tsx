@@ -737,8 +737,8 @@ describe('completing a search', () => {
   it('completes a person after from:, to:, cc: and with:', async () => {
     const server = inbox()
     server.contacts = [
-      { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
-      { name: 'Ben Okafor', address: 'ben@example.com', weight: 9 },
+      { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5, yours: [] },
+      { name: 'Ben Okafor', address: 'ben@example.com', weight: 9, yours: [] },
     ]
     await start(server)
     press('/')
