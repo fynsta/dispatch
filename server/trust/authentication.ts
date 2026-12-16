@@ -60,11 +60,12 @@ export function signedBySender(parsed: Headed, account: Receiver | undefined, he
   const address = senderOf(parsed)?.address
   if (!address?.includes('@')) return false
   const aligned = alignedWith(asciiDomainOf(address))
-  const passed = (trustedResults(parsed.headerLines ?? [], account) ?? []).filter((r) => r.method === 'dkim' && r.result === 'pass' && aligned(signer(r))).map(signer)
-  return (parsed.headerLines ?? [])
-    .filter((l) => l.key === 'dkim-signature')
-    .map((l) => signatureTags(l.line))
-    .some((tags) => passed.includes(tags.d) && headers.every((name) => tags.h.split(':').includes(name)))
+  const lines = parsed.headerLines ?? []
+  const passed = (trustedResults(lines, account) ?? []).filter((r) => r.method === 'dkim' && r.result === 'pass' && aligned(signer(r))).map(signer)
+  const theirs = lines.filter((l) => l.key === 'dkim-signature').map((l) => signatureTags(l.line)).filter((tags) => passed.includes(tags.d))
+  // DKIM signs the bottom-most copy of a header, so a copy added above it in transit would go unchecked.
+  const once = headers.every((name) => lines.filter((l) => l.key === name).length === 1)
+  return once && theirs.length > 0 && theirs.every((tags) => headers.every((name) => tags.h.split(':').includes(name)))
 }
 
 function signatureTags(line: string) {

@@ -101,6 +101,16 @@ describe('howToUnsubscribe', () => {
     expect(howToUnsubscribe(await mail(offer, ['spf=pass smtp.mailfrom=shop.example', 'dmarc=pass header.from=shop.example'], 'X-Mailer: Shop'), gmail)).toBe('offered')
   })
 
+  it('only offers it where another signature of the sender’s leaves them out', async () => {
+    const signatures = [signature('shop.example', 'List-Unsubscribe:List-Unsubscribe-Post'), signature('shop.example', 'Date')].join('\r\n')
+    expect(howToUnsubscribe(await mail(headers(['https://shop.example/u']), undefined, signatures), gmail)).toBe('offered')
+  })
+
+  it('only offers it where an unsubscribe header comes twice', async () => {
+    const twice = `List-Unsubscribe: <https://elsewhere.example/u>\r\n${headers(['https://shop.example/u'])}`
+    expect(howToUnsubscribe(await mail(twice), gmail)).toBe('offered')
+  })
+
   it('finds none in mail that offers none', async () => {
     expect(howToUnsubscribe(await mail('X-Mailer: Shop'), gmail)).toBe('none')
   })
