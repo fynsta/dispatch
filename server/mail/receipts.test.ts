@@ -5,6 +5,7 @@ import { saveReceipt } from './receipts.ts'
 import { updateSettings } from '../settings.ts'
 import { receiptAsked, receiptFor, receiptOf } from './receipts.ts'
 import { filesOf } from './reading.ts'
+import { Incoming } from '../trust/incoming.ts'
 
 afterEach(() => resetData())
 
@@ -22,37 +23,38 @@ ${asks ? `Disposition-Notification-To: ${asks}\n` : ''}
 Here is the plan.
 `)
 
-const ASKED = { flags: new Set<string>(), own: ['me@example.com'], careful: false }
+const plain = { kind: 'password', email: 'me@example.com', imap: { host: 'imap.example.com' } }
+const asked = (parsed, { flags = new Set<string>(), careful = false } = {}) => receiptAsked(new Incoming({ ...parsed, flags }, plain, ['me@example.com']), careful)
 
 describe('receiptAsked', () => {
   it('offers to send one where the mail asks, to where it asks', async () => {
-    expect(receiptAsked(await asking(), ASKED)).toEqual({ address: 'anna@example.org', name: 'Anna', auto: false })
+    expect(asked(await asking())).toEqual({ address: 'anna@example.org', name: 'Anna', auto: false })
   })
 
   it('offers none where it is not wanted', async () => {
-    expect(receiptAsked(await asking({ asks: '' }), ASKED)).toBeNull()
-    expect(receiptAsked(await asking({ from: 'me@example.com' }), ASKED)).toBeNull()
-    expect(receiptAsked(await asking(), { ...ASKED, flags: new Set(['\\Seen', '$MDNSent']) })).toBeNull()
+    expect(asked(await asking({ asks: '' }))).toBeNull()
+    expect(asked(await asking({ from: 'me@example.com' }))).toBeNull()
+    expect(asked(await asking(), { flags: new Set(['\\Seen', '$MDNSent']) })).toBeNull()
     saveReceipt('<plan-1@example.org>', 'refused')
-    expect(receiptAsked(await asking(), ASKED)).toBeNull()
+    expect(asked(await asking())).toBeNull()
   })
 
   it('offers none with receipts turned off', async () => {
     updateSettings({ receipts: 'never' })
-    expect(receiptAsked(await asking(), ASKED)).toBeNull()
+    expect(asked(await asking())).toBeNull()
   })
 
   it('sends one by itself only back to where the mail came from, and asks otherwise', async () => {
     updateSettings({ receipts: 'always' })
-    expect(receiptAsked(await asking(), ASKED).auto).toBe(true)
-    expect(receiptAsked(await asking({ returnPath: 'bounces@lists.example.net' }), ASKED).auto).toBe(false)
-    expect(receiptAsked(await asking({ to: 'team@example.org' }), ASKED).auto).toBe(false)
-    expect(receiptAsked(await asking(), { ...ASKED, careful: true }).auto).toBe(false)
+    expect(asked(await asking()).auto).toBe(true)
+    expect(asked(await asking({ returnPath: 'bounces@lists.example.net' })).auto).toBe(false)
+    expect(asked(await asking({ to: 'team@example.org' })).auto).toBe(false)
+    expect(asked(await asking(), { careful: true }).auto).toBe(false)
   })
 
   it('counts the user named in a group of To as a direct recipient', async () => {
     updateSettings({ receipts: 'always' })
-    expect(receiptAsked(await asking({ to: 'Board: Me <me@example.com>, Ben <ben@example.org>;' }), ASKED).auto).toBe(true)
+    expect(asked(await asking({ to: 'Board: Me <me@example.com>, Ben <ben@example.org>;' })).auto).toBe(true)
   })
 })
 

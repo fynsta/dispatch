@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { shownAction } from './actions.ts'
-import { headedOf } from '../trust/authentication.ts'
-import type { Receiver } from '../trust/authentication.ts'
+import { Incoming, type Receiver } from '../trust/incoming.ts'
+import { ownAddresses } from './identities.ts'
 import { named } from '../text/addresses.ts'
 import { decodedUri } from '../net/hosts.ts'
 import { fromMail } from '../contacts/saved-names.ts'
@@ -475,7 +475,7 @@ function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data
 
 function actionText(html: string, row: Pick<MessageRow, 'sender' | 'headers'>, account: Receiver) {
   const head = row.headers ? gunzipSync(row.headers).toString() : ''
-  const action = shownAction(headedOf(head, JSON.parse(row.sender) ?? {}), html, account)
+  const action = shownAction(Incoming.headed(head, JSON.parse(row.sender) ?? {}, account, ownAddresses()), html)
   return action ? JSON.stringify(action) : ''
 }
 

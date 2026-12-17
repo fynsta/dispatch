@@ -2,14 +2,13 @@ import { getDomain } from 'tldts'
 import { webUrl } from '../net/hosts.ts'
 import { domainOf } from '../text/addresses.ts'
 import { first, itemsOf } from '../text/markup.ts'
-import { confirmedSite, senderOf } from '../trust/authentication.ts'
-import type { Headed, Receiver } from '../trust/authentication.ts'
+import type { Headed, Incoming } from '../trust/incoming.ts'
 
 const LONGEST = 40
 
-export function shownAction(mail: Headed, html: string | null, account?: Receiver) {
-  const action = actionOf(html, senderOf(mail)?.address)
-  return action && !confirmedSite(mail, account) ? { ...action, name: '' } : action
+export function shownAction(incoming: Incoming<Headed>, html: string | null) {
+  const action = actionOf(html, incoming.sender?.address)
+  return action && !incoming.confirmedSite() ? { ...action, name: '' } : action
 }
 
 export function actionOf(html: string | null | undefined, from: string | null | undefined) {

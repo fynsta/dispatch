@@ -4,7 +4,8 @@ import { checked } from '../mail/checked.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Parsed } from '../mail/messages.ts'
 import { providerOf } from '../mail/providers.ts'
-import type { Person } from '../api/person.ts'
+import { peopleIn } from '../text/addresses.ts'
+import { fromMail } from '../contacts/saved-names.ts'
 import { GMAIL_EVENT_DELAY_MS } from './bookings.ts'
 import { inFull, withChanges } from './flightChanges.ts'
 import { flightsIn, landedByEvent, spanned } from './flights.ts'
@@ -25,7 +26,8 @@ export function gmailAddsUntil(account: MailAccount, date: string | Date | undef
   return new Date(until).toISOString()
 }
 
-export async function bookedIn(parsed: Parsed, account: MailAccount, from: Person | undefined) {
+export async function bookedIn(parsed: Parsed, account: MailAccount) {
+  const [from] = peopleIn(parsed.from).map(fromMail)
   const sender = from?.address?.toLowerCase()
   const said = { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }
   const mine = { messageId: parsed.messageId, sent: parsed.date }

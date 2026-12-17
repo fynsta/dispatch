@@ -11,8 +11,7 @@ import { patternsFor } from '../text/languages.ts'
 import { headerIn, headOf } from '../text/mime.ts'
 import { phrase } from '../text/i18n.ts'
 import { listed, t } from '../text/words.ts'
-import { fromUser, senderCheck, senderOf } from './authentication.ts'
-import type { Receiver } from './authentication.ts'
+import type { Incoming } from './incoming.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
 import { home, labelOf, related } from './domains.ts'
@@ -31,21 +30,22 @@ const FILLER = new Set(
 
 const shown = (domain: string) => (domain.includes('xn--') ? `${domainToUnicode(domain)} (${domain})` : domain)
 
-export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = [] }: { account?: Receiver; known?: Set<string>; own?: string[] } = {}) {
-  const from = senderOf(parsed)
-  const address = from?.address?.toLowerCase()
-  if (!address?.includes('@')) return []
+export function hintsOf(incoming: Incoming, known: ReadonlySet<string> = new Set()) {
+  const { mail: parsed, userAddresses: own } = incoming
+  const from = incoming.sender
+  const address = incoming.senderAddress
+  if (!from || !address?.includes('@')) return []
   const domain = asciiDomainOf(address)
   const hints: string[] = []
-  if (senderCheck(parsed, account, domain) === 'failed') hints.push(t('Your mail provider could not confirm that this came from {domain}.', { domain: shown(home(domain)) }))
+  if (incoming.check() === 'failed') hints.push(t('Your mail provider could not confirm that this came from {domain}.', { domain: shown(home(domain)) }))
   if (!known.has(address)) {
     const claimed = claimedSender(from.name ?? '', domain)
     if (claimed) hints.push(saysItsFrom(MESSAGE.self, claimed, domain))
     const like = !claimed && lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
-    const locked = !fromUser(parsed, own, account) && lockedFiles(parsed)
+    const locked = !incoming.isFromUser() && lockedFiles(parsed)
     if (locked) hints.push(locked)
-    if (!claimed && !own.some((o) => o.toLowerCase() === address) && namedAsUser(from.name ?? '', own)) hints.push(t('This uses your address as its name, but wasn’t sent by you.'))
+    if (!claimed && !incoming.isUser(address) && namedAsUser(from.name ?? '', own)) hints.push(t('This uses your address as its name, but wasn’t sent by you.'))
     const storage = openStorageIn(parsed)
     if (storage) hints.push(t('Its links open a page anyone can put up on {host}.', { host: storage }))
   }
@@ -54,7 +54,7 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
     if (elsewhere) hints.push(t('Replies would go to {address}, not to {domain}.', { address: elsewhere.address!.toLowerCase(), domain: shown(home(domain)) }))
   }
   for (const inner of forwardedSenders(parsed)) {
-    if (known.has(inner.address) || own.some((o) => o.toLowerCase() === inner.address)) continue
+    if (known.has(inner.address) || incoming.isUser(inner.address)) continue
     const at = asciiDomainOf(inner.address)
     const what = inner.attached ? MESSAGE.attached : MESSAGE.forwarded
     const claimed = claimedSender(inner.name, at)
@@ -71,15 +71,15 @@ type Subject = (typeof MESSAGE)[keyof typeof MESSAGE]
 const saysItsFrom = (what: Subject, claimed: string, domain: string) =>
   t('{what} says it’s from {claimed}, but it was sent from {site}.', { what: t(what), claimed, site: shown(siteOf(domain)) })
 
-export function spamHintsOf(parsed: ParsedMail, { account, names }: { account?: Receiver; names: ReadonlyMap<string, string> }) {
-  const from = senderOf(parsed)
-  const address = from?.address?.toLowerCase()
-  if (!address?.includes('@') || names.has(address)) return []
+export function spamHintsOf(incoming: Incoming, names: ReadonlyMap<string, string>) {
+  const from = incoming.sender
+  const address = incoming.senderAddress
+  if (!from || !address?.includes('@') || names.has(address)) return []
   const domain = asciiDomainOf(address)
   const hints: string[] = []
   const elsewhere = addressesNamed(from.name ?? '', names)
   if (elsewhere.length) hints.push(t('You write to {name} at {addresses}, not at {address}.', { name: from.name, addresses: listed(elsewhere), address }))
-  if (senderCheck(parsed, account, domain) === 'unconfirmed') hints.push(t('Nothing confirms that this came from {domain}.', { domain: shown(home(domain)) }))
+  if (incoming.check() === 'unconfirmed') hints.push(t('Nothing confirms that this came from {domain}.', { domain: shown(home(domain)) }))
   return hints
 }
 
@@ -125,7 +125,7 @@ function lockedFiles(parsed: ParsedMail) {
   return givesPassword(parsed.text) ? `${what} ${t('The password is in the message.')}` : what
 }
 
-function namedAsUser(name: string, own: string[]) {
+function namedAsUser(name: string, own: readonly string[]) {
   const bare = bareSubject(name.normalize('NFKC').replace(/^\d+\s*x\s*/i, '')).toLowerCase()
   return Boolean(bare) && own.some((o) => bare === o.toLowerCase() || bare === o.toLowerCase().split('@')[0])
 }

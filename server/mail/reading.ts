@@ -4,9 +4,9 @@ import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import { shownAction } from './actions.ts'
 import { fromMail } from '../contacts/saved-names.ts'
-import { addressIn, addressKey, ownBy, peopleIn } from '../text/addresses.ts'
+import { peopleIn } from '../text/addresses.ts'
 import { codeOf } from './codes.ts'
-import { headerIn, headOf, valuesOf } from '../text/mime.ts'
+import { headerIn, headOf } from '../text/mime.ts'
 import { attachedFor } from '../bookings/flights.ts'
 import { bookedIn, gmailAddsUntil } from '../bookings/inMail.ts'
 import { checked } from './checked.ts'
@@ -23,7 +23,7 @@ import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
 import { messageFileName } from '../text/filenames.ts'
 import { t } from '../text/words.ts'
-import { validatedMark } from '../trust/authentication.ts'
+import { Incoming } from '../trust/incoming.ts'
 import { deceptiveLinks } from '../trust/deceptive.ts'
 import { hintsOf, spamHintsOf } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
@@ -71,14 +71,6 @@ async function fromCopy(account: MailAccount, path: string, uid: number | string
   return { ...parsed, html: m.html || false, text: m.body ?? m.snippet ?? '', security: null, offline: true }
 }
 
-export function deliveredTo(parsed: Pick<Parsed, 'headerLines' | 'to' | 'cc' | 'bcc'>, own: Iterable<string>): Person | undefined {
-  const reached = valuesOf(parsed.headerLines.map((l) => l.line), 'delivered-to').map(addressIn)
-  const isOwn = ownBy(own)
-  const address = reached.findLast((a) => isOwn({ address: a })) ?? reached[0]
-  const addressed = [parsed.to, parsed.cc, parsed.bcc].flatMap(people).map((p) => addressKey(p.address))
-  return address && !addressed.includes(address) ? { address } : undefined
-}
-
 export type Found = Awaited<ReturnType<typeof enrich>>
 
 export async function enrich(parsed: Parsed, account: MailAccount, written: ReadonlyMap<string, string>, inSpam: boolean) {
@@ -86,17 +78,17 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
   const invitation = inviteOf(account, parsed)
   const meeting = meetingAsk(parsed, invitation)
   const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
-  const own = ownAddresses()
-  const hintsKnowing = (people: Set<string>) => checked('who sent it', () => hintsOf(parsed, { account, known: people, own }), [])
-  const sender = people(parsed.from)[0]?.address?.toLowerCase()
-  const hints = [...hintsKnowing(known), ...(inSpam ? checked('why it is spam', () => spamHintsOf(parsed, { account, names: written }), []) : [])]
+  const incoming = new Incoming(parsed, account, ownAddresses())
+  const hintsKnowing = (people: Set<string>) => checked('who sent it', () => hintsOf(incoming, people), [])
+  const sender = incoming.senderAddress
+  const hints = [...hintsKnowing(known), ...(inSpam ? checked('why it is spam', () => spamHintsOf(incoming, written), []) : [])]
   const whenTrusted = hints.length && sender ? hintsKnowing(new Set([...known, sender])) : []
-  const deceptive = checked('its links', () => deceptiveLinks(parsed, { own, account }), [])
+  const deceptive = checked('its links', () => deceptiveLinks(incoming), [])
   const unsafeLinks = checked('its links', () => listedLinks(parsed), [])
-  const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
+  const mark = checked('its brand mark', () => incoming.mark(), null)
   const standing = standingWarnings({ messageId: parsed.messageId, sender: sender ?? '', hints, whenTrusted, deceptive }, settings())
   const trusted = !standing.hints.length && !standing.deceptive.length && !unsafeLinks.length
-  const bookings = trusted ? await bookedIn(parsed, account, people(parsed.from)[0]) : { flights: [], hotels: [], others: {} }
+  const bookings = trusted ? await bookedIn(parsed, account) : { flights: [], hotels: [], others: {} }
   const { flights, hotels, others } = bookings
   const holds = Object.fromEntries(Object.entries({ flights, hotels, ...others }).map(([kind, found]) => [kind, found.filter((b: object) => !('cancelled' in b))]))
   const receipt = await receiptOf(parsed)
@@ -112,8 +104,8 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     unsafeLinks,
     mark,
     receipt,
-    asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own, careful: !trusted }),
-    action: trusted && shownAction(parsed, parsed.html || null, account),
+    asksReceipt: receiptAsked(incoming, !trusted),
+    action: trusted && shownAction(incoming, parsed.html || null),
     code: trusted && !flights.length && !hotels.length && !Object.keys(others).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null }),
     flights,
     hotels,
@@ -121,9 +113,9 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     holds,
     gmailAdds: gmailAddsUntil(account, parsed.date, Object.values(holds).flat()),
     language: checked('its language', () => writtenIn(ownOf(parsed)), undefined),
-    list: listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n')),
-    unsubscribe: howToUnsubscribe(parsed, account),
-    deliveredTo: deliveredTo(parsed, own),
+    list: listOf(incoming.headerText()),
+    unsubscribe: howToUnsubscribe(incoming),
+    deliveredTo: incoming.deliveredTo(),
   }
 }
 

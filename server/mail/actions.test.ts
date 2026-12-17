@@ -1,5 +1,6 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
+import { Incoming } from '../trust/incoming.ts'
 import { actionOf, shownAction } from './actions.ts'
 
 const json = (action, type = 'ViewAction') =>
@@ -70,7 +71,7 @@ describe('shownAction', () => {
     )
 
   it('keeps the sender’s name only when its domain is confirmed', async () => {
-    expect(shownAction(await mail(['dmarc=pass header.from=github.com']), html, gmail)).toEqual({ name: 'View on GitHub', url: 'https://github.com/fynsta/dispatch/pull/7' })
-    expect(shownAction(await mail([]), html, gmail)).toEqual({ name: '', url: 'https://github.com/fynsta/dispatch/pull/7' })
+    expect(shownAction(new Incoming(await mail(['dmarc=pass header.from=github.com']), gmail, []), html)).toEqual({ name: 'View on GitHub', url: 'https://github.com/fynsta/dispatch/pull/7' })
+    expect(shownAction(new Incoming(await mail([]), gmail, []), html)).toEqual({ name: '', url: 'https://github.com/fynsta/dispatch/pull/7' })
   })
 })

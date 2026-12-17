@@ -1,10 +1,13 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { deliveredTo } from './reading.ts'
+import { Incoming } from './incoming.ts'
+
+const plain = { kind: 'password', email: 'me@plain.invalid', imap: { host: 'imap.plain.invalid' } }
+const deliveredTo = (parsed, own) => new Incoming(parsed, plain, own).deliveredTo()
 
 const mail = (head: string) => simpleParser(`${head}\r\nFrom: list@lists.example\r\nSubject: Hi\r\n\r\nHello`)
 
-describe('deliveredTo', () => {
+describe('Incoming.deliveredTo', () => {
   it('gives the address a message reached when it is not among its recipients', async () => {
     expect(deliveredTo(await mail('Delivered-To: mila@home.example\r\nTo: team@lists.example'), [])).toEqual({ address: 'mila@home.example' })
   })

@@ -1,7 +1,7 @@
 import libmime from 'libmime'
 import { headerIn } from '../text/mime.ts'
 import { addressIn, domainOf } from '../text/addresses.ts'
-import { confirmedSite, signedBySender, type Headed, type Receiver } from '../trust/authentication.ts'
+import type { Headed, Incoming } from '../trust/incoming.ts'
 import type { MailingList, Message } from '../api/mail.ts'
 
 const valueIn = (headers: string, name: string) => headerIn(headers, name) ?? ''
@@ -34,9 +34,9 @@ export function offers(headers: string) {
 
 export const oneClickUrl = ({ url, oneClick }: ReturnType<typeof offers>) => (url && oneClick && /^https:/i.test(url) ? url : null)
 
-export function howToUnsubscribe(parsed: Headed, account: Receiver): Message['unsubscribe'] {
-  const offered = offers((parsed.headerLines ?? []).map((l) => l.line).join('\r\n'))
+export function howToUnsubscribe(incoming: Incoming<Headed>): Message['unsubscribe'] {
+  const offered = offers(incoming.headerText())
   if (!offered.url && !offered.mailto) return 'none'
-  const confirmed = confirmedSite(parsed, account) && signedBySender(parsed, account, ['list-unsubscribe', 'list-unsubscribe-post'])
+  const confirmed = incoming.confirmedSite() && incoming.signedBy(['list-unsubscribe', 'list-unsubscribe-post'])
   return oneClickUrl(offered) && confirmed ? 'one-click' : 'offered'
 }

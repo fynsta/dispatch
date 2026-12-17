@@ -4,6 +4,8 @@ import { readData, writeData } from '../files.ts'
 import { settings } from '../settings.ts'
 import { groups, valueOf } from './reports.ts'
 import { formatPerson, ownBy, peopleIn } from '../text/addresses.ts'
+import type { Incoming } from '../trust/incoming.ts'
+import type { Parsed } from './messages.ts'
 
 const receiptsAnswered = (): { [messageId: string]: 'sent' | 'refused' } => readData('receipts.json', {})
 export const saveReceipt = (messageId: string, how: 'sent' | 'refused') => writeData('receipts.json', { ...receiptsAnswered(), [messageId]: how })
@@ -18,12 +20,13 @@ export function askedBy(parsed: ParsedMail) {
   return asked?.address ? { address: asked.address.toLowerCase(), name: asked.name ?? '' } : null
 }
 
-export function receiptAsked(parsed: ParsedMail, { flags, own, careful }: { flags: Set<string>; own: string[]; careful: boolean }) {
+export function receiptAsked(incoming: Incoming<Parsed>, careful: boolean) {
+  const { mail: parsed } = incoming
   const how = settings().receipts
   const asked = askedBy(parsed)
-  if (how === 'never' || !asked) return null
-  if (flags.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null
-  const isOwn = ownBy(own)
+  if (how === 'never' || !asked || !parsed.flags) return null
+  if (parsed.flags.has('$MDNSent') || (parsed.messageId && receiptsAnswered()[parsed.messageId])) return null
+  const isOwn = ownBy(incoming.userAddresses)
   if (isOwn(peopleIn(parsed.from)[0] ?? {})) return null
   const returnPath = peopleIn(header(parsed, 'return-path'))[0]?.address?.toLowerCase()
   const toUser = [...peopleIn(parsed.to), ...peopleIn(parsed.cc)].some(isOwn)

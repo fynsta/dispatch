@@ -1,5 +1,6 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
+import { Incoming } from '../trust/incoming.ts'
 import { howToUnsubscribe, listIdOf, listOf, offers } from './lists.ts'
 
 describe('mailing lists', () => {
@@ -83,35 +84,35 @@ describe('howToUnsubscribe', () => {
     )
 
   it('unsubscribes in one click from a confirmed sender that offers it', async () => {
-    expect(howToUnsubscribe(await mail(headers(['https://shop.example/u'])), gmail)).toBe('one-click')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['https://shop.example/u'])), gmail, []))).toBe('one-click')
   })
 
   it('only offers it to an unconfirmed sender, or without one-click', async () => {
-    expect(howToUnsubscribe(await mail(headers(['https://shop.example/u']), []), gmail)).toBe('offered')
-    expect(howToUnsubscribe(await mail(headers(['https://shop.example/u']), ['dkim=fail header.d=shop.example', 'dmarc=fail header.from=shop.example']), gmail)).toBe('offered')
-    expect(howToUnsubscribe(await mail(headers(['https://shop.example/u'], false)), gmail)).toBe('offered')
-    expect(howToUnsubscribe(await mail(headers(['http://shop.example/u'])), gmail)).toBe('offered')
-    expect(howToUnsubscribe(await mail(headers(['mailto:leave@shop.example'])), gmail)).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['https://shop.example/u']), []), gmail, []))).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['https://shop.example/u']), ['dkim=fail header.d=shop.example', 'dmarc=fail header.from=shop.example']), gmail, []))).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['https://shop.example/u'], false)), gmail, []))).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['http://shop.example/u'])), gmail, []))).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['mailto:leave@shop.example'])), gmail, []))).toBe('offered')
   })
 
   it('only offers it where the sender’s signature leaves out the unsubscribe headers', async () => {
     const offer = headers(['https://shop.example/u'])
-    expect(howToUnsubscribe(await mail(offer, undefined, signature('shop.example', 'List-Unsubscribe')), gmail)).toBe('offered')
-    expect(howToUnsubscribe(await mail(offer, ['dkim=pass header.d=mailer.example', 'dmarc=pass header.from=shop.example'], signature('mailer.example', 'List-Unsubscribe:List-Unsubscribe-Post')), gmail)).toBe('offered')
-    expect(howToUnsubscribe(await mail(offer, ['spf=pass smtp.mailfrom=shop.example', 'dmarc=pass header.from=shop.example'], 'X-Mailer: Shop'), gmail)).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(offer, undefined, signature('shop.example', 'List-Unsubscribe')), gmail, []))).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(offer, ['dkim=pass header.d=mailer.example', 'dmarc=pass header.from=shop.example'], signature('mailer.example', 'List-Unsubscribe:List-Unsubscribe-Post')), gmail, []))).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(offer, ['spf=pass smtp.mailfrom=shop.example', 'dmarc=pass header.from=shop.example'], 'X-Mailer: Shop'), gmail, []))).toBe('offered')
   })
 
   it('only offers it where another signature of the sender’s leaves them out', async () => {
     const signatures = [signature('shop.example', 'List-Unsubscribe:List-Unsubscribe-Post'), signature('shop.example', 'Date')].join('\r\n')
-    expect(howToUnsubscribe(await mail(headers(['https://shop.example/u']), undefined, signatures), gmail)).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(headers(['https://shop.example/u']), undefined, signatures), gmail, []))).toBe('offered')
   })
 
   it('only offers it where an unsubscribe header comes twice', async () => {
     const twice = `List-Unsubscribe: <https://elsewhere.example/u>\r\n${headers(['https://shop.example/u'])}`
-    expect(howToUnsubscribe(await mail(twice), gmail)).toBe('offered')
+    expect(howToUnsubscribe(new Incoming(await mail(twice), gmail, []))).toBe('offered')
   })
 
   it('finds none in mail that offers none', async () => {
-    expect(howToUnsubscribe(await mail('X-Mailer: Shop'), gmail)).toBe('none')
+    expect(howToUnsubscribe(new Incoming(await mail('X-Mailer: Shop'), gmail, []))).toBe('none')
   })
 })

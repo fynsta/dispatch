@@ -1,10 +1,8 @@
-import type { ParsedMail } from 'mailparser'
 import { parse } from 'tldts'
 import { asciiHost } from '../net/hosts.ts'
 import { linksIn } from '../text/html.ts'
 import { IGNORABLE } from '../text/patterns.ts'
-import { confirmedSite, fromUser } from './authentication.ts'
-import type { Receiver } from './authentication.ts'
+import type { Incoming } from './incoming.ts'
 import { home } from './domains.ts'
 import { destinationOf, isTracker } from './links.ts'
 import { brandedClick } from './trackers.ts'
@@ -25,12 +23,13 @@ function shownText(element: Element) {
   return text
 }
 
-export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
-  if (!parsed.html || fromUser(parsed, own, account)) return []
-  const sender = confirmedSite(parsed, account)
+export function deceptiveLinks(incoming: Incoming) {
+  const { html } = incoming.mail
+  if (!html || incoming.isFromUser()) return []
+  const sender = incoming.confirmedSite()
   const senderClick = (url: URL) => home(url.hostname) === sender && brandedClick(url.pathname + url.search)
   const found: { href: string; says: string; goes: string }[] = []
-  for (const { href, element: anchor } of linksIn(parsed.html)) {
+  for (const { href, element: anchor } of linksIn(html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
     const text = shownText(anchor).replace(IGNORABLE, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
     const textHost = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]

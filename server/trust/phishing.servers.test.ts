@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import { hintsOf } from './phishing.ts'
+import { Incoming } from './incoming.ts'
 import * as connections from '../mail/connections.ts'
 import * as changes from '../mail/changes.ts'
 import * as messages from '../mail/messages.ts'
@@ -19,10 +20,10 @@ afterAll(async () => {
   await client.logout()
 })
 
-async function delivered(message, context = {}) {
+async function delivered(message, { known, own = [] } = {}) {
   const { uid } = await client.append('INBOX', message)
   await changes.refresh(account, 'INBOX')
-  return hintsOf(await messages.message(account, 'INBOX', uid), { account, ...context })
+  return hintsOf(new Incoming(await messages.message(account, 'INBOX', uid), account, own), known)
 }
 
 describe('phishing hints, read from Dovecot', () => {
