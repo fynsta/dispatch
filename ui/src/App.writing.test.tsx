@@ -751,7 +751,7 @@ describe('sending', () => {
     await start(server)
     press('f')
     await waitFor(() => expect(chips().filter((c) => !arriving(c))).toHaveLength(2))
-    fireEvent.click(within(chips()[1]).getByRole('button'))
+    fireEvent.click(within(chips()[1]).getByRole('button', { name: 'Remove notes.txt' }))
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await toasted('Sending…')
