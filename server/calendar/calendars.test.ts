@@ -537,6 +537,15 @@ describe('searching events', () => {
   })
 })
 
+describe('the event added from a mail', () => {
+  it('is the one that links to that mail alone', async () => {
+    pages['/team.ics'] = { body: ics([[...lunch, 'URL:mid:tickets%40shop.example.org']]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    expect(reading.event(calendars.addedFrom('<tickets@shop.example.org>'))).toMatchObject({ summary: 'Lunch' })
+    expect(calendars.addedFrom('<tickets@shop.example')).toBeNull()
+  })
+})
+
 describe('the event whose invitation came back', () => {
   const guest = (address) => `ATTENDEE;CN=Test;PARTSTAT=NEEDS-ACTION:mailto:${address}`
   const booked = (server) => [

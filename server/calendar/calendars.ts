@@ -294,7 +294,7 @@ export function occurrenceOf(calendarId: string, uid: string) {
 }
 
 export function addedFrom(messageId: string) {
-  const row = data().prepare(`SELECT o.calendar, o.href, o.uid, o.key FROM occurrences o JOIN resources r USING (calendar, href) WHERE instr(${UNFOLDED}, ?) > 0 ORDER BY o.start_ms LIMIT 1`).get(`URL:${midOf(messageId)}`) as OccurrenceKey | undefined
+  const row = data().prepare(`SELECT o.calendar, o.href, o.uid, o.key FROM occurrences o JOIN resources r USING (calendar, href) WHERE instr(replace(${UNFOLDED}, char(13), ''), ?) > 0 ORDER BY o.start_ms LIMIT 1`).get(`\nURL:${midOf(messageId)}\n`) as OccurrenceKey | undefined
   return row ? idOf(row) : null
 }
 
