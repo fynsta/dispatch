@@ -15,6 +15,6 @@ export function byRelevanceTo(q: string, messages: Summary[]) {
   const isOwn = ownSender()
   const now = new Date()
   const known = withKnownSenders(messages, isOwn)
-  const scores = new Map(known.map((m) => [m, relevance(q, rankedMail({ subject: m.subject, date: m.date, messages: [m] }, isOwn), now)]))
-  return known.toSorted((a, b) => scores.get(b)! - scores.get(a)! || b.date.localeCompare(a.date))
+  const scores = new Map(messages.map((m, i) => [m, relevance(q, rankedMail({ subject: m.subject, date: m.date, messages: [known[i]] }, isOwn), now)]))
+  return messages.toSorted((a, b) => scores.get(b)! - scores.get(a)! || b.date.localeCompare(a.date))
 }

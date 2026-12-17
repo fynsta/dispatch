@@ -119,4 +119,21 @@ export async function events() {
 export const account = (email, fields = {}) =>
   saveAccount({ kind: 'password', name: '', email, username: email, imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 }, ...fields })
 
-export const summary = (accountId, uid, date, woke = null) => ({ id: listedId({ accountId, folder: 'INBOX', uid }), accountId, folder: 'INBOX', uid, date, woke })
+export const summary = (accountId, uid, date, woke = null) => ({
+  id: listedId({ accountId, folder: 'INBOX', uid }),
+  accountId,
+  folder: 'INBOX',
+  uid,
+  messageId: `<${accountId}-${uid}@example.com>`,
+  parents: [],
+  threadId: null,
+  from: { name: 'Anna', address: 'anna@example.com' },
+  to: [{ name: '', address: 'me@example.com' }],
+  subject: `Message ${uid}`,
+  date,
+  woke,
+  seen: true,
+  starred: false,
+  draft: false,
+  snippet: '',
+})

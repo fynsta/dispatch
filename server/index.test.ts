@@ -1637,30 +1637,32 @@ describe('counts, people and settings', () => {
     mail.contacts.mockImplementation(async (a) => {
       if (a.id === one.id) {
         return [
-          { name: '', address: 'carla@example.com', weight: 3 },
-          { name: 'Two', address: 'two@example.com', weight: 50 },
+          { name: '', address: 'carla@example.com', weight: 3, yours: ['one@example.com'] },
+          { name: 'Two', address: 'two@example.com', weight: 50, yours: ['one@example.com'] },
         ]
       }
       if (a.id === two.id) {
         return [
-          { name: 'Carla Gomez', address: 'carla@example.com', weight: 2 },
-          { name: 'Ben', address: 'ben@example.com', weight: 4 },
-          { name: 'One', address: 'one@example.com', weight: 90 },
+          { name: 'Carla Gomez', address: 'carla@example.com', weight: 2, yours: ['two@example.com', 'one@example.com'] },
+          { name: 'Ben', address: 'ben@example.com', weight: 4, yours: ['two@example.com'] },
+          { name: 'One', address: 'one@example.com', weight: 90, yours: ['two@example.com'] },
         ]
       }
       throw new Error('offline')
     })
     expect((await api('contacts')).body).toEqual([
-      { name: 'Carla Gomez', address: 'carla@example.com', weight: 5 },
-      { name: 'Ben', address: 'ben@example.com', weight: 4 },
+      { name: 'Carla Gomez', address: 'carla@example.com', weight: 5, yours: ['one@example.com', 'two@example.com'] },
+      { name: 'Ben', address: 'ben@example.com', weight: 4, yours: ['two@example.com'] },
     ])
   })
 
   it('keeps the name it knew first', async () => {
     account('one@example.com')
     account('two@example.com')
-    mail.contacts.mockResolvedValueOnce([{ name: 'Carla', address: 'carla@example.com', weight: 1 }]).mockResolvedValueOnce([{ name: 'C. Gomez', address: 'carla@example.com', weight: 1 }])
-    expect((await api('contacts')).body).toEqual([{ name: 'Carla', address: 'carla@example.com', weight: 2 }])
+    mail.contacts
+      .mockResolvedValueOnce([{ name: 'Carla', address: 'carla@example.com', weight: 1, yours: ['one@example.com'] }])
+      .mockResolvedValueOnce([{ name: 'C. Gomez', address: 'carla@example.com', weight: 1, yours: ['two@example.com'] }])
+    expect((await api('contacts')).body).toEqual([{ name: 'Carla', address: 'carla@example.com', weight: 2, yours: ['one@example.com', 'two@example.com'] }])
   })
 
   it('serves the picture for an address', async () => {
