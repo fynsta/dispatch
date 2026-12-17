@@ -13,7 +13,7 @@ import { checked } from './checked.ts'
 import { bounceOf, isOriginal, isReport } from './bounce.ts'
 import { isCalendarFile } from './filekinds.ts'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.ts'
-import { invitationOf, inviteOf, learnOrganizer, meetingAsk } from './invitations.ts'
+import { CalendarMail, invitationOf } from './invitations.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
 import { roleOf } from './folders.ts'
@@ -56,7 +56,7 @@ export async function shownMessage(account: MailAccount, path: string, uid: numb
   const parsed = await readMessage(account, path, uid).catch((error) => fromCopy(account, path, uid, error))
   const inSpam = (await roleOf(account, path).catch(() => null)) === 'spam'
   const found = await enrich(parsed, account, writtenTo(), inSpam)
-  learnOrganizer(account, parsed)
+  new CalendarMail(account, parsed).learnOrganizer()
   for (const [kind, bookings] of Object.entries(found.holds))
     checked('its links to its events', () => keepLinks(account.id, parsed.messageId, kind, bookings), null)
   if (found.gmailAdds) calendars.hurry(account.id, Date.parse(found.gmailAdds))
@@ -75,8 +75,9 @@ export type Found = Awaited<ReturnType<typeof enrich>>
 
 export async function enrich(parsed: Parsed, account: MailAccount, written: ReadonlyMap<string, string>, inSpam: boolean) {
   const known = new Set(written.keys())
-  const invitation = inviteOf(account, parsed)
-  const meeting = meetingAsk(parsed, invitation)
+  const calendarMail = new CalendarMail(account, parsed)
+  const invitation = calendarMail.invite()
+  const meeting = calendarMail.ask()
   const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
   const incoming = new Incoming(parsed, account, ownAddresses())
   const hintsKnowing = (people: Set<string>) => checked('who sent it', () => hintsOf(incoming, people), [])
@@ -201,5 +202,5 @@ export function attachmentName(a: Pick<Attachment, 'filename' | 'contentType' | 
 }
 
 export async function listedFiles(account: MailAccount, parsed: Parsed) {
-  return filesOf(parsed, inviteOf(account, parsed), await bounceOf(parsed), await receiptOf(parsed))
+  return filesOf(parsed, new CalendarMail(account, parsed).invite(), await bounceOf(parsed), await receiptOf(parsed))
 }

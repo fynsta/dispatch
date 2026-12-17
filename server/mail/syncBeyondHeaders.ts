@@ -6,7 +6,7 @@ import * as finding from './finding.ts'
 import * as mailMessages from './messages.ts'
 import { keptSince, originalsSince } from './mailKeptSince.ts'
 import { byUid, eachKept } from './syncFailSafeFetch.ts'
-import { keepInvitation } from './invitations.ts'
+import { CalendarMail } from './invitations.ts'
 import type { Run } from './syncConnection.ts'
 
 const BODIES = 500
@@ -111,7 +111,7 @@ const PIECES = {
     round: 50,
     wanting: cache.wantingInvites,
     keep: (run, uids) => {
-      const kept = async ({ source }: { source: Buffer }) => keepInvitation(run.account, await mailMessages.parse(source))
+      const kept = async ({ source }: { source: Buffer }) => new CalendarMail(run.account, await mailMessages.parse(source)).keep()
       return eachKept(run, uids, mailMessages.sourcesOf, kept, false, (read) => cache.putInvitesRead(run.account.id, run.path, new Map([...read].filter(([, done]) => done))))
     },
   }),

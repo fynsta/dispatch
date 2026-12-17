@@ -7,7 +7,7 @@ import { standIn } from '../../test/stand-in.ts'
 import * as cache from './cache.ts'
 import * as meetingmail from './meetingmail.ts'
 import { invitesBesides } from './cacheBookings.ts'
-import { keepInvitation } from './invitations.ts'
+import { CalendarMail } from './invitations.ts'
 
 vi.mock('./meetingmail.ts', { spy: true })
 
@@ -38,13 +38,13 @@ afterEach(() => cache.close())
 
 describe('keeping what an Outlook invitation says', () => {
   it('keeps what Exchange says the mail said of its meeting', async () => {
-    expect(await keepInvitation(outlook, mail('<townhall@outlook.com>'))).toBe(true)
+    expect(await new CalendarMail(outlook, mail('<townhall@outlook.com>')).keep()).toBe(true)
     expect(invitesBesides('m1', null, 'townhall-uid ')).toMatchObject([{ repeat: townhall.repeat, lastEnds: '2026-10-10T12:00:00.000Z', sent: '2026-12-03T18:12:46.000Z' }])
   })
 
   it('tries again later while Exchange does not answer', async () => {
-    expect(await keepInvitation(outlook, mail('<refused@outlook.com>'))).toBe(false)
+    expect(await new CalendarMail(outlook, mail('<refused@outlook.com>')).keep()).toBe(false)
     meetings['<none@outlook.com>'] = { type: 'none' }
-    expect(await keepInvitation(outlook, mail('<none@outlook.com>'))).toBe(true)
+    expect(await new CalendarMail(outlook, mail('<none@outlook.com>')).keep()).toBe(true)
   })
 })

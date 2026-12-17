@@ -1,13 +1,13 @@
 import { inviteKey, saveAnswer } from './answers.ts'
 import * as calendars from './calendars.ts'
 import { draftOf } from './requested.ts'
-import { counterTo, declineCounterTo, imip, inviteText, replyTo } from './invite.ts'
+import { counterTo, declineCounterTo, imip, replyTo } from './invite.ts'
 import { keyOf } from './proposals.ts'
 import * as reading from './reading.ts'
 import * as sources from './sources.ts'
 import * as writing from './writing.ts'
 import { addressedAs } from '../mail/identities.ts'
-import { inviteOf, meetingOfMail } from '../mail/invitations.ts'
+import { CalendarMail } from '../mail/invitations.ts'
 import { readMessage } from '../mail/reading.ts'
 import * as smtp from '../mail/send.ts'
 import * as log from '../log.ts'
@@ -28,8 +28,9 @@ const answered = (answer: Rsvp, unsaved: Error | null | undefined) => (unsaved ?
 
 export async function answerInvitation(account: MailAccount, { folder, uid }: At, answer: Rsvp, { tell = true } = {}): Promise<{ answer: Rsvp; calendar?: boolean; warning?: string }> {
   const parsed = await readMessage(account, folder, uid)
-  const ics = inviteText(parsed.attachments)
-  const invite = await meetingOfMail(account, parsed)
+  const mail = new CalendarMail(account, parsed)
+  const { ics } = mail
+  const invite = await mail.meeting()
   const organizer = invite?.organizer
   if (!invite || !organizer?.address || invite.cancelled) throw noInvitation()
   if (invite.answer === answer) return { answer }
@@ -51,8 +52,9 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
 
 export async function proposeTime(account: MailAccount, { folder, uid }: At, proposed: { start: string; end: string }, comment: string): Promise<{ answer: Rsvp; warning?: string }> {
   const parsed = await readMessage(account, folder, uid)
-  const ics = inviteText(parsed.attachments)
-  const invite = ics ? inviteOf(account, parsed) : null
+  const mail = new CalendarMail(account, parsed)
+  const { ics } = mail
+  const invite = mail.invite()
   if (!ics || !invite || !askable(invite)) throw noInvitation()
   const inCalendar = isOn('calendar') && calendars.invitedOccurrence(account.id, invite.uid)
   if (inCalendar && sources.kindOfSource(account.id) === 'microsoft') {
@@ -81,8 +83,9 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
 
 export async function answerProposal(account: MailAccount, { folder, uid }: At, move: boolean) {
   const parsed = await readMessage(account, folder, uid)
-  const ics = inviteText(parsed.attachments)
-  const proposal = ics ? inviteOf(account, parsed) : null
+  const mail = new CalendarMail(account, parsed)
+  const { ics } = mail
+  const proposal = mail.invite()
   if (!ics || proposal?.method !== 'COUNTER' || !proposal.proposer) throw refusal(400, t('There is no proposal to answer here.'))
   const key = keyOf(account.id, proposal)
   if (move) {

@@ -22,31 +22,97 @@ import type { Parsed } from './messages.ts'
 import type { Invite } from '../api/calendar.ts'
 import * as reading from '../calendar/reading.ts'
 
-export function learnOrganizer(account: MailAccount, parsed: Pick<Parsed, 'attachments'>) {
-  const ics = inviteText(parsed.attachments)
-  const { events = [], zones = [] } = (ics && calendarOf(ics)) || {}
-  const found = events[0] && organizerZone(events[0], zones)
-  if (found && !addressesOf(account).includes(found.address)) learnZone(found.address, 'meetings', found.zone, found.at)
-}
+type Mailed = Pick<Parsed, 'attachments' | 'from' | 'messageId' | 'date' | 'text' | 'subject' | 'headers'>
 
-export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'from' | 'messageId' | 'date'>): Invite | null {
-  const ics = inviteText(parsed.attachments)
-  const read = ics && readInvite(ics)
-  if (!read) return null
-  const changes = inviteChanges(account.id, { messageId: parsed.messageId, sent: parsed.date }, read)
-  const occurrence = occurrenceUid(ics)
-  const invite = occurrence && reading.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
-  const saved = answers()[inviteKey(account.id, invite.uid)]
-  const here: Exclude<Answer, string> | undefined = saved === 'kept' ? undefined : typeof saved === 'string' ? { answer: saved } : saved
-  const calendar = reading.answerOf(account.id, invite.uid)
-  const mine = addressesOf(account)
-  const own = invite.attendees.find((a) => a.address && mine.includes(a.address))?.status
-  const behind = here?.answer && (calendar === here.calendar || (!here.calendar && !isAnswer(calendar)))
-  const said = behind ? here.answer : calendar ?? here?.answer ?? own
-  const answer = isAnswer(said) ? said : null
-  const answered = { ...invite, answer }
-  if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(parsed.from)[0]?.address?.toLowerCase()) }
-  return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }), ...(['REQUEST', 'REPLY'].includes(invite.method) && inYourCalendar(account, invite)) }
+export class CalendarMail {
+  readonly account: MailAccount
+  readonly mail: Mailed
+  #ics: string | null | undefined
+  #read: ReturnType<typeof readInvite> | undefined
+  #invite: Invite | null | undefined
+
+  constructor(account: MailAccount, mail: Mailed) {
+    this.account = account
+    this.mail = mail
+  }
+
+  get ics() {
+    if (this.#ics === undefined) this.#ics = inviteText(this.mail.attachments)
+    return this.#ics
+  }
+
+  get #said() {
+    if (this.#read === undefined) this.#read = this.ics ? readInvite(this.ics) : null
+    return this.#read
+  }
+
+  get #sent() {
+    return { messageId: this.mail.messageId, sent: this.mail.date }
+  }
+
+  learnOrganizer() {
+    const { events = [], zones = [] } = (this.ics && calendarOf(this.ics)) || {}
+    const found = events[0] && organizerZone(events[0], zones)
+    if (found && !addressesOf(this.account).includes(found.address)) learnZone(found.address, 'meetings', found.zone, found.at)
+  }
+
+  invite() {
+    if (this.#invite === undefined) this.#invite = this.#answered()
+    return this.#invite
+  }
+
+  #answered(): Invite | null {
+    const { account, ics } = this
+    const read = this.#said
+    if (!ics || !read) return null
+    const changes = inviteChanges(account.id, this.#sent, read)
+    const occurrence = occurrenceUid(ics)
+    const invite = occurrence && reading.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
+    const saved = answers()[inviteKey(account.id, invite.uid)]
+    const here: Exclude<Answer, string> | undefined = saved === 'kept' ? undefined : typeof saved === 'string' ? { answer: saved } : saved
+    const calendar = reading.answerOf(account.id, invite.uid)
+    const mine = addressesOf(account)
+    const own = invite.attendees.find((a) => a.address && mine.includes(a.address))?.status
+    const behind = here?.answer && (calendar === here.calendar || (!here.calendar && !isAnswer(calendar)))
+    const said = behind ? here.answer : calendar ?? here?.answer ?? own
+    const answer = isAnswer(said) ? said : null
+    const answered = { ...invite, answer }
+    if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(this.mail.from)[0]?.address?.toLowerCase()) }
+    return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }), ...(['REQUEST', 'REPLY'].includes(invite.method) && inYourCalendar(account, invite)) }
+  }
+
+  ask(): Message['meeting'] | null {
+    const invite = this.invite()
+    if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
+    const { text, from, subject, headers, messageId } = this.mail
+    if (!OUTLOOK_MEETING.test(text ?? '')) return null
+    const [sender] = peopleIn(from)
+    if (!sender?.address) return null
+    return {
+      subject: subject ?? '',
+      topic: String(headers.get('thread-topic') ?? '').trim(),
+      organizer: sender.address,
+      name: sender.name ?? '',
+      ...(messageId && { messageId }),
+    }
+  }
+
+  async meeting() {
+    const ask = this.ask()
+    return ask ? meetingIn(this.account, ask) : this.invite()
+  }
+
+  async keep() {
+    const { account, ics } = this
+    const read = this.#said
+    if (read) return (keepInviteOf(account.id, this.#sent, read), true)
+    const { messageId } = this.mail
+    if (ics || !providerOf(account).exchange || !messageId) return true
+    const meeting = await meetingOf(account, messageId)
+    const said = meeting && saidByExchange(meeting)
+    if (said) keepInviteOf(account.id, { messageId, sent: meeting.sent }, said)
+    return meeting !== null
+  }
 }
 
 function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence' | 'attendees'>) {
@@ -64,20 +130,6 @@ function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'u
 }
 
 const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\S*path=\/calendar\/item/i
-
-export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'headers' | 'messageId'>, invite: Invite | null) {
-  if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
-  if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
-  const from = peopleIn(parsed.from)[0]
-  if (!from?.address) return null
-  return {
-    subject: parsed.subject ?? '',
-    topic: String(parsed.headers.get('thread-topic') ?? '').trim(),
-    organizer: from.address,
-    name: from.name ?? '',
-    ...(parsed.messageId && { messageId: parsed.messageId }),
-  }
-}
 
 export async function meetingIn(account: MailAccount, { uid, start, subject, topic, organizer, name, messageId }: Message['meeting'] = {}): Promise<Invite | null> {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
@@ -120,23 +172,6 @@ function saidByExchange(meeting: Meeting): Read | null {
   if (meeting.type !== 'meetingRequest' || !meeting.uid || !meeting.start) return null
   const when = { start: meeting.start, end: meeting.end ?? null, allDay: meeting.allDay ?? false, repeat: meeting.repeat ?? null }
   return { method: 'REQUEST', uid: meeting.uid, ...(meeting.alone && { occurrence: meeting.start }), ...when, location: meeting.location ?? '', cancelled: false, lastEnds: lastEnd(when, meeting.zone), sequence: 0 }
-}
-
-export async function keepInvitation(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'messageId' | 'date'>) {
-  const ics = inviteText(parsed.attachments)
-  const read = ics && readInvite(ics)
-  if (read) return (keepInviteOf(account.id, { messageId: parsed.messageId, sent: parsed.date }, read), true)
-  if (ics || !providerOf(account).exchange || !parsed.messageId) return true
-  const meeting = await meetingOf(account, parsed.messageId)
-  const said = meeting && saidByExchange(meeting)
-  if (said) keepInviteOf(account.id, { messageId: parsed.messageId, sent: meeting.sent }, said)
-  return meeting !== null
-}
-
-export async function meetingOfMail(account: MailAccount, parsed: Parsed) {
-  const invite = inviteOf(account, parsed)
-  const ask = meetingAsk(parsed, invite)
-  return ask ? meetingIn(account, ask) : invite
 }
 
 function invited(found: ReturnType<typeof calendars.invitedIn>, alone = false) {

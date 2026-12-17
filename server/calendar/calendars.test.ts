@@ -17,7 +17,7 @@ import * as inCalendar from '../bookings/inCalendar.ts'
 import * as links from './links.ts'
 import { writerOf } from './sources.ts'
 import { keptBy } from './reminders.ts'
-import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/invitations.ts'
+import { CalendarMail, invitationOf, meetingIn } from '../mail/invitations.ts'
 import * as copy from './copy.ts'
 import * as reach from '../net/reach.ts'
 import * as reading from './reading.ts'
@@ -679,13 +679,13 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     expect(reading.answerOf('acc', 'lunch')).toBe('accepted')
     expect(reading.answerOf('other', 'lunch')).toBeNull()
-    expect(inviteOf(account, message)).toMatchObject({ answer: 'accepted', event: calendars.occurrenceOf(sources.list()[0].id, 'lunch').id })
+    expect(new CalendarMail(account, message).invite()).toMatchObject({ answer: 'accepted', event: calendars.occurrenceOf(sources.list()[0].id, 'lunch').id })
 
     saveAnswer('acc lunch', { answer: 'declined', calendar: reading.answerOf('acc', 'lunch') })
-    expect(inviteOf(account, message).answer).toBe('declined')
+    expect(new CalendarMail(account, message).invite().answer).toBe('declined')
     answered('TENTATIVE')
     await calendars.refreshNow()
-    expect(inviteOf(account, message).answer).toBe('tentative')
+    expect(new CalendarMail(account, message).invite().answer).toBe('tentative')
   })
 
   it('shows a guest’s answer with the event and everyone’s answers', async () => {
@@ -700,7 +700,7 @@ describe('accounts’ calendars', () => {
     changes = () => ({ cursor: 'one', all: [{ href: '/lunch.ics', ics: ics([own], []) }] })
     await calendars.refreshNow()
     const reply = ics([[...lunch, 'ORGANIZER:mailto:me@example.com', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:Anna@Example.com']], ['METHOD:REPLY'])
-    const invite = inviteOf(account, { attachments: [{ contentType: 'text/calendar', content: Buffer.from(reply) }] })
+    const invite = new CalendarMail(account, { attachments: [{ contentType: 'text/calendar', content: Buffer.from(reply) }] }).invite()
     expect(invite.event).toBe(calendars.occurrenceOf(sources.list()[0].id, 'lunch').id)
     expect(invite.color).toBe('#00ff00')
     expect(invite.guests.map((g) => [g.address, g.status])).toEqual([
@@ -725,7 +725,7 @@ describe('accounts’ calendars', () => {
     const asked = [`UID:${series('00000000')}`, `RECURRENCE-ID:${stamp(start)}`, ...times, 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']
     const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics([asked], ['METHOD:REQUEST'])) }] }
 
-    const invite = inviteOf(account, message)
+    const invite = new CalendarMail(account, message).invite()
     expect(invite).toMatchObject({ uid: series(hex), answer: 'accepted' })
     expect(calendars.clashes(invite.start, invite.end, { uid: invite.uid })).toEqual([])
     expect(reading.event(calendars.invitedOccurrence('acc', invite.uid))).toMatchObject({ answer: 'accepted' })
@@ -741,18 +741,18 @@ describe('accounts’ calendars', () => {
     calendarSays('NEEDS-ACTION')
     await calendars.refreshNow()
     expect(reading.answerOf('acc', 'lunch')).toBe('needs-action')
-    expect(inviteOf(account, message).answer).toBeNull()
+    expect(new CalendarMail(account, message).invite().answer).toBeNull()
 
     calendarSays('ACCEPTED')
     await calendars.refreshNow()
     saveAnswer('acc lunch', { answer: 'accepted', calendar: 'accepted' })
-    expect(inviteOf(account, message).answer).toBe('accepted')
+    expect(new CalendarMail(account, message).invite().answer).toBe('accepted')
     calendarSays('NEEDS-ACTION')
     await calendars.refreshNow()
-    expect(inviteOf(account, message).answer).toBeNull()
+    expect(new CalendarMail(account, message).invite().answer).toBeNull()
 
     saveAnswer('acc lunch', { answer: 'tentative', calendar: null })
-    expect(inviteOf(account, message).answer).toBe('tentative')
+    expect(new CalendarMail(account, message).invite().answer).toBe('tentative')
   })
 
   it('shows the answer to an invitation sent to another of the account’s addresses', async () => {
@@ -779,8 +779,8 @@ describe('accounts’ calendars', () => {
           { contentType: 'text/calendar', content: Buffer.from(ics([asked('ACCEPTED')], ['METHOD:REQUEST'])) },
         ],
       }
-      expect(inviteOf({ ...account, id: 'not-in-a-calendar' }, message).answer).toBeNull()
-      expect(inviteOf(account, message).answer).toBe('tentative')
+      expect(new CalendarMail({ ...account, id: 'not-in-a-calendar' }, message).invite().answer).toBeNull()
+      expect(new CalendarMail(account, message).invite().answer).toBe('tentative')
     } finally {
       updateSettings({ identities: undefined })
     }
@@ -979,7 +979,7 @@ describe('accounts’ calendars', () => {
     })
 
     const found = async (m, of = account) => {
-      const ask = meetingAsk(m, inviteOf(of, m))
+      const ask = new CalendarMail(of, m).ask()
       return ask && (await meetingIn(of, ask))
     }
     expect(await found(mail())).toMatchObject({
@@ -1026,7 +1026,7 @@ describe('accounts’ calendars', () => {
       headers: new Map([['thread-topic', 'Mentoring | Mila x Tomas']]),
       attachments: [],
     }
-    const ask = meetingAsk(mail, null)
+    const ask = new CalendarMail(outlook, mail).ask()
     expect(ask).toEqual({
       subject: mail.subject,
       topic: 'Mentoring | Mila x Tomas',
@@ -1109,7 +1109,7 @@ describe('accounts’ calendars', () => {
       location: 'Teams',
     }
     const id = calendars.occurrenceOf(sources.list()[0].id, 'now').id
-    expect(await meetingIn(outlook, meetingAsk(mail(), null))).toMatchObject({
+    expect(await meetingIn(outlook, new CalendarMail(outlook, mail()).ask())).toMatchObject({
       method: 'REQUEST',
       uid: 'now',
       summary: 'Team Weekly',
@@ -1121,9 +1121,9 @@ describe('accounts’ calendars', () => {
       event: id,
     })
     exchange.meetings['<forward@outlook.com>'].eventId = null
-    expect(await meetingIn(outlook, meetingAsk(mail(), null))).toBeNull()
+    expect(await meetingIn(outlook, new CalendarMail(outlook, mail()).ask())).toBeNull()
     delete exchange.meetings['<forward@outlook.com>']
-    expect(await meetingIn(outlook, meetingAsk(mail('dorian@northwind.test'), null))).toBeNull()
+    expect(await meetingIn(outlook, new CalendarMail(outlook, mail('dorian@northwind.test')).ask())).toBeNull()
   })
 
   it('finds an Outlook invitation by its series and occurrence time', async () => {
@@ -1173,7 +1173,7 @@ describe('accounts’ calendars', () => {
     }
     changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([called('CONFIRMED')], []) }] })
     await calendars.refreshNow()
-    const ask = meetingAsk(message, inviteOf(account, message))
+    const ask = new CalendarMail(account, message).ask()
     expect(ask).toEqual({ uid: 'lunch', start: expect.any(String) })
     expect(await meetingIn(account, ask)).toBeNull()
     changes = () => ({ cursor: '2', all: [{ href: '/lunch.ics', ics: ics([called('CANCELLED')], []) }] })
