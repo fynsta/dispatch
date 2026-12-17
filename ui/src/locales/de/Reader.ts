@@ -28,10 +28,10 @@ export default {
   'Hide this note for this message. Listed links will still ask before opening.': 'Blende diesen Hinweis für diese Nachricht aus. Bei aufgeführten Links wird vor dem Öffnen weiterhin nachgefragt.',
   'Dismiss this warning for good?': 'Diese Warnung für immer ausblenden?',
   'Only if you know who sent it. Trusting {sender} hides the warnings on all their mail.':
-    'Nur, wenn du weißt, wer sie geschickt hat. Vertraust du {sender}, fallen die Warnungen bei allen E-Mails von dort weg.',
+    'Nur, wenn du weißt, wer sie geschickt hat. Vertraust du {sender}, fallen die Warnungen bei allen Nachrichten von dort weg.',
   'Only if you know who sent it. The warning won’t show again, and the message’s links will open without asking.':
-    'Nur, wenn du weißt, wer sie geschickt hat. Die Warnung erscheint nicht mehr, und die Links der E-Mail öffnen sich ohne Nachfrage.',
-  'This message only': 'Nur diese E-Mail',
+    'Nur, wenn du weißt, wer sie geschickt hat. Die Warnung erscheint nicht mehr, und die Links der Nachricht öffnen sich ohne Nachfrage.',
+  'This message only': 'Nur diese Nachricht',
   'Always trust {sender}': '{sender} immer vertrauen',
   'Keep warning': 'Warnung behalten',
   'Images are off to prevent tracking.': 'Bilder sind aus, um Tracking zu verhindern.',
@@ -40,7 +40,7 @@ export default {
   '{n} tracker blocked': '{n} Tracker blockiert',
   '{n} trackers blocked': '{n} Tracker blockiert',
   'Hidden images that tell the sender when you open a mail. These were never loaded, even with images shown.':
-    'Versteckte Bilder, die dem Absender verraten, wann du eine E-Mail öffnest. Diese wurden nie geladen, auch nicht mit angezeigten Bildern.',
+    'Versteckte Bilder, die dem Absender verraten, wann du eine Nachricht öffnest. Diese wurden nie geladen, auch nicht mit angezeigten Bildern.',
   Image: 'Bild',
   'Show image': 'Bild anzeigen',
   'Copy image address': 'Bildadresse kopieren',

@@ -27,11 +27,11 @@ describe('words', () => {
   it('gives the German and fills its placeholders', () => {
     expect(t('{n} new messages', { n: 4 })).toBe('4 new messages')
     setLanguage('de')
-    expect(t('{n} new messages', { n: 4 })).toBe('4 neue E-Mails')
+    expect(t('{n} new messages', { n: 4 })).toBe('4 neue Nachrichten')
     expect(t('Quit {name}', { name: 'Dispatch' })).toBe('Dispatch beenden')
     expect(t('Not in the table')).toBe('Not in the table')
     expect(tn(1, '{n} new message', '{n} new messages')).toBe('1 new message')
-    expect(tn(2, '{n} new message', '{n} new messages')).toBe('2 neue E-Mails')
+    expect(tn(2, '{n} new message', '{n} new messages')).toBe('2 neue Nachrichten')
   })
 
   it('translates a text another way in a context', () => {

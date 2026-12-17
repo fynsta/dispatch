@@ -140,7 +140,7 @@ describe('booking', () => {
         `Anna Keller (anna@example.com) hat Do., 22. Okt., ${nineToTen()} (Europe/Zurich) gebucht.`,
         'Gäste: bo@example.com',
         'Notiz: „About the deck“',
-        'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Antworten auf diese E-Mail gehen an Anna Keller.',
+        'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Antworten auf diese Nachricht gehen an Anna Keller.',
         expect.stringMatching(/^Zum Absagen: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}$/),
       ])
       await booking.cancel(made.at(-1).draft.description.match(/cancel\/(\w+)/)[1], NOW)
@@ -205,7 +205,7 @@ describe('booking', () => {
     const page = (lang) =>
       linkPage({ lang, id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'UTC', length: 60, start: THURSDAY_9, times: [{ start: THURSDAY_9, end: THURSDAY_10 }], error: 'address', unreached: 'test@test.com', form: { name: 'Anna', address: 'test@test.com' } })
     expect(page('en')).toContain('No mail reaches test@test.com. Is it spelt right?')
-    expect(page('de')).toContain('An test@test.com kommt keine E-Mail an. Ist sie richtig geschrieben?')
+    expect(page('de')).toContain('An test@test.com kommt keine Nachricht an. Ist sie richtig geschrieben?')
     expect(page('en')).toContain('value="Anna"')
     expect(page('en')).toContain('aria-invalid="true"')
   })

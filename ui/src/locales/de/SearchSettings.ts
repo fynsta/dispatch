@@ -9,10 +9,10 @@ export default {
   'No saved searches yet.': 'Noch keine gespeicherten Suchen.',
   'Drag, or ⌥↑ and ⌥↓, to change the order': 'Ziehen, oder ⌥↑ und ⌥↓, um die Reihenfolge zu ändern',
   'Move {name}': '{name} verschieben',
-  'Notify of new mail in {name}': 'Bei neuen E-Mails in {name} benachrichtigen',
+  'Notify of new mail in {name}': 'Bei neuen Nachrichten in {name} benachrichtigen',
   'Split the inbox: its mail leaves Inbox for a tab of its own': 'Posteingang teilen: was sie findet, kommt aus dem Posteingang in einen eigenen Tab',
   'Mail goes to the first split that finds it, top to bottom. What none finds stays in Inbox.':
-    'Eine E-Mail kommt in den ersten Bereich, der sie findet, von oben nach unten. Was keiner findet, bleibt im Posteingang.',
+    'Eine Nachricht kommt in den ersten Bereich, der sie findet, von oben nach unten. Was keiner findet, bleibt im Posteingang.',
   'Show splits': 'Bereiche zeigen',
   'Above the list': 'Über der Liste',
   'In the sidebar': 'In der Seitenleiste',

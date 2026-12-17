@@ -4,7 +4,7 @@ export default {
   'made {date}, until {until}': 'erstellt am {date}, gültig bis {until}',
   'Its fingerprint, to compare with what its owner sees': 'Sein Fingerabdruck, zum Vergleich mit dem, was sein Besitzer sieht',
   'Mail encrypted to this key won’t open any more, unless another app has it too.':
-    'An diesen Schlüssel verschlüsselte E-Mails lassen sich dann nicht mehr öffnen, außer eine andere App hat ihn auch.',
+    'An diesen Schlüssel verschlüsselte Nachrichten lassen sich dann nicht mehr öffnen, außer eine andere App hat ihn auch.',
   'Remove key': 'Schlüssel entfernen',
   'Remove this key?': 'Diesen Schlüssel entfernen?',
   'Copy public key': 'Öffentlichen Schlüssel kopieren',

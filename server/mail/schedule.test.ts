@@ -828,7 +828,7 @@ describe('held for Undo', () => {
       async (sent) => (sent.subject ? { warning: '„Hi“ gesendet, aber die Kopie fehlt.' } : { messageId: '<sent@x>' }),
     )
     expect(events).toContainEqual({ type: 'notice', text: '„Hi“ gesendet, aber die Kopie fehlt.' })
-    expect(events).toContainEqual({ type: 'notice', text: 'Eine E-Mail ohne Betreff gesendet' })
+    expect(events).toContainEqual({ type: 'notice', text: 'Eine Nachricht ohne Betreff gesendet' })
   })
 
   it('tells the waiting app why it was not sent', async () => {

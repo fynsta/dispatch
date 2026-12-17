@@ -287,7 +287,7 @@ describe('new mail notifications', () => {
     await fake.options.onNewMail(account, [1, 2, 3, 4, 5].map((n) => message({ id: `a:INBOX:${n}`, uid: n, from: { name: `P${n}` } })))
     expect(fake.notifications.map((n) => [n.options.subtitle, n.options.actions?.map((a) => a.text), n.options.replyPlaceholder, n.options.title, n.options.body])).toEqual([
       ['(kein Betreff)', ['Erledigt', 'Zurückstellen', 'Löschen'], 'Antworten', 'Anna', ''],
-      [undefined, undefined, undefined, '5 neue E-Mails', 'P1, P2, P3 und 2 weitere'],
+      [undefined, undefined, undefined, '5 neue Nachrichten', 'P1, P2, P3 und 2 weitere'],
     ])
   })
 
@@ -914,7 +914,7 @@ describe('the menu bar', () => {
       ['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll', 'separator', 'Sprachausgabe'],
     )
     expect(fake.menu.template[2].submenu[4].label).toBe('Kopieren')
-    expect(items()['Neue E-Mail'].accelerator).toBe('C')
+    expect(items()['Neue Nachricht'].accelerator).toBe('C')
     items()['Tastaturkurzbefehle'].click(null, fake.windows[0], {})
     expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'shortcuts' })
     fake.app.getPreferredSystemLanguages.mockReturnValueOnce(['fr-FR', 'en-GB', 'de-DE'])

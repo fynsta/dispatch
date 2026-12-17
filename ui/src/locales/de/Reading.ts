@@ -1,6 +1,6 @@
 export default {
   Privacy: 'Datenschutz',
-  'Images in mail': 'Bilder in E-Mails',
+  'Images in mail': 'Bilder in Nachrichten',
   'Ask first': 'Erst fragen',
   'Always show': 'Immer anzeigen',
   'Images always shown from': 'Bilder immer angezeigt von',

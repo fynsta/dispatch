@@ -68,7 +68,7 @@ describe('authentication', () => {
     setLanguage('de')
     try {
       const found = await hints(google(['dkim=none', 'dmarc=fail header.from=paypal.com']), { from: 'PayPal Support <service@paypa1-login.com>' })
-      expect(found).toEqual(['Dein E-Mail-Anbieter konnte nicht bestätigen, dass sie von paypa1-login.com kommt.', 'Diese E-Mail gibt sich als PayPal aus, wurde aber von paypa1-login.com gesendet.'])
+      expect(found).toEqual(['Dein E-Mail-Anbieter konnte nicht bestätigen, dass sie von paypa1-login.com kommt.', 'Diese Nachricht gibt sich als PayPal aus, wurde aber von paypa1-login.com gesendet.'])
     } finally {
       setLanguage('en')
     }
@@ -720,7 +720,7 @@ describe('in German', () => {
   it('says why in German', async () => {
     setLanguage('de')
     expect(await hints([], { from: '"PayPal" <x@random.ru>', extra: ['Reply-To: support@paypal-help.example'] })).toEqual([
-      'Diese E-Mail gibt sich als PayPal aus, wurde aber von random.ru gesendet.',
+      'Diese Nachricht gibt sich als PayPal aus, wurde aber von random.ru gesendet.',
       'Antworten gingen an support@paypal-help.example, nicht an random.ru.',
     ])
     const names = new Map([['anna@example.org', 'Anna Schmidt'], ['anna@example.net', 'Anna Schmidt']])

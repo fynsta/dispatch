@@ -42,7 +42,7 @@ export default {
   'That is not a way to repeat: try “every 3 days” or “every month”.': 'So wiederholt sich nichts: versuch „alle 3 Tage“ oder „jeden Monat“.',
   'Done {when}': 'Erledigt {when}',
   'Steps done': 'Erledigte Schritte',
-  'From mail': 'Aus einer E-Mail',
+  'From mail': 'Aus einer Nachricht',
   'Steps': 'Schritte',
   'Delete the step': 'Schritt löschen',
   'Delete {title}': '{title} löschen',

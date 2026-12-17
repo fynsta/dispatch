@@ -5,7 +5,7 @@ export default {
   'All mail': 'Alle Nachrichten',
   'More for {name}': 'Mehr zu {name}',
   'Works at': 'Arbeitet bei',
-  Mail: 'E-Mails',
+  Mail: 'Nachrichten',
   'Their time': 'Ihre Uhrzeit',
   'From them': 'Von ihnen',
   Current: 'Aktuell',

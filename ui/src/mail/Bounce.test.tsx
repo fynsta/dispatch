@@ -93,7 +93,7 @@ describe('mail that came back', () => {
   it('in German', () => {
     setLanguage('de')
     render(<BounceCard bounce={bounce()} onFind={() => {}} />)
-    expect(screen.getByRole('note', { name: 'Nicht an test@test.com zugestellt' })).toHaveTextContent('test.com nimmt keine E-Mails an oder existiert nicht. Prüfe die Adresse auf Tippfehler.')
+    expect(screen.getByRole('note', { name: 'Nicht an test@test.com zugestellt' })).toHaveTextContent('test.com nimmt keine Nachrichten an oder existiert nicht. Prüfe die Adresse auf Tippfehler.')
     expect(screen.getByRole('button', { name: 'Nachricht finden' })).toBeInTheDocument()
   })
 })
