@@ -1,0 +1,24 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "messages": [
+    {
+      "from": "Brandt Immobilien <kontakt@brandt-immo.test>",
+      "subject": "Ihre Bewerbung bei Brandt Immobilien",
+      "text": "Guten Tag Frau Krause,\n\nwir dürfen Ihnen mitteilen, dass die Unterlagen vollständig sind.\n\nBrandt Immobilien",
+      "minutesAgo": 60
+    },
+    {
+      "from": "Kundendienst <service@haustechnik.test>",
+      "subject": "AW: Neuer Auftrag 125784",
+      "text": "Guten Tag\n\nDanke für die Nachricht. Wir haben heute Morgen die Leitung im Keller geprüft und den Zähler abgelesen. Mit der Brandtner AG haben wir telefoniert: ab Dienstag sollte alles wieder funktionieren.\n\nFreundliche Grüsse",
+      "minutesAgo": 4000
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Waschmaschine",
+      "text": "Hi Mila,\n\ndie Steuerung ist repariert, es fehlte nur eine Sicherung. Die Rechnung schickt Brandt direkt an die Verwaltung.\n\nJonas",
+      "minutesAgo": 9000
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import { MessageList } from '../mail/MessageList'
 import { EntryRow } from '../list/EntryRow'
 import { mailId } from '../list/entries'
 import { ResultsHead } from '../search/ResultsHead'
+import { Sought } from '../search/Marked'
 import { shown } from '../keys'
 import type { Thread } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
@@ -61,6 +62,7 @@ export function MailList(scope: AppListScope) {
         onAdd={() => splitOff()}
       />
     )}
+    <Sought value={search}>
     <MessageList
       threads={threads}
       selectedId={selectedId}
@@ -135,6 +137,7 @@ export function MailList(scope: AppListScope) {
         star: onConversations('star', [thread], acting),
       })}
     />
+    </Sought>
     </>
   )
 }

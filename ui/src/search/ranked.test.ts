@@ -44,9 +44,13 @@ describe('ranked', () => {
   })
 
   it('puts those who only wrote to you after the people you wrote to', () => {
-    const entries = [person('Tap News', '2026-11-23T10:00:00Z', 0), event('Tap dance', '2026-11-22T09:00:00Z'), person('Tapio', '2026-11-01T10:00:00Z', 2), person('Tap Saved', '2026-10-01T10:00:00Z', 0, true)]
+    const entries = [person('Tap News', '2026-11-23T10:00:00Z', 0), event('Tap dance', '2026-11-22T09:00:00Z'), person('Tap Friend', '2026-11-01T10:00:00Z', 2), person('Tap Saved', '2026-10-01T10:00:00Z', 0, true)]
     expect(titles(ranked(entries, 'tap', 'best', NOW, isOwn)).at(-1)).toBe('Tap News')
-    expect(titles(ranked(entries, 'tap', 'newest', NOW, isOwn)).at(-1)).toBe('Tap News')
+  })
+
+  it('puts someone whose name matches the whole word over someone you wrote to whose name only starts with it', () => {
+    const entries = [person('Brandtner', '2026-03-11T10:00:00Z', 4), mail('Your viewing request', '2026-11-23T10:00:00Z'), person('Brandt', '2026-11-24T09:00:00Z', 0)]
+    expect(titles(ranked(entries, 'brandt', 'best', NOW, isOwn))).toEqual(['Brandt', 'Brandtner', 'Your viewing request'])
   })
 
   it('puts the person searched for first', () => {

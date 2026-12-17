@@ -10,6 +10,7 @@ import { subjectOf } from '../mail/threads'
 import { dueText, listName } from '../tasks/tasks'
 import { titleOf, type Entry } from './entries'
 import { ListRow } from './EntryList'
+import { Marked } from '../search/Marked'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Person } from '../../../server/api/person.ts'
 import type { TaskList } from '../../../server/api/tasks.ts'
@@ -68,9 +69,13 @@ export function EntryRow({ entry, selected, checked, selecting, context, onOpen,
         <KindIcon kind={entry.kind} />
       </span>
       {density === 'comfortable' && <RowPicture entry={entry} />}
-      <span className="sender">{title}</span>
+      <span className="sender">
+        <Marked text={title} />
+      </span>
       <span className="line">
-        <span className="snippet">{detail}</span>
+        <span className="snippet">
+          <Marked text={detail} />
+        </span>
       </span>
       <span className="row-end">
         <span className="date">{date}</span>

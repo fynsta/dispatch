@@ -31,6 +31,28 @@ export function variants(query: string): string[] {
   return alike === folded ? [folded] : [folded, alike]
 }
 
+const WORDLIKE = /[\p{L}\p{N}]/u
+
+export function placesOf(text: string, queries: string[], { wordStart = false } = {}): [number, number][] {
+  const { text: haystack, from } = foldMap(text)
+  const places: [number, number][] = []
+  for (const needle of queries.flatMap(variants)) {
+    if (!needle) continue
+    for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) {
+      if (!wordStart || !WORDLIKE.test(haystack[at - 1] ?? '')) places.push([at, at + needle.length])
+    }
+  }
+  places.sort((a, b) => a[0] - b[0] || b[1] - a[1])
+  const found: [number, number][] = []
+  let end = -1
+  for (const [start, stop] of places) {
+    if (start < end) continue
+    found.push(from(start, stop))
+    end = stop
+  }
+  return found
+}
+
 export const sameName = (a: string, b: string) => fold(a.trim()) === fold(b.trim())
 
 export const inNameOrder = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })

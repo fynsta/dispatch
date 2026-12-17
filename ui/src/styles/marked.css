@@ -1,0 +1,6 @@
+.marked-sought {
+  padding: 0 1px;
+  border-radius: 3px;
+  background-color: var(--find-mark);
+  color: #1c1a14;
+}

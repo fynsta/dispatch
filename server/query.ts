@@ -1,4 +1,4 @@
-import { fold as folded, has as hasText, variants } from './text/fold.ts'
+import { fold as folded, has as hasText, placesOf, variants } from './text/fold.ts'
 import { bracketed, idQuery, ownBy } from './text/addresses.ts'
 import { DAY_MS, dayOf, isDayOf, msOf } from './text/dates.ts'
 import { phrase } from './text/i18n.ts'
@@ -88,6 +88,10 @@ export const plainWords = (text: string) =>
     .filter((token) => !token.key)
     .map((token) => token.raw)
     .join(' ')
+
+const soughtWords = (query: string) => tokens(query).flatMap((t) => (t.key || t.negated || t.raw === 'OR' ? [] : (t.value.match(/[\p{L}\p{N}]+/gu) ?? [])))
+
+export const soughtIn = (text: string, query: string) => placesOf(text, soughtWords(query), { wordStart: true })
 
 export function clauses(text: string) {
   const groups: Token[][] = []

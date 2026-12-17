@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, tokens, withGroups, withinDates, withTasks } from './query.ts'
+import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, soughtIn, tokens, withGroups, withinDates, withTasks } from './query.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -383,5 +383,18 @@ describe('matchesPerson', () => {
     ['after:2026-01-01', []],
   ])('%s finds %j', (query, names) => {
     expect(found(query)).toEqual(names)
+  })
+})
+
+describe('soughtIn', () => {
+  const marked = (text: string, query: string) => soughtIn(text, query).map(([start, end]) => text.slice(start, end))
+
+  it('finds where the words searched for start a word, as search matches them', () => {
+    expect(marked('Brandtner AG and Brandt Immobilien, not Abrandt', 'brandt')).toEqual(['Brandt', 'Brandt'])
+    expect(marked('Grüße aus Zürich', 'zurich gruesse')).toEqual(['Grüße', 'Zürich'])
+  })
+
+  it('leaves out words kept out, keys and OR', () => {
+    expect(marked('Lunch with Anna or Ben', 'lunch -anna from:ben OR')).toEqual(['Lunch'])
   })
 })

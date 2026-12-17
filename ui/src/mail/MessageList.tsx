@@ -18,6 +18,7 @@ import { Label } from '../components/Label'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 import { mailEntry, type Entry } from '../list/entries'
 import { EntryList, ListRow } from '../list/EntryList'
+import { Marked } from '../search/Marked'
 import type { GroupAddress } from '../../../server/api/people.ts'
 import type { Person } from '../../../server/api/person.ts'
 import type { Summary } from '../../../server/api/mail.ts'
@@ -130,9 +131,15 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
             {marks.drafted && <span className="draft-tag">{t('Draft')}</span>}
           </span>
           <span className="line">
-            <span className="subject">{subjectOf(thread.subject)}</span>
+            <span className="subject">
+              <Marked text={subjectOf(thread.subject)} />
+            </span>
             {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
-            {tips.length < 2 && <span className="snippet" title="">{thread.latest.snippet}</span>}
+            {tips.length < 2 && (
+              <span className="snippet" title="">
+                <Marked text={thread.latest.snippet} />
+              </span>
+            )}
             {roomy && marks.files.length > 0 && <RowFiles files={marks.files} onOpenFile={onOpenFile} />}
             <RowAction thread={thread} />
           </span>
@@ -349,7 +356,7 @@ function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: 
   const group = !to && groupOf(thread.latest.to, isOwn, groups)
   return (
     <>
-      {whoLine(to, shown)}
+      <Marked text={whoLine(to, shown)} />
       {group && <span className="muted to-group">{t('to {group}', { group: group.name || group.address })}</span>}
       {count > 1 && <span className="number">{count}</span>}
     </>

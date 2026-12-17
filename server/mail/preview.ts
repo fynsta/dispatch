@@ -1,6 +1,8 @@
 import { shownFirst } from './forwarded.ts'
 import { INVISIBLE } from '../text/patterns.ts'
 import { wordsOfHtml } from '../text/html.ts'
+import { soughtIn } from '../query.ts'
+import type { Summary } from '../api/mail.ts'
 
 const HIDDEN = /<(div|span|p|td)\b[^>]*(?:display\s*:\s*none|class\s*=\s*["']?[^"'>]*preheader)[^>]*>([\s\S]*?)<\/\1>/gi
 
@@ -17,8 +19,24 @@ const READ_MOST = 200 * 1024
 
 const oneLine = (text: string) => text.replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
 
+const LONGEST = 240
+
+const LEAD = 40
+
 export const previewOf: (text: string, html?: string, subject?: string) => string = (text, html = '', subject = ''): string =>
-  (preheaderOf(html) || shownIn(html, subject) || oneLine(plainOf(shownFirst(text, subject)))).slice(0, 240)
+  (preheaderOf(html) || shownIn(html, subject) || oneLine(plainOf(shownFirst(text, subject)))).slice(0, LONGEST)
+
+function passageAround(text: string, query: string) {
+  const [at] = soughtIn(text, query)[0] ?? []
+  if (at === undefined) return null
+  const begin = at > LEAD ? text.lastIndexOf(' ', at - LEAD) + 1 : 0
+  return `${begin ? '…' : ''}${text.slice(begin, begin + LONGEST)}`
+}
+
+export function foundPreview({ from, subject, snippet }: Pick<Summary, 'from' | 'subject' | 'snippet'>, text: string | null, query: string) {
+  if (soughtIn(`${from?.name ?? ''} ${subject ?? ''}`, query).length) return snippet
+  return passageAround(snippet, query) ?? (text ? passageAround(oneLine(plainOf(text)), query) : null) ?? snippet
+}
 
 export function preheaderOf(html: string) {
   for (const [, , inner] of html.slice(0, READ_MOST).matchAll(HIDDEN)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { preheaderOf, previewOf } from './preview.ts'
+import { foundPreview, preheaderOf, previewOf } from './preview.ts'
 
 describe('previewOf', () => {
   it('takes the HTML’s hidden line over the text', () => {
@@ -70,5 +70,23 @@ describe('the preview of a forward', () => {
     expect(previewOf(`Can you take this one?\n\n${text}`)).toBe('Can you take this one?')
     const html = '<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------<br>From: <strong>Anna</strong> &lt;anna@example.org&gt;<br>Date: Tue, 28 Oct 2026<br>To: Lea<br></div><br><div>The hotel needs the count.</div></div>'
     expect(previewOf('', html, 'Fwd: Rooms')).toBe('The hotel needs the count.')
+  })
+})
+
+describe('foundPreview', () => {
+  const text = 'Guten Tag\n\nDanke für die Nachricht. Wir haben mit der Brandtner AG telefoniert. Wie besprochen sollte ab Dienstag alles wieder funktionieren.'
+
+  const found = (snippet: string, subject = 'AW: Neuer Auftrag') => ({ from: { name: 'Kundendienst', address: 'service@example.com' }, subject, snippet })
+
+  it('shows the passage where the words searched for are', () => {
+    expect(foundPreview(found('Guten Tag Danke für die Nachricht.'), text, 'brandt')).toBe('…Danke für die Nachricht. Wir haben mit der Brandtner AG telefoniert. Wie besprochen sollte ab Dienstag alles wieder funktionieren.')
+    expect(foundPreview(found('Guten Tag Danke für die Nachricht. Wir haben mit der Brandtner AG telefoniert.'), null, 'brandt')).toBe('…Danke für die Nachricht. Wir haben mit der Brandtner AG telefoniert.')
+  })
+
+  it('keeps the preview when the sender, subject or its start shows them, or nothing is searched for', () => {
+    expect(foundPreview(found('Wir haben mit der Brandtner AG telefoniert.'), text, 'brandtner')).toBe('Wir haben mit der Brandtner AG telefoniert.')
+    expect(foundPreview(found('Guten Tag', 'Brandtner AG'), text, 'brandtner')).toBe('Guten Tag')
+    expect(foundPreview(found('Guten Tag'), text, 'kundendienst brandtner')).toBe('Guten Tag')
+    expect(foundPreview(found('Guten Tag'), text, 'from:brandt')).toBe('Guten Tag')
   })
 })

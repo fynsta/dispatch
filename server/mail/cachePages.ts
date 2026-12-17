@@ -6,6 +6,7 @@ import { withWoke, woken } from './woken.ts'
 import type { Summary } from '../api/mail.ts'
 import type { Split } from './splits.ts'
 import { listedId, oncePerMessage, withFiles } from './listed.ts'
+import { foundPreview } from './preview.ts'
 
 export type MessageRow = {
 rowid?: number; account: string; folder: string; uid: number; message_id: string|null; thread_id: string|null
@@ -151,7 +152,7 @@ export function newestMatches(accountId: string, places: Place[], text: string, 
   if (!db || !places.length) return []
   const { where, params } = matchingIn(accountId, places, text, now, own)
   const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, most) as MessageRow[]
-  return withWoke(accountId, once(rows.map(summary), places.map((p) => p.path)))
+  return withWoke(accountId, once(rows.map(foundBy(text)), places.map((p) => p.path)))
 }
 
 export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND }: { after?: After | null; own?: string[]; now?: Date; most?: number } = {}): { messages: Summary[]; left: number } {
@@ -165,7 +166,7 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   let messages
   for (let limit = most * folders.length; ; limit *= 4) {
     const rows = (select.all(...params, ...from.params, limit) as MessageRow[])
-    messages = withWoke(accountId, once(rows.map(summary), folders))
+    messages = withWoke(accountId, once(rows.map(foundBy(text)), folders))
       .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid || Number(a.folder < b.folder) - Number(a.folder > b.folder))
       .slice(0, most)
     if (messages.length >= most || rows.length < limit) break
@@ -177,6 +178,11 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
     db.prepare(`SELECT count(DISTINCT coalesce(message_id, folder || ' ' || uid)) AS n FROM messages WHERE ${where.join(' AND ')} AND ${rest.sql}`).get(...params, ...rest.params),
   )
   return { messages, left }
+}
+
+const foundBy = (query: string) => (row: MessageRow): Summary => {
+  const found = summary(row)
+  return { ...found, snippet: foundPreview(found, row.body, query) }
 }
 
 export function summary(row: MessageRow): Summary {
