@@ -24,8 +24,10 @@ import { keptSince, trimMail } from './mailKeptSince.ts'
 import { pauses } from './syncFailSafeFetch.ts'
 import { onOriginals } from './syncBeyondHeaders.ts'
 import { invitesBesides } from './cacheBookings.ts'
+import * as mailWatch from './watch.ts'
 
 vi.mock('imapflow', { spy: true })
+vi.mock('./watch.ts', { spy: true })
 
 const DAY = 24 * 3600_000
 let host
@@ -105,6 +107,17 @@ describe('drafts', () => {
     expect(cache.count(account.id, 'Drafts')).toBe(0)
     await sync.soon(account, 'Drafts', { heard: true })
     expect(cache.kept(account.id, 'Drafts', 1).subject).toBe('Re: Your flat')
+  })
+})
+
+describe('new mail in the inbox', () => {
+  it('has the watcher look for it, as the server may announce it late', async () => {
+    await sync.soon(account, 'INBOX')
+    host.add('INBOX', [{ subject: 'A', date: new Date() }])
+    await sync.soon(account, 'Drafts', { heard: true })
+    expect(mailWatch.lookForNew).not.toHaveBeenCalled()
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(mailWatch.lookForNew).toHaveBeenCalledWith(account.id)
   })
 })
 

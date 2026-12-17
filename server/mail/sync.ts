@@ -15,6 +15,7 @@ import { during } from '../stalls.ts'
 import type { Loop } from '../scheduler.ts'
 import * as mailFolders from './folders.ts'
 import * as mailMessages from './messages.ts'
+import * as mailWatch from './watch.ts'
 import { mayRead, whenShownAgain } from '../onScreen.ts'
 import * as reach from '../net/reach.ts'
 import { alive, connection, newSyncer, release, uidsIn, wasStopped, type Run, type Syncer } from './syncConnection.ts'
@@ -175,6 +176,8 @@ async function sync(run: Run) {
   const changes = found.gone.length + wanted.length + found.flags
   if (changes || Object.values(done).some(Boolean)) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: found.gone.length, flags: found.flags, ...done })
   if (changes || done.html || done.ids || done.invites) onChange?.(account.id)
+  // Gmail may announce new mail over IDLE many seconds after another connection already sees it.
+  if (path === 'INBOX' && wanted.length) mailWatch.lookForNew(account.id)
   if (more && !syncer.stopped) soon(account, path)
   return changes
 }

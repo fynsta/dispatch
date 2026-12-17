@@ -75,6 +75,13 @@ async function connect(watcher: Watcher) {
   }
 }
 
+export function lookForNew(accountId: string) {
+  const watcher = watchers.get(accountId)
+  const live = watcher?.client
+  if (!watcher || !live) return
+  inTurn(watcher, 'watcher: could not handle new mail', () => passOn(watcher, live, () => (watcher.known === null ? Promise.resolve([]) : newerThan(live, watcher.known))))
+}
+
 function inTurn(watcher: Watcher, failed: string, job: () => Promise<void>) {
   watcher.queue = watcher.queue.then(job).catch((error) => log.warn(failed, { ...about(watcher.account), error }))
 }

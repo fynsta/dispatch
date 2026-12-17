@@ -940,6 +940,19 @@ describe('watch', () => {
     expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['New mail'])
   })
 
+  it('passes on mail it is asked to look for before the server announces it', async () => {
+    const account = imapAccount()
+    const onNew = vi.fn()
+    mailWatch.watch(account, onNew)
+    await settle()
+    host.store(host.box('INBOX'), { subject: 'Not announced yet' })
+    mailWatch.lookForNew(account.id)
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalled())
+    host.announce(host.box('INBOX'), 0)
+    await settle()
+    expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['Not announced yet'])
+  })
+
   it('leaves out rows of flags changed while it fetches', async () => {
     const account = imapAccount()
     const onNew = vi.fn()
