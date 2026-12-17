@@ -87,7 +87,7 @@ export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onConte
   )
 }
 
-export function AddedFileCard({ file, href, picture, meta, busy, onRemove, onContextMenu }: { file: CardFile; href?: string; picture?: string; meta?: string; busy?: string; onRemove?: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+export function AddedFileCard({ file, href, picture, meta, busy, onLook, onRemove, onContextMenu }: { file: CardFile; href?: string; picture?: string; meta?: string; busy?: string; onLook?: () => void; onRemove?: () => void; onContextMenu?: (e: MouseEvent) => void }) {
   const className = busy ? 'file-card arriving' : 'file-card'
   const face = <FileFace file={file} picture={picture} meta={busy ?? meta ?? size(file.size, { t, locale })} />
   const onWeb = href && /^https?:/i.test(href)
@@ -103,6 +103,10 @@ export function AddedFileCard({ file, href, picture, meta, busy, onRemove, onCon
             {face}
           </a>
         )
+      ) : onLook && !busy ? (
+        <button type="button" className={className} title={file.filename} onClick={onLook}>
+          {face}
+        </button>
       ) : (
         <span className={className} aria-busy={Boolean(busy)}>
           {face}

@@ -1603,6 +1603,22 @@ describe('attachments', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0].attachments.map((a: { filename: string }) => a.filename)).toEqual(['two.txt'])
   })
+
+  it('previews an attachment, and Esc closes only the preview', async () => {
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:photo'
+      static revokeObjectURL = vi.fn()
+    })
+    const { onClose } = open({ attachments: [{ filename: 'photo.png', contentType: 'image/png', size: 3, content: 'AAEC' }] })
+    fireEvent.click(screen.getByText(fileNamed('photo.png')))
+    const viewer = await screen.findByRole('dialog', { name: 'photo.png' })
+    expect(within(viewer).getByRole('img', { name: 'photo.png' })).toHaveAttribute('src', 'blob:photo')
+    fireEvent.keyDown(viewer, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'photo.png' })).toBeNull()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo')
+    expect(onClose).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('a forward’s attachments, on their way', () => {

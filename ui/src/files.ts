@@ -4,6 +4,11 @@ import { MINUTE_MS } from '../../server/text/dates.ts'
 
 export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
 
+export const dataUrlOf = (file: Attachment) => `data:${file.contentType};base64,${file.content}`
+
+export const blobUrlOf = (file: Attachment) =>
+  URL.createObjectURL(new Blob([Uint8Array.from(atob(file.content), (c) => c.charCodeAt(0))], { type: file.contentType }))
+
 export function readFile(file: File): Promise<Attachment> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

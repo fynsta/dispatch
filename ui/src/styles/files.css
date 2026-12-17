@@ -66,6 +66,7 @@
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--fg);
+  text-align: start;
   text-decoration: none;
   transition: border-color var(--fast) ease, background var(--fast) ease;
 }

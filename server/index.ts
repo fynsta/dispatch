@@ -186,7 +186,7 @@ export async function startServer({
   extensionsRoutes(app)
   voiceRoutes(app, ctx)
 
-  const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self'"
+  const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self' blob:"
   app.use((req: Req, res: Res, next: Next) => (res.set('Content-Security-Policy', policy), next()))
   if (staticDir) app.use(express.static(staticDir))
 

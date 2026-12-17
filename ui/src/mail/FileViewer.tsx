@@ -104,7 +104,7 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
   function keys(e: KeyboardEvent<HTMLElement>) {
     const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (by && many && !inField(e.target)) return void (e.preventDefault(), step(by))
-    if (e.key === ' ' && e.target === e.currentTarget) (e.preventDefault(), onClose())
+    if (e.key === 'Escape' || (e.key === ' ' && e.target === e.currentTarget)) (e.preventDefault(), e.stopPropagation(), onClose())
   }
 
   return (

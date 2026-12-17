@@ -4,6 +4,8 @@ import { locale, t, tn } from '../i18n'
 import { size } from '../../../server/text/sizes.ts'
 import { isPicture } from '../../../server/mail/filekinds.ts'
 import { filesOf } from './largest'
+import { dataUrlOf } from '../files'
+import { FileViewer } from '../mail/FileViewer'
 import type { useComposerFiles } from './useComposerFiles'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Draft } from '../../../server/api/compose.ts'
@@ -16,7 +18,7 @@ type Props = {
 }
 
 export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
-  const { arriving, uploading, cloud, removeFile, openFileMenu, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
+  const { arriving, uploading, cloud, removeFile, openFileMenu, look, viewing, stopViewing, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
   const sizes = { size: size(total, { t, locale }), limit: size(limit, { t, locale }) }
   const offerLinks = canShare && !uploading.length && overLimit().length > 0
   return (
@@ -32,8 +34,9 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
                 <AddedFileCard
                   key={i}
                   file={a}
-                  picture={isPicture(a.contentType) ? `data:${a.contentType};base64,${a.content}` : undefined}
+                  picture={isPicture(a.contentType) ? dataUrlOf(a) : undefined}
                   busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
+                  onLook={look(a)}
                   onRemove={() => removeFile(i)}
                   onContextMenu={(e) => openFileMenu(e, i)}
                 />
@@ -75,6 +78,7 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
         </div>
       )}
       {fileMenu}
+      {viewing && <FileViewer files={viewing.files} at={viewing.at} onClose={stopViewing} />}
     </>
   )
 }

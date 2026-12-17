@@ -2,7 +2,9 @@ import type * as React from 'react'
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { call, type ServerError } from '../api'
 import { useContextMenu } from '../components/ContextMenu'
-import { carriesFiles, readFile } from '../files'
+import { blobUrlOf, carriesFiles, dataUrlOf, readFile } from '../files'
+import type { Shown } from '../mail/FileViewer'
+import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useFilePicker } from '../useFilePicker'
 import { locale, t } from '../i18n'
 import { useAsked } from '../useCalled'
@@ -109,20 +111,37 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
     add(await Promise.all([...(list ?? [])].map(readFile)))
   }
 
+  const [viewing, setViewing] = useState<{ files: Shown[]; at: number } | null>(null)
+  function look(file: Attachment) {
+    const viewable = filesOf(draft.attachments).flatMap((a) => {
+      const look = lookOf(a)
+      return look ? [{ a, look }] : []
+    })
+    const at = viewable.findIndex(({ a }) => a === file)
+    return at < 0 ? undefined : () => setViewing({ at, files: viewable.map(({ a, look }) => ({ filename: a.filename, url: blobUrlOf(a), look, saves: true })) })
+  }
+  function stopViewing() {
+    viewing?.files.forEach((f) => URL.revokeObjectURL(f.url))
+    setViewing(null)
+  }
+
   const { open, menu: fileMenu } = useContextMenu()
-  const openFileMenu = (e: MouseEvent, at: number) =>
+  function openFileMenu(e: MouseEvent, at: number) {
+    const lookAt = look(draft.attachments[at])
     open(e, [
+      ...(lookAt ? [{ id: 'file-look', label: t('Preview'), group: '', keys: 'Space', run: lookAt }] : []),
       { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => removeFile(at) },
       ...(canShare && !uploading.includes(draft.attachments[at])
         ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([draft.attachments[at]]) }]
         : []),
     ])
+  }
 
   const pictures = useRef(new Map<string, string>())
   const imageSrc = (src: string) => {
     if (pictures.current.has(src)) return pictures.current.get(src)
     const file = latest.current.attachments.find((a) => a.cid && `cid:${a.cid}` === src)
-    return file?.content ? `data:${file.contentType};base64,${file.content}` : undefined
+    return file?.content ? dataUrlOf(file) : undefined
   }
 
   async function putIn(list: FileList | File[], area: RichText) {
@@ -133,7 +152,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
     const { selectionStart: from, selectionEnd: to } = area
     const added = await Promise.all(images.map(async (f) => ({ ...(await readFile(f)), cid: `${crypto.randomUUID()}@dispatch` })))
     add(added)
-    for (const a of added) pictures.current.set(`cid:${a.cid}`, `data:${a.contentType};base64,${a.content}`)
+    for (const a of added) pictures.current.set(`cid:${a.cid}`, dataUrlOf(a))
     const insert = added.map((a) => pictureMarkdown(a.filename, `cid:${a.cid}`)).join('\n')
     apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
   }
@@ -157,7 +176,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   }
 
   return {
-    picker, fileMenu, openFileMenu, removeFile, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
+    picker, fileMenu, openFileMenu, removeFile, look, viewing, stopViewing, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
     serverSaid, total, limit, tooLarge, canShare, cloud, unshared, inside, overLimit, shareAsLinks,
     attach, imageSrc, putIn, filesOver, setFilesOver, dropping,
   }
