@@ -258,6 +258,12 @@ export function useCompose({
     if (id) writeLink(id, undefined, parseMailto(url))
   }
 
+  function writeToFrom(url: string, accountId: string, message: Message) {
+    const account = accountOf(accountId)
+    if (!account) return writeTo(url)
+    writeLink(account.id, identityFor(message, account, identities[account.id] ?? []), parseMailto(url))
+  }
+
   function writeLink(accountId: string, from: string | undefined, { body: plain, ...fields }: MailLink) {
     const body = plain && plainAsMarkdown(plain)
     if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6 * SECOND_MS)
@@ -410,6 +416,7 @@ export function useCompose({
     openWindow,
     startFrom,
     writeTo,
+    writeToFrom,
     writeLink,
     replyFromNotification,
     send,

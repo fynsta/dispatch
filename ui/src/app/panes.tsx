@@ -147,7 +147,7 @@ function listPage(scope: AppLayoutScope) {
 function conversationReader(scope: AppLayoutScope, thread: Thread, conversation: NonNullable<AppLayoutScope['composer']['shownConversation']>) {
   const { calendar, tasks, people, feedIcons, startAt, safetyVersion, mailVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
   const { settings, addToSetting, desktop, bodies } = scope.data
-  const { reply, outgoingOf, editDraft } = scope.composer
+  const { reply, outgoingOf, editDraft, writeToFrom } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
   const { look, saveAttachments } = scope.files
   const { calendarOn } = calendar
@@ -204,6 +204,7 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
       feedIcons={feedIcons}
       onOpenLink={openPage}
       onOpenAs={desktop.open && mac ? openPage : undefined}
+      onWriteTo={writeToFrom}
       opensBehind={settings.feedsBehind}
       onOpenMail={(messageId) => openMail(messageId, thread.accountId)}
       onShowEvent={calendarOn ? calendar.showEvent : undefined}

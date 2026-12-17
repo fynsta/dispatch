@@ -88,6 +88,7 @@ export type Props = {
   feedIcons?: ReadonlyMap<string, string | null | undefined>
   onFeed?: (feed: string) => void
   onOpenLink?: (url: string) => void
+  onWriteTo?: (url: string, accountId: string, message: Message) => void
   onOpenAs?: (url: string, behind: boolean) => void
   opensBehind?: boolean
   onShowInvite?: (invite: Invite) => void

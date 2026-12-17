@@ -75,6 +75,23 @@ describe('from the Mac app', () => {
     expect(server.requests('POST send')).toHaveLength(0)
   })
 
+  it('writes to a mail link in a message from the address it reached', async () => {
+    const server = twoAccounts()
+    server.sendAs = { a2: [{ name: 'Team', email: 'team@work.org', source: 'google' }] }
+    const work = server.mail.find((m) => m.subject === 'Work news')!
+    work.to = [{ name: '', address: 'team@work.org' }]
+    server.bodies.set(work.messageId!, { html: '<a href="mailto:ben@example.com?subject=Yes">Accept</a>' })
+    await start(server)
+    await waitFor(() => expect(server.requests('GET identities')).toHaveLength(1))
+    fireEvent.click(firstShown('.list-row')!)
+    const frame = await waitFor(() => document.querySelector<HTMLIFrameElement>('.mail-frame iframe')!)
+    const link = await waitFor(() => frame.contentDocument!.querySelector('a')!)
+    act(() => void link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+    await waitFor(() => expect(field('From')).toHaveValue('a2 team@work.org'))
+    expect(recipientsIn('To')).toBe('ben@example.com')
+    expect(field('Subject')).toHaveValue('Yes')
+  })
+
   it('searches for a dispatch: link, in the account it names', async () => {
     const server = await start(twoAccounts())
     emit({ type: 'link', url: 'dispatch://search?q=news&account=me@work.org' })

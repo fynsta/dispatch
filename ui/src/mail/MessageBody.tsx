@@ -50,6 +50,7 @@ export function MessageBody({
   onSaveAll,
   onOpenLink,
   onOpenAs,
+  onWriteTo,
   opensBehind,
   onShowInvite,
   onInvite,
@@ -72,7 +73,7 @@ export function MessageBody({
   onShown?: () => void
 } & Pick<
   Props,
-  | 'bodies' | 'images' | 'safetyVersion' | 'onDismiss' | 'onLoaded' | 'quickLook' | 'thumbnails' | 'onSaveAll' | 'onOpenLink' | 'onOpenAs'
+  | 'bodies' | 'images' | 'safetyVersion' | 'onDismiss' | 'onLoaded' | 'quickLook' | 'thumbnails' | 'onSaveAll' | 'onOpenLink' | 'onOpenAs' | 'onWriteTo'
   | 'opensBehind' | 'onShowInvite' | 'onInvite' | 'onRemoveInvite' | 'onAnsweredInvite' | 'cardsVersion' | 'onOpenMail'
   | 'onShowEvent' | 'onAddEvents' | 'onPerson' | 'onPersonMenu'
 >) {
@@ -132,6 +133,7 @@ export function MessageBody({
       </div>
     )
   const showsImages = images.shows(summary, message)
+  const open = (url: string) => (/^mailto:/i.test(url) && onWriteTo ? (onWriteTo(url, summary.accountId, message), true) : askFirst(url))
   const held = showsImages || summary.draft || isOwn(message.from) ? null : heldBack(html, Boolean(thumbnails) && message.attachments.some(hasPreview))
   return (
     <>
@@ -157,7 +159,7 @@ export function MessageBody({
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
       {repeated && !whole ? null : html ? (
         <div className="mail-frame">
-          <MailFrame html={shownHtml || html} images={showsImages} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+          <MailFrame html={shownHtml || html} images={showsImages} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={open} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
           <Trackers trackers={trackers} />
           {coloured && (
             <button className="colours" title={asSent ? t('Dark colors') : t('Original colors')} aria-label={asSent ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!asSent)}>
@@ -166,7 +168,7 @@ export function MessageBody({
           )}
         </div>
       ) : (
-        <PlainText paragraphs={paragraphs} translations={translated.translations} onLink={linkMenu} onSelection={selectionMenu} onOpen={askFirst} onHover={hover}>
+        <PlainText paragraphs={paragraphs} translations={translated.translations} onLink={linkMenu} onSelection={selectionMenu} onOpen={open} onHover={hover}>
           <ForwardedText text={plainShown} subject={message.subject} isOwn={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
         </PlainText>
       )}

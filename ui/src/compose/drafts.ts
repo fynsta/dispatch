@@ -16,7 +16,7 @@ export type ReplyKind = 'reply' | 'all' | 'list' | 'forward'
 type Answering = { group?: Person; members?: Set<string>; isOwn?: (p: Person) => boolean }
 
 export function identityFor(message: Message, account: Account, identities: Identity[]) {
-  const found = answeringAs([message.from, ...message.to, ...message.cc], identities)
+  const found = answeringAs([message.from, ...message.to, ...message.cc, ...(message.deliveredTo ? [message.deliveredTo] : [])], identities)
   return found && found.email !== addressKey(account.email) ? found.email : undefined
 }
 

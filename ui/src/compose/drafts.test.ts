@@ -278,6 +278,10 @@ describe('identities', () => {
     expect(identityFor(message({ to: [{ name: '', address: 'me@alias.com' }, { name: '', address: 'sales@example.com' }] }), account, identities)).toBe('me@alias.com')
   })
 
+  it('answers from the address a message was delivered to', () => {
+    expect(identityFor(message({ to: [ben], deliveredTo: { address: 'sales@example.com' } }), account, identities)).toBe('sales@example.com')
+  })
+
   it('answers your own message from the address it was from', () => {
     expect(identityFor(message({ from: { name: 'Sales', address: 'sales@example.com' }, to: [anna] }), account, identities)).toBe('sales@example.com')
   })
