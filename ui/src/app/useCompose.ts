@@ -265,12 +265,13 @@ export function useCompose({
   }
 
   function writeLink(accountId: string, from: string | undefined, { body: plain, ...fields }: MailLink) {
-    const body = plain && plainAsMarkdown(plain)
     if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6 * SECOND_MS)
-    const draft = newDraft(accountId, from)
-    if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
+    const linked = { ...fields, text: plain && plainAsMarkdown(plain) }
+    const blank = newDraft(accountId, from)
+    const draft = { ...blank, ...fields, text: linked.text + blank.text, linked }
+    if (composing) return openWindow(draft)
     setOverlay(null)
-    showDraft({ draft: { ...draft, ...fields, text: body + draft.text } })
+    showDraft({ draft })
   }
 
   async function replyFromNotification(item: ReturnType<typeof itemOf>, text: string) {

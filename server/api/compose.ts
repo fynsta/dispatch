@@ -33,6 +33,8 @@ export const Draft = v.object({
   forwarding: v.optional(v.string()),
   /** Set for a forward; needed because `forwarding` is absent for mail without a Message-ID. */
   forward: v.optional(v.boolean()),
+  /** For a draft a mail link started: the fields the link filled in, with `text` in Markdown, which are not the user's writing until changed. */
+  linked: v.optional(v.object({ to: v.string(), cc: v.string(), bcc: v.string(), subject: v.string(), text: v.string() })),
   attachments: v.array(Attachment),
   /** Where the draft is saved in its account's Drafts folder, once it is. */
   saved: v.optional(Saved),

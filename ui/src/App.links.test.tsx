@@ -40,6 +40,30 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(recipientsIn('To')).toBe('anna@example.com'))
   })
 
+  it('saves no draft of a mail link left as it came', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.settings = { signatures: { a1: 'Me' } }
+    await start(server)
+    emit({ type: 'mailto', url: 'mailto:anna@example.com?subject=Viewing&body=I%20will%20come.' })
+    await waitFor(() => expect(field('Subject')).toHaveValue('Viewing'))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    await waitFor(() => expect(document.querySelector('.composer')).toBeNull())
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('saves a draft of a mail link once it is changed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    emit({ type: 'mailto', url: 'mailto:anna@example.com?subject=Viewing&body=I%20will%20come.' })
+    await waitFor(() => expect(field('Subject')).toHaveValue('Viewing'))
+    fireEvent.change(body(), { target: { value: 'I will come at six.' } })
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    await waitFor(() => expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual(['I will come at six.']))
+  })
+
   it('keeps the message being written when a mail link comes', async () => {
     await start()
     press('c')
