@@ -340,6 +340,17 @@ describe('the conversation', () => {
     await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt, me', 'cc me']))
   })
 
+  it('shows which of the user’s addresses “me” is on hover', () => {
+    open([mail({ to: [anna, { name: 'Mila', address: self.address }] })])
+    expect(screen.getByText('me')).toHaveAttribute('title', self.address)
+  })
+
+  it('says which address a message reached when no recipient line names it', async () => {
+    open([mail({ messageId: '<list@test>', to: [anna] })], {}, { '<list@test>': { deliveredTo: { address: self.address } } })
+    await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt', 'delivered to me']))
+    expect(screen.getByText('me')).toHaveAttribute('title', self.address)
+  })
+
   it('shows no copy line for a message nobody was copied on', async () => {
     const { server } = open([mail({ messageId: '<plain@test>', to: [anna] })])
     await waitFor(() => expect(fetched(server)).toHaveLength(1))

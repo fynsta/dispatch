@@ -165,6 +165,8 @@ export const Message = v.object({
   cc: v.array(Person),
   /** Blind-copied recipients; only the sender's own copy has them. */
   bcc: v.optional(v.array(Person)),
+  /** The address it reached (its Delivered-To header) when none of To, Cc and Bcc names it, as for a list or a forward. */
+  deliveredTo: v.optional(Person),
   date: v.string(),
   messageId: v.optional(v.string()),
   references: v.array(v.string()),

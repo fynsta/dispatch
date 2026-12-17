@@ -9,8 +9,8 @@ import type { Person } from '../../../server/api/person.ts'
 import type { Summary } from '../../../server/api/mail.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-export type Field = 'to' | 'cc' | 'bcc'
-export const FIELDS: Field[] = ['to', 'cc', 'bcc']
+export type Field = 'to' | 'cc' | 'bcc' | 'delivered'
+export const FIELDS: Field[] = ['to', 'cc', 'bcc', 'delivered']
 
 export const recipientName = (person: Person, isOwn: (p: Person) => boolean) => (isOwn(person) ? t('me') : displayName(person))
 
@@ -19,7 +19,7 @@ export const senderName = (person: Person, isOwn: (p: Person) => boolean) => (is
 type PersonActions = { isOwn: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
 export function Named({ person, onPerson, onMenu, title, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; title?: string; children: ReactNode }) {
-  if (!onPerson || !person.address) return <>{children}</>
+  if (!onPerson || !person.address) return <span title={title}>{children}</span>
   return (
     <button
       className="person-name"
@@ -40,12 +40,9 @@ export function Named({ person, onPerson, onMenu, title, children }: { person: P
 }
 
 export function Recipients({ summary, bodies, version, unfolded, onToggle, ...actions }: PersonActions & { summary: Summary; bodies: Bodies; version?: unknown; unfolded: (field: Field) => boolean; onToggle: (field: Field) => void }) {
-  const [copied, setCopied] = useState(() => {
-    const m = bodies.ready(summary)
-    return { cc: m?.cc ?? [], bcc: m?.bcc ?? [] }
-  })
-  useAsked(() => bodies.get(summary), [summary.id, version], (m) => setCopied({ cc: m.cc, bcc: m.bcc ?? [] }))
-  const people: Record<Field, Person[]> = { to: summary.to, ...copied }
+  const [read, setRead] = useState(() => bodies.ready(summary))
+  useAsked(() => bodies.get(summary), [summary.id, version], setRead)
+  const people: Record<Field, Person[]> = { to: summary.to, cc: read?.cc ?? [], bcc: read?.bcc ?? [], delivered: read?.deliveredTo ? [read.deliveredTo] : [] }
   return (
     <>
       {!summary.to.length && <div className="muted small">{tx('to {people}', { people: t('undisclosed recipients') })}</div>}
@@ -54,7 +51,7 @@ export function Recipients({ summary, bodies, version, unfolded, onToggle, ...ac
   )
 }
 
-const LABELS: Record<Field, string> = { to: phrase('to {people}'), cc: phrase('cc {people}'), bcc: phrase('bcc {people}') }
+const LABELS: Record<Field, string> = { to: phrase('to {people}'), cc: phrase('cc {people}'), bcc: phrase('bcc {people}'), delivered: phrase('delivered to {people}') }
 const COUNT_WIDTH_UNMEASURED = 32
 const SPACE = 4
 

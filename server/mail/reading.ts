@@ -4,9 +4,9 @@ import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import { shownAction } from './actions.ts'
 import { fromMail } from '../contacts/saved-names.ts'
-import { peopleIn } from '../text/addresses.ts'
+import { addressIn, addressKey, ownBy, peopleIn } from '../text/addresses.ts'
 import { codeOf } from './codes.ts'
-import { headerIn, headOf } from '../text/mime.ts'
+import { headerIn, headOf, valuesOf } from '../text/mime.ts'
 import { attachedFor } from '../bookings/flights.ts'
 import { bookedIn, gmailAddsUntil } from '../bookings/inMail.ts'
 import { checked } from './checked.ts'
@@ -71,6 +71,14 @@ async function fromCopy(account: MailAccount, path: string, uid: number | string
   return { ...parsed, html: m.html || false, text: m.body ?? m.snippet ?? '', security: null, offline: true }
 }
 
+export function deliveredTo(parsed: Pick<Parsed, 'headerLines' | 'to' | 'cc' | 'bcc'>, own: Iterable<string>): Person | undefined {
+  const reached = valuesOf(parsed.headerLines.map((l) => l.line), 'delivered-to').map(addressIn)
+  const isOwn = ownBy(own)
+  const address = reached.findLast((a) => isOwn({ address: a })) ?? reached[0]
+  const addressed = [parsed.to, parsed.cc, parsed.bcc].flatMap(people).map((p) => addressKey(p.address))
+  return address && !addressed.includes(address) ? { address } : undefined
+}
+
 export type Found = Awaited<ReturnType<typeof enrich>>
 
 export async function enrich(parsed: Parsed, account: MailAccount, written: ReadonlyMap<string, string>, inSpam: boolean) {
@@ -115,6 +123,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, written: Read
     language: checked('its language', () => writtenIn(ownOf(parsed)), undefined),
     list: listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n')),
     unsubscribe: howToUnsubscribe(parsed, account),
+    deliveredTo: deliveredTo(parsed, own),
   }
 }
 
@@ -122,7 +131,7 @@ function messageOf(parsed: Parsed, found: Found): Message {
   const from: Person = people(parsed.from)[0] ?? {}
   const onBehalf = people(parsed.headers.get('sender') as Field)[0]
   const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null
-  const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list, unsubscribe, pages } = found
+  const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list, unsubscribe, pages, deliveredTo } = found
   return {
     subject: parsed.subject ?? '',
     from,
@@ -131,6 +140,7 @@ function messageOf(parsed: Parsed, found: Found): Message {
     to: people(parsed.to),
     cc: people(parsed.cc),
     bcc: people(parsed.bcc),
+    ...(deliveredTo && { deliveredTo }),
     date: parsed.date?.toJSON() ?? '',
     messageId: parsed.messageId,
     references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
