@@ -35,7 +35,6 @@ import { useSidebar } from './useSidebar'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Draft, Saved } from '../../../server/api/compose.ts'
 import type { Folder } from '../../../server/api/mail.ts'
-import type { Invite } from '../../../server/api/calendar.ts'
 
 export type AppScope = {
   data: ReturnType<typeof useData>
@@ -65,7 +64,6 @@ export type AppScope = {
   results: ReturnType<typeof useResults>
   foundWhileTyping: FoundWhileTyping
   accounts: Account[]
-  accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined
   arrived: boolean
   besideList: boolean
@@ -91,8 +89,6 @@ export type AppScope = {
   picked: number
   reader: RefObject<ReaderControl | null>
   refresh: () => Promise<void>
-  removeInvite: (invite: Invite) => void
-  answeredInvite: () => void
   safetyVersion: number
   recheckSafety: () => void
   mailVersion: number

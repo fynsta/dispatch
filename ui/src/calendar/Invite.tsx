@@ -15,8 +15,9 @@ import { whenAndWhere } from './calendar'
 import { repeatText } from './repeat'
 import { ANSWER_TONES, answerOf, GUEST_ANSWERS } from './answers'
 import { ToldBy } from '../components/ToldBy'
+import { AddToCalendar } from './AddToCalendar'
 import { placeOf } from '../../../server/calendar/meetings.ts'
-import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.ts'
+import type { EventDraft, Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.ts'
 import type { Message, Summary } from '../../../server/api/mail.ts'
 import type { Person } from '../../../server/api/person.ts'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -42,6 +43,8 @@ function useFollowing<T>(value: T) {
 
 type Meeting = { invite: Invite | null; calendars: boolean; removed: boolean }
 
+const draftOf = ({ summary, location, description, start, end, allDay, repeat }: Invite): Partial<EventDraft> => ({ summary, location, description, start, allDay, repeat, ...(end && { end }) })
+
 function useMeeting(message: Message, accountId: string, version: number) {
   const [found, setFound] = useState<Meeting>({ invite: null, calendars: false, removed: false })
   const ask = message.meeting
@@ -64,6 +67,7 @@ export function MessageInvite({
   onRemove,
   onAnswered,
   onOpenMail,
+  onAddEvents,
   version = 0,
 }: {
   message: Message
@@ -74,6 +78,7 @@ export function MessageInvite({
   onRemove?: (invite: Invite) => void
   onAnswered?: () => void
   onOpenMail?: (messageId: string) => void
+  onAddEvents?: (drafts: Partial<EventDraft>[]) => void
   version?: number
 }) {
   const { invite: found, calendars, removed } = useMeeting(message, summary.accountId, version)
@@ -84,7 +89,8 @@ export function MessageInvite({
   }, [heard])
   if (!invite) return null
   const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.meeting ? 'absent' : undefined
-  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} onOpenMail={onOpenMail} gone={gone} />
+  const add = onAddEvents && invite.method === 'PUBLISH' && !invite.event ? () => onAddEvents([draftOf(invite)]) : undefined
+  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} onOpenMail={onOpenMail} onAdd={add} gmailAdds={message.gmailAdds} gone={gone} />
 }
 
 export function InviteCard({
@@ -95,6 +101,8 @@ export function InviteCard({
   onRemove,
   onAnswered,
   onOpenMail,
+  onAdd,
+  gmailAdds,
   gone,
 }: {
   invite: Invite
@@ -104,6 +112,8 @@ export function InviteCard({
   onRemove?: (invite: Invite) => void
   onAnswered?: () => void
   onOpenMail?: (messageId: string) => void
+  onAdd?: () => void
+  gmailAdds?: string
   gone?: 'removed' | 'absent'
 }) {
   const [answer, setAnswer] = useFollowing(invite.answer)
@@ -163,7 +173,7 @@ export function InviteCard({
   const status = invite.attendees[0]?.status
   const [label, tone]: [string, Tone] = reply
     ? [GUEST_ANSWERS[status] ?? phrase('Answer'), ANSWER_TONES[status] ?? 'muted']
-    : [over && versions.after.repeat ? phrase('Series ended') : phrase('Invitation'), over ? 'muted' : 'accent']
+    : [over && versions.after.repeat ? phrase('Series ended') : invite.method === 'PUBLISH' ? phrase('Event') : phrase('Invitation'), over ? 'muted' : 'accent']
   return (
     <Note
       className="invite"
@@ -181,6 +191,8 @@ export function InviteCard({
               </button>
             )}
           </div>
+        ) : onAdd && !over ? (
+          <AddToCalendar gmailAdds={gmailAdds} onAdd={onAdd} />
         ) : (
           !reply && !over && <Answered invite={invite} answer={answerable ? answer : null} onChange={() => setChanging(true)} />
         )

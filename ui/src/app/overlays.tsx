@@ -108,11 +108,12 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { confirmed, move } = scope.triage
   const { inboxView, makeSplit, searches } = scope.saved
   const { settings, folders, notify } = scope.data
-  const { overlay, setOverlay, openSettings } = scope.screen
+  const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
   const { showResults } = scope.nav
   const { foundWhileTyping } = scope
   const { bookable } = booking
-  const { accounts, accountsOf, sections } = scope
+  const { accounts, sections } = scope
+  const accountsOf = (ids: string[]) => accounts.filter((a) => ids.includes(a.id))
   return (
     <>
       {overlay?.name === 'palette' && (
@@ -122,20 +123,20 @@ function sheetOverlays(scope: AppOverlaysScope) {
           initial={overlay.text}
           placeholder={overlay.placeholder}
           typed={overlay.typed}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
-      {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'shortcuts' && <Shortcuts on={sections.map((s) => s.id)} onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
-      {overlay?.name === 'about' && <About onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'file' && <FileViewer files={overlay.files} at={overlay.at} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.showFollowed} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={closeOverlay} />}
+      {overlay?.name === 'shortcuts' && <Shortcuts on={sections.map((s) => s.id)} onClose={closeOverlay} onChange={() => openSettings('shortcuts')} />}
+      {overlay?.name === 'about' && <About onClose={closeOverlay} />}
+      {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={closeOverlay} />}
+      {overlay?.name === 'file' && <FileViewer files={overlay.files} at={overlay.at} onClose={closeOverlay} />}
+      {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.showFollowed} onClose={closeOverlay} />}
       {overlay?.name === 'delete-folder' && (
-        <DeleteFolder {...overlay} onConfirm={() => folderOps.confirmDeleteFolder(overlay.account, overlay.folder)} onClose={() => setOverlay(null)} />
+        <DeleteFolder {...overlay} onConfirm={() => folderOps.confirmDeleteFolder(overlay.account, overlay.folder)} onClose={closeOverlay} />
       )}
       {overlay?.name === 'delete-task-list' && (
-        <DeleteTaskList name={listName(overlay.list, accounts)} tasks={tasks.tasksIn(overlay.list)} onConfirm={() => tasks.confirmDeleteTaskList(overlay.list)} onClose={() => setOverlay(null)} />
+        <DeleteTaskList name={listName(overlay.list, accounts)} tasks={tasks.tasksIn(overlay.list)} onConfirm={() => tasks.confirmDeleteTaskList(overlay.list)} onClose={closeOverlay} />
       )}
       {overlay?.name === 'delete-for-good' && (
         <Confirm
@@ -149,7 +150,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           cancel={t('Keep')}
           danger
           onConfirm={() => (confirmed(overlay.threads), move(overlay.threads, 'trash', tn(overlay.messages, 'Deleted {n} message for good', 'Deleted {n} messages for good')))}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
       {overlay?.name === 'confirm' && (
@@ -160,24 +161,25 @@ function sheetOverlays(scope: AppOverlaysScope) {
           cancel={overlay.cancel ?? t('Cancel')}
           danger={overlay.danger}
           onConfirm={overlay.run}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
-      {overlay?.name === 'clear-trash' && <ClearTrash trashes={overlay.trashes} onConfirm={() => folderOps.confirmClearTrash(overlay.trashes)} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'clear-trash' && <ClearTrash trashes={overlay.trashes} onConfirm={() => folderOps.confirmClearTrash(overlay.trashes)} onClose={closeOverlay} />}
       {overlay?.name === 'save-contact' && (
         <SaveContactAccess
           account={overlay.account}
           title={overlay.title}
           error={overlay.error}
-          onAllowed={() => (setOverlay(null), overlay.retry())}
-          onClose={() => setOverlay(null)}
+          onAllowed={() => (closeOverlay(), overlay.retry())}
+          onClose={closeOverlay}
         />
       )}
       {overlay?.name === 'new-contact' && (
-        <NewContactSheet places={people.contactPlaces()} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={() => setOverlay(null)} />
+        <NewContactSheet places={people.contactPlaces()} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={closeOverlay} />
       )}
-      {overlay?.name === 'duplicates' && <DuplicateContacts accounts={accounts} version={people.peopleVersion} onMerged={people.merged} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'duplicates' && <DuplicateContacts accounts={accounts} version={people.peopleVersion} onMerged={people.merged} onClose={closeOverlay} />}
       {calendar.dialogs.element}
+      {calendar.eventsInput}
       {tasks.dialogs.element}
       {overlay?.name === 'booking-link' && bookable && (
         <Availability
@@ -186,15 +188,15 @@ function sheetOverlays(scope: AppOverlaysScope) {
           accounts={accounts}
           accountId={accounts[0]?.id ?? ''}
           ownLink={bookable.personal.open ? bookable.url : null}
-          onCopyOwn={() => (setOverlay(null), booking.copyBookingLink())}
+          onCopyOwn={() => (closeOverlay(), booking.copyBookingLink())}
           onInsert={(text) => {
-            setOverlay(null)
+            closeOverlay()
             void toClipboard(text, t('Copied a booking link'))
           }}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => (overlay.fromSettings ? openSettings('calendars') : setOverlay(null))} />}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => (overlay.fromSettings ? openSettings('calendars') : closeOverlay())} />}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
@@ -210,7 +212,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
                   : t('Auto-reply off'),
             )
           }
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
       {overlay?.name === 'filters' && (
@@ -218,10 +220,10 @@ function sheetOverlays(scope: AppOverlaysScope) {
           accounts={overlay.accountIds ? accountsOf(overlay.accountIds) : accounts}
           folders={folders}
           onNew={(a) => setOverlay({ name: 'new-filter', accountIds: [a.id] })}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
-      {overlay?.name === 'split' && <SplitSheet inbox={inboxView} query={overlay.query} onSplit={makeSplit} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'split' && <SplitSheet inbox={inboxView} query={overlay.query} onSplit={makeSplit} onClose={closeOverlay} />}
       {overlay?.name === 'new-filter' && (
         <NewFilterSheet
           accounts={accountsOf(overlay.accountIds)}
@@ -230,15 +232,15 @@ function sheetOverlays(scope: AppOverlaysScope) {
           searches={searches}
           query={overlay.query}
           onSaved={(count) => notify(count > 1 ? t('Filter added to {n} accounts', { n: count }) : t('Filter added'))}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
         />
       )}
       {overlay?.name === 'ask' && (
         <AskMail
           context={foundWhileTyping.context}
-          onOpen={(entry) => (setOverlay(null), foundWhileTyping.onOpen(entry))}
-          onSearch={(query) => (setOverlay(null), showResults(query))}
-          onClose={() => setOverlay(null)}
+          onOpen={(entry) => (closeOverlay(), foundWhileTyping.onOpen(entry))}
+          onSearch={(query) => (closeOverlay(), showResults(query))}
+          onClose={closeOverlay}
           voice={settings.voice}
         />
       )}
@@ -251,7 +253,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { templates, refreshTemplates, setTemplates } = scope.composer
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
   const { settings, desktop, setSettings, saveSettings, identities, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
-  const { overlay, setOverlay, openSettings } = scope.screen
+  const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
   const { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection } = scope.settingsOps
   const { refresh } = scope.list
   const { bookable } = booking
@@ -260,13 +262,13 @@ function settingsOverlay(scope: AppOverlaysScope) {
   return (
     <>
       {overlay?.name === 'settings' && (
-        <SettingsWindow section={overlay.section} settings={settings} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), booking.refreshBooking())}>
+        <SettingsWindow section={overlay.section} settings={settings} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (closeOverlay(), booking.refreshBooking())}>
           {overlay.section === 'general' && (
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
           {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
-          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance}single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
+          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
           {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} extensions={scope.extensions.commands} onSave={(keys) => saveSettings({ keys })} />}
           {overlay.section === 'accounts' && (
             <Accounts
@@ -289,7 +291,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               weekStart={settings.weekStart}
               onWeekStart={(weekStart) => saveSettings({ weekStart })}
               doneHidden={calendar.doneHidden}
-              onDoneHidden={calendar.showsTasks ?(calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
+              onDoneHidden={calendar.showsTasks ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
               declinedHidden={calendar.declinedHidden}
               onDeclinedHidden={(calendarDeclinedHidden) => saveSettings({ calendarDeclinedHidden })}
               onSubscribe={() => setOverlay({ name: 'subscribe-calendar', fromSettings: true })}
@@ -355,7 +357,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
           {overlay.section === 'extensions' && <ExtensionSettings extensions={scope.extensions.extensions} onTurn={scope.extensions.turn} />}
-          {overlay.section === 'ai' && <AiSettings state={settings.ai} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
+          {overlay.section === 'ai' && <AiSettings state={settings.ai} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken.includes('ai') ? undefined : () => (closeOverlay(), setTouring('ai'))} />}
         </SettingsWindow>
       )}
     </>
@@ -366,17 +368,17 @@ function writingOverlays(scope: AppOverlaysScope) {
   const { people, booking } = scope
   const { canMarkDone, rowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
-  const { filesOver } = scope.fileDrop
-  const { folderShown, importInput } = scope.files
+  const { dropHint } = scope.fileDrop
+  const { importInput } = scope.files
   const { settings, desktop, setSettings, identities } = scope.data
   const { openSettings, undoLast } = scope.screen
   const { bookable } = booking
   const { accounts, kb, sendAndDone } = scope
   return (
     <>
-      {filesOver && (
+      {dropHint && (
         <div className="files-over" aria-hidden>
-          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: folderShown()?.name ?? '' }) : t('Drop to attach to a new message')}
+          {dropHint}
         </div>
       )}
       {importInput}
@@ -418,9 +420,9 @@ function writingOverlays(scope: AppOverlaysScope) {
   )
 }
 
-type AppOverlaysScope =Pick<
+type AppOverlaysScope = Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
   | 'calendar' | 'tasks' | 'people' | 'booking' | 'extensions' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
-  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections' | 'foundWhileTyping' | 'recheckSafety'
+  | 'inFeeds' | 'fileDrop' | 'sendAndDone' | 'sections' | 'foundWhileTyping' | 'recheckSafety'
 > & { commands: () => Command[] }

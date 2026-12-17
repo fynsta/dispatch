@@ -56,7 +56,7 @@ export function MessageBody({
   onInvite,
   onRemoveInvite,
   onAnsweredInvite,
-  cardsVersion,
+  cardsVersion = 0,
   onOpenMail,
   onShowEvent,
   onAddEvents,
@@ -102,7 +102,6 @@ export function MessageBody({
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
   const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null)
-  useClosedFromOutside(Boolean(picked), () => setPicked(null))
   const { note, askFirst, asking } = useLinkWarnings(message, { dismissed, trustedSenders, onDismiss })
 
   const linkItems = (url: string) => linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open))
@@ -147,11 +146,15 @@ export function MessageBody({
       )}
       {held && <ImagesOff held={held} asked={images.asks(summary, message)} sender={message.from.address} onShow={() => images.show(summary.id)} onAllow={images.allow} />}
       {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} previews={Boolean(thumbnails) && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} openMenu={openAt} />}
-      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} version={cardsVersion} />
-      {message.code && !summary.draft && <CodeCard code={message.code} />}
-      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={addEvents} onOpenMail={onOpenMail} />}
-      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={addEvents} onOpenMail={onOpenMail} />}
-      {!summary.draft && <BookingsCard message={message} summary={summary} version={cardsVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={addEvents} />}
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} onAddEvents={addEvents} version={cardsVersion} />
+      {!summary.draft && (
+        <>
+          {message.code && <CodeCard code={message.code} />}
+          {message.flights && <FlightsCard message={message} summary={summary} version={cardsVersion} onShowEvent={onShowEvent} onAddEvents={addEvents} onOpenMail={onOpenMail} />}
+          {message.hotels && <HotelsCard message={message} summary={summary} version={cardsVersion} onShowEvent={onShowEvent} onAddEvents={addEvents} onOpenMail={onOpenMail} />}
+          <BookingsCard message={message} summary={summary} version={cardsVersion} onShowEvent={onShowEvent} onAddEvents={addEvents} />
+        </>
+      )}
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onOpenMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onOpenMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
@@ -175,7 +178,7 @@ export function MessageBody({
       {(trimmed !== null || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
       {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
-      {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
+      {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} onClose={() => setPicked(null)} />}
       {asking}
     </>
   )
@@ -259,21 +262,6 @@ function useMessage(summary: Summary, bodies: Bodies, onLoaded: Props['onLoaded'
     }
   }, [summary.id, summary.version, safetyVersion, answerVersion])
   return { message, error }
-}
-
-function useClosedFromOutside(open: boolean, close: () => void) {
-  useEffect(() => {
-    if (!open) return
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close())
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('blur', close)
-    window.addEventListener('keydown', escape, true)
-    return () => {
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('blur', close)
-      window.removeEventListener('keydown', escape, true)
-    }
-  }, [open])
 }
 
 function useRepeated(message: Message | null, earlier: Summary[], bodies: Bodies) {

@@ -46,6 +46,7 @@ export type Shared = Pick<Data, 'accounts' | 'accountOf' | 'settings' | 'setSett
 export type Screen = {
   overlay: Overlay
   setOverlay: Dispatch<SetStateAction<Overlay>>
+  closeOverlay: () => void
   openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) => void
   remember: (undo: Undo) => void
   forget: (undo: Undo) => void
@@ -71,6 +72,7 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
   const [overlay, setOverlay] = useState<Overlay>(null)
   const undos = useRef<Undo[]>([])
 
+  const closeOverlay = useCallback(() => setOverlay(null), [])
   const openSettings = useCallback<Screen['openSettings']>((section, start) => setOverlay({ name: 'settings', section, start }), [])
   const remember = useCallback((undo: Undo) => void (undos.current = [...undos.current.slice(-19), undo]), [])
   const forget = useCallback((undo: Undo) => void (undos.current = undos.current.filter((u) => u !== undo)), [])
@@ -83,7 +85,7 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
       notify((e as Error).message)
     }
   }, [notify])
-  const screen = useMemo(() => ({ overlay, setOverlay, openSettings, remember, forget, undoLast }), [overlay, openSettings, remember, forget, undoLast])
+  const screen = useMemo(() => ({ overlay, setOverlay, closeOverlay, openSettings, remember, forget, undoLast }), [overlay, closeOverlay, openSettings, remember, forget, undoLast])
 
   return <ScreenContext.Provider value={screen}>{children}</ScreenContext.Provider>
 }

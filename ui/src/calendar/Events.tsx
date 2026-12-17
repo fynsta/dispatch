@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
 import type { Command } from '../components/Palette'
 import { calendarName } from './calendar'
-import { colorOf } from '../placing'
-import { t } from '../i18n'
+import { number, t, tn } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
-import { colorCommands, defaultCalendar, NO_CALENDAR, notesOf, remember, writableOf, type Pending } from './eventDrafts'
+import { calendarCommands, colorCommands, defaultCalendar, NO_CALENDAR, notesOf, remember, writableDefaultFirst, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.ts'
@@ -33,6 +31,7 @@ export type EventActions = {
   moveTo: (id: string) => void
   colorTo: (id: string) => void
   makeAll: (drafts: Partial<EventDraft>[], account: string) => void
+  importEvents: (files: string[]) => void
 }
 
 const ASKS = {
@@ -121,20 +120,29 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         )
       : Promise.resolve(act('all'))
 
+  const madeIn = (calendar: CalendarInfo, drafts: Partial<EventDraft>[]) => {
+    const name = calendarName(calendar, accounts)
+    return drafts.length === 1 ? t('Made {event} in {calendar}', { event: named({ summary: drafts[0].summary ?? '' }), calendar: name }) : t('Made {n} events in {calendar}', { n: drafts.length, calendar: name })
+  }
   const make = async (calendar: string, draft: Partial<EventDraft>) => {
     await call('POST /api/event', { calendar, ...draft })
     setPending((p) => p && { ...p, made: true })
     remember(calendar)
     const made = calendars.find((c) => c.id === calendar)
-    const name = made && calendarName(made, accounts)
-    const event = named({ summary: draft.summary ?? '' })
-    notify(name ? t('Made {event} in {calendar}', { event, calendar: name }) : t('Made {event}', { event }))
+    if (made) notify(madeIn(made, [draft]))
   }
 
   const copyOf = ({ event, booked }: Opened): Partial<EventDraft> & { calendar?: string } => ({
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
     ...event.draft(booked),
   })
+  const importInto = async (calendar: CalendarInfo, files: string[]) => {
+    let added = 0
+    for (const ics of files) added += (await call('POST /api/calendars/:id/import', { id: calendar.id }, { ics })).added
+    remember(calendar.id)
+    const name = calendarName(calendar, accounts)
+    notify(added ? tn(added, 'Added {n} event to {calendar}', 'Added {n} events to {calendar}', { n: number(added), calendar: name }) : t('{calendar} already has these events', { calendar: name }))
+  }
   const cannotChange = (event: CalendarEvent) => event.inReadOnlyCalendar() && (notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) })), true)
   const organizerOf = (event: CalendarEvent) => displayName(event.organizer ?? {}) || t('its organizer')
   const opened = (id: string): Promise<Opened> =>
@@ -227,18 +235,11 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           if (!event.movable())
             return notify(event.mine ? t('Gmail made {event}, so it can’t be moved.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
           choose(
-            writableOf(calendars)
-              .filter((c) => c.id !== event.calendar)
-              .map((c) => ({
-                id: `move:${c.id}`,
-                label: c.name,
-                group: accountName(accounts.find((a) => a.id === c.source)!),
-                swatch: colorOf(c, accounts),
-                run: () =>
-                  call('PATCH /api/event', { id, which: 'all', calendar: c.id })
-                    .then(() => notify(t('Moved {event} to {calendar}', { event: named(event), calendar: c.name })))
-                    .catch(failed(t('The event was not moved'))),
-              })),
+            calendarCommands(writableOf(calendars).filter((c) => c.id !== event.calendar), accounts, (c) =>
+              call('PATCH /api/event', { id, which: 'all', calendar: c.id })
+                .then(() => notify(t('Moved {event} to {calendar}', { event: named(event), calendar: calendarName(c, accounts) })))
+                .catch(failed(t('The event was not moved'))),
+            ),
             t('Move “{title}” to…', { title: event.summary || t('Untitled event') }),
           )
         })
@@ -264,17 +265,16 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
             : noCalendar(),
         )
         .catch(failed(t('The event could not be opened'))),
+    importEvents: (files) => {
+      const among = writableDefaultFirst(calendars)
+      if (!among.length) return noCalendar()
+      choose(calendarCommands(among, accounts, (c) => void importInto(c, files).catch(failed(t('The events were not added')))), t('Add events to…'))
+    },
     makeAll: (drafts, account) => {
       const calendar = defaultCalendar(calendars, account)
       if (!calendar) return noCalendar()
       Promise.all(drafts.map((draft) => call('POST /api/event', { calendar: calendar.id, ...draft })))
-        .then(() =>
-          notify(
-            drafts.length === 1
-              ? t('Made {event} in {calendar}', { event: named({ summary: drafts[0].summary ?? '' }), calendar: calendarName(calendar, accounts) })
-              : t('Made {n} events in {calendar}', { n: drafts.length, calendar: calendarName(calendar, accounts) }),
-          ),
-        )
+        .then(() => notify(madeIn(calendar, drafts)))
         .catch(failed(t('The events were not made')))
     },
   }

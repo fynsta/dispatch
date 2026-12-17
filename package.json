@@ -177,7 +177,8 @@
       "maintainer": "Fynn Starke",
       "mimeTypes": [
         "x-scheme-handler/mailto",
-        "x-scheme-handler/dispatch"
+        "x-scheme-handler/dispatch",
+        "text/calendar"
       ],
       "desktop": {
         "entry": {

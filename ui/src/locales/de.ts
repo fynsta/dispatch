@@ -2,6 +2,7 @@ import Access from './de/Access'
 import Common from './de/common'
 import About from './de/About'
 import AddressBooks from './de/AddressBooks'
+import AddToCalendar from './de/AddToCalendar'
 import Availability from './de/Availability'
 import BookingSettings from './de/BookingSettings'
 import Booked from './de/Booked'
@@ -94,6 +95,7 @@ import Voice from './de/voice'
 export const TABLES: Record<string, Record<string, string>> = {
   common: Common,
   AddressBooks: AddressBooks,
+  AddToCalendar: AddToCalendar,
   Availability: Availability,
   BookingSettings: BookingSettings,
   Booked: Booked,

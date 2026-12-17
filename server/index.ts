@@ -158,7 +158,7 @@ export async function startServer({
     events.listen(res, { window: req.query.window || undefined, main: req.query.main || undefined }, (closed) => req.on('close', closed))
   })
 
-  const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files)$/
+  const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files|calendars\/[^/]+\/import)$/
   const smallJson = express.json({ limit: '1mb' })
   const bigJson = express.json({ limit: '200mb' })
   app.use('/api', (req: Req, res: Res, next: Next) => (withFiles.test(req.path) ? bigJson : smallJson)(req, res, next))

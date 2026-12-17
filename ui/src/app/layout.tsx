@@ -29,12 +29,12 @@ export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
   const { overlays } = scope
   const { sizeOf, sidebarWidth, listWidth, listHeight } = scope.space
-  const { dropping, filesOver } = scope.fileDrop
+  const { dropping, dropHint } = scope.fileDrop
   return (
     <Keys.Provider value={keymap}>
     <ZonesProvider settings={scope.data.settings} onSave={scope.data.saveSettings}>
     <div
-      className={classes('app', mac && navigator.userAgent.includes('Electron') && 'electron', poppedOut && 'popped-out', sizeOf('sidebar') === 0 && 'sidebar-hiding', filesOver && 'taking-files')}
+      className={classes('app', mac && navigator.userAgent.includes('Electron') && 'electron', poppedOut && 'popped-out', sizeOf('sidebar') === 0 && 'sidebar-hiding', dropHint && 'taking-files')}
       {...dropping}
       style={
         {
@@ -177,5 +177,5 @@ export type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion' | 'mailVersion'
-    | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'results' | 'foundWhileTyping'
+    | 'reader' | 'images' | 'openMail' | 'results' | 'foundWhileTyping'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

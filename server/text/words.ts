@@ -432,6 +432,7 @@ export const GERMAN = {
   'An event cannot end before it starts.': 'Ein Ereignis kann nicht enden, bevor es beginnt.',
   'There is no invitation to answer.': 'Es gibt keine Einladung zu beantworten.',
   'There is no event to invite to.': 'Es gibt kein Ereignis, zu dem eingeladen werden kann.',
+  'There are no events in this file.': 'In dieser Datei gibt es keine Ereignisse.',
   'The feeds were saved by a newer Dispatch.': 'Die Feeds wurden von einem neueren Dispatch gespeichert.',
   'The tasks were saved by a newer Dispatch.': 'Die Aufgaben wurden von einem neueren Dispatch gespeichert.',
   'The contacts were saved by a newer Dispatch.': 'Die Kontakte wurden von einem neueren Dispatch gespeichert.',

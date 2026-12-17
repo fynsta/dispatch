@@ -54,12 +54,14 @@ export function useServerEvents(scope: UseServerEventsScope) {
     booking.refreshBooking()
   }
   onEvent.current = (event) => {
-    if (fromTheMac(event) && !ready) return void waiting.current.push(event)
+    if (fromTheDesktop(event) && !ready) return void waiting.current.push(event)
     switch (event.type) {
       case 'mailto':
         return writeTo(event.url)
       case 'link':
         return openLink(event.url)
+      case 'ics':
+        return calendar.importEvents(event.texts)
       case 'reply':
         return replyFromNotification(event.item, event.text)
       case 'command':
@@ -145,7 +147,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   }, [ready])
 }
 
-const fromTheMac = (event: ServerEvent) => event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send'
+const fromTheDesktop = (event: ServerEvent) => ['mailto', 'link', 'ics', 'reply', 'command', 'send'].includes(event.type)
 
 type UseServerEventsScope = {
   writeTo: ReturnType<typeof useCompose>['writeTo']
@@ -158,7 +160,7 @@ type UseServerEventsScope = {
   recheckSafety: () => void
   mailArrived: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
-  calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent'>
+  calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent' | 'importEvents'>
   tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>
   inboxFor: (accountId?: string) => View
   people: Pick<ReturnType<typeof usePeople>, 'peopleChanged' | 'addressBooksChanged'>

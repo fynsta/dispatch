@@ -422,6 +422,8 @@ export const routes = {
   // What is busy between `start` and `end`, excluding the event `uid`.
   'GET /api/clashes': { query: v.object(Between), answer: v.array(Occurrence.schema) },
   'GET /api/calendars/writable': { answer: v.array(CalendarInfo) },
+  // Adds the events of an iCalendar file; `known` counts those the calendar already held at the same time and title.
+  'POST /api/calendars/:id/import': { body: v.object({ ics: v.string() }), answer: v.object({ added: v.number(), known: v.number() }) },
   // `id` is the occurrence it appears as right away; null when it falls outside the retained time span.
   'POST /api/event': { body: v.object({ ...EventChange, calendar: v.string() }), answer: v.object({ id: v.nullable(v.string()) }) },
   // `calendar` moves the whole event there, after the change.

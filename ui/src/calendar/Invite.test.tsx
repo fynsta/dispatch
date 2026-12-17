@@ -85,6 +85,20 @@ describe('InviteCard', () => {
     expect(server.requests('POST rsvp')[0].body).toMatchObject({ answer: 'declined', tell: false })
   })
 
+  it('adds a published event to the calendar until it is there', () => {
+    new FakeServer({ accounts: [me] }).install()
+    const onAdd = vi.fn()
+    const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    const published = (fields: Partial<Invite> = {}) => ({ invite: invite({ method: 'PUBLISH', summary: 'Concert', organizer: null, attendees: [], ...fields }) }) as Message
+    const { rerender } = render(<MessageInvite message={published()} summary={summary} isOwn={isOwn} onAddEvents={onAdd} />)
+    screen.getByText('Event')
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(onAdd).toHaveBeenCalledWith([{ summary: 'Concert', location: 'Room 4.12', description: '', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', allDay: false, repeat: null }])
+
+    rerender(<MessageInvite message={published({ event: 'cal-1 /concert' })} summary={summary} isOwn={isOwn} onAddEvents={onAdd} />)
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+  })
+
   it('finds the meeting an Outlook mail says was called off, and removes it', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     let held: Invite | null = null

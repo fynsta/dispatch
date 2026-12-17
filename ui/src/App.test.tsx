@@ -652,7 +652,7 @@ describe('moving around', () => {
   it('starts a message with files dropped on the window', async () => {
     await start()
     const app = document.querySelector('.app')!
-    const files = { dataTransfer: { types: ['Files'], files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] } }
+    const files = { dataTransfer: { types: ['Files'], items: [{ kind: 'file', type: 'application/pdf' }], files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] } }
     fireEvent.dragOver(app, files)
     expect(document.querySelector('.files-over')).toHaveTextContent('Drop to attach to a new message')
     fireEvent.dragLeave(app, { relatedTarget: null })

@@ -52,7 +52,6 @@ import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
 import type { Draft, Saved } from '../../server/api/compose.ts'
-import type { Invite } from '../../server/api/calendar.ts'
 import { useFileDrop } from './app/useFileDrop'
 import { useTour } from './app/useTour'
 import { MINUTE_MS } from '../../server/text/dates.ts'
@@ -84,7 +83,8 @@ function Main() {
   const { setOverlay } = screen
   const { section, inFeeds, inContacts, view, setView, show, showSection, search } = looking
   const shared = useShared()
-  const pane = settings.appearance.readingPane
+  const { appearance } = settings
+  const pane = appearance.readingPane
   const listKept = pane !== 'off'
   const room = useRoom({ pane, settings, saveSettings })
   const [safetyVersion, setSafetyVersion] = useState(0)
@@ -107,7 +107,6 @@ function Main() {
     selectThread, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
     current, listBeside, reload, refresh: refreshList,
   } = list
-  const { appearance } = settings
   const openedOut = useOpenedOut({
     on: appearance.listing === 'messages',
     threads,
@@ -120,7 +119,6 @@ function Main() {
   const booking = useBooking()
   const extensions = useExtensions({ settings, saveSettings, notify, remember: screen.remember, keymap: data.keymap })
   const { dayShown } = calendar
-  const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
   const feedIcons = useMemo(() => new Map((folders[FEEDS]?.all ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
   const elsewhere = section === 'calendar' || section === 'tasks'
   const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !poppedOut
@@ -129,7 +127,7 @@ function Main() {
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = sectionOn(settings, 'people')
   const sections = sectionsOn(settings)
-  const together = (accounts?.length ?? 0) > 1 && settings.appearance.allAccounts
+  const together = (accounts?.length ?? 0) > 1 && appearance.allAccounts
   const writingAccount = () => mailAccountOf(view) ?? defaultSendingAccount
 
   const nav = useNavigation({ together, sections, besideList, openSection: history.openSection })
@@ -226,24 +224,12 @@ function Main() {
     setReading(true)
   }
 
-  function removeInvite(invite: Invite) {
-    if (!invite.event) return
-    const thread = openThread
-    const done = thread && canMarkDone(thread)
-    calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: Boolean(invite.repeat) }, { now: true, then: done ? () => markDone([thread]) : undefined })
-  }
-
-  function answeredInvite() {
-    const thread = openThread
-    if (thread?.messages.length === 1 && canMarkDone(thread)) markDone([thread])
-  }
-
   function showOriginal() {
     const m = (openThread && reader.current?.focused()) || current?.latest
     if (m) setOverlay({ name: 'source', summary: m })
   }
 
-  const fileDrop = useFileDrop({ writingAccount, files, composer })
+  const fileDrop = useFileDrop({ writingAccount, files, composer, calendar })
 
   function runCommand(id: string) {
     if (id === 'palette') return void runShortcut(id)
@@ -343,11 +329,11 @@ function Main() {
   const scope: AppScope = {
     data, screen, looking, list, openEntry, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, foundWhileTyping,
-    accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
+    accounts: accounts ?? [], answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedIcons, inContacts, inFeeds, kb,
     labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
-    removeInvite, answeredInvite, safetyVersion, recheckSafety, mailVersion, section, sections, sendAndDone,
+    safetyVersion, recheckSafety, mailVersion, section, sections, sendAndDone,
     showOriginal, startAt, subtitle, title, together, images,
   }
 

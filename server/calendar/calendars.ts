@@ -14,11 +14,12 @@ import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
 import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach, rowId } from '../syncing.ts'
 import { t } from '../text/words.ts'
+import { midOf } from '../text/addresses.ts'
 import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { fromFile, get, SUBSCRIPTION, subscriptionCalendars } from './subscriptions.ts'
 import { DAY_MS, HOUR_MS, MINUTE_MS, msOf } from '../text/dates.ts'
-import { allResources, apply, BIRTHDAYS, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, keptSpan, occurrencesOfResource, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { allResources, apply, BIRTHDAYS, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, keptSpan, occurrencesOfResource, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceKey, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, kindOfSource, list, ownerOf, sourceOf, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
@@ -291,6 +292,14 @@ export function occurrenceOf(calendarId: string, uid: string) {
   const row = (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? ORDER BY start_ms LIMIT 1').get(calendarId, uid) as OccurrenceRow | undefined)
   return row ? shape(row) : null
 }
+
+export function addedFrom(messageId: string) {
+  const row = data().prepare(`SELECT o.calendar, o.href, o.uid, o.key FROM occurrences o JOIN resources r USING (calendar, href) WHERE instr(${UNFOLDED}, ?) > 0 ORDER BY o.start_ms LIMIT 1`).get(`URL:${midOf(messageId)}`) as OccurrenceKey | undefined
+  return row ? idOf(row) : null
+}
+
+export const holds = (calendarId: string, summary: string, startMs: number) =>
+  Boolean(data().prepare('SELECT 1 FROM occurrences WHERE calendar = ? AND summary = ? AND start_ms = ?').get(calendarId, summary, startMs))
 
 export const accountIdOf = (id: string) => calendarRow(id)?.source
 

@@ -5,7 +5,9 @@ import { shownEventColor } from '../../../server/colors.ts'
 import { t } from '../i18n'
 import { bookingText } from '../mail/bookingText'
 import { addDays, dayKey, HOUR_MS, startOfDay } from '../../../server/text/dates.ts'
-import { placeFor } from '../placing'
+import { colorOf, placeFor } from '../placing'
+import { accountName } from '../../../server/accounts/names.ts'
+import type { Account } from '../../../server/api/accounts.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export type Pending = { start: string; end: string; made: boolean }
@@ -18,7 +20,15 @@ export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) =>
 
 export const defaultCalendar = (calendars: CalendarInfo[], account?: string) => placeFor(writableOf(calendars), (c) => Boolean(c.main) && c.source === account, stored<string>(LAST_CALENDAR))
 
+export function writableDefaultFirst(calendars: CalendarInfo[]) {
+  const first = defaultCalendar(calendars)
+  return first ? [first, ...writableOf(calendars).filter((c) => c !== first)] : []
+}
+
 export const remember = (calendar: string) => store(LAST_CALENDAR, calendar)
+
+export const calendarCommands = (among: CalendarInfo[], accounts: Account[], pick: (calendar: CalendarInfo) => void): Command[] =>
+  among.map((c) => ({ id: `calendar:${c.id}`, label: c.name, group: accountName(accounts.find((a) => a.id === c.source)!), swatch: colorOf(c, accounts), run: () => pick(c) }))
 
 export const colorCommands = (offered: EventColor[], group: string, pick: (color: EventColor | null) => void): Command[] => [
   ...offered.map((c) => ({ id: `color:${c.id}`, label: c.name, group, swatch: shownEventColor(c.color), run: () => pick(c) })),

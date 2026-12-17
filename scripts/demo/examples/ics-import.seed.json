@@ -1,0 +1,31 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [{ "summary": "Design review", "day": 0, "at": "14:00", "minutes": 60, "location": "Room 4.12" }]
+    },
+    {
+      "name": "Personal",
+      "color": "#34C759",
+      "events": [{ "summary": "Dentist", "day": 1, "at": "16:30", "minutes": 45 }]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Stadthalle Tickets <tickets@stadthalle.test>",
+      "subject": "Your tickets: Winter Jazz Night",
+      "text": "Thank you for your order.\n\nWinter Jazz Night\nTwo seats, row 7\n\nThe event is attached, so you can add it to your calendar.",
+      "invite": { "method": "PUBLISH", "uid": "jazz-night@stadthalle.test", "summary": "Winter Jazz Night", "day": 2, "at": "20:00", "minutes": 150, "location": "Stadthalle, Großer Saal" },
+      "minutesAgo": 25
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Climbing on Friday?",
+      "text": "Hi Mila,\n\nshall we go climbing on Friday evening?\n\nJonas",
+      "minutesAgo": 60
+    }
+  ]
+}

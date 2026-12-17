@@ -42,8 +42,14 @@ export const isPdf = begins('%PDF-')
 export const isZip = begins('PK\x03\x04')
 export const isCompoundFile = begins('\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1')
 
+const CALENDAR_TYPES = ['text/calendar', 'application/ics']
+
+export const CALENDAR_ACCEPT = ['.ics', ...CALENDAR_TYPES].join(',')
+
+export const isCalendarName = (name: string) => /\.ics$/i.test(name)
+
 export const isCalendarFile = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
-  /^(text\/calendar|application\/ics)$/i.test(contentType) || /\.ics$/i.test(filename ?? '')
+  CALENDAR_TYPES.includes(contentType.toLowerCase()) || isCalendarName(filename ?? '')
 
 export const isPass = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
   /^application\/vnd\.apple\.pkpass$/i.test(contentType) || /\.pkpass$/i.test(filename ?? '')

@@ -15,6 +15,8 @@ import { useView } from './view'
 import { sectionOn } from '../../../server/sections.ts'
 import type { CalendarChange, CalendarInfo, Invite, Occurrence } from '../../../server/api/calendar.ts'
 import { startDate } from '../times'
+import { useFilePicker } from '../useFilePicker'
+import { CALENDAR_ACCEPT } from '../../../server/mail/filekinds.ts'
 import type { Message } from '../../../server/api/mail.ts'
 
 export function useCalendar() {
@@ -57,6 +59,12 @@ export function useCalendar() {
     notify: (text) => notify(text, false, 6 * SECOND_MS),
     choose: (commands, placeholder) => setOverlay({ name: 'palette', commands, placeholder }),
   })
+  const importEvents = eventDialogs.actions.importEvents
+  const importEventFiles = (files: File[]) =>
+    Promise.all(files.map((f) => f.text()))
+      .then(importEvents)
+      .catch((e) => notify((e as Error).message))
+  const { open: pickEvents, input: eventsInput } = useFilePicker(importEventFiles, { multiple: true, accept: CALENDAR_ACCEPT, label: t('Events to import') })
   const [calendarMode, setCalendarMode] = usePlace('calendar', 'week')
   const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; uid?: string } | null>(null)
   useEffect(() => {
@@ -108,6 +116,7 @@ export function useCalendar() {
 
   const calendarCommands = (): Command[] => [
     { id: 'new-event-editor', label: t('New event in the editor…'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
+    { id: 'import-events', label: t('Import events…'), group: t('Calendar'), run: pickEvents },
     { id: 'calendar-declined', label: declinedHidden ? t('Show declined events') : t('Hide declined events'), group: t('Calendar'), run: () => saveSettings({ calendarDeclinedHidden: !declinedHidden }) },
     ...(showsTasks ? [{ id: 'calendar-done', label: doneHidden ? t('Show done tasks') : t('Hide done tasks'), group: t('Calendar'), run: () => saveSettings({ calendarDoneHidden: !doneHidden }) }] : []),
     { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => openSettings('calendars') },
@@ -141,6 +150,9 @@ export function useCalendar() {
     toggleDay,
     openLink,
     commands: calendarCommands,
+    importEvents,
+    importEventFiles,
+    eventsInput,
   }
 }
 

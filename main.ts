@@ -1,11 +1,13 @@
 import { app, BrowserWindow, dialog, nativeTheme, safeStorage, screen, shell, type OpenDialogOptions } from 'electron'
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { startServerProcess } from './desktop/server.ts'
 import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
 import { messageLink } from './server/system/dispatchLinks.ts'
+import { isCalendarName } from './server/mail/filekinds.ts'
 import { within } from './server/scheduler.ts'
 import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
@@ -49,14 +51,34 @@ const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ sho
 const quiet = headless && !pageNotifications
 const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand })
 
+function deliver(event: ServerEvent) {
+  if (server) show(event)
+  else launchedBy = event
+}
+
 function openLink(url: string) {
   const type = /^mailto:/i.test(url) ? 'mailto' : /^dispatch:/i.test(url) ? 'link' : null
   if (!type) return false
-  if (server) show({ type, url })
-  else launchedBy = { type, url }
+  deliver({ type, url })
   return true
 }
 app.on('open-url', (event, url) => openLink(url) && event.preventDefault())
+
+const opening: Promise<string | null>[] = []
+
+function openFile(path: string) {
+  if (!isCalendarName(path)) return false
+  opening.push(readFile(path, 'utf8').catch(() => null))
+  // macOS sends one open-file per file of a multiple selection, one right after another.
+  if (opening.length === 1) setTimeout(deliverFiles)
+  return true
+}
+
+async function deliverFiles() {
+  const texts = (await Promise.all(opening.splice(0))).filter((text) => text !== null)
+  if (texts.length) deliver({ type: 'ics', texts })
+}
+app.on('open-file', (event, path) => openFile(path) && event.preventDefault())
 
 const HANDOFF = 'com.fynsta.dispatch.conversation'
 const SPOTLIGHT = 'com.apple.corespotlightitem'
@@ -76,12 +98,12 @@ function reading(what: Parameters<NonNullable<Abilities['reading']>>[0]) {
   app.setUserActivity(HANDOFF, { messageId: what.messageId, account: what.account }, what.webpage ?? undefined)
 }
 
-const linkIn = (argv: string[]) => argv.find((arg) => /^(mailto|dispatch):/i.test(arg))
+const openFrom = (argv: string[]) => argv.slice(1).map((arg) => openLink(arg) || openFile(arg)).some(Boolean)
 const isSecondInstance = !mac && !headless && !app.requestSingleInstanceLock()
 if (isSecondInstance) app.quit()
 else if (!mac && !headless) {
-  app.on('second-instance', (event, argv) => openLink(linkIn(argv) ?? '') || (server && show()))
-  openLink(linkIn(process.argv) ?? '')
+  app.on('second-instance', (event, argv) => openFrom(argv) || (server && show()))
+  openFrom(process.argv)
 }
 
 const drafts: Map<string, BrowserWindow> = new Map()

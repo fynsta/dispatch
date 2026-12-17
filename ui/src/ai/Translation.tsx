@@ -100,9 +100,24 @@ export function useTranslated({ accountId, texts, from, by }: { accountId: strin
   return { translations: kept ? translations : undefined, running, error, downloading, download, retry: () => setAttempt((n) => n + 1) }
 }
 
-export function SelectionTranslation({ accountId, text, x, y, by }: { accountId: string; text: string; x: number; y: number; by: Translator }) {
+export function SelectionTranslation({ accountId, text, x, y, by, onClose }: { accountId: string; text: string; x: number; y: number; by: Translator; onClose: () => void }) {
   const { translations, error } = useTranslated({ accountId, texts: [text], by })
+  useClosedFromOutside(onClose)
   return <LinkTip url={error?.message ?? translations?.[0] ?? t('Translating…')} x={x} y={y} note previews={false} />
+}
+
+function useClosedFromOutside(close: () => void) {
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close())
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('keydown', escape, true)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('keydown', escape, true)
+    }
+  }, [])
 }
 
 export function TranslationNote({ translated: { running, error, downloading, download, retry }, from, onOriginal }: { translated: Translated; from?: string; onOriginal: () => void }) {

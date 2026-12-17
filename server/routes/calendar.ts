@@ -3,6 +3,7 @@ import { answerInvitation, answerProposal, proposeTime } from '../calendar/answe
 import * as calendars from '../calendar/calendars.ts'
 import { withBookings } from '../calendar/links.ts'
 import { draftOf } from '../calendar/requested.ts'
+import { importEvents } from '../calendar/importing.ts'
 import { freeBusy, timesToPropose } from '../calendar/freebusy.ts'
 import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
@@ -102,7 +103,7 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     res.json(event)
   })
 
-  app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(req.query.id)))
+  app.get('/api/event/booking', async (req, res) => res.json(await bookingOf(req.query.id)))
 
   app.get('/api/meeting', async (req, res) => {
     const { account, uid, start, subject, topic, organizer, name, messageId } = req.query
@@ -127,6 +128,8 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
   app.get('/api/clashes',(req, res) => res.json(calendars.clashes(req.query.start, req.query.end, { uid: req.query.uid })))
 
   app.get('/api/calendars/writable', (req, res) => res.json(writableCalendars()))
+
+  app.post('/api/calendars/:id/import', async (req, res) => res.json(await importEvents(req.params.id, req.body.ics)))
 
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body

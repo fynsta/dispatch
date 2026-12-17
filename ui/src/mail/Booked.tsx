@@ -6,7 +6,7 @@ import { messageAsked } from '../api'
 import { EventKindIcon } from '../components/EventKindIcon'
 import { ToldBy } from '../components/ToldBy'
 import { t, tx } from '../i18n'
-import { Confirm } from '../components/Confirm'
+import { AddToCalendar } from '../calendar/AddToCalendar'
 import { lengthText } from '../times'
 import type { Booked, BookedEvent } from '../../../server/api/bookings.ts'
 import type { Message, Summary } from '../../../server/api/mail.ts'
@@ -128,14 +128,3 @@ export const ChangeOver = ({ city, minutes }: { city: string; minutes: number })
   </div>
 )
 
-function AddToCalendar({ gmailAdds, onAdd }: { gmailAdds?: string; onAdd: () => void }) {
-  const [asking, setAsking] = useState(false)
-  return (
-    <>
-      <button type="button" className="ghost" onClick={() => (gmailAdds && Date.parse(gmailAdds) > Date.now() ? setAsking(true) : onAdd())}>
-        {t('Add to calendar')}
-      </button>
-      {asking && <Confirm title={t('Gmail usually adds this itself')} detail={t('It does within a few minutes of the mail coming. Adding it now may add it twice.')} confirm={t('Add anyway')} cancel={t('Cancel')} onConfirm={onAdd} onClose={() => setAsking(false)} />}
-    </>
-  )
-}

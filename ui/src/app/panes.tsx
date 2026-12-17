@@ -24,6 +24,7 @@ import { TasksView } from '../tasks/TasksView'
 import { EntryPreview } from '../list/EntryPreview'
 import { listOf } from './sections'
 import { headsSplit, listHead, readerBar } from './toolbars'
+import type { Invite } from '../../../server/api/calendar.ts'
 import type { AppLayoutScope } from './layout'
 import type { Person } from '../../../server/api/person.ts'
 import type { Summary } from '../../../server/api/mail.ts'
@@ -145,10 +146,14 @@ function listPage(scope: AppLayoutScope) {
 }
 
 function conversationReader(scope: AppLayoutScope, thread: Thread, conversation: NonNullable<AppLayoutScope['composer']['shownConversation']>) {
-  const { calendar, tasks, people, feedIcons, startAt, safetyVersion, mailVersion, reader, images, removeInvite, answeredInvite, openMail } = scope
+  const { calendar, tasks, people, feedIcons, startAt, safetyVersion, mailVersion, reader, images, openMail } = scope
   const { settings, addToSetting, desktop, bodies } = scope.data
   const { reply, outgoingOf, editDraft, writeToFrom } = scope.composer
-  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
+  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen, markDone, canMarkDone } = scope.triage
+  const removeInvite = (invite: Invite) =>
+    invite.event &&
+    calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: Boolean(invite.repeat) }, { now: true, then: canMarkDone(thread) ? () => markDone([thread]) : undefined })
+  const answeredInvite = () => thread.messages.length === 1 && canMarkDone(thread) && markDone([thread])
   const { look, saveAttachments } = scope.files
   const { calendarOn } = calendar
   const { isOwn } = people

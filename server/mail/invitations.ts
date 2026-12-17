@@ -78,7 +78,7 @@ export class CalendarMail {
     const answer = isAnswer(said) ? said : null
     const answered = { ...invite, answer }
     if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(this.mail.from)[0]?.address?.toLowerCase()) }
-    return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }), ...(['REQUEST', 'REPLY'].includes(invite.method) && inYourCalendar(account, invite)) }
+    return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }), ...inYourCalendar(account, invite, this.mail.messageId) }
   }
 
   ask(): Message['meeting'] | null {
@@ -115,9 +115,16 @@ export class CalendarMail {
   }
 }
 
-function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence' | 'attendees'>) {
+function occurrenceIn(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence'>, messageId: string | undefined) {
+  if (invite.method === 'PUBLISH') return messageId ? calendars.addedFrom(messageId) : null
+  if (invite.method === 'REPLY') return calendars.ownOccurrence(account.id, invite.uid, invite.occurrence ?? null)
+  if (invite.method === 'REQUEST') return calendars.invitedOccurrence(account.id, invite.uid, invite.occurrence ?? null)
+  return null
+}
+
+function inYourCalendar(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence' | 'attendees'>, messageId: string | undefined) {
   const reply = invite.method === 'REPLY'
-  const id = (reply ? calendars.ownOccurrence : calendars.invitedOccurrence)(account.id, invite.uid, invite.occurrence ?? null)
+  const id = occurrenceIn(account, invite, messageId)
   const event = id && reading.event(id)
   if (!event || event.cancelled) return null
   const said = new Map(invite.attendees.map((a) => [a.address?.toLowerCase(), a.status]))

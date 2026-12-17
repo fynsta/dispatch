@@ -194,6 +194,23 @@ describe('the calendar’s sidebar', () => {
     expect(within(editor).getByRole('combobox', { name: 'Calendar' })).toHaveValue('k1')
   })
 
+  it('imports the events of a dropped calendar file into the calendar picked', async () => {
+    const server = withCalendar()
+    server.calendars.push({ ...server.calendars[0], id: 'k1', source: 'a1', name: 'Home', writable: true, url: undefined }, { ...server.calendars[0], id: 'k2', source: 'a1', name: 'Work', writable: true, url: undefined })
+    server.on('POST calendars/k2/import', () => ({ added: 2, known: 0 }))
+    await start(server)
+    const app = document.querySelector('.app')!
+    const file = new File(['BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'], 'concerts.ics', { type: 'text/calendar' })
+    const dropped = { dataTransfer: { types: ['Files'], items: [{ kind: 'file', type: 'text/calendar' }], files: [file] } }
+    fireEvent.dragOver(app, dropped)
+    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to add to a calendar')
+    fireEvent.drop(app, dropped)
+    await screen.findByPlaceholderText('Add events to…')
+    fireEvent.click(palette().getByText('Work'))
+    await waitFor(() => expect(server.requests('POST calendars/k2/import').map((r) => r.body)).toEqual([{ ics: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' }]))
+    await screen.findByText('Added 2 events to me@example.com · Work')
+  })
+
   it('subscribes and unsubscribes', async () => {
     const server = await start()
     go('c')
@@ -1176,6 +1193,7 @@ describe('making and changing events', () => {
     await screen.findByPlaceholderText('Move “Dentist” to…')
     fireEvent.click(palette().getByText('Work'))
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', calendar: 'c3' } }]))
+    await screen.findByText('Moved “Dentist” to me@example.com · Work')
   })
 
   it('colors an event with L from its calendar’s colors', async () => {
