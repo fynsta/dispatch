@@ -1,5 +1,5 @@
 import { decodeEntities, parseHtmlFragment } from '../text/html.ts'
-import { shownHost, webUrl } from '../net/hosts.ts'
+import { siteOf, webUrl } from '../net/hosts.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 
 export const absolute = (href: unknown, base?: string) => (href ? (webUrl(href, base)?.href ?? null) : null)
@@ -35,12 +35,16 @@ function* linkTags(html: string): Generator<(name: string) => string | undefined
   }
 }
 
-export function withEmbedsLinked(html: string) {
-  if (!/<iframe\b/i.test(html)) return html
+export function readable(html: string) {
+  if (!/<iframe\b|data-expand-label/i.test(html)) return html
   const document = parseHtmlFragment(html)
   for (const frame of document.querySelectorAll('iframe')) {
     const src = webAddress(frame.getAttribute('src') ?? '')
     if (src) frame.outerHTML = `<p>${embedLink(src, frame.getAttribute('title')?.trim())}</p>`
+  }
+  // Substack's toggle holds both labels and shows one by its own stylesheet.
+  for (const toggle of document.querySelectorAll('[data-expand-label] > details > summary')) {
+    toggle.textContent = toggle.parentElement!.parentElement!.getAttribute('data-expand-label')
   }
   return document.body.innerHTML
 }
@@ -48,7 +52,7 @@ export function withEmbedsLinked(html: string) {
 function embedLink(src: URL, title?: string) {
   const video = /^(?:www\.)?youtube(?:-nocookie)?\.com$/.test(src.hostname) && /^\/embed\/([\w-]{11})$/.exec(src.pathname)?.[1]
   if (video) return `<a class="dispatch-video" href="https://www.youtube.com/watch?v=${video}"><img src="https://i.ytimg.com/vi/${video}/hqdefault.jpg" alt="${escape(title ?? '')}"></a>`
-  return `<a class="dispatch-embed" href="${escape(src.href)}">${escape(title || shownHost(src))}</a>`
+  return `<a class="dispatch-embed" href="${escape(src.href)}">${escape(title || siteOf(src.hostname))}</a>`
 }
 
 const webAddress = (src: string) => webUrl(src.startsWith('//') ? `https:${src}` : src)

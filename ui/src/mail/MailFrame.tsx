@@ -86,7 +86,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   ::-webkit-scrollbar-thumb { min-width: 32px; border: 3px solid transparent; border-radius: 999px; background: color-mix(in srgb, ${ink} 24%, transparent); background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, ${ink} 45%, transparent); }
   ${videoPlayerStyle}
-  /* Embeds a feed sent, as links (withEmbedsLinked): a video's thumbnail cropped to the video's shape, under a play
+  /* Embeds a feed sent, as links (readable): a video's thumbnail cropped to the video's shape, under a play
      button, and anything else as a card. */
   a.dispatch-video { position: relative; display: inline-block; max-width: 100%; vertical-align: top; line-height: 0; border-radius: 8px; overflow: hidden; }
   a.dispatch-video img { width: 560px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }

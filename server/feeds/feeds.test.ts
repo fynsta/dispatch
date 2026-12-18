@@ -688,6 +688,7 @@ describe('feed items as messages', () => {
     const embeds = [
       '<iframe width="560" src="https://www.youtube-nocookie.com/embed/aNmKghTvj0E?rel=0&amp;autoplay=0" allowfullscreen></iframe>',
       '<iframe src="//datawrapper.example/rfiFi/31/"></iframe>',
+      '<iframe src="https://77cdfb45-0c56.substackcode.com/render/1"></iframe>',
       '<iframe title="Rents &amp; wages" src="https://charts.example/1"></iframe>',
       '<iframe src="javascript:alert(1)"></iframe>',
     ]
@@ -697,9 +698,24 @@ describe('feed items as messages', () => {
       '<p>Watch this.</p>' +
         '<p><a class="dispatch-video" href="https://www.youtube.com/watch?v=aNmKghTvj0E"><img src="https://i.ytimg.com/vi/aNmKghTvj0E/hqdefault.jpg" alt=""></a></p>' +
         '<p><a class="dispatch-embed" href="https://datawrapper.example/rfiFi/31/">datawrapper.example</a></p>' +
+        '<p><a class="dispatch-embed" href="https://77cdfb45-0c56.substackcode.com/render/1">substackcode.com</a></p>' +
         '<p><a class="dispatch-embed" href="https://charts.example/1">Rents &amp; wages</a></p>' +
         '<iframe src="javascript:alert(1)"></iframe>' +
         '<img alt="<iframe src=//youtube.com/embed/AAAAAAAAAAA></iframe>">',
+    )
+  })
+
+  it('labels a collapsed section with its label to expand', async () => {
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    const [three] = reading.page('INBOX').messages
+    const collapsed =
+      '<div class="collapsed-content" data-expand-label="Show more" data-collapse-label="Show less"><details><summary class="collapsed-content-toggle">' +
+      '<span><span class="collapsed-content-toggle-label-more">Show more</span><span class="collapsed-content-toggle-label-less">Show less</span></span>' +
+      '</summary><div><p>Methodology.</p></div></details></div>'
+    db.prepare('UPDATE items SET html = ? WHERE uid = ?').run(collapsed, three.uid)
+    db.close()
+    expect((await reading.message(three.uid)).html).toBe(
+      '<div class="collapsed-content" data-expand-label="Show more" data-collapse-label="Show less"><details><summary class="collapsed-content-toggle">Show more</summary><div><p>Methodology.</p></div></details></div>',
     )
   })
 

@@ -4,7 +4,7 @@ import type { Failure } from '../net/http.ts'
 import { clauses, flagOf, isAnywhere, KEYS, placeClauses, type Token } from '../query.ts'
 import { ALWAYS, contains, containsAny, dated, fullTextIn, matchingBy, NEVER, type Condition } from '../mail/cacheQuery.ts'
 import { writtenIn } from '../text/languages.ts'
-import { withEmbedsLinked } from './pages.ts'
+import { readable } from './pages.ts'
 import { isAbout, readArticle, showsMedia } from './article.ts'
 import { stripTags } from '../text/html.ts'
 import { addDays, SECOND_MS } from '../text/dates.ts'
@@ -123,7 +123,7 @@ export async function message(uid: number | string, { whole = false } = {}): Pro
     row = itemOf(uid) ?? row
   }
   const shown = (articles && row.article) || row.html
-  const html = shown && withEmbedsLinked(shown)
+  const html = shown && readable(shown)
   const language = writtenIn(html ? stripTags(html) : (row.text ?? ''))
   return {
     subject: row.title,
