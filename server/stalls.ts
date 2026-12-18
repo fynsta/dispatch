@@ -78,12 +78,16 @@ let timer: Loop | null = null
 export function start() {
   timer?.stop()
   let last = performance.now()
+  let cpu = process.cpuUsage()
   timer = scheduler.every(limits.every, () => {
     const now = performance.now()
-    const held = now - last - limits.every
+    const used = process.cpuUsage(cpu)
+    // The clock keeps running while the computer sleeps; only the CPU time spent shows the process was busy.
+    const held = Math.min(now - last, (used.user + used.system) / 1000) - limits.every
     if (held >= limits.held) log.warn('stall: Dispatch was held up', { seconds: (held / SECOND_MS).toFixed(1), during: named([...underway, ...ended].filter((entry) => entry.from <= now - held)) })
     ended = []
     last = now
+    cpu = process.cpuUsage()
   })
 }
 

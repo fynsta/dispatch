@@ -80,4 +80,13 @@ describe('the main process held up', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(logged()).toEqual([])
   })
+
+  it('is not logged while the computer sleeps', async () => {
+    Object.assign(limits, { every: 20, held: 150 })
+    start()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(logged()).toEqual([])
+  })
 })
