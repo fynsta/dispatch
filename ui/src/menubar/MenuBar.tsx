@@ -42,12 +42,13 @@ export function MenuBar() {
   useEffect(() => {
     if (replying) reply.current?.focus()
   }, [replying])
+  const loaded = Boolean(data || failed)
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return
+    if (!loaded || typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(([entry]) => void call('POST /api/menubar/height', { height: entry.borderBoxSize[0].blockSize }).catch(() => {}))
     watch.observe(page.current!)
     return () => watch.disconnect()
-  }, [])
+  }, [loaded])
 
   const mail = data?.mail ?? []
   const current = mail[selected]

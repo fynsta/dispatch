@@ -53,6 +53,7 @@ export function trayItem({ icon, appIcon, mac, windows, show, address }: { icon:
   let popover: BrowserWindow | null = null
   let size = POPOVER
   let blurred = 0
+  let opening = false
 
   function menu() {
     if (mac) return
@@ -81,10 +82,16 @@ export function trayItem({ icon, appIcon, mac, windows, show, address }: { icon:
   function toggle() {
     if (popover?.isVisible()) return popover.hide()
     if (!tray || Date.now() - blurred < CLOSING) return
-    popover ??= made()
-    place(popover)
-    popover.show()
-    popover.focus()
+    if (popover) return open(popover)
+    popover = made()
+    opening = true
+  }
+
+  function open(window: BrowserWindow) {
+    opening = false
+    place(window)
+    window.show()
+    window.focus()
   }
 
   function place(window: BrowserWindow) {
@@ -145,7 +152,9 @@ export function trayItem({ icon, appIcon, mac, windows, show, address }: { icon:
     badge,
     fit(tall: number) {
       size = popoverSize(tall)
-      if (popover) place(popover)
+      if (!popover) return
+      if (opening) return open(popover)
+      place(popover)
     },
     menu,
     exists: () => tray !== null,

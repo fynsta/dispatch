@@ -28,6 +28,27 @@ describe('the menu bar popover', () => {
     expect(screen.getByText('Numbers')).toBeInTheDocument()
   })
 
+  it('reports its height only once its mail has loaded', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly seen: ResizeObserverCallback) {}
+        observe() {
+          this.seen([{ borderBoxSize: [{ blockSize: 120 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        disconnect() {}
+      },
+    )
+    let answer = (_: unknown) => {}
+    const server = open([])
+    server.on('GET menubar', () => new Promise((resolve) => (answer = resolve)))
+    server.on('POST menubar/height', () => ({}))
+    await waitFor(() => expect(server.requests('GET menubar')).toHaveLength(1))
+    expect(server.requests('POST menubar/height')).toHaveLength(0)
+    await act(async () => answer({ unread: 0, mail: [] }))
+    await waitFor(() => expect(server.requests('POST menubar/height')).toHaveLength(1))
+  })
+
   it('says so when nothing is unread', async () => {
     open([], 0)
     await waitFor(() => expect(screen.getByText('Nothing unread')).toBeInTheDocument())
