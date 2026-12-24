@@ -56,7 +56,7 @@ describe('starting', () => {
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('dialog', { name: 'Everything else' })).toHaveTextContent('6 of 6')
     fireEvent.click(within(card()).getByRole('button', { name: 'Open mail links in Dispatch' }))
-    await waitFor(() => expect(server.requests('POST desktop/mail-app')).toHaveLength(1))
+    await waitFor(() => expect(server.requests('POST desktop/default-app')).toHaveLength(1))
     fireEvent.click(within(card()).getByRole('button', { name: 'Finish' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })

@@ -2153,6 +2153,9 @@ describe('calendars', () => {
     expect((await api(`clashes?${clash}`)).body.map((o) => o.summary)).toEqual(['Planning'])
     expect((await api('occurrences/search?q=plan')).body).toEqual([expect.objectContaining({ id: found[0].id, summary: 'Planning' })])
     expect((await api('occurrences/search?q=plan is:unread')).body).toEqual([])
+    const file = await fetch(`${base}/api/event/ics?id=${encodeURIComponent(found[0].id)}`, { headers: { 'x-dispatch-token': token } })
+    expect(file.headers.get('content-disposition')).toBe('attachment; filename=Planning.ics')
+    expect(await file.text()).toMatch(/^BEGIN:VCALENDAR[^]*SUMMARY:Planning[^]*END:VCALENDAR\r\n$/)
     expect((await api(`calendars/${calendar.id}`, { hidden: true }, 'PATCH')).body).toMatchObject({ hidden: true })
     expect((await api(`occurrences?${span}`)).body).toEqual([])
     expect((await api('occurrences/search?q=plan')).body).toEqual([])
@@ -2495,6 +2498,7 @@ describe('the Mac app', () => {
       quickLook: false,
       thumbnails: false,
       mailApp: null,
+      calendarApp: null,
       login: null,
       print: false,
       pdf: false,
@@ -2516,9 +2520,9 @@ describe('the Mac app', () => {
       body: { error: 'Printing is only in the app.' },
     })
     expect((await api('pdf', { html: '<p>Hi</p>', allowed: [] })).status).toBe(404)
-    expect(await api('desktop/mail-app', {})).toEqual({
+    expect(await api('desktop/default-app', { app: 'mailApp' })).toEqual({
       status: 404,
-      body: { error: 'Only the app can open mail links.' },
+      body: { error: 'Only the app can open links.' },
     })
     expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
     expect((await api('attachments/save', { account: 'a', folder: 'INBOX', uid: 1 })).status).toBe(404)
@@ -2585,6 +2589,7 @@ describe('the Mac app', () => {
         quickLook: true,
         thumbnails: true,
         mailApp: 'other',
+        calendarApp: null,
         login: false,
         print: true,
         pdf: true,
@@ -2598,7 +2603,7 @@ describe('the Mac app', () => {
         browser: 'Google Chrome',
       })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
-      expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
+      expect((await call('desktop/default-app', { app: 'mailApp' })).body).toEqual({ mailApp: 'default', calendarApp: null })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
     })
 

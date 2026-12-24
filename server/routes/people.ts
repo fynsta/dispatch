@@ -8,7 +8,7 @@ import { changeGroup, changeLabel, contactGroups, newGroup } from '../contacts/g
 import { groupAddresses, groupMembers } from '../contacts/groupAddresses.ts'
 import { pictureOf } from '../contacts/pictures.ts'
 import { accountContacts, readContactsAgain } from '../contacts/saved.ts'
-import { editContact, saveContact } from '../contacts/save-contact.ts'
+import { editContact, importContacts, saveContact } from '../contacts/save-contact.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from '../contacts/merge.ts'
 import { syncLinks } from '../contacts/links.ts'
 import { keepApart, keepCopy } from '../contacts/copies.ts'
@@ -19,6 +19,8 @@ import { inert, type Context } from './shared.ts'
 import { routes } from '../api/people.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
+
+const placeAsked = ({ accountId, bookId }: { accountId?: string; bookId?: string }) => (bookId ? { book: bookId } : getAccount(String(accountId)))
 
 export function peopleRoutes(server: Express, { broadcast }: Context) {
   const app = serving(server, routes)
@@ -62,10 +64,12 @@ export function peopleRoutes(server: Express, { broadcast }: Context) {
   app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
 
   app.post('/api/contacts/save', async (req, res) => {
-    const { accountId, bookId, name, organization, title, addresses, labels, details } = req.body
-    await saveContact(bookId ? { book: bookId } : getAccount(String(accountId)), { name, organization, title, addresses, labels, details })
+    const { name, organization, title, addresses, labels, details } = req.body
+    await saveContact(placeAsked(req.body), { name, organization, title, addresses, labels, details })
     res.json({ saved: true })
   })
+
+  app.post('/api/contacts/import', async (req, res) => res.json(await importContacts(placeAsked(req.body), req.body.files)))
 
   app.patch('/api/contacts', async (req, res) => {
     const { address, name, organization, title, addresses, labels, details } = req.body

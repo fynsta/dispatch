@@ -60,6 +60,7 @@ export function MessageBody({
   onOpenMail,
   onShowEvent,
   onAddEvents,
+  onImportEvents,
   onPerson,
   onPersonMenu,
   onShown,
@@ -75,7 +76,7 @@ export function MessageBody({
   Props,
   | 'bodies' | 'images' | 'safetyVersion' | 'onDismiss' | 'onLoaded' | 'quickLook' | 'thumbnails' | 'onSaveAll' | 'onOpenLink' | 'onOpenAs' | 'onWriteTo'
   | 'opensBehind' | 'onShowInvite' | 'onInvite' | 'onRemoveInvite' | 'onAnsweredInvite' | 'cardsVersion' | 'onOpenMail'
-  | 'onShowEvent' | 'onAddEvents' | 'onPerson' | 'onPersonMenu'
+  | 'onShowEvent' | 'onAddEvents' | 'onImportEvents' | 'onPerson' | 'onPersonMenu'
 >) {
   const { message, error } = useMessage(summary, bodies, onLoaded, safetyVersion, cardsVersion)
   const { messageId } = summary
@@ -146,7 +147,7 @@ export function MessageBody({
       )}
       {held && <ImagesOff held={held} asked={images.asks(summary, message)} sender={message.from.address} onShow={() => images.show(summary.id)} onAllow={images.allow} />}
       {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} previews={Boolean(thumbnails) && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} openMenu={openAt} />}
-      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} onAddEvents={addEvents} version={cardsVersion} />
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onOpenMail} onAddEvents={addEvents} onImportEvents={onImportEvents} version={cardsVersion} />
       {!summary.draft && (
         <>
           {message.code && <CodeCard code={message.code} />}

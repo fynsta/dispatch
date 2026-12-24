@@ -99,6 +99,16 @@ describe('InviteCard', () => {
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
+  it('adds every event of a mail that brings several', () => {
+    new FakeServer({ accounts: [me] }).install()
+    const onImport = vi.fn()
+    const message = { invite: invite({ method: 'PUBLISH', summary: 'Concert', organizer: null, attendees: [], event: 'cal-1 /concert', several: { events: 3, files: ['BEGIN:VCALENDAR'] } }) } as Message
+    render(<MessageInvite message={message} summary={mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })} isOwn={isOwn} onAddEvents={vi.fn()} onImportEvents={onImport} />)
+    screen.getByText('and 2 more events')
+    fireEvent.click(screen.getByRole('button', { name: 'Add 3 events to calendar…' }))
+    expect(onImport).toHaveBeenCalledWith(['BEGIN:VCALENDAR'])
+  })
+
   it('finds the meeting an Outlook mail says was called off, and removes it', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     let held: Invite | null = null

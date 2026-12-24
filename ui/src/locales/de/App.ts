@@ -468,6 +468,25 @@ export default {
   'Saved the search {name}': 'Suche {name} gespeichert',
   'Pick Dispatch for MAILTO in Windows’ Default apps, which just opened':
     'Wähle Dispatch unter „Standard-Apps“ von Windows, die sich gerade geöffnet haben, für MAILTO',
+  'Calendar links open in Dispatch now': 'Kalender-Links öffnen sich jetzt in Dispatch',
+  'macOS asks whether calendar links should open in Dispatch': 'macOS fragt, ob Kalender-Links in Dispatch geöffnet werden sollen',
+  'Pick Dispatch for WEBCAL in Windows’ Default apps, which just opened':
+    'Wähle Dispatch unter „Standard-Apps“ von Windows, die sich gerade geöffnet haben, für WEBCAL',
+  'Your desktop kept its calendar app: pick Dispatch in its Default Applications':
+    'Deine Arbeitsumgebung behält ihre Kalender-App: Wähle Dispatch in ihren Standardanwendungen',
+  'Open calendar links in Dispatch': 'Kalender-Links in Dispatch öffnen',
+  'Open one kind of file at a time.': 'Öffne immer nur eine Art von Dateien auf einmal.',
+  'Drop to add to your contacts': 'Loslassen, um zu deinen Kontakten hinzuzufügen',
+  'Import mail into…': 'E-Mails importieren in …',
+  'Import contacts…': 'Kontakte importieren …',
+  'Import contacts': 'Kontakte importieren',
+  'Contacts to import': 'Zu importierende Kontakte',
+  'Add contacts to…': 'Kontakte hinzufügen zu …',
+  'Added {n} contact to {place}': '{n} Kontakt zu {place} hinzugefügt',
+  'Added {n} contacts to {place}': '{n} Kontakte zu {place} hinzugefügt',
+  '{n} already in your contacts': '{n} schon in deinen Kontakten',
+  '{n} without an email address': '{n} ohne E-Mail-Adresse',
+  '{n} refused': '{n} abgelehnt',
   'Your desktop kept its mail app: pick Dispatch in its Default Applications':
     'Deine Arbeitsumgebung behält ihre E-Mail-App: Wähle Dispatch in ihren Standardanwendungen',
   'Tasks are off. Turn them on in Settings → Sections.': 'Aufgaben sind aus. Schalte sie unter Einstellungen → Bereiche ein.',

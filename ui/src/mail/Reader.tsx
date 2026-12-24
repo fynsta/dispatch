@@ -100,6 +100,7 @@ export type Props = {
   onOpenMail?: (messageId: string) => void
   onShowEvent?: (event: Pick<BookedEvent, 'start' | 'id'>) => void
   onAddEvents?: (drafts: Partial<EventDraft>[]) => void
+  onImportEvents?: (files: string[]) => void
   startAt?: string
   strip?: ReactNode
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }

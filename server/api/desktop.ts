@@ -19,6 +19,8 @@ export type Updates = v.InferOutput<typeof Updates>
 /** A function's result; a promise when the app runs the server in its own process (desktop/server.ts). */
 type Answer<T> = T | Promise<T>
 
+type DefaultApp = { isDefault(): Answer<boolean>; makeDefault(): unknown }
+
 /**
  * What only the app can do, as main.ts hands it to startServer (see startServer's comment). Each ability is missing
  * where the app can't do it (headless, another OS), and all are missing in a browser or on a standalone server.
@@ -28,7 +30,9 @@ export type Abilities = {
   // A PNG of a file's first page or look, as the system's file browser shows it; null where it has none.
   thumbnail?: (filename: string, content: Buffer) => Promise<Buffer | null>
   keyring?: boolean
-  mailApp?: { isDefault(): Answer<boolean>; makeDefault(): unknown }
+  // Being the app that opens mailto: and webcal: links.
+  mailApp?: DefaultApp
+  calendarApp?: DefaultApp
   login?: { on(): Answer<boolean>; set(on: boolean): unknown }
   theme?: (theme: Appearance['theme']) => unknown
   updates?: { state(): Answer<Updates>; check(options?: { manual?: boolean }): Promise<Updates>; install(): Answer<boolean>; start(): void; stop(): void } | null
@@ -65,6 +69,7 @@ export const Desktop = v.object({
   quickLook: v.boolean(),
   thumbnails: v.optional(v.boolean()),
   mailApp: v.nullable(v.picklist(['default', 'other'])),
+  calendarApp: v.optional(v.nullable(v.picklist(['default', 'other']))),
   login: v.nullable(v.boolean()),
   updates: v.optional(v.nullable(Updates)),
   print: v.boolean(),
@@ -173,7 +178,7 @@ export const routes = {
   'POST /api/list-shown': { body: v.object({ view: v.nullable(View) }), answer: nothing },
   // Zooms the app's windows a step in (1) or out (-1), or back to actual size (0), as ⌘+, ⌘− and ⌘0 do.
   'POST /api/zoom': { body: v.object({ by: v.picklist([-1, 0, 1]) }), answer: nothing },
-  'POST /api/desktop/mail-app': { answer: v.object({ mailApp: Desktop.entries.mailApp }) },
+  'POST /api/desktop/default-app': { body: v.object({ app: v.picklist(['mailApp', 'calendarApp']) }), answer: v.pick(Desktop, ['mailApp', 'calendarApp']) },
   'POST /api/desktop/login': { body: v.object({ on: v.boolean() }), answer: v.object({ login: v.boolean() }) },
   // `installing` is false when nothing was downloaded to install.
   'POST /api/desktop/updates': { body: v.object({ action: v.picklist(['check', 'install']) }), answer: v.object({ updates: Updates, installing: v.optional(v.boolean()) }) },

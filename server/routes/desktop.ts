@@ -103,7 +103,8 @@ export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread,
     res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit), ...(searched.length === 1 && { next: results[0].next ?? null }) })
   })
 
-  const mailApp = async () => (desktop?.mailApp ? ((await desktop.mailApp.isDefault()) ? 'default' : 'other') : null)
+  const opens = async (app: 'mailApp' | 'calendarApp'): Promise<'default' | 'other' | null> => (desktop?.[app] ? ((await desktop[app].isDefault()) ? 'default' : 'other') : null)
+  const defaultApps = async () => ({ mailApp: await opens('mailApp'), calendarApp: await opens('calendarApp') })
   app.get('/api/bug-report', (req, res) => res.json(bugReport()))
   app.post('/api/window-error', (req, res) => {
     log.error('window: uncaught', { message: req.body.message.slice(0, LOGGED_MOST), stack: (req.body.stack ?? '').slice(0, LOGGED_MOST) })
@@ -114,7 +115,7 @@ export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread,
     res.json({
       quickLook: Boolean(desktop?.quickLook),
       thumbnails: Boolean(desktop?.thumbnail),
-      mailApp: await mailApp(),
+      ...(await defaultApps()),
       login: desktop?.login ? await desktop.login.on() : null,
       updates: await desktop?.updates?.state(),
       print: Boolean(desktop?.print),
@@ -154,9 +155,10 @@ export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread,
     res.json({})
   })
 
-  app.post('/api/desktop/mail-app',async (req, res) => {
-    await needsApp(desktop, 'mailApp', t('Only the app can open mail links.')).mailApp.makeDefault()
-    res.json({ mailApp: await mailApp() })
+  app.post('/api/desktop/default-app', async (req, res) => {
+    const { app } = req.body
+    await needsApp(desktop, app, t('Only the app can open links.'))[app]!.makeDefault()
+    res.json(await defaultApps())
   })
 
   app.post('/api/desktop/login', async (req, res) => {

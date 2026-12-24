@@ -27,6 +27,8 @@ export function safeName(name: string | null | undefined, fallback = 'attachment
 
 export const messageFileName = (subject: string | null | undefined, ext: string, say: (text: string) => string): string => `${safeName(subject, say(phrase('Message')))}.${ext}`
 
+export const eventFileName = (summary: string, say: (text: string) => string): string => `${safeName(summary, say(phrase('Untitled event')))}.ics`
+
 export function numbered(name: string, n: number): string {
   if (n < 2) return name
   const { stem, ext } = nameParts(name)

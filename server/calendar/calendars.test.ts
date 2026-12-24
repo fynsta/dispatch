@@ -697,6 +697,17 @@ describe('accounts’ calendars', () => {
     expect(new CalendarMail(account, message).invite().answer).toBe('tentative')
   })
 
+  it('counts every event a mail brings', () => {
+    saveAccount(account)
+    const published = (...events) => new CalendarMail(account, { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics(events, ['METHOD:PUBLISH'])) }] }).invite()
+    const dinner = ['UID:dinner', 'SUMMARY:Dinner', 'DTSTART:20261023T180000Z', 'DTEND:20261023T200000Z']
+    const early = ['UID:early', 'SUMMARY:Breakfast', 'DTSTART:20261021T060000Z', 'DTEND:20261021T070000Z']
+    expect(published(dinner, early)).toMatchObject({ several: { events: 2, files: [expect.stringContaining('Breakfast')] }, lastEnds: '2026-10-23T20:00:00.000Z' })
+    expect(published(dinner).several).toBeUndefined()
+    const yoga = ['UID:yoga', 'SUMMARY:Yoga', 'DTSTART:20261020T180000Z', 'RRULE:FREQ=WEEKLY;COUNT=2']
+    expect(published(dinner, yoga)).toMatchObject({ several: { events: 2 }, lastEnds: null })
+  })
+
   it('shows a guest’s answer with the event and everyone’s answers', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', color: '#00ff00', writable: true }]

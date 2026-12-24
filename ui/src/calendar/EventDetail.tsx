@@ -169,7 +169,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
         {actions &&
           event &&
           Object.entries(actionsOn(event, actions)).map(
-            ([id, action]) => action.available && <Action key={id} icon={EVENT_ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} />,
+            ([id, action]) => action.available && <Action key={id} icon={EVENT_ICONS[id as EventActionId]} label={action.label} keys={keyed ? key(id) : undefined} onClick={action.run} draggable={Boolean(action.onDragStart)} onDragStart={action.onDragStart} />,
           )}
         <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
       </div>

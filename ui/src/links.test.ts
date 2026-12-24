@@ -58,6 +58,7 @@ describe('dispatch: links', () => {
       draft: { summary: 'Lunch with Anna', location: 'Café Rosa', description: 'Booked', allDay: false, start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' },
     })
     expect(parseLink('dispatch://event?title=Trip&start=2026-11-03&end=2026-11-05')).toMatchObject({ draft: { allDay: true, start: '2026-11-03', end: '2026-11-06' } })
+    expect(parseLink('webcal://team.example/cal.ics')).toEqual({ action: 'subscribe', url: 'webcal://team.example/cal.ics' })
     expect(parseLink('dispatch://event?title=Sometime')).toEqual({ action: 'event', draft: { summary: 'Sometime', location: '', description: '' } })
   })
 

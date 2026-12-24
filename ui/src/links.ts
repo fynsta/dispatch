@@ -26,6 +26,7 @@ export type AppLink =
   | { action: 'feeds' }
   | { action: 'calendar'; date: Date | null; view: Mode | null }
   | { action: 'event'; draft: Partial<EventDraft> }
+  | { action: 'subscribe'; url: string }
   | { action: 'tasks'; view: TaskMode | null }
   | { action: 'task'; title: string; due: string | null; notes: string; list: string }
 
@@ -35,13 +36,14 @@ type LinkTarget =
   | { message: { messageId: string; accountId?: string } }
   | { pick: string }
   | { error: string }
-  | { calendar: Extract<AppLink, { action: 'calendar' | 'event' }> }
+  | { calendar: Extract<AppLink, { action: 'calendar' | 'event' | 'subscribe' }> }
   | { tasks: Extract<AppLink, { action: 'tasks' | 'task' }> }
 
 // compose reads its fields like a mailto: link, where + stays a plus; the others read them like a form, where + is a space.
 const decode = (text: string) => decodedUri(text.replace(/\+/g, ' '))
 
 export function parseLink(url: string): AppLink | null {
+  if (/^webcals?:/i.test(url.trim())) return { action: 'subscribe', url: url.trim() }
   const match = /^dispatch:(?:\/\/)?\/?([a-z]+)\/?(?:\?(.*))?$/is.exec(url.trim())
   if (!match) return null
   const [, action, search = ''] = match
@@ -120,7 +122,7 @@ export function resolveLink(
   link: AppLink,
   { accounts, folders, identities, writingAccount }: { accounts: Account[]; folders: Record<string, Folders>; identities: Record<string, Identity[]>; writingAccount?: string },
 ): LinkTarget {
-  if (link.action === 'calendar' || link.action === 'event') return { calendar: link }
+  if (link.action === 'calendar' || link.action === 'event' || link.action === 'subscribe') return { calendar: link }
   if (link.action === 'tasks' || link.action === 'task') return { tasks: link }
   if (link.action === 'compose') {
     if (!link.from) return writingAccount ? { compose: { accountId: writingAccount, mail: link.mail } } : { error: t('Add an account to write from.') }

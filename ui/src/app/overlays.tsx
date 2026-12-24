@@ -67,7 +67,7 @@ function tourOverlay(scope: AppOverlaysScope) {
   const { folderOps, calendar, tasks } = scope
   const { settings, desktop } = scope.data
   const { openSettings } = scope.screen
-  const { makeDefaultMailApp, placeReader } = scope.settingsOps
+  const { makeDefault, placeReader } = scope.settingsOps
   const { touring, setTouring, live: tourLive } = scope.tour
   const { kb, peopleOn, pane } = scope
   const { calendarOn } = calendar
@@ -82,7 +82,7 @@ function tourOverlay(scope: AppOverlaysScope) {
             kb,
             aiReady: settings.ai.ready,
             setUpAi: leaving(() => openSettings('ai')),
-            makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined,
+            makeDefault: desktop.mailApp === 'other' ? () => makeDefault('mailApp') : undefined,
             calendar: calendarOn,
             tasks: tasksOn,
             people: peopleOn,
@@ -180,6 +180,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'duplicates' && <DuplicateContacts accounts={accounts} version={people.peopleVersion} onMerged={people.merged} onClose={closeOverlay} />}
       {calendar.dialogs.element}
       {calendar.eventsInput}
+      {people.contactsInput}
       {tasks.dialogs.element}
       {overlay?.name === 'booking-link' && bookable && (
         <Availability
@@ -196,7 +197,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onClose={closeOverlay}
         />
       )}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => (overlay.fromSettings ? openSettings('calendars') : closeOverlay())} />}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar url={overlay.url} onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => (overlay.fromSettings ? openSettings('calendars') : closeOverlay())} />}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
@@ -254,7 +255,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
   const { settings, desktop, setSettings, saveSettings, identities, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
   const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
-  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection } = scope.settingsOps
+  const { openAtLogin, updateDispatch, makeDefault, saveIdentities, saveAccount, turnSection } = scope.settingsOps
   const { refresh } = scope.list
   const { bookable } = booking
   const { accounts, inFeeds } = scope
@@ -264,7 +265,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} settings={settings} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (closeOverlay(), booking.refreshBooking())}>
           {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={() => makeDefault('mailApp')} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
           {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}

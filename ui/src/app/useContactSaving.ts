@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { call, type ServerError } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
-import { t } from '../i18n'
+import { number, t, tn } from '../i18n'
 import { placesFor, type ContactPlace } from '../people/NewContact'
 import type { ContactFields } from '../people/ContactForm'
 import { addressesOf, hasAddress } from '../people/contactList'
@@ -11,6 +11,7 @@ import { useScreen } from './screen'
 import type { SavedContact, usePeopleList } from './usePeopleList'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { AddressBook, PersonInfo } from '../../../server/api/people.ts'
+import type { Answer } from '../../../server/api/routes.ts'
 import type { Person } from '../../../server/api/person.ts'
 
 export function useContactSaving({
@@ -38,8 +39,33 @@ export function useContactSaving({
 
   const contactPlaces = () => placesFor(accounts ?? [], addressBooks, 'contacts')
 
+  const target = (place: ContactPlace) => ('email' in place ? { accountId: place.id } : { bookId: place.id })
+
+  const placeCommands = (places: ContactPlace[], run: (place: ContactPlace) => void) =>
+    places.map((place) => ({
+      id: `save:${place.id}`,
+      label: 'email' in place ? accountName(place) : place.name,
+      group: 'email' in place ? accountBeside(place) : t('Address books'),
+      run: () => run(place),
+    }))
+
   const saveIn = (place: ContactPlace, fields: Pick<ContactFields, 'name' | 'organization' | 'addresses'> & Partial<ContactFields>) =>
-    call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), ...fields })
+    call('POST /api/contacts/save', { ...target(place), ...fields })
+
+  async function importContactFiles(files: File[]) {
+    const places = contactPlaces()
+    if (!places.length) return notify(t('Contacts are saved to a Google or Microsoft account, or to a CardDAV address book.'))
+    const texts = await Promise.all(files.map((f) => f.text()))
+    setOverlay({ name: 'palette', placeholder: t('Add contacts to…'), commands: placeCommands(places, (place) => void importInto(place, texts)) })
+  }
+
+  async function importInto(place: ContactPlace, files: string[]) {
+    try {
+      notify(importedNotice(await call('POST /api/contacts/import', { ...target(place), files }), 'email' in place ? accountName(place) : place.name))
+    } catch (e) {
+      if (!askedAccess(e, place, t('Import contacts'), () => void importInto(place, files))) notify((e as Error).message)
+    }
+  }
 
   function savable(address: string): ContactPlace[] {
     if (isSaved(address) !== false || people[address]?.bulk) return []
@@ -122,11 +148,7 @@ export function useContactSaving({
     setOverlay({
       name: 'palette',
       placeholder: t('Save to the contacts of…'),
-      commands: among.map((place) =>
-        'email' in place
-          ? { id: `save:${place.id}`, label: accountName(place), group: accountBeside(place), run: () => saveToContacts(person, place) }
-          : { id: `save:${place.id}`, label: place.name, group: t('Address books'), run: () => saveToContacts(person, place) },
-      ),
+      commands: placeCommands(among, (place) => void saveToContacts(person, place)),
     })
   }
 
@@ -173,5 +195,14 @@ export function useContactSaving({
 
   const copyAccounts = (address: string) => (people[address]?.copyTo ?? []).flatMap((id) => (accounts ?? []).filter((a) => a.id === id))
 
-  return { contactPlaces, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts }
+  return { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts }
+}
+
+function importedNotice({ added, known, withoutAddress, failed }: Answer<'POST /api/contacts/import'>, place: string) {
+  const also = [
+    known && t('{n} already in your contacts', { n: number(known) }),
+    withoutAddress && t('{n} without an email address', { n: number(withoutAddress) }),
+    failed && t('{n} refused', { n: number(failed) }),
+  ].filter(Boolean)
+  return tn(added, 'Added {n} contact to {place}', 'Added {n} contacts to {place}', { n: number(added), place }) + (also.length ? ` (${also.join(', ')})` : '')
 }

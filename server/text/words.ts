@@ -559,7 +559,7 @@ export const GERMAN = {
   'There is nothing to make again.': 'Es gibt nichts, was neu angelegt werden kann.',
   'That isn’t something Dispatch can use.': 'Damit kann Dispatch nichts anfangen.',
   'That is not a span of time.': 'Das ist keine Zeitspanne.',
-  'Only the app can open mail links.': 'Nur die App kann Mail-Links öffnen.',
+  'Only the app can open links.': 'Nur die App kann Links öffnen.',
   'Only the app zooms its windows.': 'Nur die App zoomt ihre Fenster.',
   'Zoom by -1, 0 or 1.': 'Zoome um -1, 0 oder 1.',
   'Only the app can open at login.': 'Nur die App kann sich beim Anmelden öffnen.',

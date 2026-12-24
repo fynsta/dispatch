@@ -125,6 +125,23 @@ describe('from the Mac app', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
   })
 
+  it('imports an opened .eml file into the folder picked', async () => {
+    const server = await start(twoAccounts())
+    server.on('POST import', () => ({ imported: 1, skipped: 0, failed: 0 }))
+    emit({ type: 'files', files: [{ name: 'Lunch.eml', content: btoa('Subject: Lunch\r\n\r\nHi') }] })
+    await screen.findByPlaceholderText('Import mail into…')
+    fireEvent.click(palette().getAllByText('Projects')[0])
+    await toasted('1 message imported into Projects')
+    expect(server.requests('POST import')[0].params.get('name')).toBe('Lunch.eml')
+    expect(title()).toBe('Projects')
+  })
+
+  it('opens only files of one kind at once', async () => {
+    await start(twoAccounts())
+    emit({ type: 'files', files: [{ name: 'a.eml', content: '' }, { name: 'b.vcf', content: '' }] })
+    await toasted('Open one kind of file at a time.')
+  })
+
   it('opens the folder a dispatch: link names', async () => {
     const server = await start(twoAccounts())
     emit({ type: 'link', url: 'dispatch://open?account=me@work.org&folder=sent' })

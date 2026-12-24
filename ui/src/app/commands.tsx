@@ -32,7 +32,7 @@ type CommandsScope = ActionScope &
     windows: Pick<AppScope['windows'], 'commands'>
     calendar: Pick<AppScope['calendar'], 'commands'>
     tasks: Pick<AppScope['tasks'], 'commands'>
-    people: Pick<AppScope['people'], 'newGroup' | 'findDuplicates' | 'shownPerson' | 'personCommands'>
+    people: Pick<AppScope['people'], 'newGroup' | 'pickContacts' | 'findDuplicates' | 'shownPerson' | 'personCommands'>
     list: Pick<AppScope['list'], 'oldestOnTop'>
     looking: Pick<AppScope['looking'], 'setView' | 'show' | 'view'>
     saved: Pick<AppScope['saved'], 'commands'>
@@ -106,6 +106,7 @@ function planningCommands(scope: CommandsScope): Command[] {
     ...(peopleOn
       ? [
           { id: 'new-group', label: t('New group…'), group: t('People'), run: people.newGroup },
+          { id: 'import-contacts', label: t('Import contacts…'), group: t('People'), run: people.pickContacts },
           { id: 'duplicates', label: t('Merge duplicate contacts…'), group: t('People'), run: people.findDuplicates },
         ]
       : []),
@@ -196,10 +197,10 @@ function favoriteCommands(scope: CommandsScope): Command[] {
 }
 
 function settingsCommands(scope: CommandsScope): Command[] {
-  const { folderOps } = scope
+  const { folderOps, calendar } = scope
   const { desktop } = scope.data
   const { openSettings, setOverlay } = scope.screen
-  const { updateDispatch, makeDefaultMailApp, placeReader } = scope.settingsOps
+  const { updateDispatch, makeDefault, placeReader } = scope.settingsOps
   const { pane } = scope
   return [
     ...offer(scope, 'settings'),
@@ -231,7 +232,8 @@ function settingsCommands(scope: CommandsScope): Command[] {
             : { id: 'update-check', label: t('Check for updates'), group: t('Settings'), run: () => updateDispatch('check') },
         ]
       : []),
-    ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: t('Make Dispatch the default mail app'), group: t('Settings'), run: makeDefaultMailApp }] : []),
+    ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: t('Make Dispatch the default mail app'), group: t('Settings'), run: () => makeDefault('mailApp') }] : []),
+    ...(desktop.calendarApp === 'other' && calendar.calendarOn ? [{ id: 'calendar-app', label: t('Open calendar links in Dispatch'), group: t('Settings'), run: () => makeDefault('calendarApp') }] : []),
     {
       id: 'account-settings',
       label: t('Account settings'),

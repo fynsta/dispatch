@@ -192,8 +192,10 @@ function Main() {
     return () => clearInterval(timer)
   }, [search, refreshList, refreshUnread, refreshScheduled])
 
+  const fileDrop = useFileDrop({ writingAccount, files, composer, calendar, people })
+
   useServerEvents({
-    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
+    writeTo, openLink, openFiles: fileDrop.openFiles, replyFromNotification, runCommand, sendLater, openWindow, send,
     recheckSafety, mailArrived, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
@@ -228,8 +230,6 @@ function Main() {
     const m = (openThread && reader.current?.focused()) || current?.latest
     if (m) setOverlay({ name: 'source', summary: m })
   }
-
-  const fileDrop = useFileDrop({ writingAccount, files, composer, calendar })
 
   function runCommand(id: string) {
     if (id === 'palette') return void runShortcut(id)

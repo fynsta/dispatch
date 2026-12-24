@@ -4,7 +4,8 @@ import { download, downloadBlob } from '../files'
 import { failed } from './toast'
 import { useFilePicker } from '../useFilePicker'
 import { MAIL_ACCEPT } from '../mail/mailfiles'
-import { folderName, viewedFolder } from '../mail/folders'
+import { folderName, NO_FOLDERS, viewedFolder, viewOf } from '../mail/folders'
+import { takesMail } from '../../../server/mail/foldernames.ts'
 import { number, t, tn } from '../i18n'
 import { printDocument } from '../mail/print'
 import { messageFileName } from '../../../server/text/filenames.ts'
@@ -24,7 +25,7 @@ import { HOUR_MS, SECOND_MS } from '../../../server/text/dates.ts'
 
 export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
   const { openThread, openConversation, latest } = useList()
-  const { notify, bodies, desktop, folders, refreshFolders, clearToast } = useData()
+  const { accounts, nameOf, notify, bodies, desktop, folders, refreshFolders, clearToast } = useData()
   const { view, show } = useView()
   const { setOverlay } = useScreen()
   const showFailure = failed(notify)
@@ -112,8 +113,15 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     return folder && { account, folder, name: folderName(folder) }
   }
 
-  async function importFiles(files: File[]) {
-    const into = folderShown()
+  function importIntoChosen(files: File[]) {
+    const into = (account: string, folder: Folder) => (show(viewOf(account, folder)), void importFiles(files, { account, folder, name: folderName(folder) }))
+    const commands = (accounts ?? []).flatMap(({ id }) =>
+      (folders[id] ?? NO_FOLDERS).all.filter(takesMail).map((f) => ({ id: `${id} ${f.path}`, label: folderName(f), group: nameOf(id), run: () => into(id, f) })),
+    )
+    setOverlay({ name: 'palette', commands, placeholder: t('Import mail into…') })
+  }
+
+  async function importFiles(files: File[], into = folderShown()) {
     if (!into || !files.length) return
     try {
       const total = { imported: 0, skipped: 0, failed: 0 }
@@ -137,11 +145,11 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     }
     latest.current.refresh()
   }
-  const { open: pickImport, input: importInput } = useFilePicker(importFiles, { multiple: true, accept: MAIL_ACCEPT, label: t('Mail to import') })
+  const { open: pickImport, input: importInput } = useFilePicker((files) => void importFiles(files), { multiple: true, accept: MAIL_ACCEPT, label: t('Mail to import') })
 
   const exportFolder = (account: string, folder: Folder) => download(mboxUrl({ account, folder: folder.path, name: folderName(folder) }))
 
-  return { look, showFileNamed, print, savePdf, saveEml, saveMbox, messageWithFiles, saveAttachments, folderShown, importFiles, importInput, pickImport, exportFolder }
+  return { look, showFileNamed, print, savePdf, saveEml, saveMbox, messageWithFiles, saveAttachments, folderShown, importFiles, importIntoChosen, importInput, pickImport, exportFolder }
 }
 
 type Attached = Message['attachments'][number]

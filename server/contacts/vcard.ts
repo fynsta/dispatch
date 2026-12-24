@@ -6,12 +6,9 @@ import { birthdayParts, cleanDetails, in1604, PHONE_KINDS, PLACE_KINDS } from '.
 import type { ContactDetails, Phone, Place } from '../api/people.ts'
 import type { Photo, Picture } from './photos.ts'
 
-export function readCards(text: string) {
-  return components(text)
-    .filter((c) => c.name === 'VCARD' && !isGroup(linesOf(c)))
-    .map(readCard)
-    .filter((card) => card.addresses.length || (card.name && card.details.birthday))
-}
+export const cardsIn = (text: string) => components(text).filter((c) => c.name === 'VCARD' && !isGroup(linesOf(c))).map(readCard)
+
+export const readCards = (text: string) => cardsIn(text).filter((card) => card.addresses.length || (card.name && card.details.birthday))
 
 export type Card = { uid: string | null; name: string; addresses: string[]; labels: AddressLabels; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }
 

@@ -10,6 +10,8 @@ import { stepped } from '../listKeys'
 import { useBlocking } from './useBlocking'
 import { useContactSaving } from './useContactSaving'
 import { useGroups } from './useGroups'
+import { useFilePicker } from '../useFilePicker'
+import { CONTACT_ACCEPT } from '../../../server/mail/filekinds.ts'
 import { usePeopleList } from './usePeopleList'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
@@ -129,7 +131,7 @@ export function usePeople({
   useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, askedAgain], (groups) => setDuplicates(groups.length))
 
   const { blockPerson, unblockPerson, refreshBlocked } = useBlocking({ listAgain: list.listAgain })
-  const { contactPlaces, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts } = useContactSaving({
+  const { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts } = useContactSaving({
     people,
     setPeople,
     list,
@@ -293,6 +295,8 @@ export function usePeople({
     }
     contactsChanged()
   }
+
+  const { open: pickContacts, input: contactsInput } = useFilePicker((files) => void importContactFiles(files), { multiple: true, accept: CONTACT_ACCEPT, label: t('Contacts to import') })
 
   const newContact = () => setOverlay({ name: 'new-contact' })
 
@@ -468,6 +472,9 @@ export function usePeople({
     newGroup: () => newGroup(),
     saveToContacts,
     contactPlaces,
+    importContactFiles,
+    pickContacts,
+    contactsInput,
     newContact,
     saveNewContact,
     findDuplicates: () => setOverlay({ name: 'duplicates' }),

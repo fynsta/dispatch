@@ -169,6 +169,17 @@ export function occurrencesOf(event: Component, zones: Component[], from: number
     .sort((a, b) => a.startMs - b.startMs)
 }
 
+export function occurrencesBy(name: 'RDATE' | 'EXDATE', event: Component, zones: Component[]): Timed[] {
+  const dates = listed(event, name, zones).map((date) => date.wall)
+  if (!dates.length) return []
+  const until = Math.max(...dates) + 2 * DAY_MS
+  const without = { ...event, lines: event.lines.filter((l) => l.name !== name) }
+  const [there, before] = [event, without].map((e) => occurrencesOf(e, zones, -Infinity, until))
+  const [more, fewer] = name === 'RDATE' ? [there, before] : [before, there]
+  const keys = new Set(fewer.map((o) => o.key))
+  return more.filter((o) => !keys.has(o.key))
+}
+
 export function lastEnd({ repeat, start, end, allDay }: { repeat: string | null; start: string; end: string | null; allDay: boolean }, zone?: string | null) {
   if (!repeat) return end ?? start
   const rule = parseRule(repeat)

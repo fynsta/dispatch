@@ -15,12 +15,19 @@ export function readInvite(ics: string) {
   const event = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
   const read = event && readEvent(event, zones)
   if (!calendar || !read) return null
-  const method = (first(calendar, 'METHOD')?.value ?? 'PUBLISH').toUpperCase()
+  const method = methodOf(calendar)
   // Google puts a guest's comment on the ATTENDEE line.
   const attendeeComment = ['REPLY', 'COUNTER'].includes(method) ? event.lines.find((l) => l.name === 'ATTENDEE' && l.params['X-RESPONSE-COMMENT'])?.params['X-RESPONSE-COMMENT'] : ''
   const comment = text(event, 'COMMENT') || attendeeComment?.trim() || ''
   const occurrence = time(first(event, 'RECURRENCE-ID'), zones)?.at
   return { method, ...read, lastEnds: lastEnd(read, tzidOf(first(event, 'DTSTART'))), ...(comment && { comment }), ...(occurrence && { occurrence }), cancelled: method === 'CANCEL' || read.cancelled }
+}
+
+const methodOf = (calendar: Component) => (first(calendar, 'METHOD')?.value ?? 'PUBLISH').toUpperCase()
+
+export function isPublished(ics: string) {
+  const { calendar } = calendarOf(ics) ?? {}
+  return calendar !== undefined && methodOf(calendar) === 'PUBLISH'
 }
 
 const OUTLOOK_UID = /^(040000008200E00074C5B7101A82E008)00000000([0-9A-F]+)$/i
@@ -101,8 +108,9 @@ export function inviteText(attachments: Part[]) {
 
 const decoded = (part: Part) => textIn(part.content, part.headers?.get?.('content-type')?.params?.charset)
 
-export const eventsIn = (attachments: Part[]) =>
-  attachments.filter(isCalendarFile).flatMap((a) => readInvite(decoded(a)) ?? [])
+export const calendarTexts = (attachments: Part[]) => [...new Set(attachments.filter(isCalendarFile).map(decoded))]
+
+export const eventsIn = (attachments: Part[]) => calendarTexts(attachments).flatMap((ics) => readInvite(ics) ?? [])
 
 export function requestFor(ics: string, uid: string, { method = 'REQUEST', key = null }: { method?: string; key?: string | null } = {}) {
   const read = calendarOf(ics)

@@ -101,6 +101,8 @@ export async function apiFile<K extends keyof All>(route: K, body: Body<K>): Pro
 
 export const openSession = () => call('POST /api/session').catch(() => {})
 
+export const eventFileUrl = (id: string) => urlOf('GET /api/event/ics', { id })
+
 export const taskFileUrl = (id: string) => urlOf('GET /api/tasks/files/:file', { file: id })
 
 export const attachmentUrl = (m: Summary, index: number) =>

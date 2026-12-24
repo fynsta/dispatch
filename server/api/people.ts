@@ -215,6 +215,11 @@ export const routes = {
     body: v.object({ accountId: v.optional(v.string()), bookId: v.optional(v.string()), addresses: v.array(v.string()), name: v.optional(v.string()), organization: v.optional(v.string()), title: v.optional(v.string()), labels: v.optional(AddressLabels), details: v.optional(ContactDetails) }),
     answer: v.object({ saved: v.literal(true) }),
   },
+  // Saves the contacts of vCard files there; `known` are among the contacts already, and `failed` are more than the place accepts.
+  'POST /api/contacts/import': {
+    body: v.object({ accountId: v.optional(v.string()), bookId: v.optional(v.string()), files: v.array(v.string()) }),
+    answer: v.object({ added: v.number(), known: v.number(), withoutAddress: v.number(), failed: v.number() }),
+  },
   // Edits the saved contact with `address`; `addresses` lists all of theirs, main first; `details` replaces the details if given.
   'PATCH /api/contacts': {
     body: v.object({ address: v.string(), name: v.string(), organization: v.string(), title: v.string(), addresses: v.array(v.string()), labels: AddressLabels, details: v.optional(ContactDetails) }),

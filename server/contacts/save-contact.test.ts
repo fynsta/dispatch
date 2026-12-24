@@ -7,7 +7,7 @@ import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as oauth from '../accounts/oauth.ts'
 import * as saved from './saved.ts'
 import { changeGoogleGroup, changeGoogleLabel, newGoogleGroup } from './google.ts'
-import { editContact, saveContact } from './save-contact.ts'
+import { editContact, importContacts, saveContact } from './save-contact.ts'
 import { onWrite, reset, resume, settled, waitingOf } from './writing.ts'
 import { callOffAnywhere, waitingEverywhere } from '../queue.ts'
 
@@ -70,6 +70,25 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   fetch.mockClear()
   saved.forget.mockClear()
+})
+
+describe('importing contacts', () => {
+  const vcard = (...lines) => ['BEGIN:VCARD', 'VERSION:3.0', ...lines, 'END:VCARD', ''].join('\r\n')
+
+  it('saves everyone new once, and counts the rest', async () => {
+    googleAllowed.add(google.id)
+    standIn(saved, { savedContacts: async () => new Map([['ben@example.com', { saved: true }]]) })
+    const anna = vcard('FN:Anna Schmidt', 'ORG:Acme GmbH', 'EMAIL:Anna@acme.example', 'TEL;TYPE=CELL:+49 170 0000000')
+    expect(await importContacts(google, [anna + vcard('FN:Ben', 'EMAIL:ben@example.com'), anna + vcard('FN:Plumber', 'TEL:+49 30 000000')])).toEqual({ added: 1, known: 2, withoutAddress: 1, failed: 0 })
+    await settled()
+    expect(requests).toHaveLength(1)
+    expect(requests[0].body).toMatchObject({ names: [{ unstructuredName: 'Anna Schmidt' }], emailAddresses: [{ value: 'anna@acme.example' }], phoneNumbers: [{ value: '+49 170 0000000' }] })
+  })
+
+  it('asks for the permission before saving anyone', async () => {
+    await expect(importContacts(google, [vcard('FN:Anna', 'EMAIL:anna@acme.example')])).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })
+    expect(waitingOf('save')).toEqual([])
+  })
 })
 
 describe('saving someone to Google contacts', () => {

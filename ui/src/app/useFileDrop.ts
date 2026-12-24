@@ -1,36 +1,66 @@
 import { useState, type DragEvent } from 'react'
 import { carriesFiles } from '../files'
-import { draggingMail, droppedMail } from '../mail/mailfiles'
-import { isCalendarFile } from '../../../server/mail/filekinds.ts'
+import { draggingMail, droppedMail, isMailName } from '../mail/mailfiles'
+import { isCalendarFile, isContactFile } from '../../../server/mail/filekinds.ts'
 import { useScreen } from './screen'
 import { t } from '../i18n'
 import type { useCalendar } from './useCalendar'
 import type { useCompose } from './useCompose'
 import type { useMailFiles } from './useMailFiles'
+import type { usePeople } from './usePeople'
+import { useData } from './data'
+import { offNotice } from './sections'
+import { sectionOn } from '../../../server/sections.ts'
 
-const draggingCalendarFiles = (data: DataTransfer) => [...data.items].every((i) => i.kind === 'file' && isCalendarFile({ contentType: i.type }))
+type Kind = 'calendar' | 'people' | 'mail'
 
-const allCalendarFiles = (files: File[]) => files.length > 0 && files.every((f) => isCalendarFile({ filename: f.name, contentType: f.type }))
+const isKind: Record<Kind, (file: { filename?: string; contentType: string }) => boolean> = {
+  calendar: isCalendarFile,
+  people: isContactFile,
+  mail: ({ filename }) => isMailName(filename ?? ''),
+}
+
+const kindOf = (files: { filename?: string; contentType: string }[]) =>
+  (Object.keys(isKind) as Kind[]).find((kind) => files.length > 0 && files.every(isKind[kind]))
+
+const kindOfDragged = (data: DataTransfer) => kindOf([...data.items].map((i) => ({ contentType: i.type })))
+
+const kindOfFiles = (files: File[]) => kindOf(files.map((f) => ({ filename: f.name, contentType: f.type })))
 
 export function useFileDrop({
   writingAccount,
-  files: { folderShown, importFiles },
+  files: { folderShown, importFiles, importIntoChosen },
   composer: { composing, composeWith },
-  calendar: { calendarOn, importEventFiles },
+  calendar: { importEventFiles },
+  people: { importContactFiles },
 }: {
   writingAccount: () => string | undefined
-  files: Pick<ReturnType<typeof useMailFiles>, 'folderShown' | 'importFiles'>
+  files: Pick<ReturnType<typeof useMailFiles>, 'folderShown' | 'importFiles' | 'importIntoChosen'>
   composer: Pick<ReturnType<typeof useCompose>, 'composing' | 'composeWith'>
-  calendar: Pick<ReturnType<typeof useCalendar>, 'calendarOn' | 'importEventFiles'>
+  calendar: Pick<ReturnType<typeof useCalendar>, 'importEventFiles'>
+  people: Pick<ReturnType<typeof usePeople>, 'importContactFiles'>
 }) {
   const { overlay } = useScreen()
-  const [filesOver, setFilesOver] = useState<'compose' | 'import' | 'events' | null>(null)
-  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(calendarOn || writingAccount() || folderShown())
+  const { settings, notify } = useData()
+  const importers = { calendar: importEventFiles, people: importContactFiles }
+  const importerOf = (kind: Kind | undefined) => (kind && kind !== 'mail' && sectionOn(settings, kind) ? importers[kind] : undefined)
+
+  function openFiles(files: File[]) {
+    const kind = kindOfFiles(files)
+    if (!kind) return notify(t('Open one kind of file at a time.'))
+    if (kind === 'mail') return importIntoChosen(files)
+    if (!sectionOn(settings, kind)) return notify(offNotice(kind))
+    void importers[kind](files)
+  }
+
+  const [filesOver, setFilesOver] = useState<'compose' | Kind | null>(null)
+  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(sectionOn(settings, 'calendar') || sectionOn(settings, 'people') || writingAccount() || folderShown())
   const dropping = {
     onDragOver: (e: DragEvent) => {
       if (!takesFiles(e)) return
       e.preventDefault()
-      setFilesOver(calendarOn && draggingCalendarFiles(e.dataTransfer) ? 'events' : folderShown() && draggingMail(e.dataTransfer) ? 'import' : 'compose')
+      const kind = kindOfDragged(e.dataTransfer)
+      setFilesOver(kind && importerOf(kind) ? kind : folderShown() && draggingMail(e.dataTransfer) ? 'mail' : 'compose')
     },
     onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(null),
     onDrop: (e: DragEvent) => {
@@ -38,7 +68,8 @@ export function useFileDrop({
       if (!takesFiles(e)) return
       e.preventDefault()
       const dropped = [...e.dataTransfer.files]
-      if (calendarOn && allCalendarFiles(dropped)) return void importEventFiles(dropped)
+      const importDropped = importerOf(kindOfFiles(dropped))
+      if (importDropped) return void importDropped(dropped)
       const mail = folderShown() ? droppedMail(e.dataTransfer) : Promise.resolve(null)
       mail.then((found) => {
         if (found) importFiles(found)
@@ -47,9 +78,10 @@ export function useFileDrop({
     },
   }
   const hints = {
-    events: () => t('Drop to add to a calendar'),
-    import: () => t('Drop to import into {folder}', { folder: folderShown()?.name ?? '' }),
+    calendar: () => t('Drop to add to a calendar'),
+    people: () => t('Drop to add to your contacts'),
+    mail: () => t('Drop to import into {folder}', { folder: folderShown()?.name ?? '' }),
     compose: () => t('Drop to attach to a new message'),
   }
-  return { dropHint: filesOver && hints[filesOver](), dropping }
+  return { dropHint: filesOver && hints[filesOver](), dropping, openFiles }
 }

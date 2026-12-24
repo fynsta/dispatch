@@ -3,6 +3,8 @@ import { answerInvitation, answerProposal, proposeTime } from '../calendar/answe
 import * as calendars from '../calendar/calendars.ts'
 import { withBookings } from '../calendar/links.ts'
 import { draftOf } from '../calendar/requested.ts'
+import { eventFile } from '../calendar/export.ts'
+import { eventFileName } from '../text/filenames.ts'
 import { importEvents } from '../calendar/importing.ts'
 import { freeBusy, timesToPropose } from '../calendar/freebusy.ts'
 import { mapsLink } from '../calendar/maps.ts'
@@ -13,7 +15,7 @@ import { moveMail } from '../mail/moving.ts'
 import { cancellationOf } from '../mail/cancellations.ts'
 import { meetingIn } from '../mail/invitations.ts'
 import { t } from '../text/words.ts'
-import { misfit, needsTime, shown, type Context } from './shared.ts'
+import { inert, misfit, needsTime, shown, type Context } from './shared.ts'
 import { refusal } from '../refusal.ts'
 import { bookingOf } from '../bookings/booked.ts'
 import * as writing from '../calendar/writing.ts'
@@ -103,6 +105,13 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     res.json(event)
   })
 
+  app.get('/api/event/ics', (req, res) => {
+    const event = reading.event(req.query.id)
+    const ics = eventFile(req.query.id)
+    if (!event || !ics) throw refusal(404, t('That event is no longer in the calendar.'))
+    inert(res).attachment(eventFileName(event.summary, t)).type('text/calendar').send(ics)
+  })
+
   app.get('/api/event/booking', async (req, res) => res.json(await bookingOf(req.query.id)))
 
   app.get('/api/meeting', async (req, res) => {
@@ -129,7 +138,7 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
 
   app.get('/api/calendars/writable', (req, res) => res.json(writableCalendars()))
 
-  app.post('/api/calendars/:id/import', async (req, res) => res.json(await importEvents(req.params.id, req.body.ics)))
+  app.post('/api/calendars/:id/import', async (req, res) => res.json(await importEvents(req.params.id, req.body.files)))
 
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body

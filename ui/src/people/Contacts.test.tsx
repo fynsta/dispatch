@@ -444,6 +444,16 @@ describe('saving someone to contacts', () => {
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a2', addresses: ['ben@gmail.com'], organization: '' })
   })
 
+  it('imports the contacts of an opened .vcf file where picked', async () => {
+    const server = await start({}, [me, work, home])
+    server.on('POST contacts/import', () => ({ added: 2, known: 1, withoutAddress: 1, failed: 0 }))
+    emit({ type: 'files', files: [{ name: 'team.vcf', content: btoa('BEGIN:VCARD\r\nEND:VCARD\r\n') }] })
+    await screen.findByPlaceholderText('Add contacts to…')
+    fireEvent.click(document.querySelectorAll('.palette-item')[1])
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Added 2 contacts to .* \(1 already in your contacts, 1 without an email address\)/))
+    expect(server.requests('POST contacts/import')[0].body).toEqual({ accountId: 'a2', files: ['BEGIN:VCARD\r\nEND:VCARD\r\n'] })
+  })
+
   it('opens the contact from the panel’s Save', async () => {
     const server = await start({}, [work], (s) => s.on('PATCH contacts', () => ({ changed: true })))
     server.on('POST contacts/save', () => ({ saved: true }))

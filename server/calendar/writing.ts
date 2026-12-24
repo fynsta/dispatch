@@ -126,7 +126,7 @@ export async function create(calendarId: string, draft: Draft) {
   changeCopyFirst(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
   const done = wait(calendar, { kind: 'create', href, uid, draft: ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft), ours: kept?.ours ?? [], title: draft.summary })
   const [shown] = occurrencesAt(calendarId, href)
-  return { id: shown ? idOf(shown) : null, done }
+  return { id: shown ? idOf(shown) : null, idAt: (key: string) => idOf({ calendar: calendarId, href, uid, key }), done }
 }
 
 export async function change(id: string, patch: Draft, { which = 'all' }: { which?: Which } = {}) {

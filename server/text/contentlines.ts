@@ -81,6 +81,6 @@ export function foldLine(line: string) {
   return chunks.join('\r\n ')
 }
 
-export const contentText = (lines: string[]) => lines.map(foldLine).join('\r\n') + '\r\n'
+export const contentText = (lines: string[]) => lines.map((l) => foldLine(l.replace(/[\r\n]+/g, ' '))).join('\r\n') + '\r\n'
 
 export const escapeText = (value = '') => value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')

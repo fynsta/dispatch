@@ -31,7 +31,7 @@ export type Overlay =
   | { name: 'source'; summary: Summary }
   | { name: 'file'; files: Shown[]; at: number }
   | { name: 'subscribe' }
-  | { name: 'subscribe-calendar'; fromSettings?: boolean }
+  | { name: 'subscribe-calendar'; url?: string; fromSettings?: boolean }
   | { name: 'booking-link' }
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; title: string; error: ServerError; retry: () => void }

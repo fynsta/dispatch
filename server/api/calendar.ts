@@ -3,7 +3,7 @@ import * as v from 'valibot'
 import { addDays, msOf, startOfDay } from '../text/dates.ts'
 import { Account } from './accounts.ts'
 import { Appointment, BOOKED, Flight, Hotel, Journey, Restaurant, Ticket } from './bookings.ts'
-import { holding, made, nothing, type Contracts } from './contract.ts'
+import { elsewhere, holding, made, nothing, type Contracts } from './contract.ts'
 import { Person } from './person.ts'
 import { TaskMail } from './tasks.ts'
 
@@ -241,11 +241,13 @@ export const Invite = v.object({
   /** While `event` is in a calendar: that calendar's color; for a guest's answer, the event's guests with this answer. */
   color: v.optional(v.string()),
   guests: v.optional(v.array(Guest)),
+  /** For a mail bringing several events to note: how many, and the iCalendar files holding them. */
+  several: v.optional(v.object({ events: v.number(), files: v.array(v.string()) })),
 })
 export type Invite = v.InferOutput<typeof Invite>
 
 const CalendarEventFields = v.object({
-  ...v.omit(Invite, ['method', 'answer', 'color', 'lastEnds', 'guests']).entries,
+  ...v.omit(Invite, ['method', 'answer', 'color', 'lastEnds', 'guests', 'several']).entries,
   id: v.string(),
   calendar: v.string(),
   calendarName: v.string(),
@@ -411,6 +413,8 @@ export const routes = {
   // Place suggestions for a name being typed in the event editor; empty for fewer than three letters.
   'GET /api/places': { query: v.object({ q: v.string() }), answer: v.array(v.string()) },
   'GET /api/event': { query: v.object({ id: v.string() }), answer: CalendarEvent.schema },
+  // The event as an iCalendar file; a repeating one with all its dates.
+  'GET /api/event/ics': { query: v.object({ id: v.string() }), answer: elsewhere },
   // The mail that booked a flight or hotel stay event (booked.ts); null if none did.
   'GET /api/event/booking': { query: v.object({ id: v.string() }), answer: v.nullable(Booking) },
   // `calendars`: whether the account's calendars are shown.
@@ -422,8 +426,8 @@ export const routes = {
   // What is busy between `start` and `end`, excluding the event `uid`.
   'GET /api/clashes': { query: v.object(Between), answer: v.array(Occurrence.schema) },
   'GET /api/calendars/writable': { answer: v.array(CalendarInfo) },
-  // Adds the events of an iCalendar file; `known` counts those the calendar already held at the same time and title.
-  'POST /api/calendars/:id/import': { body: v.object({ ics: v.string() }), answer: v.object({ added: v.number(), known: v.number() }) },
+  // Adds the events of iCalendar files; `known` counts those the calendar already held at the same time and title, `failed` those that couldn't be read.
+  'POST /api/calendars/:id/import': { body: v.object({ files: v.array(v.string()) }), answer: v.object({ added: v.number(), known: v.number(), failed: v.number() }) },
   // `id` is the occurrence it appears as right away; null when it falls outside the retained time span.
   'POST /api/event': { body: v.object({ ...EventChange, calendar: v.string() }), answer: v.object({ id: v.nullable(v.string()) }) },
   // `calendar` moves the whole event there, after the change.

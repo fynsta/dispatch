@@ -214,6 +214,7 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
       onOpenMail={(messageId) => openMail(messageId, thread.accountId)}
       onShowEvent={calendarOn ? calendar.showEvent : undefined}
       onAddEvents={calendarOn ? (drafts) => calendar.dialogs.actions.makeAll(drafts, thread.accountId) : undefined}
+      onImportEvents={calendarOn ? calendar.importEvents : undefined}
       onSuggested={tasks.suggestedFor(thread)}
       strip={tasks.stripOf(thread)}
     />

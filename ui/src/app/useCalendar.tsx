@@ -99,7 +99,8 @@ export function useCalendar() {
     setDayShown(startOfDay(invite ? new Date(invite.start) : new Date()))
   }
 
-  function openLink(link: Extract<AppLink, { action: 'calendar' | 'event' }>) {
+  function openLink(link: Extract<AppLink, { action: 'calendar' | 'event' | 'subscribe' }>) {
+    if (link.action === 'subscribe') return setOverlay({ name: 'subscribe-calendar', url: link.url })
     if (link.action === 'event') return eventDialogs.actions.create(link.draft, true)
     return showDay(link.date ?? new Date(), { mode: link.view ?? undefined })
   }

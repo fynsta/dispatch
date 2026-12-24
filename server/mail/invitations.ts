@@ -7,7 +7,8 @@ import { ownedEventColor } from '../colors.ts'
 import { addressesOf } from './identities.ts'
 import { inviteChanges, keepInviteOf, type Read } from '../calendar/inviteChanges.ts'
 import { lastEnd } from '../calendar/recur.ts'
-import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
+import { calendarTexts, isPublished, occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
+import { endsIn } from '../calendar/importing.ts'
 import { proposalOf } from '../calendar/proposals.ts'
 import { organizerZone } from '../calendar/zones.ts'
 import { calendarOf } from '../calendar/ical.ts'
@@ -16,6 +17,7 @@ import { meetingOf, type Meeting } from './meetingmail.ts'
 import { providerOf } from './providers.ts'
 import { publicAddress } from '../link.ts'
 import { peopleIn } from '../text/addresses.ts'
+import { msOf } from '../text/dates.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message } from '../api/mail.ts'
 import type { Parsed } from './messages.ts'
@@ -78,7 +80,7 @@ export class CalendarMail {
     const answer = isAnswer(said) ? said : null
     const answered = { ...invite, answer }
     if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(this.mail.from)[0]?.address?.toLowerCase()) }
-    return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }), ...inYourCalendar(account, invite, this.mail.messageId) }
+    return { ...answered, ...changes, ...(invite.method === 'PUBLISH' && severalIn(this.mail)), ...(here?.proposed && { proposed: here.proposed }), ...inYourCalendar(account, invite, this.mail.messageId) }
   }
 
   ask(): Message['meeting'] | null {
@@ -113,6 +115,13 @@ export class CalendarMail {
     if (said) keepInviteOf(account.id, { messageId, sent: meeting.sent }, said)
     return meeting !== null
   }
+}
+
+function severalIn({ attachments }: Mailed): Pick<Invite, 'several' | 'lastEnds'> | null {
+  const files = calendarTexts(attachments).filter(isPublished)
+  const ends = files.flatMap(endsIn)
+  if (ends.length < 2) return null
+  return { several: { events: ends.length, files }, lastEnds: ends.reduce((a, b) => (a && b ? (msOf(a) > msOf(b) ? a : b) : null)) }
 }
 
 function occurrenceIn(account: MailAccount, invite: Pick<Invite, 'method' | 'uid' | 'occurrence'>, messageId: string | undefined) {

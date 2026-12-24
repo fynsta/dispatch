@@ -9,10 +9,22 @@ import type { Appearance, Settings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { useData } from './data'
 
+const OPENS_NOW = {
+  mailApp: phrase('Mail links open in Dispatch now'),
+  calendarApp: phrase('Calendar links open in Dispatch now'),
+}
+
 const NOT_YET = {
-  mac: phrase('macOS asks whether mail links should open in Dispatch'),
-  windows: phrase('Pick Dispatch for MAILTO in Windows’ Default apps, which just opened'),
-  linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
+  mailApp: {
+    mac: phrase('macOS asks whether mail links should open in Dispatch'),
+    windows: phrase('Pick Dispatch for MAILTO in Windows’ Default apps, which just opened'),
+    linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
+  },
+  calendarApp: {
+    mac: phrase('macOS asks whether calendar links should open in Dispatch'),
+    windows: phrase('Pick Dispatch for WEBCAL in Windows’ Default apps, which just opened'),
+    linux: phrase('Your desktop kept its calendar app: pick Dispatch in its Default Applications'),
+  },
 }
 
 export function useSettingsActions({ recheckSafety }: { recheckSafety: () => void }) {
@@ -35,11 +47,11 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     }
   }
 
-  async function makeDefaultMailApp() {
+  async function makeDefault(app: 'mailApp' | 'calendarApp') {
     try {
-      const { mailApp } = await call('POST /api/desktop/mail-app')
-      setDesktop((d) => ({ ...d, mailApp }))
-      notify(mailApp === 'default' ? t('Mail links open in Dispatch now') : t(NOT_YET[system]))
+      const apps = await call('POST /api/desktop/default-app', { app })
+      setDesktop((d) => ({ ...d, ...apps }))
+      notify(apps[app] === 'default' ? t(OPENS_NOW[app]) : t(NOT_YET[app][system]))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -75,5 +87,5 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     else addToSetting('dismissedWarnings', how.messageId, recheckSafety)
   }
 
-  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
+  return { openAtLogin, updateDispatch, makeDefault, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
 }

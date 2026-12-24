@@ -14,6 +14,7 @@ export function SubscribeForm({
   placeholder,
   fetching,
   hint,
+  typed = '',
   find,
   subscribe,
   onClose,
@@ -23,11 +24,12 @@ export function SubscribeForm({
   placeholder: string
   fetching: string
   hint: string
+  typed?: string
   find?: (url: string) => Promise<Choice[]>
   subscribe: (url: string) => Promise<void>
   onClose: () => void
 }) {
-  const [url, setUrl] = useState('')
+  const [url, setUrl] = useState(typed)
   const { busy, error, setError, run } = useWork()
   const [found, setFound] = useState<{ for: string; choices: Choice[] } | null>(null)
   const [index, setIndex] = useState(0)

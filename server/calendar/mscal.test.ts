@@ -548,6 +548,17 @@ describe('writing to Microsoft calendars', () => {
     expect(written[3]).toEqual({ method: 'DELETE', path: '/me/events/standup-series', body: null })
   })
 
+  it('changes and deletes one date of a series made here before it is fetched', async () => {
+    instances = [0, 1].map((n) => ({ id: `standup-${n}`, originalStart: new Date(soon + n * 7 * 24 * HOUR).toISOString() }))
+    const unfetched = { ...occurrence(1), href: 'standup-series', etag: 'W/"stale"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' }
+    await mscal.update(account, calendar, unfetched, { summary: 'Standup, later' }, { which: 'one' })
+    await mscal.remove(account, calendar, unfetched, { which: 'one' })
+    expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['PATCH /me/events/standup-1', 'DELETE /me/events/standup-1'])
+    instances = []
+    await expect(mscal.remove(account, calendar, unfetched, { which: 'one' })).rejects.toThrow('That event is no longer in the calendar.')
+    expect(written).toHaveLength(2)
+  })
+
   it('leaves a series whole when changing an occurrence and those after it fails', async () => {
     instances = []
     const draft = { summary: 'Standup, later' }

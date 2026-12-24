@@ -2,12 +2,12 @@ import { app, BrowserWindow, dialog, nativeTheme, safeStorage, screen, shell, ty
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { startServerProcess } from './desktop/server.ts'
 import { quickLook, removePreviews, thumbnail } from './desktop/previews.ts'
 import { createUpdates } from './server/system/updates.ts'
 import { messageLink } from './server/system/dispatchLinks.ts'
-import { isCalendarName } from './server/mail/filekinds.ts'
+import { opensInDispatch } from './server/mail/filekinds.ts'
 import { within } from './server/scheduler.ts'
 import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
@@ -57,26 +57,26 @@ function deliver(event: ServerEvent) {
 }
 
 function openLink(url: string) {
-  const type = /^mailto:/i.test(url) ? 'mailto' : /^dispatch:/i.test(url) ? 'link' : null
+  const type = /^mailto:/i.test(url) ? 'mailto' : /^(dispatch|webcals?):/i.test(url) ? 'link' : null
   if (!type) return false
   deliver({ type, url })
   return true
 }
 app.on('open-url', (event, url) => openLink(url) && event.preventDefault())
 
-const opening: Promise<string | null>[] = []
+const opening: Promise<{ name: string; content: string } | null>[] = []
 
 function openFile(path: string) {
-  if (!isCalendarName(path)) return false
-  opening.push(readFile(path, 'utf8').catch(() => null))
+  if (!opensInDispatch(path)) return false
+  opening.push(readFile(path, 'base64').then((content) => ({ name: basename(path), content }), () => null))
   // macOS sends one open-file per file of a multiple selection, one right after another.
   if (opening.length === 1) setTimeout(deliverFiles)
   return true
 }
 
 async function deliverFiles() {
-  const texts = (await Promise.all(opening.splice(0))).filter((text) => text !== null)
-  if (texts.length) deliver({ type: 'ics', texts })
+  const files = (await Promise.all(opening.splice(0))).filter((file) => file !== null)
+  if (files.length) deliver({ type: 'files', files })
 }
 app.on('open-file', (event, path) => openFile(path) && event.preventDefault())
 
@@ -305,7 +305,8 @@ app.whenReady().then(async () => {
           // Windows' shell can be made to fetch from a network share as it draws a file.
           thumbnail: mac ? thumbnail : undefined,
           keyring,
-          mailApp: app.isPackaged ? mailApp : undefined,
+          mailApp: app.isPackaged ? defaultFor('mailto') : undefined,
+          calendarApp: app.isPackaged ? defaultFor('webcal', 'webcals') : undefined,
           login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme),
           updates,
@@ -346,13 +347,13 @@ app.whenReady().then(async () => {
   app.on('activate', () => visibleMain() || show())
 })
 
-const mailApp = {
-  isDefault: () => app.isDefaultProtocolClient('mailto'),
+const defaultFor = (...schemes: string[]) => ({
+  isDefault: () => schemes.every((scheme) => app.isDefaultProtocolClient(scheme)),
   makeDefault: () => {
-    app.setAsDefaultProtocolClient('mailto')
+    for (const scheme of schemes) app.setAsDefaultProtocolClient(scheme)
     if (windows) shell.openExternal('ms-settings:defaultapps')
   },
-}
+})
 
 app.on('window-all-closed', () => {
   if (!mac && !tray.exists()) app.quit()

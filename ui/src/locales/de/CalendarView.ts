@@ -4,6 +4,7 @@ export default {
   Edit: 'Bearbeiten',
   'Edit…': 'Bearbeiten …',
   'Duplicate…': 'Duplizieren …',
+  'Save as .ics…': 'Als .ics speichern …',
   'Show in People': 'In Personen zeigen',
   Organizer: 'Organisator',
   View: 'Darstellung',

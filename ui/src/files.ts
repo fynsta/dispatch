@@ -6,8 +6,12 @@ export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.incl
 
 export const dataUrlOf = (file: Attachment) => `data:${file.contentType};base64,${file.content}`
 
+const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+
 export const blobUrlOf = (file: Attachment) =>
-  URL.createObjectURL(new Blob([Uint8Array.from(atob(file.content), (c) => c.charCodeAt(0))], { type: file.contentType }))
+  URL.createObjectURL(new Blob([bytesOf(file.content)], { type: file.contentType }))
+
+export const fileOf = ({ name, content }: { name: string; content: string }) => new File([bytesOf(content)], name)
 
 export function readFile(file: File): Promise<Attachment> {
   return new Promise((resolve, reject) => {

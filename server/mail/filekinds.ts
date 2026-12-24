@@ -46,10 +46,17 @@ const CALENDAR_TYPES = ['text/calendar', 'application/ics']
 
 export const CALENDAR_ACCEPT = ['.ics', ...CALENDAR_TYPES].join(',')
 
-export const isCalendarName = (name: string) => /\.ics$/i.test(name)
-
 export const isCalendarFile = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
-  CALENDAR_TYPES.includes(contentType.toLowerCase()) || isCalendarName(filename ?? '')
+  CALENDAR_TYPES.includes(contentType.toLowerCase()) || /\.ics$/i.test(filename ?? '')
+
+const CONTACT_TYPES = ['text/vcard', 'text/x-vcard', 'text/directory']
+
+export const CONTACT_ACCEPT = ['.vcf', ...CONTACT_TYPES].join(',')
+
+export const isContactFile = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
+  CONTACT_TYPES.includes(contentType.toLowerCase()) || /\.vcf$/i.test(filename ?? '')
+
+export const opensInDispatch = (name: string) => /\.(ics|vcf|eml)$/i.test(name)
 
 export const isPass = ({ filename, contentType }: { filename?: string | null; contentType: string }) =>
   /^application\/vnd\.apple\.pkpass$/i.test(contentType) || /\.pkpass$/i.test(filename ?? '')

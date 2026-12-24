@@ -150,6 +150,7 @@ const TELLS = {
     return [{ accountId: one.id, folder: 'INBOX', uid: 2, move: false }, 'calendar']
   },
   'POST /api/calendars': () => [{ url: `http://127.0.0.1:${feed.address().port}/team.ics` }, 'calendar'],
+  'POST /api/calendars/:id/import': async () => (await withCalendar(), [{ files: ['BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:fair\r\nSUMMARY:Fair\r\nDTSTART:20300105T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'] }, 'calendar', `calendars/${home()}/import`]),
   'PATCH /api/calendars/:id': async () => (await withCalendar(), [{ name: 'House' }, 'calendar', `calendars/${home()}`]),
   'DELETE /api/calendars/:id': async () => (await withCalendar(), [undefined, 'calendar', `calendars/${home()}`]),
   'DELETE /api/accounts/:id/calendar': () => [undefined, 'calendar', `accounts/${one.id}/calendar`],
@@ -157,6 +158,7 @@ const TELLS = {
   'POST /api/unblock': () => [{ address: 'spam@pushy.example' }, 'people'],
   'POST /api/no-answer': () => [{ accountId: one.id, messageId: '<1@x>', value: true }, 'people'],
   'POST /api/contacts/save': () => [{ accountId: gmail().id, addresses: ['ben@example.com'], name: 'Ben' }, 'people'],
+  'POST /api/contacts/import': () => [{ accountId: gmail().id, files: ['BEGIN:VCARD\r\nFN:Cara\r\nEMAIL:cara@example.com\r\nEND:VCARD\r\n'] }, 'people'],
   'POST /api/groups': () => [{ place: { account: gmail().id }, name: 'Club' }, 'people'],
   'POST /api/groups/members': () => [{ place: { account: gmail().id }, id: 'contactGroups/club', add: { address: 'ben@example.com', name: 'Ben' } }, 'people'],
   'PATCH /api/groups': () => [{ place: { account: gmail().id }, id: 'contactGroups/club', name: 'Book club' }, 'people'],

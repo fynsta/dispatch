@@ -1,10 +1,16 @@
-import { useRef, useState, type HTMLAttributes } from 'react'
+import { useRef, useState, type DragEvent, type HTMLAttributes } from 'react'
 import { daysBetween, shiftedBy } from '../../../server/text/dates.ts'
+import { eventFileName } from '../../../server/text/filenames.ts'
+import { eventFileUrl } from '../api'
+import { downloadUrl } from '../components/FileCard'
+import { t } from '../i18n'
 import { takesTasks, type CalendarTasks } from '../tasks/DayTasks'
 import type { EventActions } from './Events'
 import type { Occurrence } from '../../../server/api/calendar.ts'
 
 const DRAGGED = 'application/x-dispatch-event'
+
+export const dragOutEvent = (e: DragEvent, { id, summary }: Pick<Occurrence, 'id' | 'summary'>) => e.dataTransfer.setData('DownloadURL', downloadUrl('text/calendar', eventFileName(summary, t), eventFileUrl(id)))
 
 export function useDayDrag(occurrences: Occurrence[], movable: (o: Occurrence) => boolean, move: EventActions['move'], tasks?: CalendarTasks) {
   const [over, setOver] = useState<number | null>(null)
@@ -24,11 +30,12 @@ export function useDayDrag(occurrences: Occurrence[], movable: (o: Occurrence) =
   return {
     over: (day: Date) => over === day.getTime(),
     from: (o: Occurrence, day: Date): HTMLAttributes<HTMLElement> => ({
-      draggable: movable(o),
+      draggable: o.kind !== 'birthday',
       onDragStart: (e) => {
-        taken.current = { id: o.id, day }
+        if (movable(o)) taken.current = { id: o.id, day }
         e.dataTransfer.setData(DRAGGED, o.id)
-        e.dataTransfer.effectAllowed = 'move'
+        dragOutEvent(e, o)
+        e.dataTransfer.effectAllowed = 'copyMove'
       },
       onDragEnd: done,
     }),

@@ -7,7 +7,7 @@ import { betaOf, CALENDAR_SCOPE, fromGraph, GRAPH, oneDriveAt, SHARED_CALENDAR_S
 import { movedSeries, NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
-import { hereZone, previousDay } from '../text/dates.ts'
+import { hereZone, nextDay, previousDay } from '../text/dates.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { isTag, isText } from 'domhandler'
@@ -26,6 +26,7 @@ import type { Answering, EventColor, EventFile, Rsvp, Span, Which } from '../api
 import type { Calendar, Draft, Written } from './sources.ts'
 import { joinedNotes, splitNotes, TEAMS_RULE } from './notes.ts'
 import { phrase } from '../text/i18n.ts'
+import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
 
 export const SERIES = 'X-DISPATCH-SERIES'
@@ -307,6 +308,16 @@ function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
   return (event && text(event, SERIES)) || href
 }
 
+async function occurrenceOf(account: CalendarAccount, resource: Target): Promise<Pick<Target, 'href' | 'etag'>> {
+  const { href, key, repeats } = resource
+  if (!repeats || seriesOf(resource) !== href) return resource
+  const span = new URLSearchParams({ startDateTime: `${previousDay(key.slice(0, 10))}T00:00:00Z`, endDateTime: `${nextDay(nextDay(key.slice(0, 10)))}T00:00:00Z`, $select: 'id,originalStart' })
+  const { items } = await fetchAll(account, `${eventOf(href)}/instances?${span}`)
+  const found = items.find(({ originalStart }: Json) => originalStart && (key.length === 10 ? originalStart.slice(0, 10) === key : Date.parse(originalStart) === Date.parse(key)))
+  if (!found) throw new Error(t('That event is no longer in the calendar.'))
+  return { href: found.id, etag: null }
+}
+
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf({ ...draft, timeZone: draft.timeZone || hereZone() }, account) })
   if (draft.files?.length) await linkFiles(account, made.id, draft.files).catch((error) => log.warn('mscal: could not link files to an event made', { error: error.message }))
@@ -335,7 +346,7 @@ async function meetingNotes(account: CalendarAccount, id: string, notes: string)
 }
 
 export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<Written | undefined> {
-  const { href, was, repeats } = resource
+  const { was, repeats } = resource
   if (repeats && which === 'following') {
     const made = await following(account, calendar, resource, draft)
     if (made) return { made }
@@ -343,14 +354,14 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   const body = bodyOf(draft, account)
   const event = resource.ics && calendarOf(resource.ics)?.events[0]
   if (body.body && event && draft.description === text(event, 'DESCRIPTION')) delete body.body
-  const target = !repeats || which === 'one' ? href : seriesOf(resource)
+  const one = !repeats || which === 'one' ? await occurrenceOf(account, resource) : null
+  const target = one?.href ?? seriesOf(resource)
   if (body.body) body.body = (await meetingNotes(account, target, draft.description as string)) ?? body.body
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayOfKey(was.start, draft.timeZone), draft.timeZone ?? hereZone())
   if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
-  if (!repeats || which === 'one') return { etag: (await graph(account, eventOf(href), ifMatch(resource.etag, { method: 'PATCH', body })))['@odata.etag'] ?? null }
-  const series = seriesOf(resource)
-  const master = (draft.start && was) || 'repeat' in draft ? await graph(account, eventOf(series)) : null
+  if (one) return { etag: (await graph(account, eventOf(one.href), ifMatch(one.etag, { method: 'PATCH', body })))['@odata.etag'] ?? null }
+  const master = (draft.start && was) || 'repeat' in draft ? await graph(account, eventOf(target)) : null
   const range = master?.recurrence?.range
   if (draft.start && was) {
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
@@ -362,7 +373,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: movedPattern(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
     if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
   } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, range.recurrenceTimeZone || master.originalStartTimeZone)
-  await graph(account, eventOf(series), { method: 'PATCH', body })
+  await graph(account, eventOf(target), { method: 'PATCH', body })
 }
 
 async function following(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft) {
@@ -404,7 +415,8 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
     if (from && from > recurrence.range.startDate) return void (await graph(account, eventOf(series), { method: 'PATCH', body: { recurrence: endedBefore(recurrence, from) } }))
   }
   if (resource.repeats && which !== 'one') return void (await graph(account, eventOf(seriesOf(resource)), { method: 'DELETE' }))
-  await graph(account, eventOf(resource.href), ifMatch(resource.etag, { method: 'DELETE' }))
+  const { href, etag } = await occurrenceOf(account, resource)
+  await graph(account, eventOf(href), ifMatch(etag, { method: 'DELETE' }))
 }
 
 export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null; which?: Answering } = {}): Promise<void> {

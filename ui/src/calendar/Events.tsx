@@ -137,11 +137,11 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     ...event.draft(booked),
   })
   const importInto = async (calendar: CalendarInfo, files: string[]) => {
-    let added = 0
-    for (const ics of files) added += (await call('POST /api/calendars/:id/import', { id: calendar.id }, { ics })).added
+    const { added, known, failed } = await call('POST /api/calendars/:id/import', { id: calendar.id }, { files })
     remember(calendar.id)
     const name = calendarName(calendar, accounts)
-    notify(added ? tn(added, 'Added {n} event to {calendar}', 'Added {n} events to {calendar}', { n: number(added), calendar: name }) : t('{calendar} already has these events', { calendar: name }))
+    const said = added || !known ? tn(added, 'Added {n} event to {calendar}', 'Added {n} events to {calendar}', { n: number(added), calendar: name }) : t('{calendar} already has these events', { calendar: name })
+    notify(failed ? `${said} (${t('{n} couldn’t be read', { n: number(failed) })})` : said)
   }
   const cannotChange = (event: CalendarEvent) => event.inReadOnlyCalendar() && (notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) })), true)
   const organizerOf = (event: CalendarEvent) => displayName(event.organizer ?? {}) || t('its organizer')

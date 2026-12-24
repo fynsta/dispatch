@@ -5,7 +5,7 @@ import { dayOf } from '../../../server/text/dates.ts'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
-import { listed, locale, t, tn, tx } from '../i18n'
+import { listed, locale, number, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { clock, dayText, dayWithin, describe, spanText, spanWithinDay, startDate } from '../times'
 import { NewTime } from './NewTime'
@@ -68,6 +68,7 @@ export function MessageInvite({
   onAnswered,
   onOpenMail,
   onAddEvents,
+  onImportEvents,
   version = 0,
 }: {
   message: Message
@@ -79,6 +80,7 @@ export function MessageInvite({
   onAnswered?: () => void
   onOpenMail?: (messageId: string) => void
   onAddEvents?: (drafts: Partial<EventDraft>[]) => void
+  onImportEvents?: (files: string[]) => void
   version?: number
 }) {
   const { invite: found, calendars, removed } = useMeeting(message, summary.accountId, version)
@@ -89,7 +91,9 @@ export function MessageInvite({
   }, [heard])
   if (!invite) return null
   const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.meeting ? 'absent' : undefined
-  const add = onAddEvents && invite.method === 'PUBLISH' && !invite.event ? () => onAddEvents([draftOf(invite)]) : undefined
+  const { several } = invite
+  const addOne = onAddEvents && invite.method === 'PUBLISH' && !invite.event ? () => onAddEvents([draftOf(invite)]) : undefined
+  const add = several ? onImportEvents && (() => onImportEvents(several.files)) : addOne
   return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} onOpenMail={onOpenMail} onAdd={add} gmailAdds={message.gmailAdds} gone={gone} />
 }
 
@@ -192,7 +196,7 @@ export function InviteCard({
             )}
           </div>
         ) : onAdd && !over ? (
-          <AddToCalendar gmailAdds={gmailAdds} onAdd={onAdd} />
+          <AddToCalendar gmailAdds={gmailAdds} label={invite.several && t('Add {n} events to calendar…', { n: number(invite.several.events) })} onAdd={onAdd} />
         ) : (
           !reply && !over && <Answered invite={invite} answer={answerable ? answer : null} onChange={() => setChanging(true)} />
         )
@@ -215,6 +219,7 @@ export function InviteCard({
         <span className="note-line muted">
           {[
             invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
+            invite.several && tn(invite.several.events - 1, 'and {n} more event', 'and {n} more events'),
             guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
             proposed ? t('You proposed {time}', { time: spanText(proposed, { inSentence: true }) }) : !answerable && answerOf(answer) && t(answerOf(answer)!.said),
           ]

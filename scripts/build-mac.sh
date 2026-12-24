@@ -35,6 +35,8 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
+  --protocol=webcal --protocol-name='Calendar link' \
+  --protocol=webcals --protocol-name='Secure calendar link' \
   "${resources[@]/#/--extra-resource=}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(?!(package\.json|extensions|dist|assets)($|/))' --ignore='^/dist/(?!(ui|main|cli)($|/))' \

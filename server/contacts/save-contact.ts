@@ -11,6 +11,7 @@ import type { Content } from './duplicates.ts'
 import type { Where } from '../api/people.ts'
 import { sourceOf } from './sources.ts'
 import type { ContactSource, Fields } from './sources.ts'
+import { cardsIn } from './vcard.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from '../api/people.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
@@ -56,17 +57,49 @@ export const placeName = (place: Where) => {
   return place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : account ? accountName(account) : ''
 }
 
-export async function saveContact(account: Target, given: Given) {
+function placeOf(target: Target): Where {
+  if (!inBook(target)) {
+    writerAt({ account: target.id })
+    return { account: target.id }
+  }
+  if (!addressBooks.list().some((b) => b.id === target.book)) throw new Error(t('That address book is no longer there.'))
+  return { book: target.book }
+}
+
+const waitToSave = (place: Where, fields: Fields) => wait({ kind: 'save', line: lineOf(place), place, address: fields.addresses[0], ...fields })
+
+export async function saveContact(target: Target, given: Given) {
   const fields = fieldsOf(given)
-  const place: Where = inBook(account) ? { book: account.book } : { account: account.id }
-  if (inBook(account) && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
-  if (place.account) writerAt(place)
+  const place = placeOf(target)
   const saved = await savedContacts()
   const theirs = fields.addresses.find((a) => saved.has(a))
   if (theirs) throw new Error(t('{name} is among your contacts already.', { name: saved.get(theirs)!.name || theirs }))
   await mayChange(place, fields)
-  wait({ kind: 'save', line: lineOf(place), place, address: fields.addresses[0], ...fields })
+  waitToSave(place, fields)
   told()
+}
+
+export async function importContacts(target: Target, files: string[]) {
+  const place = placeOf(target)
+  await mayChange(place)
+  const taken = new Set((await savedContacts()).keys())
+  const counts = { added: 0, known: 0, withoutAddress: 0, failed: 0 }
+  for (const card of files.flatMap(cardsIn)) {
+    if (!card.addresses.length) counts.withoutAddress++
+    else if (card.addresses.some((a) => taken.has(addressKey(a)))) counts.known++
+    else
+      try {
+        const fields = fieldsOf({ ...card, organization: card.organization ?? '', title: card.title ?? '' })
+        await mayChange(place, fields)
+        waitToSave(place, fields)
+        for (const address of fields.addresses) taken.add(address)
+        counts.added++
+      } catch {
+        counts.failed++
+      }
+  }
+  told()
+  return counts
 }
 
 doer<SaveAction>('save', {

@@ -1,6 +1,9 @@
-import { Copy, FolderInput, Palette, Pencil, Trash2 } from 'lucide-react'
-import { useState, type ReactElement } from 'react'
+import { Copy, Download, FolderInput, Palette, Pencil, Trash2 } from 'lucide-react'
+import { useState, type DragEvent, type ReactElement } from 'react'
 import { browse } from '../browser'
+import { eventFileUrl } from '../api'
+import { download } from '../files'
+import { dragOutEvent } from './useDayDrag'
 import { useEvent } from './openEvent'
 import { meetingName } from './calendar'
 import { ANSWERS } from './answers'
@@ -13,22 +16,24 @@ import { named, type Command } from '../components/Palette'
 import { labelOf, useKey } from '../keys'
 import type { CalendarEvent, Occurrence } from '../../../server/api/calendar.ts'
 
-export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-color' | 'calendar-duplicate' | 'calendar-delete'
+export type EventActionId = 'calendar-edit' | 'calendar-move' | 'calendar-color' | 'calendar-duplicate' | 'calendar-save' | 'calendar-delete'
 
 export const EVENT_ICONS: Record<EventActionId, ReactElement> = {
   'calendar-edit': <Pencil size={16} />,
   'calendar-move': <FolderInput size={16} />,
   'calendar-color': <Palette size={16} />,
   'calendar-duplicate': <Copy size={16} />,
+  'calendar-save': <Download size={16} />,
   'calendar-delete': <Trash2 size={16} />,
 }
 
-export function actionsOn(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void }> {
+export function actionsOn(event: CalendarEvent, actions: EventActions): Record<EventActionId, { label: string; available: boolean; run: () => void; onDragStart?: (e: DragEvent) => void }> {
   return {
     'calendar-edit': { label: t('Edit…'), available: !event.inReadOnlyCalendar(), run: () => actions.edit(event.id) },
     'calendar-move': { label: t('Move to calendar…'), available: !event.inReadOnlyCalendar() && event.movable(), run: () => actions.moveTo(event.id) },
     'calendar-color': { label: t('Color…'), available: !event.inReadOnlyCalendar(), run: () => actions.colorTo(event.id) },
     'calendar-duplicate': { label: t('Duplicate…'), available: !event.birthday, run: () => actions.duplicate(event.id) },
+    'calendar-save': { label: t('Save as .ics…'), available: !event.birthday, run: () => download(eventFileUrl(event.id)), onDragStart: (e) => dragOutEvent(e, event) },
     'calendar-delete': { label: t('Delete'), available: !event.inReadOnlyCalendar() && event.mayDelete(), run: () => actions.remove(event) },
   }
 }
@@ -64,6 +69,7 @@ function EventMenu({
     ...item('calendar-move'),
     ...item('calendar-color'),
     ...item('calendar-duplicate'),
+    ...item('calendar-save'),
     ...(event.answerable()
       ? ANSWERS.filter(({ answer }) => answer !== event.answer).map(({ answer: value, key: answerKey }) => ({
           id: `event-${value}`,

@@ -20,6 +20,7 @@ export default {
   'Added {n} event to {calendar}': '{n} Ereignis zu {calendar} hinzugefügt',
   'Added {n} events to {calendar}': '{n} Ereignisse zu {calendar} hinzugefügt',
   '{calendar} already has these events': '{calendar} hat diese Ereignisse schon',
+  '{n} couldn’t be read': '{n} nicht lesbar',
   'The events were not added': 'Die Ereignisse wurden nicht hinzugefügt',
   'Add events to…': 'Ereignisse hinzufügen zu …',
   '{event} is in a calendar Dispatch cannot change.': '{event} liegt in einem Kalender, den Dispatch nicht ändern kann.',

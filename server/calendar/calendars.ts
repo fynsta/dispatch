@@ -5,7 +5,7 @@ import { colorOf, givenName } from './requested.ts'
 import { defaultReminders } from './reminders.ts'
 import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
-import { calendarOf, first, readEvent, text } from './ical.ts'
+import { calendarOf, first, readEvent, text, time } from './ical.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { hookable } from '../hookable.ts'
 import { isOn } from '../settings.ts'
@@ -298,8 +298,18 @@ export function addedFrom(messageId: string) {
   return row ? idOf(row) : null
 }
 
-export const holds = (calendarId: string, summary: string, startMs: number) =>
-  Boolean(data().prepare('SELECT 1 FROM occurrences WHERE calendar = ? AND summary = ? AND start_ms = ?').get(calendarId, summary, startMs))
+export function startsIn(calendarId: string): { summary: string; startMs: number }[] {
+  const kept = data().prepare('SELECT summary, start_ms AS startMs FROM occurrences WHERE calendar = ?').all(calendarId) as { summary: string; startMs: number }[]
+  const resources = data().prepare('SELECT ics FROM resources WHERE calendar = ?').all(calendarId) as { ics: string }[]
+  const begun = resources.flatMap(({ ics }) => {
+    const { events = [], zones = [] } = calendarOf(ics) ?? {}
+    return events.flatMap((event) => {
+      const start = time(first(event, 'DTSTART'), zones)
+      return start ? [{ summary: text(event, 'SUMMARY'), startMs: msOf(start.at) }] : []
+    })
+  })
+  return [...kept, ...begun]
+}
 
 export const accountIdOf = (id: string) => calendarRow(id)?.source
 

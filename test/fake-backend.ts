@@ -420,7 +420,7 @@ export class FakeServer {
     },
     'GET settings': () => this.settings,
     'GET desktop': (): Desktop => ({ ...noDesktop, ...this.desktop }),
-    'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
+    'POST desktop/default-app': ({ body }) => (Object.assign(this.desktop, { [(body as { app: string }).app]: 'default' }), { mailApp: this.desktop.mailApp, calendarApp: this.desktop.calendarApp }),
     'POST open': () => ({}),
     'POST desktop/updates': ({ body }) => ({ updates: (this.desktop.updates = body.action === 'check' ? { status: 'current', version: this.desktop.updates!.version } : this.desktop.updates!) }),
     'POST desktop/login': ({ body }) => ({ login: (this.desktop.login = body.on === true) }),

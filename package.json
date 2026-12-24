@@ -148,6 +148,13 @@
         "schemes": [
           "dispatch"
         ]
+      },
+      {
+        "name": "Calendar link",
+        "schemes": [
+          "webcal",
+          "webcals"
+        ]
       }
     ],
     "win": {
@@ -178,7 +185,11 @@
       "mimeTypes": [
         "x-scheme-handler/mailto",
         "x-scheme-handler/dispatch",
-        "text/calendar"
+        "x-scheme-handler/webcal",
+        "x-scheme-handler/webcals",
+        "text/calendar",
+        "text/vcard",
+        "message/rfc822"
       ],
       "desktop": {
         "entry": {

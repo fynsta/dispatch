@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as v from 'valibot'
 import { ServerEvent } from '../../../server/events.ts'
 import { events } from '../api'
+import { fileOf } from '../files'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { askGroupAddressesAgain } from '../people/groups'
@@ -19,7 +20,7 @@ import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
-    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
+    writeTo, openLink, openFiles, replyFromNotification, runCommand, sendLater, openWindow, send,
     recheckSafety, mailArrived, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const lists = useLists()
@@ -60,8 +61,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
         return writeTo(event.url)
       case 'link':
         return openLink(event.url)
-      case 'ics':
-        return calendar.importEvents(event.texts)
+      case 'files':
+        return openFiles(event.files.map(fileOf))
       case 'reply':
         return replyFromNotification(event.item, event.text)
       case 'command':
@@ -148,11 +149,12 @@ export function useServerEvents(scope: UseServerEventsScope) {
   }, [ready])
 }
 
-const fromTheDesktop = (event: ServerEvent) => ['mailto', 'link', 'ics', 'reply', 'command', 'send'].includes(event.type)
+const fromTheDesktop = (event: ServerEvent) => ['mailto', 'link', 'files', 'reply', 'command', 'send'].includes(event.type)
 
 type UseServerEventsScope = {
   writeTo: ReturnType<typeof useCompose>['writeTo']
   openLink: (url: string) => void
+  openFiles: (files: File[]) => void
   replyFromNotification: ReturnType<typeof useCompose>['replyFromNotification']
   runCommand: (id: string) => void
   sendLater: ReturnType<typeof useCompose>['sendLater']

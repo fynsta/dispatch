@@ -1,0 +1,24 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Anna Schmidt
+N:Schmidt;Anna;;;
+ORG:Studio Schmidt
+EMAIL:anna@studio-schmidt.test
+TEL;TYPE=CELL:+49 170 0000001
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Ben Hoffmann
+N:Hoffmann;Ben;;;
+EMAIL:ben@acme.test
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Lena Vogel
+EMAIL:lena@northwind.test
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Plumber
+TEL:+49 30 0000002
+END:VCARD

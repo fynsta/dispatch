@@ -1,0 +1,26 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "contacts": { "mila@gmail.com": { "saved": [{ "name": "Lena Vogel", "email": "lena@northwind.test", "organization": "Northwind" }] } },
+  "allowed": { "mila@gmail.com": ["save-contacts"] },
+  "calendars": { "mila@gmail.com": [
+    { "name": "Work", "color": "#1BADF8", "events": [{ "summary": "Design review", "day": 0, "at": "14:00", "minutes": 60, "location": "Room 4.12" }] },
+    { "name": "Personal", "color": "#34C759", "events": [] }
+  ] },
+  "messages": [
+    {
+      "from": "Riverside Choir <office@riverside.test>",
+      "subject": "Rehearsal dates",
+      "text": "Dear singers,\n\nattached are this season's rehearsals for your calendar.\n\nRiverside Choir",
+      "attachments": [
+        {
+          "filename": "rehearsals.ics",
+          "type": "text/calendar; method=PUBLISH",
+          "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Riverside Choir//EN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:rehearsal@riverside.test\r\nDTSTART;TZID=Europe/Berlin:20260106T190000\r\nDTEND;TZID=Europe/Berlin:20260106T210000\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Choir rehearsal\r\nLOCATION:Community hall\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:sectionals@riverside.test\r\nDTSTART;TZID=Europe/Berlin:20260106T170000\r\nDTEND;TZID=Europe/Berlin:20260106T180000\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Sectionals\r\nLOCATION:Music room\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        }
+      ],
+      "minutesAgo": 25
+    },
+    { "from": "Jonas Weber <jonas@acme.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 200, "seen": true }
+  ]
+}

@@ -1,6 +1,6 @@
 import { first } from './ical.ts'
 import { block, components } from '../text/contentlines.ts'
-import { data } from './copy.ts'
+import { data, fromId, resourceOf } from './copy.ts'
 import { list } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
 
@@ -16,6 +16,12 @@ export function icsOf(resources: string[]) {
     }
   }
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Export//EN', ...zones.values(), ...parts, 'END:VCALENDAR', ''].join('\r\n')
+}
+
+export function eventFile(id: string) {
+  const key = fromId(id)
+  const resource = key && resourceOf(key.calendar, key.href)
+  return resource ? icsOf([resource.ics]) : null
 }
 
 export function calendarFiles() {

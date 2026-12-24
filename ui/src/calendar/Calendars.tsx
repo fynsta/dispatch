@@ -32,7 +32,7 @@ export const calendarsSection: SectionEntry = {
   ],
 }
 
-export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
+export function SubscribeCalendar({ url, onDone, onClose }: { url?: string; onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
   return (
     <SubscribeForm
       icon={<CalendarDays size={16} />}
@@ -40,6 +40,7 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
       placeholder={t('Subscribe to a calendar… its .ics or webcal:// address')}
       fetching={t('Fetching the calendar…')}
       hint={t('Press Enter to subscribe.')}
+      typed={url}
       subscribe={async (url) => {
         const calendar = await call('POST /api/calendars', { url })
         onClose()

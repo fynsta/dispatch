@@ -38,11 +38,11 @@ export const ServerEvent = v.variant('type', [
   v.object({ type: v.literal('drafts') }),
   // Locally kept drafts changed: one was moved to Drafts, or failed to.
   v.object({ type: v.literal('kept') }),
-  // From the desktop app: a mailto: or dispatch: link opened, iCalendar files opened (their text), a reply typed into a
+  // From the desktop app: a mailto:, dispatch: or webcal: link opened, iCalendar, vCard or .eml files opened (their content in base64), a reply typed into a
   // notification, a menu bar command.
   v.object({ type: v.literal('mailto'), url: v.string() }),
   v.object({ type: v.literal('link'), url: v.string() }),
-  v.object({ type: v.literal('ics'), texts: v.array(v.string()) }),
+  v.object({ type: v.literal('files'), files: v.array(v.object({ name: v.string(), content: v.string() })) }),
   v.object({ type: v.literal('reply'), item: v.required(Item), text: v.string() }),
   v.object({ type: v.literal('command'), id: v.string() }),
   // Demo only: a window opened or closed in the filmed page (tools/demo/helpers.js).

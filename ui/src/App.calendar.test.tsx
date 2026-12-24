@@ -197,7 +197,7 @@ describe('the calendar’s sidebar', () => {
   it('imports the events of a dropped calendar file into the calendar picked', async () => {
     const server = withCalendar()
     server.calendars.push({ ...server.calendars[0], id: 'k1', source: 'a1', name: 'Home', writable: true, url: undefined }, { ...server.calendars[0], id: 'k2', source: 'a1', name: 'Work', writable: true, url: undefined })
-    server.on('POST calendars/k2/import', () => ({ added: 2, known: 0 }))
+    server.on('POST calendars/k2/import', () => ({ added: 2, known: 0, failed: 1 }))
     await start(server)
     const app = document.querySelector('.app')!
     const file = new File(['BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'], 'concerts.ics', { type: 'text/calendar' })
@@ -207,8 +207,14 @@ describe('the calendar’s sidebar', () => {
     fireEvent.drop(app, dropped)
     await screen.findByPlaceholderText('Add events to…')
     fireEvent.click(palette().getByText('Work'))
-    await waitFor(() => expect(server.requests('POST calendars/k2/import').map((r) => r.body)).toEqual([{ ics: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n' }]))
-    await screen.findByText('Added 2 events to me@example.com · Work')
+    await waitFor(() => expect(server.requests('POST calendars/k2/import').map((r) => r.body)).toEqual([{ files: ['BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'] }]))
+    await screen.findByText('Added 2 events to me@example.com · Work (1 couldn’t be read)')
+  })
+
+  it('offers to subscribe to a webcal link', async () => {
+    await start()
+    emit({ type: 'link', url: 'webcal://team.example/cal.ics' })
+    expect(await screen.findByPlaceholderText(/Subscribe to a calendar/)).toHaveValue('webcal://team.example/cal.ics')
   })
 
   it('subscribes and unsubscribes', async () => {
@@ -510,10 +516,11 @@ describe('the calendar', () => {
     expect(cell(0).classList.contains('today')).toBe(true)
     expect([...cell(0).querySelectorAll('.event-title')].map((n) => n.textContent)).toEqual(['Standup', 'Planning', 'Dentist'])
     const other = today.getDate() > 1 ? -1 : 1
-    const dataTransfer = { types: ['application/x-dispatch-event'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    const dataTransfer = { types: ['application/x-dispatch-event'], setData: vi.fn(), effectAllowed: '', dropEffect: '' }
     const dentist = [...cell(0).querySelectorAll('.month-event')].find((e) => e.textContent?.includes('Dentist'))!
     expect(dentist.getAttribute('draggable')).toBe('true')
     fireEvent.dragStart(dentist, { dataTransfer })
+    expect(dataTransfer.setData).toHaveBeenCalledWith('DownloadURL', expect.stringMatching(/^text\/calendar:Dentist\.ics:http.*\/api\/event\/ics\?id=/))
     fireEvent.dragOver(cell(other), { dataTransfer })
     fireEvent.drop(cell(other), { dataTransfer })
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(other, 16), end: at(other, 17), allDay: false } }]))
@@ -1167,16 +1174,16 @@ describe('making and changing events', () => {
     const party = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Party'))!
     fireEvent.contextMenu(party, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Color…L', 'Duplicate…⌘D', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Color…L', 'Duplicate…⌘D', 'Save as .ics…', 'Going: YesY', 'Going: Maybe⇧M', 'Going: NoN'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: /Going: Maybe/ }))
     await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'tentative' }]))
     pick('Party')
     await waitFor(() => expect(document.querySelector('.event-detail-tools')).toBeTruthy())
-    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit…', 'Color…', 'Duplicate…', 'Close'])
+    expect([...document.querySelectorAll('.event-detail-tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Edit…', 'Color…', 'Duplicate…', 'Save as .ics…', 'Close'])
     const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
-    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Move to calendar…V', 'Color…L', 'Duplicate…⌘D', 'Delete#'])
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Move to calendar…V', 'Color…L', 'Duplicate…⌘D', 'Save as .ics…', 'Delete#'])
   })
 
   it('moves an event to another calendar with V, and opens its menu with .', async () => {
@@ -1303,7 +1310,7 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Color…', 'Duplicate…', 'Delete'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Color…', 'Duplicate…', 'Save as .ics…', 'Delete'])
   })
 
   it('closes an event in the day beside the mail once it leaves that day', async () => {
