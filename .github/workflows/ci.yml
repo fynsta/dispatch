@@ -11,6 +11,9 @@ on:
     paths-ignore:
       - 'site/**'
       - '**.md'
+  # main, each night, so what a change breaks on Windows or Linux shows the day after rather than at the next release.
+  schedule:
+    - cron: '23 3 * * *'
   workflow_dispatch:
 
 concurrency:
