@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Send } from 'lucide-react'
-import { t } from '../i18n'
-import { SECOND_MS } from '../../../server/text/dates.ts'
+import { t } from './i18n'
+import { SECOND_MS } from '../../server/text/dates.ts'
 
 type Shown = { text: string; undo?: boolean; sent?: boolean; leaving?: boolean } | null
 

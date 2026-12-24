@@ -9,7 +9,9 @@ A feature is usually a route in `server/routes/<area>.ts`, listed once as schema
 area's folder under `server/`, a `call('PATCH /api/tasks/:id', …)` from `ui/src/`, and a hook or component in the
 area's folder there. The route's name is written the same everywhere: grep for it. Server and UI folders share names
 by area (`mail/`, `calendar/`, `tasks/`, …). A module the server and the window both need lives in `server/` and
-imports nothing of the server's own.
+imports nothing of the server's own. In the window only `App.tsx` and `main.tsx` import from `app/`, and what every
+part uses, the top of `ui/src/` and `components/`, imports nothing of a section's folder either; `npm run typecheck`
+checks both (`scripts/checks/imports.mjs layers`).
 
 ## One way to do each
 

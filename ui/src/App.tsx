@@ -16,7 +16,7 @@ import { outboxActions } from './app/outbox'
 import { runPressed } from './app/actions'
 import { appCommands } from './app/commands'
 import { DataProvider, useData } from './app/data'
-import { failed, ToastProvider } from './app/toast'
+import { failed, ToastProvider } from './toast'
 import { ScreenProvider, useScreen, useShared, type Undo } from './app/screen'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
@@ -26,7 +26,7 @@ import { useOpenedOut } from './app/useOpenedOut'
 import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useHistory } from './app/useHistory'
-import { useResults } from './search/useResults'
+import { useResults } from './app/useResults'
 import { useFoundWhileTyping } from './search/useFoundWhileTyping'
 import type { Entry } from './list/entries'
 import { useBooking } from './app/useBooking'
@@ -301,7 +301,7 @@ function Main() {
   const openEntry = (e: Entry) =>
     e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? calendar.showEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
-  const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder })
+  const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder, isOwn: data.isOwn })
   const foundWhileTyping = { entries: typedEntries, context: { lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
   const folderOfView = view.folder ? viewedFolder(folders, view) : undefined

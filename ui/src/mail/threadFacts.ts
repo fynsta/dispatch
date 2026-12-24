@@ -6,7 +6,8 @@ import type { Person } from '../../../server/api/person.ts'
 import { keepsLabelWhenDone, providerOf } from '../../../server/mail/providers.ts'
 import { mutes } from '../../../server/mail/muting.ts'
 import { mayIn, roleIn } from '../../../server/mail/foldernames.ts'
-import type { Destination } from '../app/useTriage'
+
+export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 
 export type Known = {
   folders: Record<string, Folders>

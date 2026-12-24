@@ -1,7 +1,7 @@
 import { CalendarDays, Plus, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { call } from '../api'
-import { colorChoices } from '../app/asking'
+import { colorChoices } from '../components/colorChoices'
 import { Palette } from '../components/Palette'
 import { AllowAccess } from '../settings/Access'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'

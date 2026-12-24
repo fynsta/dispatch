@@ -5,7 +5,7 @@ import { Task } from '../../../server/api/tasks.ts'
 import type { AppScope } from './scope'
 import type { Badge } from '../components/Rail'
 import { totalOf } from '../mail/searches'
-import { offlineLabel } from './outbox'
+import { offlineLabel } from '../mail/offline'
 import type { SectionId } from '../../../server/sections.ts'
 
 export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar' | 'outboxOps'>): Partial<Record<SectionId, Badge>> {

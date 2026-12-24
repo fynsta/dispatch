@@ -2,12 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { useData } from './data'
 import { usePlace } from './places'
-import { listOf, PEOPLE, sectionOf, type ListId } from './sections'
+import { listOf, type ListId } from './sections'
+import { PEOPLE, sectionOf, type View } from '../mail/view'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
 import type { SearchScope } from '../../../server/api/settings.ts'
 import type { View as MailView } from '../../../server/api/mail.ts'
-
-export type View = Omit<MailView, 'q'>
 
 export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, view.label ?? null, search])
 

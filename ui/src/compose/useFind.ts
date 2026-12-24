@@ -2,9 +2,15 @@ import type * as React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { stepped } from '../listKeys'
 import type { RichText } from './Editor'
-import { matchesIn, nearest, replaceOne } from '../find'
-import { textOf } from './rich'
+import { matchesIn, nearest, type Match } from '../find'
+import { textOf, type Edit } from './rich'
 import type { Draft } from '../../../server/api/compose.ts'
+
+export function replaceOne(matches: Match[], i: number, replacement: string): Edit {
+  const [from, to] = matches[i]
+  const end = from + replacement.length
+  return { from, to, insert: replacement, select: [end, end] }
+}
 
 export function useFind(scope: UseFindScope) {
   const {

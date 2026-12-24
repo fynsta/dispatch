@@ -1,8 +1,8 @@
 import { call } from '../api'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
-import { failed } from './toast'
-import { windowItem } from './windows'
+import { failed } from '../toast'
+import { windowItem } from '../components/inWindow'
 import type { AppScope } from './scope'
 
 type AccountScope = Pick<AppScope, 'data' | 'screen' | 'composer' | 'windows' | 'folderOps'>

@@ -5,7 +5,7 @@ import { sameName } from '../../../server/text/fold.ts'
 import { folderName, NO_FOLDERS } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { feedsCannot, isFeed, threadFacts } from '../mail/threadFacts'
+import { feedsCannot, isFeed, threadFacts, type Destination } from '../mail/threadFacts'
 import { many, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { useContextMenu } from '../components/ContextMenu'
@@ -25,7 +25,6 @@ import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
 import { SECOND_MS } from '../../../server/text/dates.ts'
 
-export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
 type Flag = 'seen' | 'starred'
 type FolderOf = ReturnType<typeof threadFacts>['folderOf']

@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { apiFile, attachmentUrl, call, emlFile, handOver, importMail, mboxUrl } from '../api'
 import { download, downloadBlob } from '../files'
-import { failed } from './toast'
+import { failed } from '../toast'
 import { useFilePicker } from '../useFilePicker'
 import { MAIL_ACCEPT } from '../mail/mailfiles'
 import { folderName, NO_FOLDERS, viewedFolder, viewOf } from '../mail/folders'

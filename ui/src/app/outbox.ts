@@ -1,15 +1,12 @@
 import { call } from '../api'
 import { listed, t } from '../i18n'
+import { offlineHint } from '../mail/offline'
 import { subjectOf } from '../mail/threads'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './screen'
 import type { Outbox } from '../../../server/api/compose.ts'
 import type { Reminder, Scheduled } from '../../../server/api/later.ts'
 import { describe } from '../times'
-
-export const offlineLabel = (cutOff: boolean) => (cutOff ? t('Mail can’t get through') : t('Offline'))
-
-export const offlineHint = (cutOff: boolean) => (cutOff ? t('Mail can’t get through on this network. Turn on a VPN or use another network.') : t('Offline. Your changes wait until it’s back.'))
 
 export const addressed =({ subject, to }: { subject?: string | null; to: string }) => ({ subject: subjectOf(subject), to: to.replace(/[\s,]+$/, '') })
 

@@ -2,8 +2,8 @@ import { useRef } from 'react'
 import { EventDetail } from '../calendar/EventDetail'
 import { useCalendarLooks } from '../calendar/calendar'
 import { TaskPage } from '../tasks/TaskPage'
-import type { Entry } from './entries'
-import type { AppScope } from '../app/scope'
+import type { Entry } from '../list/entries'
+import type { AppScope } from './scope'
 
 export function EntryPreview({ entry, calendar, tasks, accounts, onPerson, onClose }: { entry: Entry; onPerson: (address: string) => void; onClose: () => void } & Pick<AppScope, 'calendar' | 'tasks' | 'accounts'>) {
   const titleField = useRef<HTMLInputElement>(null)

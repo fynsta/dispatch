@@ -5,14 +5,13 @@ import { folderName } from '../mail/folders'
 import { accountName } from '../../../server/accounts/names.ts'
 import type { Command, Dispatch } from '../../../extensions/dispatch'
 import type { Asked } from './ExtensionDialogs'
-import type { Toasting } from '../app/toast'
-import type { Screen } from '../app/screen'
+import type { Toasting } from '../toast'
 
 export type Host = {
   addCommand: (command: Command) => void
   ask: (asked: Asked | null) => void
   notify: Toasting['notify']
-  remember: Screen['remember']
+  remember: (undo: { run: () => Promise<void> }) => void
   aiReady: () => boolean
 }
 

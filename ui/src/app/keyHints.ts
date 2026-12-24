@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { store, stored } from '../stored'
-import { useToasting } from './toast'
+import { useToasting } from '../toast'
 
 const CLICKED = 'hints.clicked'
 const CLICKS = 3

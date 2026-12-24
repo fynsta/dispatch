@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { notifyWindow } from './app/toast'
+import { notifyWindow } from './toast'
 import { t } from './i18n'
 
 export const toClipboard = (text: string, said?: string): Promise<boolean> =>

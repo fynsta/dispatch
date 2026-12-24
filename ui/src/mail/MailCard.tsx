@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { fullDate, shortDate } from '../times'
 import { titled } from '../keys'
-import { useFolderNow } from '../mail/useFolderNow'
+import { useFolderNow } from './useFolderNow'
 import type { TaskMail } from '../../../server/api/tasks.ts'
 
 export function MailCard({ mail, keys, onOpen }: { mail: TaskMail; keys?: string; onOpen: (mail: TaskMail) => void }) {

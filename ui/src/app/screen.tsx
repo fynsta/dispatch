@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { t } from '../i18n'
 import type { Section } from '../settings/sections'
 import { useData, type Data } from './data'
-import { useToasting } from './toast'
+import { useToasting } from '../toast'
 import type { Command } from '../components/Palette'
 import type { Thread } from '../mail/threads'
 import type { Trash } from '../mail/FolderDialogs'

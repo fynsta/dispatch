@@ -4,11 +4,13 @@ import { SHORTCUTS } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
 import { GROUPS, Shortcuts } from './Shortcuts'
 
+const EVERY_SECTION = ['mail', 'calendar', 'tasks', 'people', 'feeds']
+
 const keys = (label: string) => screen.getAllByText(label)[0].closest('.shortcuts-line')!.querySelector('.shortcuts-caps, code')
 
 describe('Shortcuts', () => {
   it('lists the keys by what they are for', () => {
-    render(<Shortcuts onClose={() => {}} />)
+    render(<Shortcuts on={EVERY_SECTION} onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Calendar', 'Tasks', 'People', 'Go to', 'Search for'])
     const caps = (label: string) => [...keys(label)!.querySelectorAll('kbd')].map((k) => k.textContent)
@@ -25,7 +27,7 @@ describe('Shortcuts', () => {
   })
 
   it('lists the composer’s keys as the reference does', () => {
-    render(<Shortcuts onClose={() => {}} />)
+    render(<Shortcuts on={EVERY_SECTION} onClose={() => {}} />)
     const text = (label: string) => keys(label)?.textContent
     expect(text('Send, and mark the conversation done')).toBe('⌥⌘↵')
     expect(text('Strikethrough / code')).toBe('⇧⌘X / ⌘E')
@@ -36,7 +38,7 @@ describe('Shortcuts', () => {
   })
 
   it('shows the other keys that do the same as key caps', () => {
-    render(<Shortcuts onClose={() => {}} />)
+    render(<Shortcuts on={EVERY_SECTION} onClose={() => {}} />)
     expect(keys('Next / previous')?.textContent).toBe('J / K or ↓ / ↑')
     expect(keys('Open')?.textContent).toBe('O or ↵')
     expect(keys('Back to the list')?.textContent).toBe('U or Esc')
@@ -44,7 +46,7 @@ describe('Shortcuts', () => {
   })
 
   it('shows where a shortcut works apart from what it does', () => {
-    render(<Shortcuts onClose={() => {}} />)
+    render(<Shortcuts on={EVERY_SECTION} onClose={() => {}} />)
     const line = screen.getByText('Page down / up').closest('.shortcuts-line')!
     expect(line.querySelector('.shortcuts-where')?.textContent).toBe('reading')
     expect(keys('Link')?.textContent).toBe('⌘K')
@@ -54,7 +56,7 @@ describe('Shortcuts', () => {
 
   it('narrows to the lines whose words match what is typed, and clears on Esc', () => {
     const onClose = vi.fn()
-    render(<Shortcuts onClose={onClose} />)
+    render(<Shortcuts on={EVERY_SECTION} onClose={onClose} />)
     const find = screen.getByRole('searchbox', { name: 'Find a shortcut' })
     expect(find).toHaveFocus()
     fireEvent.change(find, { target: { value: 'attach' } })
@@ -85,7 +87,7 @@ describe('Shortcuts', () => {
   it('shows a key given to a shortcut that had none', () => {
     render(
       <Keys.Provider value={keymapOf({ filters: ['G Z'], 'person-into': ['⇧Y'] })}>
-        <Shortcuts onClose={() => {}} />
+        <Shortcuts on={EVERY_SECTION} onClose={() => {}} />
       </Keys.Provider>,
     )
     expect(keys('Filters')?.textContent).toBe('G then Z')
@@ -103,7 +105,7 @@ describe('Shortcuts', () => {
   it('shows the keys as they are now, and leaves out a line whose shortcuts have none', () => {
     render(
       <Keys.Provider value={keymapOf({ done: ['Y'], star: [] })}>
-        <Shortcuts onClose={() => {}} />
+        <Shortcuts on={EVERY_SECTION} onClose={() => {}} />
       </Keys.Provider>,
     )
     expect(keys('Done (archive)')?.textContent).toBe('Y')
@@ -112,7 +114,7 @@ describe('Shortcuts', () => {
 
   it('closes on a click beside it, not in it', () => {
     const onClose = vi.fn()
-    const { container } = render(<Shortcuts onClose={onClose} />)
+    const { container } = render(<Shortcuts on={EVERY_SECTION} onClose={onClose} />)
     fireEvent.mouseDown(screen.getByRole('heading', { name: 'Keyboard shortcuts' }))
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.mouseDown(container.querySelector('.scrim')!)

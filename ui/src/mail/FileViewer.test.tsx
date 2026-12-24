@@ -5,7 +5,7 @@ import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
 import * as pdf from './pdf'
 import * as saving from '../files'
-import * as toast from '../app/toast'
+import * as toast from '../toast'
 import { mac } from '../platform'
 import type { Summary } from '../../../server/api/mail.ts'
 
@@ -30,7 +30,7 @@ function laidOut(img: HTMLElement) {
 
 vi.mock('./pdf', { spy: true })
 vi.mock('../files', { spy: true })
-vi.mock('../app/toast', { spy: true })
+vi.mock('../toast', { spy: true })
 
 const command = (key: string) => ({ key, metaKey: mac, ctrlKey: !mac })
 const drawn: number[] = []

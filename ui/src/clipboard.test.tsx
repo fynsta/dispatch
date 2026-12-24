@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ToastLine, ToastProvider } from './app/toast'
+import { ToastLine, ToastProvider } from './toast'
 import { toClipboard } from './clipboard'
 
 afterEach(() => vi.unstubAllGlobals())

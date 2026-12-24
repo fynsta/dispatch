@@ -2,7 +2,7 @@ import { call } from '../api'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './screen'
-import { failed } from './toast'
+import { failed } from '../toast'
 
 export type Place = { accountId: string; folder?: string }
 

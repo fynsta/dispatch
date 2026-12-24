@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Tooltip } from '../components/Tooltip'
 import { useKeyHints } from './keyHints'
-import { ToastLine, ToastProvider, useToasting } from './toast'
+import { ToastLine, ToastProvider, useToasting } from '../toast'
 
 function Done() {
   const { notify } = useToasting()

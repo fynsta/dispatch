@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { setLanguage } from './i18n'
+import { setLanguage } from '../i18n'
 import { parseLink, resolveLink, type AppLink } from './links'
-import type { Account, Identity } from '../../server/api/accounts.ts'
-import { Folders, type Folder } from '../../server/api/mail.ts'
+import type { Account, Identity } from '../../../server/api/accounts.ts'
+import { Folders, type Folder } from '../../../server/api/mail.ts'
 
 const mail = { to: '', cc: '', bcc: '', subject: '', body: '' }
 

@@ -18,7 +18,6 @@ import { Action } from '../components/Action'
 import { useContextMenu } from '../components/ContextMenu'
 import { FileCount } from '../components/FileCard'
 import type { ReplyKind } from '../compose/drafts'
-import type { Answering } from '../app/useCompose'
 import { Label } from '../components/Label'
 import { fromOthers, newestFromOthers, subjectOf, type Thread } from './threads'
 import { t, tn, tx } from '../i18n'
@@ -42,7 +41,9 @@ import type { VoiceState } from '../../../server/api/voice.ts'
 
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 
-export type ReaderAction = 'next-message' | 'previous-message' | 'open-all' | 'recipients' | 'files' | 'find' | 'close-find' | 'ai' | 'ai-tasks' | 'translate' | Scroll
+export type Answering = { message: Summary; part?: string }
+
+export type ReaderAction ='next-message' | 'previous-message' | 'open-all' | 'recipients' | 'files' | 'find' | 'close-find' | 'ai' | 'ai-tasks' | 'translate' | Scroll
 
 export type ReaderControl = {
   act: (id: ReaderAction) => boolean

@@ -10,7 +10,9 @@ const resolve = (from, spec) => resolveIn(from, spec, known)
 
 const IMPORTS = /(?:import|export)\s+(type\s+)?(?:(\{[^}]*\})|\*\s+as\s+\w+|\w+(?:\s*,\s*\{[^}]*\})?)\s+from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)(?!\.(?!then\b)\w)|^import\s+['"]([^'"]+)['"]/gm
 
-const namedIn = (file) => [...new Set([...readFileSync(file, 'utf8').matchAll(IMPORTS)].filter((m) => !m[1]).map((m) => m[3] ?? m[4] ?? m[5]))]
+const importsIn = (file) => [...readFileSync(file, 'utf8').matchAll(IMPORTS)].map((m) => ({ spec: m[3] ?? m[4] ?? m[5], ofTypes: Boolean(m[1]) }))
+
+const namedIn = (file) => [...new Set(importsIn(file).filter((i) => !i.ofTypes).map((i) => i.spec))]
 
 const importsOf = (file) => namedIn(file).map((spec) => resolve(file, spec)).filter(Boolean)
 
@@ -64,6 +66,20 @@ if (command === 'cycles') {
   if (ofNode.length) console.error(ofNode.join('\n'))
   else if (target === 'list') console.log([...bundled].sort().join('\n'))
   process.exit(ofNode.length ? 1 : 0)
+} else if (command === 'layers') {
+  const ofApp = (file) => file.startsWith('ui/src/app/')
+  const ofSection = (file) => /^ui\/src\/(?!components\/|locales\/|app\/)[^/]+\//.test(file)
+  const shared = (file) => /^ui\/src\/(components\/)?[^/]+$/.test(file)
+  const reaching = code
+    .filter((file) => file.startsWith('ui/src/') && !ofApp(file) && !/^ui\/src\/(App|main)\.tsx$/.test(file))
+    .flatMap((file) =>
+      importsIn(file)
+        .map(({ spec }) => resolve(file, spec))
+        .filter((d) => d && (ofApp(d) || (shared(file) && ofSection(d))))
+        .map((d) => `${file} imports ${d}, which is ${ofApp(d) ? 'the app’s' : 'a section’s'}`),
+    )
+  if (reaching.length) console.error([...new Set(reaching)].join('\n'))
+  process.exit(reaching.length ? 1 : 0)
 } else {
   const g = graph()
   const into = {}

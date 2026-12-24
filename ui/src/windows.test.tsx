@@ -47,7 +47,7 @@ it('the update toast on Windows names Ctrl+K', () =>
 it('the ? sheet names ⇧↵ as Shift+Enter on Windows', () =>
   onWindows(async () => {
     const { Shortcuts } = await import('./components/Shortcuts')
-    render(<Shortcuts onClose={() => {}} />)
+    render(<Shortcuts on={['mail']} onClose={() => {}} />)
     expect(screen.getByText('Find in the conversation, or in a PDF shown; then ↵ / Shift+Enter next / previous')).toBeInTheDocument()
   }))
 

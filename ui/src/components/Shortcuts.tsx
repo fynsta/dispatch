@@ -4,7 +4,6 @@ import { byId, COMPOSING, EDITING, type Keymap } from '../../../server/keys.ts'
 import { findsShortcut, Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 import { SheetSearch } from './SheetSearch'
-import { SECTIONS } from '../app/sections'
 import { phrase } from '../../../server/text/i18n.ts'
 import { scrollBox, type Scroll } from '../scrolling'
 
@@ -235,7 +234,7 @@ function Caps({ sets }: { sets: KeySet[] }) {
   )
 }
 
-export function Shortcuts({ on = SECTIONS.map((s) => s.id), onClose, onChange }: { on?: string[]; onClose: () => void; onChange?: () => void }) {
+export function Shortcuts({ on, onClose, onChange }: { on: string[]; onClose: () => void; onChange?: () => void }) {
   const keymap = useContext(Keys)
   const [query, setQuery] = useState('')
   const columns = useRef<HTMLDivElement>(null)

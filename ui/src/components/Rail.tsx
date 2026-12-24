@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { titled } from '../keys'
 import { useRising } from '../useRising'
 import { useDropInto, useReorder, type Spot } from '../order'
-import { openHereOrInWindow, windowItem } from '../app/windows'
+import { openHereOrInWindow, windowItem } from './inWindow'
 import { useContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 

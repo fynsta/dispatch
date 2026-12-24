@@ -1,4 +1,4 @@
-import type { View } from '../app/view'
+import type { View } from './view'
 import type { Favorite } from '../../../server/api/settings.ts'
 
 export const favoriteOf = ({ account, folder, role, split, label }: View): Favorite =>

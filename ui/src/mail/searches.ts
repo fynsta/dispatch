@@ -1,7 +1,6 @@
 import { has } from '../../../server/text/fold.ts'
 import { isInbox, splitsOf } from '../../../server/mail/splits.ts'
-import { sectionOf } from '../app/sections'
-import type { View } from '../app/view'
+import { sectionOf, type View } from './view'
 import type { SavedSearch, SearchScope } from '../../../server/api/settings.ts'
 
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })

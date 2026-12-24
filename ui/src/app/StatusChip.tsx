@@ -5,7 +5,7 @@ import { browse } from '../browser'
 import { useCalled } from '../useCalled'
 import { useEvent } from '../calendar/openEvent'
 import { useNow } from '../useNow'
-import { offlineHint, offlineLabel } from './outbox'
+import { offlineHint, offlineLabel } from '../mail/offline'
 import { MINUTE_MS, minutesUntil } from '../../../server/text/dates.ts'
 import { Occurrence } from '../../../server/api/calendar.ts'
 

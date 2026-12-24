@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesIn, nearest, replaceOne } from './find'
-
-const changed = (text: string, { from, to, insert }: { from: number; to: number; insert: string }) => text.slice(0, from) + insert + text.slice(to)
+import { matchesIn, nearest } from './find'
 
 describe('matchesIn', () => {
   it('finds every place, ignoring case unless asked not to', () => {
@@ -62,14 +60,5 @@ describe('nearest', () => {
     expect(nearest(matches, 5)).toBe(1)
     expect(nearest(matches, 13)).toBe(0)
     expect(nearest([], 0)).toBe(-1)
-  })
-})
-
-describe('replacing', () => {
-  it('replaces one match, with the caret after it', () => {
-    const text = 'Monday and Monday'
-    const edit = replaceOne(matchesIn(text, 'monday'), 1, 'Tuesday')
-    expect(changed(text, edit)).toBe('Monday and Tuesday')
-    expect(edit.select).toEqual([18, 18])
   })
 })

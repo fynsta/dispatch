@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useData } from '../app/data'
 import { useCalled } from '../useCalled'
 import { useNow } from '../useNow'
 import { threadsOf } from '../mail/threads'
@@ -9,14 +8,14 @@ import { foundEntries, inScope, isQuestion } from './results'
 import { useFound, type FindIn } from './useFound'
 import type { Summary } from '../../../server/api/mail.ts'
 import type { SearchOrder } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
 import type { SearchScope } from '../../../server/api/settings.ts'
 
 const MAIL = 3
 const OTHERS = 4
 const PAUSE = 250
 
-export function useFoundWhileTyping({ typed, findIn, scope, order }: { typed: string; findIn: FindIn; scope: SearchScope; order: SearchOrder }): Entry[] {
-  const { isOwn } = useData()
+export function useFoundWhileTyping({ typed, findIn, scope, order, isOwn }: { typed: string; findIn: FindIn; scope: SearchScope; order: SearchOrder; isOwn: (p: Person) => boolean }): Entry[] {
   const now = useNow()
   const [mail, setMail] = useState<Summary[]>([])
   const found = useFound({ ...findIn, searched: typed, delay: PAUSE })

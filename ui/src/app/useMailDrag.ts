@@ -5,12 +5,11 @@ import { t, tn } from '../i18n'
 import { folderName, viewedFolder } from '../mail/folders'
 import { takesMail } from '../../../server/mail/foldernames.ts'
 import { messageFileName } from '../../../server/text/filenames.ts'
-import type { View } from './view'
-import { isFeed } from '../mail/threadFacts'
+import type { View } from '../mail/view'
+import { isFeed, type Destination } from '../mail/threadFacts'
 import { conversationsName, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
-import type { Destination } from './useTriage'
 
 export function useMailDrag({
   mayMove,

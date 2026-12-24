@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../../../server/mail/mailto.ts'
 import { groupOf, loadGroupAddresses } from '../people/groups'
 import { plainAsMarkdown } from '../compose/rich'
+import type { Answering } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import { feedsCannot } from '../mail/threadFacts'
 import { oldestFirst, subjectOf, type Thread } from '../mail/threads'
@@ -25,8 +26,6 @@ import { listedId } from '../../../server/mail/listed.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
 
 type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean; thread?: Thread }
-
-export type Answering = { message: Summary; part?: string }
 
 type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; state: 'sending' | 'waiting' | 'sent'; messageId?: string; at?: string }
 

@@ -3,7 +3,7 @@ import { FEEDS } from '../../../server/mail/listed.ts'
 import { t } from '../i18n'
 import { inOrder } from '../order'
 import { byId, type Place } from '../../../server/keys.ts'
-import type { View } from './view'
+import { PEOPLE, sectionOf, type View } from '../mail/view'
 import { feedName, folderName, roleName } from '../mail/folders'
 import type { Folder } from '../../../server/api/mail.ts'
 import type { Settings } from '../../../server/api/settings.ts'
@@ -63,11 +63,6 @@ export const SECTIONS: Section[] = [
 export type ListId = Extract<SectionId, 'mail' | 'feeds'>
 
 export const listOf = (section: SectionId): ListId => (section === 'feeds' ? 'feeds' : 'mail')
-
-const CONTACTS = 'contacts'
-export const PEOPLE: View = { account: CONTACTS }
-
-export const sectionOf = (view: View): SectionId => (view.account === CONTACTS ? 'people' : view.account === FEEDS ? 'feeds' : 'mail')
 
 export const mailAccountOf = (view: View) => (sectionOf(view) === 'mail' ? view.account : undefined)
 

@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo } from 'react'
 import { mailEntry } from '../list/entries'
-import { foundEntries, inScope, SCOPES, type SearchFound } from './results'
-import type { Listing } from '../app/listing'
-import { useView } from '../app/view'
+import { foundEntries, inScope, SCOPES, type SearchFound } from '../search/results'
+import type { Listing } from './listing'
+import { useView } from './view'
 import type { SearchScope } from '../../../server/api/settings.ts'
 
 export function useResults({ list, found, search }: { list: Listing; found: SearchFound; search: string }) {

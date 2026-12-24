@@ -5,8 +5,7 @@ import { askColorFor, askRename } from './asking'
 import type { SidebarScope } from './sidebars'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
 import type { TaskList } from '../../../server/api/tasks.ts'
-
-export type CalendarSpot = { calendar: CalendarInfo } | { list: TaskList } | { account: string } | { subscriptions: true } | Record<string, never>
+import type { CalendarSpot } from '../calendar/CalendarSidebar'
 
 export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarScope, 'calendar' | 'tasks' | 'data' | 'screen'>) {
   const { settings, saveSettings, notify } = data

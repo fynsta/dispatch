@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { call, urlOf } from '../api'
-import { extensionApi, failed } from './extensionApi'
+import { extensionApi, failed, type Host } from './extensionApi'
 import type { Command } from '../components/Palette'
-import type { Shared } from '../app/screen'
 import type { Asked } from './ExtensionDialogs'
 import type { Command as Added } from '../../../extensions/dispatch'
 import type { Extension } from '../../../server/api/extensions.ts'
+import type { SettingsChange, ShownSettings } from '../../../server/api/settings.ts'
 import { extensionShortcut, type Keymap } from '../../../server/keys.ts'
 
-export function useExtensions({ settings, saveSettings, notify, remember, keymap }: Pick<Shared, 'settings' | 'saveSettings' | 'notify' | 'remember'> & { keymap: Keymap }) {
+export function useExtensions({
+  settings,
+  saveSettings,
+  notify,
+  remember,
+  keymap,
+}: Pick<Host, 'notify' | 'remember'> & { settings: ShownSettings; saveSettings: (changes: SettingsChange) => void; keymap: Keymap }) {
   const [extensions, setExtensions] = useState<Extension[]>([])
   const [asked, setAsked] = useState<Asked | null>(null)
   const [loaded, setLoaded] = useState<Map<string, Added[]>>(new Map())
