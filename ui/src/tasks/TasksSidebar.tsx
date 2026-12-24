@@ -112,7 +112,7 @@ export function TasksSidebar({
       }
       foot={
         <>
-          <NavItem icon={Plus} label={t('New list')} onClick={onNewList} />
+          <NavItem icon={Plus} label={t('New list…')} onClick={onNewList} />
           <NavItem icon={Settings2} label={t('Manage task lists')} onClick={onManage} />
         </>
       }

@@ -80,7 +80,6 @@ export default {
   'Added {n} files to {title}': '{n} Dateien zu {title} hinzugefügt',
   '{n} file': '{n} Datei',
   '{n} files': '{n} Dateien',
-  'New list': 'Neue Liste',
   'Your changes wait until its server is back.': 'Deine Änderungen warten, bis ihr Server wieder da ist.',
   'changes waiting': 'Änderungen warten',
   'All lists': 'Alle Listen',

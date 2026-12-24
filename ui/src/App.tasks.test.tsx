@@ -646,7 +646,7 @@ describe('managing task lists', () => {
     await waitFor(() => expect(groups()).toEqual(['On this Mac · Tasks 4', 'On this Mac · Errands']))
     expect(server.requests('POST tasks/lists')[0].body).toEqual({ name: 'Errands' })
     expect(screen.getByText('Nothing to do here.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New list' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New list…' })).toBeInTheDocument()
   })
 
   it('renames, colors and deletes a list on this Mac from its menu in Tasks, as a folder, asking before its tasks go', async () => {
