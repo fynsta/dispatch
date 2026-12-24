@@ -61,9 +61,12 @@ const server = createServer(async (req, res) => {
   return send(200, { items: all.slice(1), nextSyncToken: `sync-1@${decodeURIComponent(match[1])}` })
 })
 
+const web = fetch
+const googleAt = (at) => vi.stubGlobal('fetch', (url, init) => web(String(url).replace('https://www.googleapis.com/calendar/v3', at), init))
+
 beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  gcal.useApi(`http://127.0.0.1:${server.address().port}`)
+  googleAt(`http://127.0.0.1:${server.address().port}`)
 })
 afterAll(() => server.close())
 
@@ -401,14 +404,14 @@ describe('writing to Google calendars', () => {
   it('says Google could not be reached as the network does', async () => {
     const closed = createServer()
     await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
-    gcal.useApi(`http://127.0.0.1:${closed.address().port}`)
+    googleAt(`http://127.0.0.1:${closed.address().port}`)
     await new Promise((resolve) => closed.close(resolve))
     try {
       const error = await gcal.create(account, calendar, { summary: 'Lunch', start: iso(soon), end: iso(soon + HOUR) }).catch((e) => e)
       expect(error.message).toBe('Couldn’t reach Google Calendar.')
       expect(unreachable(error)).toBe(true)
     } finally {
-      gcal.useApi(`http://127.0.0.1:${server.address().port}`)
+      googleAt(`http://127.0.0.1:${server.address().port}`)
     }
   })
 

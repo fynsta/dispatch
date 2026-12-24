@@ -1,8 +1,6 @@
-export let GRAPH = 'https://graph.microsoft.com/v1.0/'
+export const GRAPH = 'https://graph.microsoft.com/v1.0/'
 
-export const useGraph = (url: string) => (GRAPH = url)
-
-export const betaOf = (path: string) => `${GRAPH.replace(/v1\.0\/$/, '')}beta/${path}`
+export const betaOf = (path: string) => `https://graph.microsoft.com/beta/${path}`
 
 export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic'

@@ -20,13 +20,11 @@ import type { Calendar, Draft, Written } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
 import { formattedHtml } from '../mail/markdown.ts'
 
-let API = 'https://www.googleapis.com/calendar/v3'
+const API = 'https://www.googleapis.com/calendar/v3'
 const NO_ACCESS = phrase('Sign in again to let Dispatch read this account’s calendars.')
 const NO_FREE_BUSY = phrase('Sign in again to let Dispatch see when guests are free.')
 
 type Json = any
-
-export const useApi = (url: string) => (API = url)
 
 export const REMINDERS = 5
 

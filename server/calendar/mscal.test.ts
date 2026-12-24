@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import { CALENDAR_SCOPE, useGraph } from '../accounts/graph.ts'
+import { CALENDAR_SCOPE } from '../accounts/graph.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { unreachable } from '../net/reach.ts'
 import * as calendars from './calendars.ts'
@@ -74,10 +74,13 @@ const server = createServer(async (req, res) => {
   return send(200, { value: all.slice(1), '@odata.deltaLink': `${base}/delta?delta=${encodeURIComponent(id)}-1` })
 })
 
+const web = fetch
+const graphAt = (at) => vi.stubGlobal('fetch', (url, init) => web(String(url).replace(/^https:\/\/graph\.microsoft\.com\/(v1\.0\/)?/, `${at}/`), init))
+
 beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${server.address().port}`
-  useGraph(`${base}/`)
+  graphAt(base)
 })
 afterAll(() => server.close())
 
@@ -337,14 +340,14 @@ describe('writing to Microsoft calendars', () => {
   it('says Microsoft could not be reached as the network does', async () => {
     const closed = createServer()
     await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
-    useGraph(`http://127.0.0.1:${closed.address().port}/`)
+    graphAt(`http://127.0.0.1:${closed.address().port}`)
     await new Promise((resolve) => closed.close(resolve))
     try {
       const error = await mscal.create(account, calendar, { summary: 'Lunch', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' }).catch((e) => e)
       expect(error.message).toBe('Couldn’t reach Microsoft.')
       expect(unreachable(error)).toBe(true)
     } finally {
-      useGraph(`${base}/`)
+      graphAt(base)
     }
   })
 
