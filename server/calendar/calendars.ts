@@ -19,7 +19,7 @@ import { atTyped, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'
 import { fromFile, get, SUBSCRIPTION, subscriptionCalendars } from './subscriptions.ts'
 import { DAY_MS, HOUR_MS, MINUTE_MS, msOf } from '../text/dates.ts'
-import { allResources, apply, BIRTHDAYS, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, keptSpan, occurrencesOfResource, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceKey, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { allResources, apply, BIRTHDAYS, CALENDARS, calendarRow, data, forgetOwners, hrefsWith, idOf, inTransaction, keptSpan, occurrencesOfResource, resourceOf, shape, sourcesById, UNFOLDED, type CalendarRow, type OccurrenceKey, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, kindOfSource, list, ownerOf, sourceOf, writerOf, type RemoteCalendar } from './sources.ts'
 import type { CalendarAccount as Account } from './caldav.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
@@ -177,7 +177,7 @@ export async function refresh(id: string, { queue = false } = {}) {
             (data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]),
           )
       const stored = (href: string) => resourceOf(id, href)?.ics
-      return sourceOf(kind).changes(owner, { ...calendar, etags, stored })
+      return sourceOf(kind).changes(owner, { ...calendar, etags, stored, storedWith: (line) => hrefsWith(id, line) })
     },
     held: () => (queue ? waitsIn(id) : held(id)),
     apply: (changes) => apply(calendar, changes, queue ? standsIn : undefined),

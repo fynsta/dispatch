@@ -34,4 +34,7 @@ export function fromGraph(time: { dateTime?: string } | null | undefined) {
   return time?.dateTime ? new Date(`${time.dateTime.replace(/(\.\d+)?Z?$/, '')}Z`).toISOString() : null
 }
 
+// Graph gives each occurrence of a series an iCalUId of its own, and all of them the series' uid.
+export const eventUid = (event: { uid?: string; iCalUId?: string } | null | undefined): string | undefined => event?.uid ?? event?.iCalUId
+
 export const toGraph = (at: string | number) => ({ dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' })

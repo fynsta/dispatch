@@ -33,6 +33,9 @@ let failing = null
 let attached = {}
 let schedules = {}
 let categories = []
+const unasked = ({ originalStart, ...event }) => event
+const only = (event, names) => Object.fromEntries(Object.entries(event).filter(([name]) => name === 'id' || names.includes(name)))
+const listed = (id) => stored[id] ?? [...Object.values(occurrences), ...Object.values(changes)].flat().find((event) => event.id === id && !event['@removed'])
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, base)
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -56,8 +59,10 @@ const server = createServer(async (req, res) => {
     if (!files[2]) return send(200, { value: all.map(({ sourceUrl, ...listed }) => listed) })
     return send(200, all.find((a) => a.id === decodeURIComponent(files[2])))
   }
+  const select = url.searchParams.get('$select')?.split(',')
   const byId = url.pathname.match(/^\/me\/events\/([^/]+)$/)
-  if (byId && stored[decodeURIComponent(byId[1])]) return send(200, stored[decodeURIComponent(byId[1])])
+  const event = byId && listed(decodeURIComponent(byId[1]))
+  if (event) return send(200, select ? only(event, select) : unasked(event))
   if (url.pathname === '/me/events/standup-series/instances') return send(200, { value: instances })
   if (url.pathname === '/me/events/standup-series')
     return send(200, { id: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon), numberOfOccurrences: 4 } } })
@@ -65,11 +70,11 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/me/outlook/masterCategories') return send(200, { value: categories })
   const delta = url.searchParams.get('delta')
   if (delta && gone.has(delta)) return send(410, { error: { code: 'SyncStateNotFound', message: 'The sync state is gone.' } })
-  if (delta) return send(200, { value: changes[delta] ?? [], '@odata.deltaLink': `${base}/delta?delta=${delta}%2B` })
+  if (delta) return send(200, { value: (changes[delta] ?? []).map(unasked), '@odata.deltaLink': `${base}/delta?delta=${delta}%2B` })
   const match = url.pathname.match(/^\/me\/calendars\/([^/]+)\/calendarView\/delta$/)
   if (!match) return send(404, { error: { code: 'NotFound', message: 'Not found' } })
   const id = decodeURIComponent(match[1])
-  const all = occurrences[id] ?? []
+  const all = (occurrences[id] ?? []).map(unasked)
   if (!url.searchParams.get('page')) return send(200, { value: all.slice(0, 1), '@odata.nextLink': `${url.href}&page=2` })
   return send(200, { value: all.slice(1), '@odata.deltaLink': `${base}/delta?delta=${encodeURIComponent(id)}-1` })
 })
@@ -93,6 +98,7 @@ const account = { id: 'm1', kind: 'microsoft', email: 'me@northwind.test', name:
 const weekly = (n, extra = {}) => ({
   id: `standup-${n}`,
   iCalUId: 'standup@outlook',
+  uid: 'standup@outlook',
   type: 'occurrence',
   subject: 'Standup',
   originalStart: new Date(soon + n * 7 * 24 * HOUR).toISOString(),
@@ -106,6 +112,8 @@ const weekly = (n, extra = {}) => ({
   onlineMeeting: { joinUrl: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting' },
   ...extra,
 })
+const standups = { ...weekly(0, { id: 'standup-series', type: 'seriesMaster' }), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'noEnd', startDate: day(soon) } } }
+const standupAt = (n, extra = {}) => ({ id: `standup-${n}`, type: 'occurrence', seriesMasterId: 'standup-series', start: graphTime(soon + n * 7 * 24 * HOUR), end: graphTime(soon + n * 7 * 24 * HOUR + HOUR / 4), ...extra })
 const lunch = { id: 'lunch', iCalUId: 'lunch@outlook', type: 'singleInstance', subject: 'Lunch; with Lena, Jonas', start: graphTime(soon + 3 * HOUR), end: graphTime(soon + 4 * HOUR), isAllDay: false, showAs: 'free', location: { displayName: 'Café Rosa' }, bodyPreview: 'See you there.', isOrganizer: true, responseStatus: { response: 'organizer' } }
 const trip = { id: 'trip', iCalUId: 'trip@outlook', type: 'singleInstance', subject: 'Trip', isAllDay: true, start: { dateTime: `${day(soon + 2 * 24 * HOUR)}T00:00:00.0000000`, timeZone: 'UTC' }, end: { dateTime: `${day(soon + 4 * 24 * HOUR)}T00:00:00.0000000`, timeZone: 'UTC' }, showAs: 'oof' }
 
@@ -239,10 +247,10 @@ describe('Microsoft calendars', () => {
   it('gives occurrences of a series', async () => {
     const bare = (n, type = 'occurrence') => ({ id: `planning-${n}`, type, seriesMasterId: 'planning-series', start: graphTime(soon + n * 7 * 24 * HOUR), end: graphTime(soon + n * 7 * 24 * HOUR + HOUR) })
     stored['planning-series'] = {
-      ...weekly(0, { id: 'planning-series', type: 'seriesMaster', iCalUId: 'planning@outlook', subject: 'Batch planning', location: { displayName: 'Room 2' }, body: { contentType: 'text', content: 'Agenda in the drive.' }, reminderMinutesBeforeStart: 10, isReminderOn: true }),
+      ...weekly(0, { id: 'planning-series', type: 'seriesMaster', iCalUId: 'planning@outlook', uid: 'planning@outlook', subject: 'Batch planning', location: { displayName: 'Room 2' }, body: { contentType: 'text', content: 'Agenda in the drive.' }, reminderMinutesBeforeStart: 10, isReminderOn: true }),
       recurrence: { pattern: { type: 'weekly', interval: 1 } },
     }
-    stored['planning-1'] = { ...stored['planning-series'], ...bare(1, 'exception'), iCalUId: 'planning@outlook', subject: 'Batch planning, with mentors', originalStart: new Date(soon + 7 * 24 * HOUR).toISOString() }
+    stored['planning-1'] = { ...stored['planning-series'], ...bare(1, 'exception'), iCalUId: 'planning-1@outlook', subject: 'Batch planning, with mentors', originalStart: new Date(soon + 7 * 24 * HOUR).toISOString() }
     occurrences['AAMk-cal'] = [bare(0), bare(1, 'exception'), bare(2), { ...bare(3), seriesMasterId: 'gone-series' }]
     await calendars.refreshNow()
     expect(summaries()).toEqual(['Batch planning', 'Batch planning, with mentors', 'Batch planning', ''])
@@ -252,7 +260,7 @@ describe('Microsoft calendars', () => {
     expect(changed.start).toBe(new Date(soon + 7 * 24 * HOUR).toISOString())
     expect(reading.event(first.id)).toMatchObject({ description: 'Agenda in the drive.', reminders: [10], meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { address: 'anna@northwind.test' } })
     expect(asked.filter((a) => a.path === '/me/events/planning-series')).toHaveLength(1)
-    expect(asked.filter((a) => a.path === '/me/events/planning-1')).toHaveLength(1)
+    expect(asked.filter((a) => a.path === '/me/events/planning-1').map((a) => a.params.$select)).toEqual(['originalStart', undefined])
   })
 
   it('keeps only the occurrence when the delta also returns its series master', async () => {
@@ -265,15 +273,15 @@ describe('Microsoft calendars', () => {
     expect(calendars.invitedIn(account.id, 'standup-series', new Date(soon + HOUR).toISOString())).toBeNull()
   })
 
-  it('fetches a fresh view for a cursor from before series masters were excluded', async () => {
-    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ deltaLink: `${base}/delta?delta=old`, from: Date.now() }) })
+  it('fetches a fresh view for a cursor from before series were kept whole', async () => {
+    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 2, deltaLink: `${base}/delta?delta=old`, from: Date.now() }) })
     expect(result.all).toBeDefined()
     expect(asked.some((a) => a.path.endsWith('/calendarView/delta'))).toBe(true)
   })
 
   it('removes a series master if a later delta reports it', async () => {
     changes.next = [weekly(0, { id: 'standup-series', type: 'seriesMaster' })]
-    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 2, deltaLink: `${base}/delta?delta=next`, from: Date.now() }) })
+    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 3, deltaLink: `${base}/delta?delta=next`, from: Date.now() }) })
     expect(result.changed).toEqual([])
     expect(result.removed).toEqual(['standup-series'])
   })
@@ -297,6 +305,44 @@ describe('Microsoft calendars', () => {
     expect(asked.some((a) => a.params.delta === 'AAMk-cal-1')).toBe(true)
     expect(summaries()).toEqual(['Canceled: Standup', 'Lunch, moved', 'Standup, later'])
     expect(found().find((o) => o.summary === 'Canceled: Standup')).toMatchObject({ status: 'cancelled', busy: false })
+  })
+
+  it('keeps a changed occurrence under its series’ UID', async () => {
+    stored['standup-series'] = standups
+    occurrences['AAMk-cal'] = [standups, standupAt(0), weekly(1, { type: 'exception', seriesMasterId: 'standup-series', iCalUId: 'standup-1@outlook', subject: 'Standup, in Room 2' })]
+    await calendars.refreshNow()
+    expect(found().map((o) => [o.summary, o.uid])).toEqual([
+      ['Standup', 'standup@outlook'],
+      ['Standup, in Room 2', 'standup@outlook'],
+    ])
+  })
+
+  it('finds a moved occurrence by the time it had in its series', async () => {
+    const moved = weekly(1, { type: 'exception', seriesMasterId: 'standup-series', iCalUId: 'standup-1@outlook', start: graphTime(soon + 9 * 24 * HOUR), end: graphTime(soon + 9 * 24 * HOUR + HOUR / 4) })
+    stored['standup-series'] = standups
+    occurrences['AAMk-cal'] = [standups, standupAt(0), moved]
+    await calendars.refreshNow()
+    const [, later] = found()
+    expect(later.start).toBe(new Date(soon + 9 * 24 * HOUR).toISOString())
+    expect(calendars.invitedOccurrence(account.id, 'standup@outlook', new Date(soon + 7 * 24 * HOUR).toISOString())).toBe(later.id)
+  })
+
+  it('drops an occurrence deleted in Outlook', async () => {
+    stored['standup-series'] = standups
+    occurrences['AAMk-cal'] = [standups, standupAt(0), standupAt(1), standupAt(2)]
+    await calendars.refreshNow()
+    changes['AAMk-cal-1'] = [standups, standupAt(0), standupAt(2)]
+    await calendars.refreshNow('m1')
+    expect(found().map((o) => o.start)).toEqual([soon, soon + 14 * 24 * HOUR].map((ms) => new Date(ms).toISOString()))
+  })
+
+  it('drops a series deleted in Outlook', async () => {
+    stored['standup-series'] = standups
+    occurrences['AAMk-cal'] = [standups, standupAt(0), standupAt(1), lunch]
+    await calendars.refreshNow()
+    changes['AAMk-cal-1'] = [{ id: 'standup-series', '@removed': { reason: 'deleted' } }]
+    await calendars.refreshNow('m1')
+    expect(summaries()).toEqual([lunch.subject])
   })
 
   it('fetches all of it again when Graph no longer knows the delta link', async () => {

@@ -106,6 +106,9 @@ export const allResources = () => data().prepare('SELECT calendar, href, ics FRO
 
 export const resourceOf = (calendar: string, href: string) => data().prepare('SELECT * FROM resources WHERE calendar = ? AND href = ?').get(calendar, href) as ResourceRow | undefined
 
+export const hrefsWith = (calendar: string, line: string) =>
+  (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0`).all(calendar, line) as Pick<ResourceRow, 'href'>[]).map((r) => r.href)
+
 const ownAddressesBySource: Map<string | undefined, Set<string>> = new Map()
 
 export function ownAddressesOf(source: string | undefined) {

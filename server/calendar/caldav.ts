@@ -10,7 +10,7 @@ export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; i
 
 export type RemoteCalendar = { remote: string; name: string; color: string | null; writable: boolean; main?: boolean }
 
-export type Synced = Omit<CalendarRow, 'gone' | 'due' | 'main'> & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined }
+export type Synced = Omit<CalendarRow, 'gone' | 'due' | 'main'> & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined; storedWith?: (line: string) => string[] }
 
 export type Changes = { cursor: string | null; all?: Resource[]; changed?: Resource[]; removed?: string[] }
 

@@ -9,7 +9,7 @@ import { dayIn } from '../text/zones.ts'
 import { clamped } from './rrule.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
-import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, putInCopy, renamed, resourceOf, UNFOLDED } from './copy.ts'
+import { calendarRow, current, data, fetchWhole, fromId, hrefsWith, idOf, inTransaction, putInCopy, renamed, resourceOf, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { keepReminders, ownReminders } from './choices.ts'
 import { meOf, type Mail } from './davWriting.ts'
@@ -84,8 +84,6 @@ function changeCopyFirst(calendarId: string, work: () => Parameters<typeof putIn
   }
 }
 
-const seriesLine = (series: string) => `${mscal.SERIES}:${series}\r\n`
-
 function othersInSeries(calendarId: string, resource: Target) {
   const read = calendarOf(resource.ics)?.events[0]
   const series = read && text(read, mscal.SERIES)
@@ -95,7 +93,7 @@ function othersInSeries(calendarId: string, resource: Target) {
         `SELECT r.href, r.ics, o.uid, o.key, o.start, o.end FROM resources r JOIN occurrences o ON o.calendar = r.calendar AND o.href = r.href
        WHERE r.calendar = ? AND r.href != ? AND instr(${UNFOLDED}, ?) > 0`,
       )
-      .all(calendarId, resource.href, seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
+      .all(calendarId, resource.href, mscal.seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
 }
 
 const apartInExchange = (calendarId: string, others: ReturnType<typeof othersInSeries>) =>
@@ -371,6 +369,7 @@ function madeIn(calendarId: string, made: Written | null | undefined): Pick<Occu
       .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
       .get(calendarId, made?.href ?? '', made?.uid ?? '') as Pick<OccurrenceRow, 'uid'> | undefined)
   if (found || !made?.href) return found ?? null
-  const occurrence = (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0 LIMIT 1`).get(calendarId, seriesLine(made.href)) as Pick<OccurrenceRow, 'href'> | undefined)
-  return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
+  const [occurrence] = hrefsWith(calendarId, mscal.seriesLine(made.href))
+  if (!occurrence) return null
+  return (data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
 }

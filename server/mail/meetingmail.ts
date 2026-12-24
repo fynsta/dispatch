@@ -1,5 +1,5 @@
 import { graph } from '../accounts/apis.ts'
-import { fromGraph } from '../accounts/graph.ts'
+import { eventUid, fromGraph } from '../accounts/graph.ts'
 import { graphMessages } from './graphmail.ts'
 import { recurrenceIn, ruleFrom } from '../calendar/graphRepeats.ts'
 import { ianaZone } from '../calendar/iana.ts'
@@ -52,7 +52,7 @@ export async function meetingOf(account: MailAccount, messageId: string): Promis
       if (meeting.type === 'meetingRequest') {
         const expanded = await graph(account, `me/messages/${encodeURIComponent(id)}?$expand=microsoft.graph.eventMessage/event`, { headers: { prefer: 'outlook.timezone="UTC"' } })
         meeting.eventId = expanded?.event?.id ?? null
-        meeting.uid = expanded?.event?.iCalUId ?? null
+        meeting.uid = eventUid(expanded?.event) ?? null
         meeting.zone = ianaZone(expanded?.event?.originalStartTimeZone ?? expanded?.event?.recurrence?.range?.recurrenceTimeZone)
         meeting.repeat = message.recurrence ? ruleFrom(meeting.zone ? recurrenceIn(message.recurrence, meeting.zone) : message.recurrence) : null
         meeting.alone = ['occurrence', 'exception'].includes(expanded?.event?.type)

@@ -88,6 +88,11 @@ describe('meetingOf', () => {
     expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ type: 'meetingRequest', eventId: null })
   })
 
+  it('names one occurrence’s invitation by its series’ UID', async () => {
+    messages['<moved@outlook.com>'] = { ...cancelling, id: 'moved', meetingMessageType: 'meetingRequest', event: { id: 'standup-1', type: 'exception', iCalUId: 'standup-1-uid', uid: 'standup-uid' } }
+    expect(await meetingOf(account, '<moved@outlook.com>')).toMatchObject({ uid: 'standup-uid', alone: true })
+  })
+
   it('reads how an invitation said the meeting repeats, and when it was sent', async () => {
     const pattern = { type: 'weekly', interval: 4, month: 0, dayOfMonth: 0, daysOfWeek: ['saturday'], firstDayOfWeek: 'monday', index: 'first' }
     const recurrence = { pattern, range: { type: 'endDate', startDate: '2026-10-09', endDate: '2027-03-02', recurrenceTimeZone: 'tzone://Microsoft/Utc', numberOfOccurrences: 0 } }

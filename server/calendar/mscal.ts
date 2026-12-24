@@ -3,7 +3,7 @@ import { categories, outlookColor } from '../mail/categories.ts'
 import { staleEvent } from '../net/dav.ts'
 import type { Call } from '../accounts/apis.ts'
 import { hexColor } from '../colors.ts'
-import { betaOf, CALENDAR_SCOPE, fromGraph, GRAPH, oneDriveAt, SHARED_CALENDAR_SCOPE, toGraph } from '../accounts/graph.ts'
+import { betaOf, CALENDAR_SCOPE, eventUid, fromGraph, GRAPH, oneDriveAt, SHARED_CALENDAR_SCOPE, toGraph } from '../accounts/graph.ts'
 import { movedSeries, NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
@@ -30,6 +30,7 @@ import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
 
 export const SERIES = 'X-DISPATCH-SERIES'
+export const seriesLine = (series: string) => `${SERIES}:${series}\r\n`
 export const RULE = 'X-DISPATCH-RRULE'
 const APART = 'X-DISPATCH-APART'
 const NO_ACCESS = phrase('Sign in again to let Dispatch read this account’s calendars. At work or school, an admin may need to approve it first.')
@@ -94,7 +95,8 @@ export async function changes(account: CalendarAccount, calendar: Synced): Promi
   const cursor = parse(calendar.cursor)
   if (cursor && Date.now() - cursor.from < BEHIND + MONTH) {
     try {
-      return await sync(account, cursor.deltaLink, cursor.from, false)
+      const since = await round(account, cursor.deltaLink, cursor.from)
+      return { cursor: since.cursor, changed: since.events, removed: gone(since.items, calendar) }
     } catch (error) {
       const { status, code } = (error as { status?: number, code?: string })
       if (status !== 410 && !/SyncState|resync/i.test(code ?? '')) throw error
@@ -102,13 +104,16 @@ export async function changes(account: CalendarAccount, calendar: Synced): Promi
   }
   const from = Date.now() - BEHIND
   const span = new URLSearchParams({ startDateTime: new Date(from).toISOString(), endDateTime: new Date(from + BEHIND + AHEAD).toISOString() })
-  return sync(account, `me/calendars/${encodeURIComponent(calendar.remote)}/calendarView/delta?${span}`, from, true)
+  const whole = await round(account, `me/calendars/${encodeURIComponent(calendar.remote)}/calendarView/delta?${span}`, from)
+  return { cursor: whole.cursor, all: whole.events }
 }
 
-const parse = (cursor: string | null): { version: 2; deltaLink: string; from: number } | null => {
+const CURSOR_VERSION = 3
+
+const parse = (cursor: string | null): { deltaLink: string; from: number } | null => {
   try {
     const read = JSON.parse((cursor as string))
-    return read?.version === 2 && read.deltaLink ? read : null
+    return read?.version === CURSOR_VERSION && read.deltaLink ? read : null
   } catch {
     return null
   }
@@ -130,36 +135,45 @@ async function categoryColors(account: CalendarAccount): Promise<CategoryColors>
 
 export const colors = async (account: CalendarAccount): Promise<EventColor[]> => [...(await categoryColors(account))].map(([name, color]) => ({ id: name, color, name }))
 
-async function sync(account: CalendarAccount, start: string, from: number, everything: boolean): Promise<Changes> {
-  const changed: Resource[] = []
-  const removed: string[] = []
+// A meeting its organizer cancelled stays in a guest's calendar until the guest removes it.
+const occurs = (event: Json) => !event['@removed'] && event.type !== 'seriesMaster'
+
+async function round(account: CalendarAccount, start: string, from: number) {
+  const events: Resource[] = []
   const series: Map<string, Promise<Json>> = new Map()
   const files: Map<string, Promise<LinkedFile[]>> = new Map()
   let asked: Promise<CategoryColors> | undefined
   const { items, deltaLink } = await fetchAll(account, start)
-  for (const event of items) {
-    // A meeting its organizer cancelled stays in a guest's calendar until the guest removes it.
-    if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
-    else {
-      const filled = await filledIn(account, event, series)
-      const byCategory = filled.categories?.length ? await (asked ??= categoryColors(account)) : undefined
-      changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files), byCategory) })
-    }
+  for (const event of items.filter(occurs)) {
+    const filled = await filledIn(account, event, series)
+    const byCategory = filled.categories?.length ? await (asked ??= categoryColors(account)) : undefined
+    events.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files), byCategory) })
   }
-  const cursor = deltaLink && JSON.stringify({ version: 2, deltaLink, from })
-  return everything ? { cursor, all: changed } : { cursor, changed, removed }
+  return { items, events, cursor: deltaLink && JSON.stringify({ version: CURSOR_VERSION, deltaLink, from }) }
+}
+
+// Graph lists a changed series as its master and the occurrences it still has, and a deleted one as its master alone.
+function gone(items: Json[], calendar: Synced): string[] {
+  const listed = new Set(items.map((event) => event.id))
+  const unlisted = (series: string) => (calendar.storedWith?.(seriesLine(series)) ?? []).filter((href) => !listed.has(href))
+  return items.filter((event) => !occurs(event)).flatMap((event) => [event.id, ...unlisted(event.id)])
 }
 
 const SERIES_ONLY = new Set(['id', 'type', 'start', 'end', 'recurrence', 'seriesMasterId', 'originalStart', 'originalStartTimeZone', 'originalEndTimeZone', '@odata.etag'])
 
 async function filledIn(account: CalendarAccount, event: Json, series: Map<string, Promise<Json>>): Promise<Json> {
   if (!event.seriesMasterId) return event
-  const read = (id: string) => graph(account, eventOf(id)).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
+  const read = (id: string, query = '') => graph(account, `${eventOf(id)}${query}`).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
   if (!series.has(event.seriesMasterId)) series.set(event.seriesMasterId, read(event.seriesMasterId))
   const master = await series.get(event.seriesMasterId)
   const repeats = master?.recurrence && { seriesRecurrence: master.recurrence }
+  if (event.type === 'exception') {
+    // Graph leaves originalStart out unless it is asked for.
+    const { originalStart } = (await read(event.id, '?$select=originalStart')) ?? {}
+    const whole = 'subject' in event ? event : { ...(await read(event.id)), ...event }
+    return { ...whole, originalStart, ...repeats }
+  }
   if ('subject' in event) return { ...event, ...repeats }
-  if (event.type === 'exception') return { ...(await read(event.id)), ...event, ...repeats }
   if (!master) return event
   return { ...Object.fromEntries(Object.entries(master).filter(([key]) => !SERIES_ONLY.has(key))), ...event, ...repeats }
 }
@@ -193,7 +207,7 @@ async function linkFiles(account: CalendarAccount, id: string, files: EventFile[
 const PARTSTAT: Record<string, string> = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
 function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = [], byCategory: CategoryColors = new Map()) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${eventUid(event) ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
   const allDay = Boolean(event.isAllDay)
   if (event.start?.dateTime) lines.push(zonedLine('DTSTART', fromGraph(event.start), { allDay, zone: ianaZone(event.originalStartTimeZone) }))
   if (event.end?.dateTime) lines.push(zonedLine('DTEND', fromGraph(event.end), { allDay, zone: ianaZone(event.originalEndTimeZone) }))
