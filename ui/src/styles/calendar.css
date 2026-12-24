@@ -41,6 +41,7 @@
 .week-grid {
   display: grid;
   grid-template-columns: 52px repeat(var(--days, 7), minmax(0, 1fr));
+  scrollbar-gutter: stable;
 }
 
 .week.days-1 {
@@ -49,6 +50,8 @@
 
 .week-head {
   flex: none;
+  /* Only a box that can scroll keeps a scrollbar's gutter. */
+  overflow: hidden;
   border-bottom: 1px solid var(--line);
 }
 
