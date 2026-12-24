@@ -1,6 +1,8 @@
 import express from 'express'
+import { pbkdf2 } from 'node:crypto'
 import { once } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
+import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../test/stand-in.ts'
 import * as log from './log.ts'
@@ -22,8 +24,11 @@ afterEach(() => {
 })
 
 const busy = (ms) => {
-  for (const end = Date.now() + ms; Date.now() < end; );
+  const from = process.threadCpuUsage()
+  const spent = () => process.threadCpuUsage(from)
+  while (spent().user + spent().system < ms * 1000);
 }
+const asleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 const logged = () => vi.mocked(log.warn).mock.calls
 
 describe('database calls', () => {
@@ -85,7 +90,17 @@ describe('the main process held up', () => {
     Object.assign(limits, { every: 20, held: 150 })
     start()
     await new Promise((resolve) => setTimeout(resolve, 30))
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300)
+    asleep(300)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(logged()).toEqual([])
+  })
+
+  it('is not logged for work on other threads', async () => {
+    Object.assign(limits, { every: 20, held: 150 })
+    start()
+    const elsewhere = Promise.all([1, 2, 3].map(() => promisify(pbkdf2)('a', 'b', 600_000, 64, 'sha512')))
+    asleep(300)
+    await elsewhere
     await new Promise((resolve) => setTimeout(resolve, 60))
     expect(logged()).toEqual([])
   })
