@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { inOrder } from '../order'
 import { call } from '../api'
-import { isFeed } from '../mail/threadFacts'
-import { accountName } from '../../../server/accounts/names.ts'
 import { displayName, firstNameOf, formatPerson } from '../../../server/text/addresses.ts'
 import type { ContactFields } from '../people/ContactForm'
 import { withAll, type ContactRow, type ContactsShown } from '../people/contactList'
@@ -13,25 +11,23 @@ import { useGroups } from './useGroups'
 import { useFilePicker } from '../useFilePicker'
 import { CONTACT_ACCEPT } from '../../../server/mail/filekinds.ts'
 import { usePeopleList } from './usePeopleList'
+import { usePersonPanel } from './usePersonPanel'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { below } from '../components/ContextMenu'
-import { rowsOf, type PersonRow } from '../people/PersonPanel'
-import { correspondentOf, idsOf, newestFromOthers, othersAmong, threadsOf, type Thread } from '../mail/threads'
+import { threadsOf, type Thread } from '../mail/threads'
 import type { Undo } from './screen'
 import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
-import { useList } from './listing'
 import { useScreen } from './screen'
 import { imagesAllowed } from '../mail/reading'
 import { useCalled } from '../useCalled'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { AddressBook, ContactGroup, Correspondent, PersonFile, PersonInfo } from '../../../server/api/people.ts'
+import type { AddressBook, ContactGroup, Correspondent } from '../../../server/api/people.ts'
 import type { Person } from '../../../server/api/person.ts'
 import type { Summary } from '../../../server/api/mail.ts'
 import { toClipboard } from '../clipboard'
 import { personId } from '../list/entries'
-import type { Settings } from '../../../server/api/settings.ts'
 
 export function usePeople({
   inContacts,
@@ -64,19 +60,10 @@ export function usePeople({
   look: QuickLook
   trust: (address: string) => void
 }) {
-  const { openThread, openConversation } = useList()
-  const { accounts, accountIds, settings, saveSettings, notify, inOwnOrganisation, isOwn, bodies, k } = useData()
+  const { accounts, accountIds, settings, saveSettings, notify, inOwnOrganisation, isOwn, k } = useData()
   const { setOverlay, remember } = useScreen()
-  const shows = (file: PersonFile) => look.shows({ filename: file.name, contentType: file.type })
-  const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
-  const [personPicked, setPersonPicked] = useState<string | null>(null)
-  const [clickedIn, setClickedIn] = useState<{ person: Person; threadId: string } | null>(null)
-  const [people, setPeople] = useState<Record<string, PersonInfo>>({})
-  const [personOver, setPersonOver] = useState(false)
-  const [personRow, setPersonRow] = useState<number | null>(null)
-  const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
-  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
+  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands, groupingCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
   const groupOrder = settings.sidebar.order.peopleGroups
   const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, showPeople })
@@ -94,44 +81,16 @@ export function usePeople({
   }, [])
   useEffect(refreshAddressBooks, [refreshAddressBooks])
 
-
-  const personSettings = settings.person
-  const personThread = openThread && !isFeed(openThread) ? openThread : null
-  const readList = personThread ? (openConversation ?? personThread.messages) : []
-  const clickedHere = clickedIn && clickedIn.threadId === personThread?.id ? [clickedIn.person] : []
-  const peopleHere = othersAmong([...readList.flatMap((m) => [m.from, ...m.to, ...(copiedTo[m.id] ?? [])]), ...clickedHere], isOwn)
-  const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
-  const newestHere = newestFromOthers(readList, isOwn) ?? readList.at(-1)
-  const listedPerson = pickedContact ?? previewedPerson
-  const shownPerson: Person | undefined = listedPerson
-    ? { name: listedPerson.name, address: listedPerson.address }
-    : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
-      (focusedHere && correspondentOf(focusedHere, isOwn)) ??
-      (newestHere && correspondentOf(newestHere, isOwn)))
-  const shownAddress = shownPerson?.address?.toLowerCase() ?? null
-  const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
+  const { people, setPeople, setPersonPicked, ...panel } = usePersonPanel({ listed: pickedContact ?? previewedPerson, dayShown, roomForPerson, openAlone, look })
+  const { personThread, shownPerson, shownAddress, personInfo, personVisible, personRows, personRow, setPersonRow, setPersonOver, leavePerson, askAgain, peopleVersion, openPersonRow, fileLook } = panel
   const personGroups = personInfo ? (groups ?? []).filter((g) => g.members.some((m) => m.address === personInfo.address || personInfo.addresses.includes(m.address))) : []
   const mailWith = (address: string) => withAll({ address, addresses: people[address]?.addresses })
-  const personVisible = !dayShown && (Boolean(listedPerson) || Boolean(personThread && shownPerson && ((!personSettings.hidden && roomForPerson()) || personOver)))
-  const personRows = rowsOf(personInfo, { threadId: personThread?.latest.threadId ?? null, ids: idsOf(readList) })
-
-  useEffect(() => {
-    setPersonPicked(null)
-    setPersonRow(null)
-    if (!personThread) setPersonOver(false)
-  }, [personThread?.id])
-
-  const [askedAgain, setAskedAgain] = useState(0)
-  const askAgain = () => setAskedAgain((n) => n + 1)
-  useCalled('GET /api/person', personVisible && shownAddress ? [{ address: shownAddress }] : null, [personVisible, shownAddress, askedAgain], (info) =>
-    setPeople((known) => ({ ...known, [shownAddress!]: info })),
-  )
 
   const [duplicates, setDuplicates] = useState(0)
-  useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, askedAgain], (groups) => setDuplicates(groups.length))
+  useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, peopleVersion], (groups) => setDuplicates(groups.length))
 
-  const { blockPerson, unblockPerson, refreshBlocked } = useBlocking({ listAgain: list.listAgain })
-  const { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts } = useContactSaving({
+  const { unblockPerson, refreshBlocked, blockingCommands } = useBlocking({ listAgain: list.listAgain })
+  const { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands } = useContactSaving({
     people,
     setPeople,
     list,
@@ -140,38 +99,6 @@ export function usePeople({
     askAgain,
     afterSaving: (address) => address === shownAddress && personVisible && setEditing(address),
   })
-
-  const savePerson = (changes: NonNullable<Settings['person']>) => saveSettings({ person: { ...settings.person, ...changes } })
-
-  function leavePerson() {
-    setPersonOver(false)
-    setPersonRow(null)
-  }
-
-  function togglePerson() {
-    if (personOver) return leavePerson()
-    if (roomForPerson()) savePerson({ hidden: !personSettings.hidden })
-    else setPersonOver(true)
-  }
-
-  function hidePerson() {
-    if (personOver) return leavePerson()
-    savePerson({ hidden: true })
-  }
-
-  function stepPerson(delta: number) {
-    if (peopleHere.length < 2) return
-    const at = peopleHere.findIndex((p) => p.address!.toLowerCase() === shownAddress)
-    setPersonPicked(peopleHere[stepped(at, delta, peopleHere.length, { wrap: true })].address!.toLowerCase())
-    setPersonRow(null)
-  }
-
-  function intoPerson() {
-    if (!personThread || !shownPerson) return false
-    if (!personVisible || !roomForPerson()) setPersonOver(true)
-    setPersonRow(0)
-    return true
-  }
 
   function writeToPerson(person = shownPerson) {
     const id = personThread?.accountId ?? writingAccount()
@@ -205,41 +132,23 @@ export function usePeople({
     const address = person.address?.toLowerCase()
     if (!address) return []
     const name = people[address]?.name || displayName(person)
-    const first = firstNameOf({ name, address })
-    const group = t('People')
-    const says = (short: string, long: ReturnType<typeof named>) => (inMenu ? { label: short } : long)
-    const inGroup = (groups ?? []).find((g) => g.id === person.inGroup)
+    const who = { name, address }
     return [
-      { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : k('compose'), run: () => writeToPerson(person) },
-      { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
-      { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`${mailWith(address)} has:attachment`) },
-      { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
+      { id: 'person-write', short: t('Write a message'), long: named('Write to {name}', { name }), keys: inContacts ? undefined : k('compose'), run: () => writeToPerson(person) },
+      { id: 'person-mail', short: t('All mail'), long: named('All mail with {name}', { name }), keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
+      { id: 'person-files', short: t('Files'), long: named('Files with {name}', { name }), run: () => searchWith(`${mailWith(address)} has:attachment`) },
+      { id: 'person-copy', short: t('Copy address'), long: named('Copy {address}', { address }), run: () => copyAddress(address) },
       ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom, inOwnOrganisation)
-        ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
+        ? [{ id: 'person-images', short: t('Always show images'), long: named('Always show images from {name}', { name: firstNameOf(who) }), run: () => trust(address) }]
         : []),
       vips.includes(address)
-        ? { id: 'person-vip', ...says(t('Remove from VIPs'), named('Remove {name} from VIPs', { name })), group, run: () => setVip(address, name, false) }
-        : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
-      ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
-      ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? k('people-edit') : undefined, run: () => editPerson(address) }] : []),
-      ...copyAccounts(address).map((a) => ({
-        id: `person-copy ${a.id}`,
-        ...says(t('Keep a copy in {account}', { account: accountName(a) }), named('Keep a copy of {name} in {account}', { name, account: accountName(a) })),
-        group,
-        run: () => void keepCopy(address, name, a),
-      })),
-      ...(people[address]?.syncedWith.length ? [{ id: 'person-unlink', ...says(t('Stop syncing'), named('Stop syncing {name}', { name })), group, run: () => void stopSyncing(address, name) }] : []),
-      ...(canAddToContact(address)
-        ? [{ id: 'person-add-to', ...says(t('Add to contact…'), named('Add {name} to a contact…', { name })), group, run: () => addToContact({ name, address }) }]
-        : []),
-      ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, keys: inContacts ? k('people-group') : undefined, run: () => void addToGroup([{ name, address }]) }] : []),
-      ...(inGroup
-        ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void takeOut(inGroup, { name, address }) }]
-        : []),
-      settings.blocked[address]
-        ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address, name) }
-        : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, danger: true, run: () => blockPerson(address, name) },
-    ]
+        ? { id: 'person-vip', short: t('Remove from VIPs'), long: named('Remove {name} from VIPs', { name }), run: () => setVip(address, name, false) }
+        : { id: 'person-vip', short: t('Make a VIP'), long: named('Make {name} a VIP', { name }), run: () => setVip(address, name, true) },
+      ...(people[address]?.savedIn ? [{ id: 'person-edit', short: t('Edit contact'), long: named('Edit {name}', { name }), keys: inContacts ? k('people-edit') : undefined, run: () => editPerson(address) }] : []),
+      ...savingCommands(who),
+      ...groupingCommands({ ...who, inGroup: person.inGroup }, inContacts),
+      ...blockingCommands(who),
+    ].map(({ short, long, ...command }) => ({ ...command, ...(inMenu ? { label: short } : long), group: t('People') }))
   }
 
   function editPerson(address: string) {
@@ -386,22 +295,6 @@ export function usePeople({
     return false
   }
 
-  function openPersonRow(row: PersonRow) {
-    leavePerson()
-    openAlone(row.kind === 'conversation' ? row.summary : row.file.message)
-  }
-
-  async function quickLookPersonFile(file: PersonFile) {
-    try {
-      const message = await bodies.get(file.message)
-      const attachment = message.attachments.find((a) => a.filename === file.name)
-      if (attachment) look.open(file.message, attachment.index)
-      else notify(t('{file} is no longer in that message.', { file: file.name }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
   const copyAddress = (address: string) => void toClipboard(address, t('Copied {address}', { address }))
 
   function onPersonKey(id: string | undefined, key: string): boolean {
@@ -417,7 +310,7 @@ export function usePeople({
         if (row) openPersonRow(row)
         return true
       case 'look':
-        if (row?.kind === 'file' && shows(row.file)) quickLookPersonFile(row.file)
+        if (row?.kind === 'file' && fileLook.shows(row.file)) fileLook.open(row.file)
         return true
       case 'compose':
         writeToPerson()
@@ -437,34 +330,9 @@ export function usePeople({
   }
 
   return {
+    ...panel,
     isOwn,
-    personThread,
-    peopleHere,
-    shownPerson,
-    personInfo,
     personGroups,
-    personVisible,
-    personRows,
-    personRow,
-    setPersonRow,
-    personOver,
-    setPersonOver,
-    pick: (address: string) => (setPersonPicked(address.toLowerCase()), setPersonRow(null)),
-    picked: personPicked !== null,
-    focus: (m: Summary) => (setFocusedMessage(m), setPersonPicked(null)),
-    clicked: (p: Person) => {
-      if (!p.address || isOwn(p)) return
-      setPersonPicked(p.address.toLowerCase())
-      if (openThread) setClickedIn({ person: p, threadId: openThread.id })
-      if (!personVisible) setPersonOver(true)
-    },
-    copied: (summary: Summary, cc: Person[]) => void (cc.length && setCopiedTo((known) => ({ ...known, [summary.id]: cc }))),
-    savePerson,
-    askAgain,
-    togglePerson,
-    hidePerson,
-    stepPerson,
-    intoPerson,
     writeToPerson,
     searchWith,
     searchChosen,
@@ -481,15 +349,12 @@ export function usePeople({
     stopSyncing,
     duplicates,
     merged,
-    peopleVersion: askedAgain,
     unblockPerson,
     openPersonMenu,
     personMenu,
     closePersonMenu: () => setPersonMenu(null),
     actContacts,
     onPersonKey,
-    openPersonRow,
-    fileLook: { shows, open: quickLookPersonFile },
     copyAddress,
     addressBooksChanged,
     peopleChanged,

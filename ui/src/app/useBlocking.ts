@@ -1,5 +1,6 @@
 import { call, itemOf } from '../api'
 import { t, tn } from '../i18n'
+import { named } from '../components/Palette'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -8,7 +9,7 @@ import type { Moved } from '../../../server/api/mail.ts'
 
 export function useBlocking({ listAgain }: { listAgain: () => void }) {
   const { openThread, setMessages, close, latest } = useList()
-  const { refreshSettings, notify } = useData()
+  const { settings, refreshSettings, notify } = useData()
   const { remember } = useScreen()
 
   const dropMail = (ids: Set<string>) => {
@@ -57,5 +58,13 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
     }
   }
 
-  return { blockPerson, unblockPerson, refreshBlocked }
+  function blockingCommands({ name, address }: { name: string; address: string }) {
+    return [
+      settings.blocked[address]
+        ? { id: 'person-unblock', short: t('Unblock'), long: named('Unblock {name}', { name }), run: () => unblockPerson(address, name) }
+        : { id: 'person-block', short: t('Block'), long: named('Block {name}', { name }), danger: true, run: () => blockPerson(address, name) },
+    ]
+  }
+
+  return { unblockPerson, refreshBlocked, blockingCommands }
 }

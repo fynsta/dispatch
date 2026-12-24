@@ -154,5 +154,16 @@ export function useGroups({
     ]
   }
 
-  return { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands }
+  function groupingCommands({ inGroup: id, ...person }: { name: string; address: string; inGroup?: string }, keyed: boolean) {
+    const { name } = person
+    const inGroup = (groups ?? []).find((g) => g.id === id)
+    return [
+      ...(groupPlaces().length ? [{ id: 'person-group', short: t('Add to group…'), long: named('Add {name} to group…', { name }), keys: keyed ? k('people-group') : undefined, run: () => void addToGroup([person]) }] : []),
+      ...(inGroup
+        ? [{ id: 'person-ungroup', short: t('Remove from {group}', { group: inGroup.name }), long: named('Remove {name} from {group}', { name, group: inGroup.name }), run: () => void takeOut(inGroup, person) }]
+        : []),
+    ]
+  }
+
+  return { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands, groupingCommands }
 }

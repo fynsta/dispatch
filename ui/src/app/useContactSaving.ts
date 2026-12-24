@@ -3,6 +3,7 @@ import { call, type ServerError } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { number, t, tn } from '../i18n'
+import { named } from '../components/Palette'
 import { placesFor, type ContactPlace } from '../people/NewContact'
 import type { ContactFields } from '../people/ContactForm'
 import { addressesOf, hasAddress } from '../people/contactList'
@@ -195,7 +196,22 @@ export function useContactSaving({
 
   const copyAccounts = (address: string) => (people[address]?.copyTo ?? []).flatMap((id) => (accounts ?? []).filter((a) => a.id === id))
 
-  return { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts }
+  function savingCommands(person: { name: string; address: string }) {
+    const { name, address } = person
+    return [
+      ...(savable(address).length ? [{ id: 'person-save', short: t('Save to contacts'), long: named('Save {name} to contacts', { name }), run: () => chooseWhereToSave(person) }] : []),
+      ...copyAccounts(address).map((a) => ({
+        id: `person-copy ${a.id}`,
+        short: t('Keep a copy in {account}', { account: accountName(a) }),
+        long: named('Keep a copy of {name} in {account}', { name, account: accountName(a) }),
+        run: () => void keepCopy(address, name, a),
+      })),
+      ...(people[address]?.syncedWith.length ? [{ id: 'person-unlink', short: t('Stop syncing'), long: named('Stop syncing {name}', { name }), run: () => void stopSyncing(address, name) }] : []),
+      ...(canAddToContact(address) ? [{ id: 'person-add-to', short: t('Add to contact…'), long: named('Add {name} to a contact…', { name }), run: () => addToContact(person) }] : []),
+    ]
+  }
+
+  return { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands }
 }
 
 function importedNotice({ added, known, withoutAddress, failed }: Answer<'POST /api/contacts/import'>, place: string) {
