@@ -967,8 +967,38 @@ describe('snippets', () => {
   })
 })
 
+describe('emoji', () => {
+  it('offers emoji by name after :, and puts the chosen one in', async () => {
+    open()
+    await userEvent.type(body(), 'Well done :tha')
+    expect(offered()).toEqual(['🙏'])
+    await userEvent.keyboard('{Backspace}{Backspace}{Backspace}thu')
+    expect(offered()).toEqual(['👍', '👎'])
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(body()).toHaveValue('Well done 👎')
+    expect(offered()).toEqual([])
+  })
+
+  it('puts the emoji of that very name first', async () => {
+    open()
+    await userEvent.type(body(), ':ok')
+    expect(offered()[0]).toBe('🆗')
+    await userEvent.keyboard('{Tab}')
+    expect(body()).toHaveValue('🆗')
+  })
+
+  it('offers none for one letter, in a word or after a time', async () => {
+    open()
+    for (const typed of ['Hi :t', 'see:tada', 'at 10:30', 'no :zzzzzz']) {
+      await userEvent.clear(body())
+      await userEvent.type(body(), typed)
+      expect(offered()).toEqual([])
+    }
+  })
+})
+
 describe('templates', () => {
-  const pdf: Attachment = { filename: 'prices.pdf', contentType: 'application/pdf', size: 4, content: 'JVBE' }
+  const pdf: Attachment ={ filename: 'prices.pdf', contentType: 'application/pdf', size: 4, content: 'JVBE' }
   const prices = { id: 't1', name: 'prices', to: 'Anna Schmidt <anna@example.com>', cc: 'boss@example.com', bcc: '', subject: 'Our prices', text: 'Hi {first_name},\n\nhere are our prices.', attachments: [pdf] }
   const listed = { ...prices, attachments: [{ filename: 'prices.pdf', contentType: 'application/pdf', size: 4 }] }
 

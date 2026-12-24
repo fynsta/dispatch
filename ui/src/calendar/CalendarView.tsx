@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarSearch, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useWeekStart } from '../weekStart'
 import { daysOf, drawsHours, eventAfter, openingHour, spanOf, step, titleOf, type Mode } from './calendar'
@@ -65,7 +65,7 @@ function useOpenWhenFound(list: Occurrence[], loaded: boolean, open: (id: string
   return (uid: string, day: Date) => setWanted({ uid, day: startOfDay(day).getTime() })
 }
 
-function CalendarHead({ title, mode, onMode, onStep, onToday }: { title: string; mode: Mode; onMode: (mode: Mode) => void; onStep: (by: number) => void; onToday: () => void }) {
+function CalendarHead({ title, mode, onMode, onStep, onToday, onGoTo }: { title: string; mode: Mode; onMode: (mode: Mode) => void; onStep: (by: number) => void; onToday: () => void; onGoTo: () => void }) {
   const key = useKey()
   return (
     <SectionHead title={title}>
@@ -75,6 +75,7 @@ function CalendarHead({ title, mode, onMode, onStep, onToday }: { title: string;
           {t('Today')}
         </button>
         <Action icon={<ChevronRight size={16} />} label={t('Ahead')} keys={key('calendar-ahead')} onClick={() => onStep(1)} />
+        <Action icon={<CalendarSearch size={16} />} label={t('Go to date…')} keys={key('go-date')} onClick={onGoTo} />
       </div>
       <div className="segmented occasional" role="group" aria-label={t('View')}>
         {VIEWS.map((m) => (
@@ -124,9 +125,10 @@ export const CalendarView = forwardRef<
     mode: Mode
     onMode: (mode: Mode) => void
     onManage: () => void
+    onGoTo: () => void
     onView: (view: CalendarShown) => void
   }
->(function CalendarView({ mode, onMode: setMode, onManage, onView, ...scope }, ref) {
+>(function CalendarView({ mode, onMode: setMode, onManage, onGoTo, onView, ...scope }, ref) {
   const { calendars, accounts, renamed, actions, pending, tasks } = scope
   const { anchor, showDay, today, stepBy } = useAnchor(mode)
   const [selected, setSelected] = useState<string | null>(null)
@@ -231,7 +233,7 @@ export const CalendarView = forwardRef<
 
   return (
     <div className="calendar">
-      <CalendarHead title={titleOf(mode, days)} mode={mode} onMode={setMode} onStep={stepBy} onToday={today} />
+      <CalendarHead title={titleOf(mode, days)} mode={mode} onMode={setMode} onStep={stepBy} onToday={today} onGoTo={onGoTo} />
       {error && <p className="error">{error}</p>}
       {!calendars.length ? (
         <NoCalendars onManage={onManage} />

@@ -9,7 +9,7 @@ import { groupOf, loadGroupAddresses } from '../people/groups'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Answering } from '../mail/Reader'
 import type { Images } from '../mail/reading'
-import { feedsCannot } from '../mail/threadFacts'
+import { feedsCannot, isFeed } from '../mail/threadFacts'
 import { oldestFirst, subjectOf, type Thread } from '../mail/threads'
 import { describe } from '../times'
 import { useData } from './data'
@@ -97,7 +97,7 @@ export function useCompose({
   async function reply(kind: ReplyKind, listen = false, to?: Answering) {
     const thread = current
     const account = accountOf(thread?.accountId)
-    if (!thread || feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'), notify) || !account) return
+    if (!thread || feedsCannot([thread], t('Feed items can’t be answered.'), notify) || !account) return
     const list = openConversation ?? thread.messages
     const target = (to && !to.message.draft && to.message) || list.findLast((m) => !m.draft) || thread.latest
     const answers = (m: Summary) => !to || target === list.findLast((m) => !m.draft) || (!!target.messageId && m.parents.at(-1) === target.messageId)
@@ -132,6 +132,18 @@ export function useCompose({
     }
   }
 
+  function forward(to?: Answering) {
+    if (current && isFeed(current)) forwardItem(current)
+    else void reply('forward', false, to)
+  }
+
+  function forwardItem(item: Thread) {
+    const id = writingAccount()
+    if (!id) return
+    const draft = newDraft(id)
+    showDraft({ draft: { ...draft, subject: item.subject, text: `${item.latest.link ?? ''}${draft.text}` } })
+  }
+
   const withQuoteImages = (draft: Draft, quoted: [Summary, Message][]): Draft =>
     draft.quote && quoted.every(([summary, message]) => images.shows(summary, message)) ? { ...draft, quoteImages: true } : draft
 
@@ -142,8 +154,9 @@ export function useCompose({
 
   async function forwardAll() {
     const thread = current
+    if (thread && isFeed(thread)) return forwardItem(thread)
     const account = accountOf(thread?.accountId)
-    if (!thread || feedsCannot([thread], t('Feed items can’t be forwarded.'), notify) || !account) return
+    if (!thread || !account) return
     const list = (openConversation ?? thread.messages).filter((m) => !m.draft)
     if (!list.length) return
     try {
@@ -407,6 +420,7 @@ export function useCompose({
     saveTemplate,
     editDraft,
     reply,
+    forward,
     forwardAll,
     compose,
     composeWith,

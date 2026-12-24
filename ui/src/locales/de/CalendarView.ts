@@ -8,6 +8,7 @@ export default {
   'Show in People': 'In Personen zeigen',
   Organizer: 'Organisator',
   View: 'Darstellung',
+  'Go to… type “fri”, “3.11.” or “2027-03-15”': 'Gehe zu … tippe „Fr“, „3.11.“ oder „2027-03-15“',
   'Show an IMAP account’s calendars, or subscribe to one by its address.': 'Zeige die Kalender eines IMAP-Kontos oder abonniere einen über seine Adresse.',
   'Set up calendars': 'Kalender einrichten',
   'Every calendar is hidden. Show them in Manage calendars.': 'Alle Kalender sind ausgeblendet. Zeige sie unter „Kalender verwalten“.',

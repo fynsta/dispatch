@@ -3,6 +3,7 @@ import { CalendarSidebar } from '../calendar/CalendarSidebar'
 import { FeedsSidebar } from '../mail/FeedsSidebar'
 import { Sidebar } from '../mail/Sidebar'
 import { PeopleSidebar } from '../people/PeopleSidebar'
+import { vipRows } from '../people/contactList'
 import { TasksSidebar } from '../tasks/TasksSidebar'
 import { SearchesSidebar } from '../search/SearchesSidebar'
 import { calendarMenus } from './calendarMenus'
@@ -99,7 +100,7 @@ function peopleSide(scope: SidebarScope) {
   return (
     <PeopleSidebar
       shown={people.contactsShown}
-      counts={{ all: people.everyone?.length, unanswered: counted('unanswered'), saved: counted('saved'), birthdays: counted('birthday') }}
+      counts={{ all: people.everyone?.length, unanswered: counted('unanswered'), saved: counted('saved'), vips: vipRows(scope.data.settings.notifications.vips, people.everyone ?? []).length, birthdays: counted('birthday') }}
       groups={people.groups ?? []}
       onOrder={(ids) => onOrder('peopleGroups', ids)}
       groupShown={people.shownGroup?.id ?? null}

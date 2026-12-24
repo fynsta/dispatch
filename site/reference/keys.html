@@ -139,7 +139,8 @@
                   <li>Calendar <kbd>G</kbd> <kbd>C</kbd></li>
                   <li>Turn on Calendar, while it is off</li>
                   <li>Today <kbd>T</kbd>, Day <kbd>D</kbd>, Week <kbd>W</kbd>, Month <kbd>M</kbd>, Agenda <kbd>A</kbd>, Taller hours <kbd>+</kbd>, Shorter hours <kbd>-</kbd>, in the calendar</li>
-                  <li>New event… <kbd>B</kbd>, and New event in the editor…</li>
+                  <li>Go to date… <kbd>G</kbd> <kbd>G</kbd></li>
+                  <li>New event… <kbd>B</kbd>, reading mail Event from this conversation…, and New event in the editor…</li>
                   <li>Import events…</li>
                   <li>Show / Hide the day <kbd>D</kbd></li>
                   <li>Show / Hide declined events</li>
@@ -154,7 +155,7 @@
                   <li>Tasks <kbd>G</kbd> <kbd>K</kbd></li>
                   <li>Turn on Tasks, while they are off</li>
                   <li>New task… <kbd>⇧T</kbd></li>
-                  <li>Task from this conversation… <kbd>T</kbd></li>
+                  <li>Task from this conversation… <kbd>T</kbd>, in Feeds Task from this item…</li>
                   <li>Tasks: Today, Upcoming, Anytime, Starred, Done, Lists <kbd>⇧⌘1</kbd>–<kbd>⇧⌘6</kbd>, in Tasks</li>
                   <li>Suggest tasks from this conversation, reading, once AI is on</li>
                   <li>Manage task lists</li>
@@ -288,6 +289,7 @@
                     <tr><td><kbd>⌘1</kbd> … <kbd>⌘5</kbd></td><td>The sections, in the rail's order, or back to the start of the one shown; with <kbd>⇧</kbd>, each one's views</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>M</kbd></td><td>Mail</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>C</kbd></td><td>Calendar</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>G</kbd></td><td>Go to a date in the calendar</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>K</kbd></td><td>Tasks</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>I</kbd></td><td>Inbox</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>S</kbd></td><td>Starred</td></tr>
@@ -327,12 +329,12 @@
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Select the next / previous too</td></tr>
                     <tr><td><kbd>⌘A</kbd></td><td>Select all</td></tr>
                     <tr><td><kbd>C</kbd></td><td>Compose, but a new event, task or contact in the calendar, Tasks or People, and subscribe in Feeds</td></tr>
-                    <tr><td><kbd>B</kbd></td><td>New event, anywhere</td></tr>
+                    <tr><td><kbd>B</kbd></td><td>New event, anywhere; reading mail, an event from the conversation with its people as guests</td></tr>
                     <tr><td><kbd>⇧T</kbd></td><td>New task, anywhere</td></tr>
                     <tr><td><kbd>⇧P</kbd></td><td>New contact, anywhere</td></tr>
-                    <tr><td><kbd>T</kbd></td><td>Task from the conversation</td></tr>
+                    <tr><td><kbd>T</kbd></td><td>Task from the conversation or the feed item</td></tr>
                     <tr><td><kbd>⇧C</kbd></td><td>Compose in its own window</td></tr>
-                    <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
+                    <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward; <kbd>F</kbd> on a feed item writes a message with its link</td></tr>
                     <tr><td><kbd>⇧F</kbd></td><td>Forward the whole conversation</td></tr>
                     <tr><td><kbd>⇧L</kbd></td><td>Reply to the list or group a message came through</td></tr>
                     <tr><td><kbd>⌥⌘U</kbd></td><td>Show original</td></tr>
@@ -392,13 +394,14 @@
                     <tr><td><kbd>.</kbd></td><td>What to do with a person</td></tr>
                     <tr><td><kbd>C</kbd></td><td>New contact; with people selected, write to them all; in a group, write to it</td></tr>
                     <tr><td><kbd>E</kbd></td><td>Edit a saved contact</td></tr>
+                    <tr><td><kbd>S</kbd></td><td>VIP / not a VIP</td></tr>
                     <tr><td><kbd>X</kbd></td><td>Select a person</td></tr>
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Select the next / previous person too</td></tr>
                     <tr><td><kbd>⌘A</kbd></td><td>Select everyone listed</td></tr>
                     <tr><td><kbd>⇧G</kbd></td><td>Add to a group; in a group, add people to it</td></tr>
                     <tr><td><kbd>⌫</kbd> <kbd>R</kbd></td><td>In a group: remove from it / rename it</td></tr>
                     <tr><td><kbd>⇧O</kbd></td><td>Recent or A–Z</td></tr>
-                    <tr><td><kbd>⇧⌘1</kbd> … <kbd>⇧⌘5</kbd></td><td>Everyone / unanswered / saved / birthdays / next group</td></tr>
+                    <tr><td><kbd>⇧⌘1</kbd> … <kbd>⇧⌘6</kbd></td><td>Everyone / unanswered / saved / VIPs / birthdays / next group</td></tr>
                   </tbody>
                 </table>
                 <h3 id="in-the-composer">In the composer</h3>
@@ -420,6 +423,7 @@
                     <tr><td><kbd>⇧⌘9</kbd></td><td>Quote</td></tr>
                     <tr><td><kbd>⌘V</kbd></td><td>Paste an image into the text</td></tr>
                     <tr><td><kbd>;</kbd></td><td>Snippet or template; in To, Cc or Bcc, the next address</td></tr>
+                    <tr><td><kbd>:</kbd></td><td>Emoji by name</td></tr>
                     <tr><td><kbd>Tab</kbd></td><td>In To, Cc or Bcc, takes the suggestion and stays for the next; with nothing typed, the next field</td></tr>
                     <tr><td><kbd>←</kbd> <kbd>⌫</kbd></td><td>In To, Cc or Bcc with nothing typed, selects the last recipient</td></tr>
                     <tr><td><kbd>⌫</kbd> <kbd>↵</kbd> <kbd>⇧↵</kbd></td><td>On a recipient: remove / change the name / change the address</td></tr>
@@ -513,7 +517,7 @@ echo "On my way" | dispatch send --to anna@example.com --subject Hi</code></pre>
             <h3 id="notifications">Notifications</h3>
             <p>
               Settings → Notifications keeps them to people you've written to or to your VIPs. A VIP's mail always notifies, even from a quiet split;
-              <strong>Make <em>person</em> a VIP</strong> on someone adds them.
+              <strong>Make <em>person</em> a VIP</strong> on someone adds them, and <code>from:vip</code> finds their mail in a search or a split.
             </p>
           </div>
         </section>

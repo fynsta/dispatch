@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, soughtIn, tokens, withGroups, withinDates, withTasks } from './query.ts'
+import { bytes, clauses, day, matches, matchesEvent, matchesPerson, matchesTask, matchesWords, scope, serversOnly, soughtIn, tokens, vipGroup, withGroups, withinDates, withTasks } from './query.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -57,6 +57,11 @@ describe('withGroups', () => {
 
   it('leaves out every member with a leading -', () => {
     expect(withGroups('-from:Board', [board])).toBe('-from:anna@example.com -from:ben@example.com')
+  })
+
+  it('finds mail from the VIPs as from:vip, and none while there are none', () => {
+    expect(withGroups('from:vip is:unread', [vipGroup(['anna@example.com', 'ben@example.com'])])).toBe('from:anna@example.com OR from:ben@example.com is:unread')
+    expect(withGroups('from:vip', [vipGroup([])])).toBe('from:none@dispatch.invalid')
   })
 
   it('leaves addresses and other terms as they are', () => {

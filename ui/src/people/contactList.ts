@@ -3,7 +3,7 @@ import { nextBirthday } from '../../../server/contacts/details.ts'
 import { inNameOrder } from '../../../server/text/fold.ts'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.ts'
 
-export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'groups'
+export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'vips' | 'birthdays' | 'groups'
 
 export type ContactRow = Correspondent & { inGroup?: string }
 
@@ -35,6 +35,14 @@ export function memberRows(group: ContactGroup, contacts: Correspondent[]): Cont
     return c ? { ...c, address: m.address, addresses: addressesOf(c).filter((a) => a !== m.address), inGroup: group.id } : { ...correspondent({ address: m.address, name: m.name, saved: true }), inGroup: group.id }
   })
   return sortByName(members)
+}
+
+export const isVip = (person: { address: string; addresses?: string[] }, vips: string[]) => addressesOf(person).some((a) => vips.includes(a))
+
+export function vipRows(vips: string[], contacts: Correspondent[]): Correspondent[] {
+  const known = contacts.filter((c) => isVip(c, vips))
+  const unlisted = vips.filter((address) => !known.some((c) => hasAddress(c, address)))
+  return [...known, ...unlisted.map((address) => correspondent({ address, name: '', saved: false }))]
 }
 
 export const byNextBirthday = <T extends Correspondent>(contacts: T[], now = new Date()) =>

@@ -83,8 +83,9 @@ function conversationActions(scope: AppLayoutScope, lead?: React.ReactNode) {
       {button('delete', <Trash2 size={18} />)}
       {mailOnly && button('snooze', <Clock size={18} />)}
       {button('star', <Star size={18} className={list.length && list.every((t) => t.starred) ? 'star' : undefined} />)}
-      {openThread && mailOnly && tasks.tasksOn && button('task', <CircleCheck size={18} />)}
+      {openThread && tasks.tasksOn && button('task', <CircleCheck size={18} />)}
       {button('read', list.some((t) => !t.seen) ? <MailOpen size={18} /> : <Mail size={18} />)}
+      {openThread && !mailOnly && actionButton(scope, 'forward', <Forward size={18} />)}
       {mailOnly && (
         <span className="group occasional">
           <span className="divider" />

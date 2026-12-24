@@ -87,6 +87,7 @@ export default {
   'Select everyone listed': 'Alle Aufgelisteten auswählen',
   'Add to a group, or add people to the group shown': 'Zu einer Gruppe hinzufügen, oder Personen zur gezeigten Gruppe',
   'Edit a saved contact': 'Einen gespeicherten Kontakt bearbeiten',
+  'VIP / not a VIP': 'VIP / kein VIP',
   'Remove from the group shown': 'Aus der gezeigten Gruppe entfernen',
   'Rename the group shown': 'Die gezeigte Gruppe umbenennen',
   'Recent or A–Z': 'Zuletzt oder A–Z',

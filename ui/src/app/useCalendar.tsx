@@ -18,6 +18,10 @@ import { startDate } from '../times'
 import { useFilePicker } from '../useFilePicker'
 import { CALENDAR_ACCEPT } from '../../../server/mail/filekinds.ts'
 import type { Message } from '../../../server/api/mail.ts'
+import type { Person } from '../../../server/api/person.ts'
+import { bareSubject } from '../../../server/mail/subjects.ts'
+import { defaultCalendar } from '../calendar/eventDrafts'
+import type { Thread } from '../mail/threads'
 
 export function useCalendar() {
   const { section, showSection } = useView()
@@ -99,6 +103,16 @@ export function useCalendar() {
     setDayShown(startOfDay(invite ? new Date(invite.start) : new Date()))
   }
 
+  function eventFrom(thread: Thread, guests: Person[]) {
+    const mail = thread.taskMail()
+    eventDialogs.actions.create({
+      summary: bareSubject(thread.subject),
+      guests,
+      calendar: defaultCalendar(calendars, thread.accountId)?.id,
+      mail: mail && { messageId: mail.messageId, subject: mail.subject },
+    })
+  }
+
   function openLink(link: Extract<AppLink, { action: 'calendar' | 'event' | 'subscribe' }>) {
     if (link.action === 'subscribe') return setOverlay({ name: 'subscribe-calendar', url: link.url })
     if (link.action === 'event') return eventDialogs.actions.create(link.draft, true)
@@ -146,6 +160,8 @@ export function useCalendar() {
     eventIn,
     inviteRead,
     dialogs: eventDialogs,
+    showDay,
+    eventFrom,
     showEvent,
     showInvite,
     toggleDay,

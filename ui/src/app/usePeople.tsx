@@ -3,7 +3,7 @@ import { inOrder } from '../order'
 import { call } from '../api'
 import { displayName, firstNameOf, formatPerson } from '../../../server/text/addresses.ts'
 import type { ContactFields } from '../people/ContactForm'
-import { withAll, type ContactRow, type ContactsShown } from '../people/contactList'
+import { addressesOf, isVip, withAll, type ContactRow, type ContactsShown } from '../people/contactList'
 import { stepped } from '../listKeys'
 import { useBlocking } from './useBlocking'
 import { useContactSaving } from './useContactSaving'
@@ -123,9 +123,19 @@ export function usePeople({
 
   const { vips } = settings.notifications
 
-  function setVip(address: string, name: string, on: boolean) {
-    saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) } })
-    notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
+  function setVips(list: { name: string; address: string; addresses?: string[] }[], on: boolean) {
+    const addresses = list.flatMap((p) => (on ? [p.address] : addressesOf(p)))
+    saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, ...addresses])] : vips.filter((a) => !addresses.includes(a)) } })
+    const [{ name }] = list
+    if (list.length > 1) notify(on ? t('{n} people are VIPs: their mail always notifies', { n: list.length }) : t('{n} people are no longer VIPs', { n: list.length }))
+    else notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
+  }
+
+  function toggleVips(rows: ContactRow[]) {
+    if (!rows.length) return false
+    const on = !rows.every((c) => isVip(c, vips))
+    setVips(rows.map((c) => ({ ...c, name: c.name || displayName(c) })), on)
+    return true
   }
 
   function personCommands(person: Person & { inGroup?: string }, inMenu = false): Command[] {
@@ -133,6 +143,8 @@ export function usePeople({
     if (!address) return []
     const name = people[address]?.name || displayName(person)
     const who = { name, address }
+    const theirs = { ...who, addresses: people[address]?.addresses }
+    const vip = isVip(theirs, vips)
     return [
       { id: 'person-write', short: t('Write a message'), long: named('Write to {name}', { name }), keys: inContacts ? undefined : k('compose'), run: () => writeToPerson(person) },
       { id: 'person-mail', short: t('All mail'), long: named('All mail with {name}', { name }), keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
@@ -141,9 +153,12 @@ export function usePeople({
       ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom, inOwnOrganisation)
         ? [{ id: 'person-images', short: t('Always show images'), long: named('Always show images from {name}', { name: firstNameOf(who) }), run: () => trust(address) }]
         : []),
-      vips.includes(address)
-        ? { id: 'person-vip', short: t('Remove from VIPs'), long: named('Remove {name} from VIPs', { name }), run: () => setVip(address, name, false) }
-        : { id: 'person-vip', short: t('Make a VIP'), long: named('Make {name} a VIP', { name }), run: () => setVip(address, name, true) },
+      {
+        id: 'person-vip',
+        ...(vip ? { short: t('Remove from VIPs'), long: named('Remove {name} from VIPs', { name }) } : { short: t('Make a VIP'), long: named('Make {name} a VIP', { name }) }),
+        keys: inContacts ? k('people-vip') : undefined,
+        run: () => setVips([theirs], !vip),
+      },
       ...(people[address]?.savedIn ? [{ id: 'person-edit', short: t('Edit contact'), long: named('Edit {name}', { name }), keys: inContacts ? k('people-edit') : undefined, run: () => editPerson(address) }] : []),
       ...savingCommands(who),
       ...groupingCommands({ ...who, inGroup: person.inGroup }, inContacts),
@@ -260,6 +275,8 @@ export function usePeople({
         else if (person) notify(t('Save {name} to contacts to edit them.', { name: person.name || displayName(pickedContact) }))
         return true
       }
+      case 'people-vip':
+        return toggleVips(chosen)
       case 'people-remove':
         if (!shownGroup || !chosen.length) return false
         for (const c of chosen) void takeOut(shownGroup, c)
@@ -277,6 +294,7 @@ export function usePeople({
       case 'people-all':
       case 'people-unanswered':
       case 'people-saved':
+      case 'people-vips':
       case 'people-birthdays':
         showContacts(id.slice('people-'.length) as ContactsShown)
         return true

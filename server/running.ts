@@ -31,7 +31,7 @@ import { trimMail, trimOriginals } from './mail/mailKeptSince.ts'
 import { onOriginals } from './mail/syncBeyondHeaders.ts'
 import { writtenChanged } from './mail/written.ts'
 import * as reach from './net/reach.ts'
-import { withGroups, withTasks } from './query.ts'
+import { vipGroup, withGroups, withTasks } from './query.ts'
 import { isOn, settings } from './settings.ts'
 import { startReminding } from './system/reminding.ts'
 import * as spotlight from './system/spotlight.ts'
@@ -109,7 +109,8 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     if ('badge' in changes || 'searches' in changes || 'notifications' in changes) arrivals.recount()
   }
 
-  const withTaskMail = async (query: string) => withGroups(withTasks(query, isOn('tasks') ? reading.mailWithTasks() : []), await contactGroups().catch(() => []))
+  const withTaskMail = async (query: string) =>
+    withGroups(withTasks(query, isOn('tasks') ? reading.mailWithTasks() : []), [...(await contactGroups().catch(() => [])), vipGroup(settings().notifications.vips)])
   const withSplitMail = (searches: SavedSearch[]) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
 
   function startCalendar() {

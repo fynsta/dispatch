@@ -421,6 +421,23 @@ describe('the calendar', () => {
     expect(fromOf(2)).toBe(fromOf(0))
   })
 
+  it('goes to a typed date with G then G', async () => {
+    const server = await start()
+    const goTo = async (typed: string) => {
+      go('g')
+      const field = await screen.findByRole('textbox', { name: 'Go to date' })
+      fireEvent.change(field, { target: { value: typed } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+    }
+    const shows = (day: Date) => viewRequests(server).some((c) => Date.parse(c.params.get('from')!) <= day.getTime() && day.getTime() < Date.parse(c.params.get('to')!))
+    await goTo('2031-03-12')
+    await waitFor(() => expect(shows(new Date(2031, 2, 12, 12))).toBe(true))
+    expect(title()).toContain('2031')
+    await goTo('1.2.2020')
+    await waitFor(() => expect(shows(new Date(2020, 1, 1, 12))).toBe(true))
+    expect(title()).toContain('2020')
+  })
+
   it('gives the second zone’s hour by the side', async () => {
     const server = withCalendar()
     server.settings.calendarZone = 'America/New_York'
@@ -917,6 +934,27 @@ describe('making and changing events', () => {
     await waitFor(() => expect(agendaRows()).toContain('Dentist'))
   }
   const pick = (summary: string) => fireEvent.click([...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes(summary))!)
+
+  it('starts an event from the open conversation with B', async () => {
+    const server = withHome()
+    server.mail[0] = mail({ subject: 'Re: Lunch on Friday?', from: anna, to: [{ name: 'Me', address: 'me@example.com' }, { name: 'Ben Okafor', address: 'ben@example.com' }] })
+    await start(server)
+    press('Enter')
+    await waitFor(() => expect(firstShown('.reader')).toBeTruthy())
+    press('b')
+    const editor = await screen.findByRole('dialog', { name: 'New event' })
+    expect(within(editor).getByRole('textbox', { name: 'Title' })).toHaveValue('Lunch on Friday?')
+    for (const guest of ['Anna Schmidt', 'Ben Okafor']) expect(within(editor).getByText(guest)).toBeTruthy()
+    expect(within(editor).queryByText('Me')).toBeNull()
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.changed).toHaveLength(1))
+    expect(server.changed[0].made).toMatchObject({
+      calendar: 'c2',
+      summary: 'Lunch on Friday?',
+      guests: [{ address: 'anna@example.com' }, { address: 'ben@example.com' }],
+      mail: { messageId: server.mail[0].messageId, subject: 'Re: Lunch on Friday?' },
+    })
+  })
 
   it('makes an event from one line with B', async () => {
     const server = await start(withHome())

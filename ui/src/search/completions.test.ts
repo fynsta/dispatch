@@ -6,11 +6,14 @@ describe('completing a search', () => {
     expect(completions('lunch ha', null).map((c) => c.text)).toEqual(['lunch has:attachment ', 'lunch has:task '])
     expect(completions('lunch has:t', null).map((c) => c.text)).toEqual(['lunch has:task '])
     expect(completions('in:s', null).map((c) => c.label)).toEqual(['in:sent', 'in:snoozed', 'in:spam'])
-    expect(completions('-fr', null)).toEqual([{ text: '-from:', label: '-from:', hint: 'Mail from someone' }])
+    expect(completions('-fr', null)).toEqual([
+      { text: '-from:', label: '-from:', hint: 'Mail from someone' },
+      { text: '-from:vip ', label: '-from:vip', hint: 'Mail from your VIPs' },
+    ])
     expect(completions('is:unread', null)).toEqual([])
     expect(completions('"the is', null)).toEqual([])
     expect(completions('subject:"re fr', null)).toEqual([])
-    expect(completions('"the is" fr', null).map((c) => c.label)).toEqual(['from:'])
+    expect(completions('"the is" fr', null).map((c) => c.label)).toEqual(['from:', 'from:vip'])
     expect(completions('is:', null, 20).map((c) => c.label)).toEqual(['is:unread', 'is:read', 'is:starred', 'is:important', 'is:bulk', 'is:done', 'is:open'])
     expect(completions('tit', null).map((c) => c.label)).toEqual(['title:'])
     expect(completions('lunch ', null)).toEqual([])

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bookmark, Combine, Ellipsis, SquarePen, UserPlus, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Combine, Ellipsis, SquarePen, Star, UserPlus, X } from 'lucide-react'
 import { classes } from '../classes'
 import type { MouseEvent } from 'react'
 import { nextBirthday } from '../../../server/contacts/details.ts'
@@ -16,7 +16,7 @@ import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { SectionHead } from '../components/SectionHead'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.ts'
-import type { ContactRow, ContactsShown } from './contactList'
+import { isVip, type ContactRow, type ContactsShown } from './contactList'
 
 function headingOf(shown: ContactsShown) {
   return shown === 'all' || shown === 'groups' ? t('People') : labelOf(`people-${shown}`)
@@ -48,9 +48,10 @@ type Props = {
   onTakeOut: (group: ContactGroup, contact: ContactRow) => void
   duplicates?: number
   onDuplicates?: () => void
+  vips: string[]
 }
 
-export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onMenu, order, onOrder, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
+export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onMenu, order, onOrder, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates, vips }: Props) {
   const key = useKey()
   const { selected, checked, select, check } = selection
   const picking = checked.size > 0
@@ -113,9 +114,11 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
               ? t('Nobody waits for your answer.')
               : shown === 'saved'
                 ? t('No saved contacts yet.')
-                : shown === 'birthdays'
-                  ? t('No saved contact has a birthday yet. Add one with Edit contact.')
-                  : t('The people you write to show here.')}
+                : shown === 'vips'
+                  ? t('No VIPs yet.')
+                  : shown === 'birthdays'
+                    ? t('No saved contact has a birthday yet. Add one with Edit contact.')
+                    : t('The people you write to show here.')}
         </Empty>
       ) : (
         <EntryList
@@ -162,6 +165,7 @@ export function Contacts({ contacts, shown, selection, onOpen, onWriteGroup, onM
         <span className="contact-who">
           <strong>{name}</strong>
           {c.saved && !c.directory && <Bookmark className="contact-saved" size={11} aria-label={t('A saved contact')} />}
+          {isVip(c, vips) && <Star className="contact-vip" size={11} aria-label={t('A VIP')} />}
           <span className="muted">{c.address}</span>
           {others > 0 && (
             <span className="contact-more-addresses" title={c.addresses!.join(', ')}>

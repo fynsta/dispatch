@@ -8,6 +8,7 @@ import { findSettings, SettingsWindow } from './Settings'
 import { AdvancedSettings } from './Advanced'
 import { Blocked } from '../people/AddressBooks'
 import { ReadingSettings } from './Reading'
+import { GeneralSettings } from './General'
 import { DEFAULT_SETTINGS, DEFAULT_SHOWN_SETTINGS } from '../../../server/api/settings.ts'
 
 const inWindow = (section: ReactNode) => (
@@ -41,6 +42,18 @@ describe('Reading', () => {
     expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(3)
     fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Filter' }), { key: 'Escape' })
     expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(12)
+  })
+})
+
+describe('General', () => {
+  it('sets the hour mornings start at', () => {
+    const onSave = vi.fn()
+    render(<GeneralSettings settings={DEFAULT_SHOWN_SETTINGS} mailApp={null} login={null} updates={null} onMakeDefault={vi.fn()} onLogin={vi.fn()} onUpdates={vi.fn()} onSave={onSave} />)
+    const hours = within(screen.getByRole('radiogroup', { name: 'Mornings start at' }))
+    expect(hours.getByRole('radio', { name: '8:00 AM' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(hours.getByRole('radio', { name: '7:00 AM' }))
+    expect(onSave).toHaveBeenCalledWith({ morning: 7 })
+    expect(findSettings('snooze', DEFAULT_SETTINGS)[0]).toMatchObject({ label: 'Mornings start at', section: 'general' })
   })
 })
 

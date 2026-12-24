@@ -36,7 +36,8 @@
   white-space: nowrap;
 }
 
-.list-row.contact .contact-saved {
+.list-row.contact .contact-saved,
+.list-row.contact .contact-vip {
   flex: none;
   align-self: center;
   margin-left: calc(var(--s1) * -1);

@@ -60,6 +60,7 @@ const ALSO: Record<string, string> = {
   'move-to-bcc': 'blind copy hide recipients addresses privacy',
   'import-contacts': 'vcf vcard address book',
   'new-group': 'contact group label list team club',
+  'go-date': 'jump day datum tag springen',
   'new-event': 'create',
   'new-event-editor': 'create',
   'subscribe-calendar': 'ics webcal',

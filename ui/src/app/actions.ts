@@ -18,7 +18,7 @@ export type ActionScope = Pick<
   | 'besideList' | 'reader' | 'refresh' | 'side' | 'history' | 'peopleOn' | 'section' | 'sections'
   | 'openConversationLength'
 > & {
-  composer: Pick<AppScope['composer'], 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'>
+  composer: Pick<AppScope['composer'], 'compose' | 'forward' | 'forwardAll' | 'reply' | 'composeInWindow'>
   list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'targetTasks' | 'pickAll'>
   triage: Pick<AppScope['triage'], 'acting' | 'mailingListOf'>
   data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
@@ -28,9 +28,9 @@ export type ActionScope = Pick<
   nav: Pick<AppScope['nav'], 'openSearch' | 'goTo'>
   files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'messageWithFiles' | 'saveAttachments' | 'saveMbox' | 'folderShown' | 'pickImport' | 'exportFolder'>
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere'>
-  calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
+  calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView' | 'eventFrom'>
   tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView' | 'taskData'>
-  people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts' | 'markedPeople' | 'shownGroup'>
+  people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts' | 'markedPeople' | 'shownGroup' | 'peopleHere'>
   folderOps: Pick<AppScope['folderOps'], 'newFolder' | 'chooseAccounts'>
 }
 
@@ -51,6 +51,8 @@ const CALENDAR = phrase('Calendar')
 const TASKS = phrase('Tasks')
 
 const mailOn = (s: ActionScope) => s.mailOnly && Boolean(s.list.current)
+const mailOrFeeds = (s: ActionScope) => s.mailOnly || s.section === 'feeds'
+const mailRead = (s: ActionScope) => (s.mailOnly ? s.list.openThread : null)
 const targets = (s: ActionScope) => s.list.targets()
 const always = () => true
 
@@ -97,8 +99,8 @@ const ON_CONVERSATIONS = {
     run: (list, a) => a.triage.toggleMuteList(list[0]),
   },
   task: {
-    label: () => t('Task from this conversation…'),
-    available: (list, a) => Boolean(a.taskFrom) && list.length === 1 && mail(list),
+    label: (list) => (mail(list) ? t('Task from this conversation…') : t('Task from this item…')),
+    available: (list, a) => Boolean(a.taskFrom) && list.length === 1,
     run: (list, a) => a.taskFrom?.(list[0], a.triage.markDone) ?? false,
   },
   browser: { label: () => t('Open in the browser'), available: (list, a) => list.some(a.triage.opensPage), run: (list, a) => a.triage.openInBrowser(list) },
@@ -141,7 +143,7 @@ function onTargetTasks(id: ConversationActionId, s: ActionScope) {
 const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action => ({
   group,
   label: (s) => (targets(s).length ? ON_CONVERSATIONS[id].label(targets(s), s.triage.acting) : (onTargetTasks(id, s)?.label ?? ON_CONVERSATIONS[id].label([], s.triage.acting))),
-  available: (s) => (s.mailOnly || s.section === 'feeds') && (availableOn(id, targets(s), s.triage.acting) || Boolean(onTargetTasks(id, s)?.available)),
+  available: (s) => mailOrFeeds(s) && (availableOn(id, targets(s), s.triage.acting) || Boolean(onTargetTasks(id, s)?.available)),
   pressable: always,
   run: (s) => {
     const tasks = onTargetTasks(id, s)
@@ -201,7 +203,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   'forward-all': {
     group: ACTIONS,
     label: () => t('Forward the whole conversation'),
-    available: (s) => s.mailOnly && Boolean(s.list.openThread),
+    available: (s) => Boolean(mailRead(s)),
     pressable: always,
     run: (s) => s.composer.forwardAll(),
   },
@@ -227,7 +229,17 @@ const ACTION_BY_ID: Record<string, Action> = {
     pressable: always,
     run: (s) => s.calendar.toggleDay(s.list.openThread?.id),
   },
-  'new-event': { group: CALENDAR, label: () => t('New event…'), available: (s) => s.calendar.calendarOn, run: (s) => s.calendar.dialogs.actions.create() },
+  'go-date': { group: CALENDAR, label: () => t('Go to date…'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'go-date' }) },
+  'new-event': {
+    group: CALENDAR,
+    label: (s) => (mailRead(s) ? t('Event from this conversation…') : t('New event…')),
+    available: (s) => s.calendar.calendarOn,
+    run: (s) => {
+      const mail = mailRead(s)
+      if (mail) s.calendar.eventFrom(mail, s.people.peopleHere)
+      else s.calendar.dialogs.actions.create()
+    },
+  },
   'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar…'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
   'new-task': { group: TASKS, label: () => t('New task…'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
   task: onTargets('task', TASKS),
@@ -271,7 +283,7 @@ const ACTION_BY_ID: Record<string, Action> = {
     pressable: always,
     run: (s) => s.composer.reply('list', false, s.answering()),
   },
-  forward: { group: ACTIONS, label: () => t('Forward'), available: mailOn, pressable: always, run: (s) => s.composer.reply('forward', false, s.answering()) },
+  forward: { group: ACTIONS, label: () => t('Forward'), available: (s) => mailOrFeeds(s) && Boolean(s.list.current), pressable: always, run: (s) => s.composer.forward(s.answering()) },
   move: onTargets('move'),
   label: onTargets('label'),
   snooze: onTargets('snooze'),
@@ -289,13 +301,13 @@ const ACTION_BY_ID: Record<string, Action> = {
   'save-eml': {
     group: ACTIONS,
     label: (s) => (s.openConversationLength > 1 ? t('Save this message as .eml…') : t('Save as .eml…')),
-    available: (s) => s.mailOnly && Boolean(s.list.openThread),
+    available: (s) => Boolean(mailRead(s)),
     run: (s) => s.files.saveEml(),
   },
   'save-attachments': {
     group: ACTIONS,
     label: (s) => tn(s.data.bodies.ready(s.files.messageWithFiles()!)?.attachments.length ?? 0, 'Save the attachment…', 'Save all {n} attachments…'),
-    available: (s) => s.mailOnly && Boolean(s.list.openThread && s.files.messageWithFiles()),
+    available: (s) => Boolean(mailRead(s) && s.files.messageWithFiles()),
     run: (s) => s.files.saveAttachments(),
   },
   'save-mbox': {

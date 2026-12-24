@@ -2,11 +2,13 @@ import { SlidersHorizontal } from 'lucide-react'
 import { Choice, Group, Switch } from '../components/Controls'
 import { LANGUAGES, t } from '../i18n'
 import { computer, system } from '../platform'
+import { clock } from '../times'
 import type { SectionEntry } from './sections'
 import type { Settings, SettingsChange } from '../../../server/api/settings.ts'
 import type { Updates } from '../../../server/api/desktop.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
+const MORNINGS = [6, 7, 8, 9, 10]
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
 const MENU_BAR_PLACE = { mac: phrase('Show unread mail in the menu bar'), windows: phrase('Open unread mail from the tray'), linux: phrase('Open unread mail from the tray') }
 
@@ -16,6 +18,7 @@ export const generalSection: SectionEntry = {
   icon: SlidersHorizontal,
   find: [
     { label: phrase('Language'), also: 'english german deutsch' },
+    { label: phrase('Mornings start at'), also: 'snooze send later remind tomorrow hour time' },
     { label: phrase('Mail links'), also: 'default mail app mailto' },
     { label: phrase('Open Dispatch when you log in'), also: 'login startup autostart' },
     { label: phrase('Update Dispatch automatically'), also: 'version check for updates' },
@@ -67,6 +70,7 @@ export function GeneralSettings({
           options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
           onChange={(language) => onSave({ language })}
         />
+        <Choice label={t('Mornings start at')} value={settings.morning} options={MORNINGS.map((hour) => [hour, clock(new Date(2000, 0, 1, hour))])} onChange={(morning) => onSave({ morning })} />
         {mailApp && (
           <div className="stacked inline">
             <span>{t('Mail links')}</span>

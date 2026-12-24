@@ -71,10 +71,10 @@ describe('VIPs', () => {
 
 describe('snoozeUntil', () => {
   it('is three hours on, on the hour, while the day lasts', () => {
-    expect(snoozeUntil(new Date(2026, 9, 24, 13, 20))).toEqual(new Date(2026, 9, 24, 16))
-    expect(snoozeUntil(new Date(2026, 9, 24, 18, 59))).toEqual(new Date(2026, 9, 24, 21))
-    expect(snoozeUntil(new Date(2026, 9, 24, 19, 5))).toEqual(new Date(2026, 9, 25, 8))
-    expect(snoozeUntil(new Date(2026, 9, 31, 23, 30))).toEqual(new Date(2026, 10, 1, 8))
+    expect(snoozeUntil(8, new Date(2026, 9, 24, 13, 20))).toEqual(new Date(2026, 9, 24, 16))
+    expect(snoozeUntil(8, new Date(2026, 9, 24, 18, 59))).toEqual(new Date(2026, 9, 24, 21))
+    expect(snoozeUntil(8, new Date(2026, 9, 24, 19, 5))).toEqual(new Date(2026, 9, 25, 8))
+    expect(snoozeUntil(7, new Date(2026, 9, 31, 23, 30))).toEqual(new Date(2026, 10, 1, 7))
   })
 })
 

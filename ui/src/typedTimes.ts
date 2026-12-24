@@ -1,6 +1,7 @@
 import { language } from './i18n'
 import { ahead, nextWeek, weekendDay } from './times'
-import { addDays, addMonths, DAY_MS, HOUR_MS, isDayOf, MINUTE_MS, MORNING, namesIn, on, startOfDay } from '../../server/text/dates.ts'
+import { morning } from './morning'
+import { addDays, addMonths, DAY_MS, HOUR_MS, isDayOf, MINUTE_MS, namesIn, on, startOfDay } from '../../server/text/dates.ts'
 import type { Language } from '../../server/text/i18n.ts'
 import { TIME_WORDS } from '../../server/text/vocabulary.ts'
 import { anyOf } from '../../server/text/patterns.ts'
@@ -97,7 +98,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     text = text.replace(match[0], ' ')
   }
   const date = (year: number, month: number, day: number, yearGiven: boolean) => {
-    const make = (y: number) => (isDayOf(y, month + 1, day) ? new Date(y, month, day, MORNING) : null)
+    const make = (y: number) => (isDayOf(y, month + 1, day) ? new Date(y, month, day, morning()) : null)
     let found = make(year)
     if (!yearGiven) {
       found = null
@@ -114,7 +115,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(here.ahead, (m) => {
     const unit = here.units.find(([pattern]) => pattern.test(m[2]))![1]
     const count = here.one.test(m[1]) ? 1 : Number(m[1])
-    got.day = on(now, (count * unit) / DAY_MS, MORNING)
+    got.day = on(now, (count * unit) / DAY_MS, morning())
   })
   take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
   take(/ (\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})?)? /, (m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
@@ -124,13 +125,13 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   })
   take(here.dayMonth, (m) => date(fullYear(m[3]), here.months.get(m[2])!, Number(m[1]), Boolean(m[3])))
   take(here.monthDay, (m) => date(fullYear(m[3]), here.months.get(m[1])!, Number(m[2]), Boolean(m[3])))
-  take(here.today, () => (got.day = on(now, 0, MORNING)))
-  if (here.dayAfterTomorrow) take(here.dayAfterTomorrow, () => (got.day = on(now, 2, MORNING)))
-  take(here.tomorrow, () => (got.day = on(now, 1, MORNING)))
+  take(here.today, () => (got.day = on(now, 0, morning())))
+  if (here.dayAfterTomorrow) take(here.dayAfterTomorrow, () => (got.day = on(now, 2, morning())))
+  take(here.tomorrow, () => (got.day = on(now, 1, morning())))
   take(here.nextWeek, () => (got.day = nextWeek(now)))
   take(here.weekend, () => (got.day = weekendDay(now)))
-  take(here.nextMonth, () => (got.day = addMonths(on(now, 0, MORNING), 1)))
-  take(here.weekday, (m) => (got.day = on(now, ahead(now, here.weekdays.get(m[1])!), MORNING)))
+  take(here.nextMonth, () => (got.day = addMonths(on(now, 0, morning()), 1)))
+  take(here.weekday, (m) => (got.day = on(now, ahead(now, here.weekdays.get(m[1])!), morning())))
   take(here.hour, (m) => {
     const hour = Number(m[1])
     const twelve = !m[3] ? null : here.am?.test(m[3]) ? 0 : here.pm?.test(m[3]) ? 12 : null
@@ -143,7 +144,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     const part = here.vocabulary.parts[m[1]]
     if (got.hour !== null && !got.exact && part >= 13 && got.hour >= (part >= 20 ? 6 : 1) && got.hour <= 11) got.hour += 12
     got.hour ??= part
-    if (m[1] === here.vocabulary.tonight) got.day ??= on(now, 0, MORNING)
+    if (m[1] === here.vocabulary.tonight) got.day ??= on(now, 0, morning())
   })
 
   const { day, hour, minute, wrong } = got

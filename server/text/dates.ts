@@ -83,10 +83,6 @@ export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinut
 
 export const wallOfMinutes = (minutes: number) => `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`
 
-export const MORNING = 8
-
-export const MORNING_AT = wallOfMinutes(MORNING * 60)
-
 export function on(base: Date, days: number, hour: number, minute = 0) {
   const date = addDays(base, days)
   date.setHours(hour, minute, 0, 0)

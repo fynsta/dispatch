@@ -1,7 +1,7 @@
 import { accountName } from '../../../server/accounts/names.ts'
 import { matchesTask } from '../../../server/query.ts'
 import { dueDay, timed } from '../../../server/tasks/due.ts'
-import { addDays, dayKey, daysBetween, MORNING, msOf, on, sameDay, startOfDay } from '../../../server/text/dates.ts'
+import { addDays, dayKey, daysBetween, msOf, on, sameDay, startOfDay } from '../../../server/text/dates.ts'
 import { t } from '../i18n'
 import { phrase } from '../../../server/text/i18n.ts'
 import { repeatText } from '../calendar/repeat'
@@ -9,6 +9,7 @@ import { placeFor } from '../placing'
 import { computer } from '../platform'
 import { store, stored } from '../stored'
 import { dayText, describe, fixedDay, monthText, nextWeek, thisEvening, thisWeekend } from '../times'
+import { morning } from '../morning'
 import type { TaskLine } from '../typedTimes'
 import type { Account } from '../../../server/api/accounts.ts'
 import { Task, type TaskList } from '../../../server/api/tasks.ts'
@@ -43,13 +44,13 @@ export function snoozes(now: Date) {
 
 export function remindTimes(task: Task, now: Date) {
   const day = task.dueDay()
-  const morning = day && on(day, 0, MORNING)
+  const thatMorning = day && on(day, 0, morning())
   const evening = thisEvening(now)
   return [
     ...(task.isTimed() && msOf(task.due!) > now.getTime() ? [{ label: t('When it is due'), remind: task.due }] : []),
-    ...(morning && morning > now ? [{ label: t('That morning'), remind: morning.toISOString() }] : []),
+    ...(thatMorning && thatMorning > now ? [{ label: t('That morning'), remind: thatMorning.toISOString() }] : []),
     ...(evening ? [{ label: t('This evening'), remind: evening.toISOString() }] : []),
-    { label: t('Tomorrow morning'), remind: on(now, 1, MORNING).toISOString() },
+    { label: t('Tomorrow morning'), remind: on(now, 1, morning()).toISOString() },
     { label: t('No reminder'), remind: null },
   ]
 }

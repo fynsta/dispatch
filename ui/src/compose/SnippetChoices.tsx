@@ -4,33 +4,41 @@ import { t, tx } from '../i18n'
 import { filesOf } from './largest'
 import type { Offer, useSnippets } from './snippets'
 
-const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offer.template.name)
+const nameOf = (offer: Offer) => ('emoji' in offer ? offer.emoji.names[0] : 'snippet' in offer ? offer.snippet.name : offer.template.name)
+const kindOf = (offer: Offer) => ('emoji' in offer ? 'emoji' : 'template' in offer ? 'template' : 'snippet')
 
 type Offers = ReturnType<typeof useSnippets>
 
 export function SnippetChoices({ offers: { offered, choice, setChoice, insert } }: { offers: Offers }) {
   return (
-    <Suggestions className="snippets" items={offered} index={choice} keyOf={(offer) => `${'template' in offer ? 'template' : 'snippet'} ${nameOf(offer)}`} onIndex={setChoice} onPick={insert}>
-      {(offer) => (
-        <>
-          <strong>;{nameOf(offer)}</strong>
-          {'template' in offer ? (
-            <>
-              <span className="tag">
-                <LayoutTemplate size={12} /> {t('Template')}
-              </span>
-              <span className="muted">{[offer.template.subject, offer.template.text.replace(/\s+/g, ' ')].filter(Boolean).join(' · ')}</span>
-              {filesOf(offer.template.attachments).length > 0 && (
-                <span className="muted small nowrap">
-                  <Paperclip size={12} /> {filesOf(offer.template.attachments).length}
+    <Suggestions className="snippets" items={offered} index={choice} keyOf={(offer) => `${kindOf(offer)} ${nameOf(offer)}`} onIndex={setChoice} onPick={insert}>
+      {(offer) =>
+        'emoji' in offer ? (
+          <>
+            <strong>{offer.emoji.char}</strong>
+            <span className="muted">:{nameOf(offer)}</span>
+          </>
+        ) : (
+          <>
+            <strong>;{nameOf(offer)}</strong>
+            {'template' in offer ? (
+              <>
+                <span className="tag">
+                  <LayoutTemplate size={12} /> {t('Template')}
                 </span>
-              )}
-            </>
-          ) : (
-            <span className="muted">{offer.snippet.text.replace(/\s+/g, ' ')}</span>
-          )}
-        </>
-      )}
+                <span className="muted">{[offer.template.subject, offer.template.text.replace(/\s+/g, ' ')].filter(Boolean).join(' · ')}</span>
+                {filesOf(offer.template.attachments).length > 0 && (
+                  <span className="muted small nowrap">
+                    <Paperclip size={12} /> {filesOf(offer.template.attachments).length}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="muted">{offer.snippet.text.replace(/\s+/g, ' ')}</span>
+            )}
+          </>
+        )
+      }
     </Suggestions>
   )
 }

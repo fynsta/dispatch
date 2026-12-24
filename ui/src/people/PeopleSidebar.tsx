@@ -1,4 +1,4 @@
-import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
+import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Star, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { useContextMenu } from '../components/ContextMenu'
 import { folding, NavGroup, NavItem, SideNav } from '../components/SideNav'
@@ -13,6 +13,7 @@ const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; icon: LucideIcon;
   { shown: 'all', icon: Users },
   { shown: 'unanswered', icon: Reply, title: phrase('Whose last message waits in your inbox for your answer') },
   { shown: 'saved', icon: Bookmark, title: phrase('The contacts saved in your accounts and address books') },
+  { shown: 'vips', icon: Star, title: phrase('Whose mail always notifies') },
   { shown: 'birthdays', icon: Cake, title: phrase('Saved contacts by their next birthday') },
 ]
 

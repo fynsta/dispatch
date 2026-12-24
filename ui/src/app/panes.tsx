@@ -94,6 +94,7 @@ function sectionPage(scope: AppLayoutScope) {
         mode={calendar.calendarMode}
         onMode={calendar.setCalendarMode}
         onManage={() => scope.screen.openSettings('calendars')}
+        onGoTo={() => scope.screen.setOverlay({ name: 'go-date' })}
         onView={calendar.setViewed}
       />
     )
@@ -134,6 +135,7 @@ function sectionPage(scope: AppLayoutScope) {
         onTakeOut={people.takeOut}
         duplicates={people.duplicates}
         onDuplicates={people.findDuplicates}
+        vips={scope.data.settings.notifications.vips}
       />
     )
   return <Kept shown={openThread ? 'reader' : 'list'} page={listPage(scope)} drop={openThread ? [] : ['reader']} />

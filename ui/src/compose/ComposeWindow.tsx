@@ -3,6 +3,7 @@ import { call, events } from '../api'
 import { useWindowLooks } from '../appearance'
 import { t } from '../i18n'
 import { setWeekStart } from '../weekStart'
+import { setMorning } from '../morning'
 import { Composer } from './Composer'
 import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
@@ -42,6 +43,7 @@ export function ComposeWindow({ id }: { id: string }) {
   useEffect(focusBack, [])
   useWindowLooks(settings)
   useEffect(() => void setWeekStart(settings.weekStart), [settings.weekStart])
+  useEffect(() => void setMorning(settings.morning), [settings.morning])
 
   const done = (body: { draft?: Draft; at?: string }) => call('POST /api/windows/:id/close', { id }, body).catch((e) => setFailed((e as Error).message))
 

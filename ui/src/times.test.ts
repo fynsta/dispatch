@@ -3,6 +3,7 @@ import { setLanguage } from './i18n'
 import { clock, describe as describeTime, fixedDay, remindChoices, sendChoices, shortDate, snoozeChoices, spanText, spanWithinDay } from './times'
 import { parse, parseEvent, parseTask } from './typedTimes'
 import { setWeekStart } from './weekStart'
+import { setMorning } from './morning'
 
 const now = new Date(2026, 9, 21, 10, 15)
 const at = (month: number, day: number, hour: number, minute = 0, year = 2026) => new Date(year, month - 1, day, hour, minute)
@@ -260,6 +261,16 @@ describe('snoozeChoices', () => {
     expect(remindChoices(at(10, 21, 9)).find((c) => c.label === 'Next week')?.at.getTime()).toBe(at(10, 25, 8).getTime())
     expect(parse('next week', at(10, 21, 9))?.getTime()).toBe(at(10, 25, 8).getTime())
     setWeekStart(1)
+  })
+
+  it('starts mornings at the hour Settings has', () => {
+    setMorning(7)
+    const times = (choices: { label: string; at: Date }[], label: string) => choices.find((c) => c.label === label)?.at.getTime()
+    expect(times(snoozeChoices(now), 'Tomorrow')).toBe(at(10, 22, 7).getTime())
+    expect(times(sendChoices(now), 'Monday morning')).toBe(at(10, 26, 7).getTime())
+    expect(times(remindChoices(now), 'In 3 days')).toBe(at(10, 24, 7).getTime())
+    expect(read('tomorrow')).toBe(at(10, 22, 7).getTime())
+    setMorning(8)
   })
 })
 

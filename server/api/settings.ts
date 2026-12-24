@@ -1,6 +1,5 @@
 // Settings' routes (server/routes/settings.ts): reading and changing settings, and settings as a file.
 import * as v from 'valibot'
-import { MORNING_AT } from '../text/dates.ts'
 import { AI_OFF, AiState } from './ai.ts'
 import { elsewhere, type Contracts } from './contract.ts'
 import { ListOrder, SearchOrder } from './mail.ts'
@@ -82,7 +81,7 @@ export const Notifications = v.object({
   from: v.optional(v.picklist(['everyone', 'people', 'vips']), 'everyone'),
   left: v.optional(v.array(v.string()), []),
   /** When the day's due tasks notify, null for never. */
-  tasksAt: v.optional(v.nullable(v.string()), MORNING_AT),
+  tasksAt: v.optional(v.nullable(v.string()), '08:00'),
   /** Whether events remind before they start, per each event's own setting. */
   events: v.optional(v.boolean(), true),
   /** Whether a notification shows the start of the message. */
@@ -198,6 +197,8 @@ export const Settings = v.object({
   calendarZone: v.optional(v.string()),
   /** The day weeks start on in the calendar and date pickers, 0 for Sunday to 6 for Saturday (Settings → Calendars). */
   weekStart: v.optional(v.number(), 1),
+  /** The hour mornings start at: when “Tomorrow” and “Monday morning” snooze, send and remind, and the time of a typed day without one (Settings → General). */
+  morning: v.optional(v.number(), 8),
   /** The zone picked for each person, by lowercased address, to show their local time in the event editor, proposed times and the person panel. It outweighs Dispatch's guess (server/contacts/zones.ts); no provider stores one for a contact. */
   peopleZones: v.optional(v.record(v.string(), v.string()), {}),
   /** Whether Tasks and People show in the rail and palette (Settings → Sections). */

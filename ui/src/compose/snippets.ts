@@ -3,6 +3,7 @@ import { fold } from '../../../server/text/fold.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { call } from '../api'
 import { withFirstName } from './drafts'
+import { emojiNamed, type Emoji } from './emoji'
 import { signatureOf, swapSignature } from './signatures'
 import type { RichText } from './Editor'
 import { t } from '../i18n'
@@ -11,8 +12,13 @@ import type * as React from 'react'
 import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.ts'
 import type { Snippet } from '../../../server/api/settings.ts'
 
-export type Typing = { start: number; end: number; name: string }
-export type Offer = { snippet: Snippet } | { template: TemplateInfo }
+export type Typing = { start: number; end: number; name: string; mark: string }
+export type Offer = { snippet: Snippet } | { template: TemplateInfo } | { emoji: Emoji }
+
+const SNIPPET_MARK = ';'
+const MARKED = /(?:^|\s)([;:])([\p{L}\p{N}_+-]*)$/u
+const MOST_OFFERED = 6
+const EMOJI_NAME_FROM = 2
 
 export function useSnippets(scope: SnippetsScope) {
   const { snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus } = scope
@@ -20,17 +26,20 @@ export function useSnippets(scope: SnippetsScope) {
   const [choice, setChoice] = useState(0)
   const [naming, setNaming] = useState<string | null>(null)
   const offersFor = (typed: Typing | null): Offer[] => {
-    const startsWith = (name: string) => typed && fold(name).startsWith(fold(typed.name))
-    return typed
-      ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, 6)
-      : []
+    if (!typed) return []
+    if (typed.mark !== SNIPPET_MARK) return emojiNamed(typed.name, MOST_OFFERED).map((emoji) => ({ emoji }))
+    const startsWith = (name: string) => fold(name).startsWith(fold(typed.name))
+    return [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, MOST_OFFERED)
   }
   const offered = offersFor(typing)
 
   function typedIn(area: RichText): Typing | null {
     const at = area.selectionStart
-    const typed = at === area.selectionEnd && (snippets.length || templates.length) ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
-    return typed ? { start: at - typed[1].length - 1, end: at, name: typed[1] } : null
+    const typed = at === area.selectionEnd && area.value.slice(0, at).match(MARKED)
+    if (!typed) return null
+    const [, mark, name] = typed
+    const offering = mark === SNIPPET_MARK ? snippets.length || templates.length : name.length >= EMOJI_NAME_FROM
+    return offering ? { start: at - name.length - 1, end: at, name, mark } : null
   }
 
   function notice(area: RichText) {
@@ -42,7 +51,7 @@ export function useSnippets(scope: SnippetsScope) {
   function insert(offer: Offer, at = typing) {
     if (!at) return
     if ('template' in offer) return applyTemplate(offer.template.id, at)
-    const text = draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
+    const text = 'emoji' in offer ? offer.emoji.char : draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
     setDraft((d) => ({ ...d, text: d.text.slice(0, at.start) + text + d.text.slice(at.end) }))
     caret.current = [at.start + text.length, at.start + text.length]
     setTyping(null)

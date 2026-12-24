@@ -131,7 +131,7 @@ export function startArrivals({
   async function mailAction(conversation: Conversation, action: string) {
     const items = [...conversation.items, ...(await restOf([conversation]))]
     if (action === 'snooze') {
-      await schedule.snooze([{ ...conversation, items }], snoozeUntil().toISOString())
+      await schedule.snooze([{ ...conversation, items }], snoozeUntil(settings().morning).toISOString())
       withdrawRead(items)
     } else await moveMail(items, action === 'delete' ? 'trash' : 'archive')
     mailChanged(conversation.items[0].accountId)

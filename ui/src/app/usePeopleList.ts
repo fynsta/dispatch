@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { call } from '../api'
-import { byNextBirthday, correspondent, hasAddress, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/contactList'
+import { byNextBirthday, correspondent, hasAddress, memberRows, sortByName, vipRows, type ContactRow, type ContactsShown } from '../people/contactList'
 import { useCalled } from '../useCalled'
 import { personEntry, personId } from '../list/entries'
 import { useEntries } from '../list/useEntries'
@@ -53,15 +53,16 @@ export function usePeopleList({
   }
 
   const order = settings.peopleOrder
+  const { vips } = settings.notifications
   const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
   const shownContacts = useMemo((): ContactRow[] => {
     if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? []) : []
     if (contactsShown === 'birthdays') return byNextBirthday(contacts ?? [])
-    const listed = (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered))
+    const listed = contactsShown === 'vips' ? vipRows(vips, contacts ?? []) : (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered))
     const sorted = order === 'name' ? sortByName(listed) : listed
     const known = contacts?.some((c) => hasAddress(c, visiting?.address ?? ''))
     return [...sorted, ...(contactsShown === 'all' && visiting && !known ? [visiting] : [])]
-  }, [contacts, contactsShown, visiting, shownGroup, order])
+  }, [contacts, contactsShown, visiting, shownGroup, order, vips])
   const entries = useMemo(() => shownContacts.map(personEntry), [shownContacts])
   const selection = useEntries(entries)
   const { select, checked } = selection

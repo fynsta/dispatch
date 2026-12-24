@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
 import { framed } from '../../test/frames'
-import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
+import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, body, header, palette, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -404,6 +404,31 @@ describe('feeds', () => {
     await toasted('Feed items can’t be answered.')
     press('h')
     await toasted('Feed items can’t be snoozed.')
+  })
+
+  it('forwards an item as a message with its title and link', async () => {
+    await start(withFeed())
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('f')
+    await waitFor(() => expect(field('Subject')).toHaveValue('New post'))
+    expect(body().value).toContain('https://blog.example/new')
+  })
+
+  it('makes a task from an item with T, its link in the notes', async () => {
+    const server = await start(withFeed())
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('Enter')
+    fireEvent.click(await waitFor(() => header().getByRole('button', { name: 'Task from this item…' })))
+    const line = await screen.findByRole('textbox', { name: 'New task' })
+    expect(line).toHaveValue('New post')
+    fireEvent.keyDown(line, { key: 'Escape' })
+    press('t')
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'New task' }), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST tasks')).toHaveLength(1))
+    expect(server.requests('POST tasks')[0].body).toMatchObject({ title: 'New post', notes: 'https://blog.example/new' })
+    expect(server.requests('POST tasks')[0].body.mail).toBeUndefined()
   })
 
   it('says Chrome comes forward anyway beside Open pages behind Dispatch', async () => {

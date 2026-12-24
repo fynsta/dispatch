@@ -90,6 +90,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [EDITING.quote, phrase('Quote')],
       ['⌘V', phrase('Paste an image into the text')],
       [';', phrase('Snippet or template')],
+      [':', phrase('Emoji by name')],
       [`${COMPOSING.find} / ${COMPOSING.replace}`, phrase('Find / find and replace')],
       [`${COMPOSING['find-next']} / ${COMPOSING['find-previous']}`, phrase('Next / previous match')],
       [COMPOSING.ai, phrase('Write with AI, once on; just after dictating, tidy up')],
@@ -106,6 +107,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
     [
       [['calendar-back', 'calendar-ahead'], phrase('Back / ahead')],
       one('calendar-today'),
+      one('go-date', ANYWHERE),
       [['calendar-next', 'calendar-previous'], phrase('Next / previous event'), { also: '↓ / ↑' }],
       [['calendar-open', 'calendar-close'], phrase('Open / close an event'), { also: '↵ / Esc' }],
       one('new-event', ANYWHERE),
@@ -148,8 +150,9 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       one('people-select-all'),
       one('people-group'),
       [['people-remove', 'people-rename'], phrase('In a group: remove from it / rename it')],
+      one('people-vip'),
       one('people-order'),
-      [['people-all', 'people-unanswered', 'people-saved', 'people-birthdays', 'people-groups'], phrase('Everyone / unanswered / saved / birthdays / next group')],
+      [['people-all', 'people-unanswered', 'people-saved', 'people-vips', 'people-birthdays', 'people-groups'], phrase('Everyone / unanswered / saved / VIPs / birthdays / next group')],
     ],
   ],
   [
@@ -163,6 +166,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
     phrase('Search for'),
     [
       ['from:anna', phrase('From, also to: cc: subject:')],
+      ['from:vip', phrase('From your VIPs')],
       [phrase('"two words"'), phrase('Exactly that')],
       ['has:attachment', phrase('With files')],
       ['has:task', phrase('With a task not yet done')],

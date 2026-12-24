@@ -1,5 +1,6 @@
 export default {
   'Mail from someone': 'Nachrichten von jemandem',
+  'Mail from your VIPs': 'Nachrichten von deinen VIPs',
   'Mail to someone, or copied to them': 'Nachrichten an jemanden, auch in Kopie',
   'Mail from, to or copied to someone': 'Nachrichten von, an oder in Kopie an jemanden',
   'Mail copied to someone': 'Nachrichten in Kopie an jemanden',

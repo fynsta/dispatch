@@ -90,7 +90,7 @@ function planningCommands(scope: CommandsScope): Command[] {
   return [
     ...(calendar.calendarOn
       ? [
-          ...offer(scope, ...CALENDAR_VIEWING, 'day-panel', 'new-event'),
+          ...offer(scope, ...CALENDAR_VIEWING, 'go-date', 'day-panel', 'new-event'),
           ...calendar.commands(),
           ...offer(scope, 'subscribe-calendar'),
         ]

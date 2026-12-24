@@ -19,6 +19,7 @@ export const SYNONYMS: Record<string, string> = { title: 'subject' }
 
 export const SEARCH_TERMS: { term: string; hint: string }[] = [
   { term: 'from:', hint: phrase('Mail from someone') },
+  { term: 'from:vip', hint: phrase('Mail from your VIPs') },
   { term: 'to:', hint: phrase('Mail to someone, or copied to them') },
   { term: 'with:', hint: phrase('Mail from, to or copied to someone') },
   { term: 'cc:', hint: phrase('Mail copied to someone') },
@@ -115,10 +116,12 @@ export function scope(text: string) {
   return { places: places.length ? places : null, without, text: rest.join(' ') }
 }
 
+const orNone = (found: string[]) => (found.length ? found : ['none@dispatch.invalid'])
+
 export function withTasks(text: string, ids: string[]) {
   const isTask = (t: Token) => t.key === 'has' && /^tasks?$/i.test(t.value)
   if (!tokens(text).some(isTask)) return text
-  const terms = (ids.length ? ids : ['none@dispatch.invalid']).map(idQuery)
+  const terms = orNone(ids).map(idQuery)
   const groups = clauses(text).flatMap((group) => {
     const others = group.filter((t) => !isTask(t)).map((t) => t.raw)
     const any = group.some((t) => isTask(t) && !t.negated) ? terms : []
@@ -128,6 +131,8 @@ export function withTasks(text: string, ids: string[]) {
   const places = tokens(text).filter((t) => t.key === 'in').map((t) => t.raw)
   return [...groups.map((group) => group.join(' OR ')), ...places].join(' ')
 }
+
+export const vipGroup = (vips: string[]) => ({ name: 'vip', members: orNone(vips).map((address) => ({ address })) })
 
 export function withGroups(text: string, groups: { name: string; members: { address: string }[] }[]) {
   if (!groups.length) return text

@@ -1,7 +1,8 @@
 import { locale, t } from './i18n'
 import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, describe as sharedDescribe, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
-import { addDays, addMonths, dayOf, HOUR_MS, laterToday, MORNING, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
+import { addDays, addMonths, dayOf, HOUR_MS, laterToday, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
 import { weekStart } from './weekStart'
+import { morning } from './morning'
 
 export type Choice = { label: string; at: Date }
 
@@ -10,21 +11,21 @@ export const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7
 
 export const thisEvening = (now: Date) => (now.getHours() < 16 ? on(now, 0, 18) : null)
 
-export const weekendDay = (now: Date) => on(now, now.getDay() % 6 === 0 ? 0 : ahead(now, 6), MORNING)
+export const weekendDay = (now: Date) => on(now, now.getDay() % 6 === 0 ? 0 : ahead(now, 6), morning())
 
 export const thisWeekend = (now: Date) => (now.getDay() >= 1 && now.getDay() <= 4 ? weekendDay(now) : null)
 
-export const nextWeek = (now: Date) => on(startOfWeek(now, weekStart()), 7, MORNING)
+export const nextWeek = (now: Date) => on(startOfWeek(now, weekStart()), 7, morning())
 
 export function snoozeChoices(now = new Date()): Choice[] {
   const [later, evening, weekend] = [laterToday(now), thisEvening(now), thisWeekend(now)]
   return [
     ...(later ? [{ label: t('Later today'), at: later }] : []),
     ...(evening ? [{ label: t('This evening'), at: evening }] : []),
-    { label: t('Tomorrow'), at: on(now, 1, MORNING) },
+    { label: t('Tomorrow'), at: on(now, 1, morning()) },
     ...(weekend ? [{ label: t('This weekend'), at: weekend }] : []),
     { label: t('Next week'), at: nextWeek(now) },
-    { label: t('Next month'), at: addMonths(on(now, 0, MORNING), 1) },
+    { label: t('Next month'), at: addMonths(on(now, 0, morning()), 1) },
   ]
 }
 
@@ -33,17 +34,17 @@ const distinct = (choices: Choice[]) => choices.filter((c, i) => !choices.slice(
 export const sendChoices = (now = new Date()): Choice[] =>
   distinct([
     { label: t('In an hour'), at: new Date(now.getTime() + HOUR_MS) },
-    { label: t('Tomorrow morning'), at: on(now, 1, MORNING) },
+    { label: t('Tomorrow morning'), at: on(now, 1, morning()) },
     { label: t('Tomorrow afternoon'), at: on(now, 1, 13) },
-    { label: t('Monday morning'), at: on(now, ahead(now, 1), MORNING) },
+    { label: t('Monday morning'), at: on(now, ahead(now, 1), morning()) },
   ])
 
 export const remindChoices = (now = new Date()): Choice[] =>
   distinct([
-    { label: t('Tomorrow'), at: on(now, 1, MORNING) },
-    { label: t('In 3 days'), at: on(now, 3, MORNING) },
+    { label: t('Tomorrow'), at: on(now, 1, morning()) },
+    { label: t('In 3 days'), at: on(now, 3, morning()) },
     { label: t('Next week'), at: nextWeek(now) },
-    { label: t('In 2 weeks'), at: on(now, 14, MORNING) },
+    { label: t('In 2 weeks'), at: on(now, 14, morning()) },
   ])
 
 export const clock = (date: Date) => sharedClock(date, { locale })

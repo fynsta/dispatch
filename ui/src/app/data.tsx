@@ -9,6 +9,7 @@ import { inNameOrder } from '../../../server/text/fold.ts'
 import { inOrder } from '../order'
 import { t } from '../i18n'
 import { setWeekStart } from '../weekStart'
+import { setMorning } from '../morning'
 import type { Keymap } from '../../../server/keys.ts'
 import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
@@ -123,6 +124,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const defaultSendingAccount = defaultSendingAccountOf(unordered ?? [], settings.defaultSendingAccount)?.id
   const language = useWindowLooks(settings)
   useEffect(() => void setWeekStart(settings.weekStart), [settings.weekStart])
+  useEffect(() => void setMorning(settings.morning), [settings.morning])
 
   const accountOf = useCallback((id?: string | null) => accounts?.find((a) => a.id === id), [accounts])
   const nameOf = useCallback(
