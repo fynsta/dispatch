@@ -12,30 +12,37 @@ import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EmptyMenu } from './EventMenu'
 import type { EventActions } from './Events'
+import type { CalendarTasks } from '../tasks/DayTasks'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
+import type { TaskMail } from '../../../server/api/tasks.ts'
 
-export function useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled }: {
-  from: Date
-  to: Date
+export type CalendarScope = {
   calendars: CalendarInfo[]
   accounts: Account[]
   version: number
-  renamed?: Record<string, string>
-  declinedHidden?: boolean
+  renamed: Record<string, string>
+  declinedHidden: boolean
   actions: EventActions
-  pending?: Pending | null
-  onSettled?: () => void
-}) {
+  pending: Pending | null
+  onSettled: () => void
+  tasks?: CalendarTasks
+  onPerson: (address: string) => void
+  onOpenMail: (mail: TaskMail) => void
+}
+
+export function useDayGrid(from: Date, to: Date, { calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled, onPerson, onOpenMail }: CalendarScope) {
   const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)
   const list = occurrences ?? []
   useSettled(list, pending, onSettled)
   const writable = new Set(writableOf(calendars).map((c) => c.id))
+  const { styleOf, cardOf } = useCalendarLooks(calendars, accounts)
   return {
     list,
     loaded: occurrences !== null,
     error,
-    ...useCalendarLooks(calendars, accounts),
+    styleOf,
+    detailOf: (o: Occurrence) => ({ id: o.id, occurrence: o, ...cardOf(o), version, renamed, actions, onPerson, onOpenMail }),
     writable,
     movable: movableIn(writable),
     onNew: writable.size ? (day: Date) => actions.create(dayDraft(day), true) : undefined,
@@ -44,7 +51,7 @@ export function useDayGrid({ from, to, calendars, accounts, version, renamed, de
   }
 }
 
-function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
+function useOccurrences(from: Date, to: Date, version: number, renamed: Record<string, string>, declinedHidden: boolean) {
   const spans = useRef(new Map<string, Occurrence[]>())
   const [last, setLast] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -57,23 +64,23 @@ function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<
   useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], loaded, { failed: (e) => setError(e.message) })
   const found = spans.current.get(span) ?? last
   const occurrences = useMemo(
-    () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.isDeclined)).map((o) => (renamed?.[o.id] ? o.with({ id: renamed[o.id] }) : o))) : null),
+    () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.isDeclined)).map((o) => (renamed[o.id] ? o.with({ id: renamed[o.id] }) : o))) : null),
     [found, renamed, declinedHidden],
   )
   return { occurrences, error }
 }
 
-export function useFollow(renamed: Record<string, string> | undefined, follow: (renamed: Record<string, string>) => void) {
+export function useFollow(renamed: Record<string, string>, follow: (renamed: Record<string, string>) => void) {
   const [followed, setFollowed] = useState(renamed)
   if (followed !== renamed) {
     setFollowed(renamed)
-    if (renamed) follow(renamed)
+    follow(renamed)
   }
 }
 
-function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
+function useSettled(list: Occurrence[], pending: Pending | null, onSettled: () => void) {
   useEffect(() => {
-    if (pending?.made && list.some((o) => o.startMs === msOf(pending.start) && o.endMs === msOf(pending.end))) onSettled?.()
+    if (pending?.made && list.some((o) => o.startMs === msOf(pending.start) && o.endMs === msOf(pending.end))) onSettled()
   }, [list, pending?.made])
 }
 

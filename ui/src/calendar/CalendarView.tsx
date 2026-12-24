@@ -3,17 +3,14 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { useWeekStart } from '../weekStart'
 import { daysOf, drawsHours, eventAfter, openingHour, spanOf, step, titleOf, type Mode } from './calendar'
 import { SECOND_MS, startOfDay } from '../../../server/text/dates.ts'
-import { useDayGrid, useFollow, useHourHeight, useScrolledTo } from './grid'
+import { useDayGrid, useFollow, useHourHeight, useScrolledTo, type CalendarScope } from './grid'
 import { ANSWERS } from './answers'
-import type { Pending } from './eventDrafts'
-import type { EventActions } from './Events'
 import { t } from '../i18n'
 import { Action } from '../components/Action'
 import { below } from '../components/ContextMenu'
 import { Empty } from '../components/EmptyArt'
 import { SectionHead } from '../components/SectionHead'
 import { labelOf, titled, useKey } from '../keys'
-import type { CalendarTasks } from '../tasks/DayTasks'
 import { AgendaView } from './AgendaView'
 import { MonthView } from './MonthView'
 import { WeekView } from './WeekView'
@@ -21,9 +18,7 @@ import { EventDetail } from './EventDetail'
 import { EventPopover } from './EventPopover'
 import { useEventMenus } from './EventMenu'
 import { useDayDrag } from './useDayDrag'
-import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
-import type { TaskMail } from '../../../server/api/tasks.ts'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 const VIEWS: Mode[] = ['day', 'week', 'month', 'agenda']
 
@@ -125,24 +120,14 @@ export type CalendarHandle = {
 
 export const CalendarView = forwardRef<
   CalendarHandle,
-  {
-    calendars: CalendarInfo[]
-    accounts: Account[]
-    version: number
-    renamed?: Record<string, string>
-    declinedHidden?: boolean
-    actions: EventActions
-    pending?: Pending | null
+  CalendarScope & {
     mode: Mode
     onMode: (mode: Mode) => void
-    onSettled?: () => void
     onManage: () => void
-    tasks?: CalendarTasks
-    onPerson?: (address: string) => void
-    onOpenMail?: (mail: TaskMail) => void
-    onView?: (view: CalendarShown) => void
+    onView: (view: CalendarShown) => void
   }
->(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, mode, onMode: setMode, onSettled, onManage, tasks, onPerson, onOpenMail, onView }, ref) {
+>(function CalendarView({ mode, onMode: setMode, onManage, onView, ...scope }, ref) {
+  const { calendars, accounts, renamed, actions, pending, tasks } = scope
   const { anchor, showDay, today, stepBy } = useAnchor(mode)
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -153,9 +138,9 @@ export const CalendarView = forwardRef<
   })
   const weekStart = useWeekStart()
   const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
-  useEffect(() => void onView?.({ day: anchor, marked: mode === 'month' ? [] : days }), [days])
+  useEffect(() => void onView({ day: anchor, marked: mode === 'month' ? [] : days }), [days])
   const { from, to } = spanOf(days)
-  const { list, loaded, error, styleOf, cardOf, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to, calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const { list, loaded, error, styleOf, detailOf, writable, movable, onNew, onSlot, onRange } = useDayGrid(from, to, scope)
   const openWhenFound = useOpenWhenFound(list, loaded, openId)
   const grid = useRef<HTMLDivElement>(null)
   const hours = useHourHeight(grid)
@@ -287,7 +272,7 @@ export const CalendarView = forwardRef<
           {menus}
           {opened && (
             <EventPopover onClose={() => setOpen(null)}>
-              <EventDetail id={opened.id} occurrence={opened} renamed={renamed} {...cardOf(opened)} version={version} actions={actions} keyed onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+              <EventDetail {...detailOf(opened)} keyed onClose={() => setOpen(null)} />
             </EventPopover>
           )}
         </div>

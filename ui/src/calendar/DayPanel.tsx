@@ -2,60 +2,37 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { openingHour } from './calendar'
 import { addDays, startOfDay } from '../../../server/text/dates.ts'
-import { NO_CALENDAR, type Pending } from './eventDrafts'
-import type { EventActions } from './Events'
-import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo } from './grid'
+import { NO_CALENDAR } from './eventDrafts'
+import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo, type CalendarScope } from './grid'
 import { t } from '../i18n'
 import { dayText } from '../times'
-import { DayTasks, tasksOn, type CalendarTasks } from '../tasks/DayTasks'
+import { DayTasks, tasksOn } from '../tasks/DayTasks'
 import { shown, useKey } from '../keys'
 import { Action } from '../components/Action'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
 import { useEventMenus } from './EventMenu'
 import { useZoneHours } from './zones'
-import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
-import type { TaskMail } from '../../../server/api/tasks.ts'
+import type { Occurrence } from '../../../server/api/calendar.ts'
 
 export function DayPanel({
   day,
   proposed,
-  calendars,
-  accounts,
-  version,
-  renamed,
-  declinedHidden,
-  actions,
-  pending,
-  onSettled,
   onDay: setDay,
   onClose,
-  tasks,
-  onPerson,
-  onOpenMail,
-}: {
+  ...scope
+}: CalendarScope & {
   day: Date
   proposed: { start: string; end: string; summary: string } | null
-  calendars: CalendarInfo[]
-  accounts: Account[]
-  version: number
-  renamed?: Record<string, string>
-  declinedHidden?: boolean
-  actions: EventActions
-  pending?: Pending | null
-  onSettled?: () => void
   onDay: (day: Date) => void
   onClose: () => void
-  tasks?: CalendarTasks
-  onPerson?: (address: string) => void
-  onOpenMail?: (mail: TaskMail) => void
 }) {
+  const { calendars, accounts, renamed, actions, pending, tasks } = scope
   const key = useKey()
   const [openId, setOpenId] = useState<string | null>(null)
   useFollow(renamed, (to) => setOpenId((id) => (id && to[id]) || id))
   const from = startOfDay(day)
-  const { list, styleOf, cardOf, writable, movable, onNew, onSlot, onRange } = useDayGrid({ from, to: addDays(day, 1), calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled })
+  const { list, styleOf, detailOf, writable, movable, onNew, onSlot, onRange } = useDayGrid(from, addDays(day, 1), scope)
   const open = list.find((o) => o.id === openId)
   const setOpen = (o: Occurrence | null) => setOpenId(o?.id ?? null)
   const allDay = list.filter((o) => o.onDay(day) && o.isAllDay(day))
@@ -76,7 +53,7 @@ export function DayPanel({
         <Action icon={<X size={16} />} label={t('Hide the day')} keys={key('day-panel')} onClick={onClose} />
       </div>
       {open ? (
-        <EventDetail id={open.id} occurrence={open} renamed={renamed} {...cardOf(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+        <EventDetail {...detailOf(open)} onClose={() => setOpen(null)} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t(NO_CALENDAR))}</p>}

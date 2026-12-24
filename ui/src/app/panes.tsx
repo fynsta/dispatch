@@ -5,6 +5,7 @@ import { CalendarView } from '../calendar/CalendarView'
 import { DayPanel } from '../calendar/DayPanel'
 import { EventDetail } from '../calendar/EventDetail'
 import { eventStyle } from '../calendar/calendar'
+import type { CalendarScope } from '../calendar/grid'
 import { Contacts } from '../people/Contacts'
 import { withAll } from '../people/contactList'
 import { PersonAside, PersonPanel } from '../people/PersonPanel'
@@ -67,6 +68,20 @@ export function besidePane(scope: AppLayoutScope) {
   )
 }
 
+const calendarScope = ({ calendar, tasks, people, accounts }: AppLayoutScope): CalendarScope => ({
+  calendars: calendar.calendars,
+  accounts,
+  version: calendar.calendarVersion,
+  renamed: calendar.renamed,
+  declinedHidden: calendar.declinedHidden,
+  actions: calendar.dialogs.actions,
+  pending: calendar.dialogs.pending,
+  onSettled: calendar.dialogs.settle,
+  tasks: tasks.calendarTasks,
+  onPerson: people.showPerson,
+  onOpenMail: tasks.openTaskMail,
+})
+
 function sectionPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, section, accounts, inContacts } = scope
   const { openThread } = scope.list
@@ -75,20 +90,10 @@ function sectionPage(scope: AppLayoutScope) {
     return (
       <CalendarView
         ref={calendar.calendarView}
-        calendars={calendar.calendars}
-        accounts={accounts}
-        version={calendar.calendarVersion}
-        renamed={calendar.renamed}
-        declinedHidden={calendar.declinedHidden}
-        actions={calendar.dialogs.actions}
-        pending={calendar.dialogs.pending}
+        {...calendarScope(scope)}
         mode={calendar.calendarMode}
         onMode={calendar.setCalendarMode}
-        onSettled={calendar.dialogs.settle}
         onManage={() => scope.screen.openSettings('calendars')}
-        tasks={tasks.calendarTasks}
-        onPerson={people.showPerson}
-        onOpenMail={tasks.openTaskMail}
         onView={calendar.setViewed}
       />
     )
@@ -335,30 +340,14 @@ function personSide(scope: AppLayoutScope) {
 }
 
 function daySide(scope: AppLayoutScope) {
-  const { calendar, tasks, people, accounts } = scope
+  const { calendar } = scope
   const { dayShown, setDayShown } = calendar
   const { cramped, measured, hidingSash, panelMax } = scope.space
   if (!dayShown || scope.elsewhere) return null
   return (
     <>
       {(!cramped || !measured) && <Sash label="day" sizes="after" {...hidingSash('day', () => setDayShown(null), panelMax)} />}
-      <DayPanel
-        day={dayShown}
-        proposed={calendar.invitedIn(scope.list.openThread?.id)}
-        calendars={calendar.calendars}
-        accounts={accounts}
-        version={calendar.calendarVersion}
-        renamed={calendar.renamed}
-        declinedHidden={calendar.declinedHidden}
-        actions={calendar.dialogs.actions}
-        pending={calendar.dialogs.pending}
-        onSettled={calendar.dialogs.settle}
-        onDay={setDayShown}
-        onClose={() => setDayShown(null)}
-        tasks={tasks.calendarTasks}
-        onPerson={people.showPerson}
-        onOpenMail={tasks.openTaskMail}
-      />
+      <DayPanel day={dayShown} proposed={calendar.invitedIn(scope.list.openThread?.id)} {...calendarScope(scope)} onDay={setDayShown} onClose={() => setDayShown(null)} />
     </>
   )
 }
