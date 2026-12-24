@@ -271,6 +271,11 @@ export function usePeople({
     list.listAgain()
   }
 
+  function mailChanged() {
+    askAgain()
+    list.listAgain()
+  }
+
   async function doneWith(summary: Summary, markDone: (list: Thread[], undoneBy: (undo: Undo) => void) => unknown) {
     const done = (undo: Undo) => {
       remember({ run: async () => (await undo.run(), contactsChanged()) })
@@ -481,6 +486,7 @@ export function usePeople({
     copyAddress,
     addressBooksChanged,
     peopleChanged,
+    mailChanged,
     contacts: list.listed,
     everyone: contacts,
     writeToGroup,

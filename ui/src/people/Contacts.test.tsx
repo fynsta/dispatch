@@ -778,6 +778,23 @@ describe('who wrote last, and the order', () => {
     expect(screen.getByRole('navigation', { name: 'People' }).querySelector('.item:nth-child(2)')!.textContent).toBe('Unanswered1')
   })
 
+  it('shows who waits as their mail comes in', async () => {
+    const waiting = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: ago(0) })
+    let arrived = false
+    await start({}, [me], (s) => {
+      s.on('GET people', () => (arrived ? list : list.map((c) => ({ ...c, unanswered: false }))))
+      s.on('GET person', ({ params }) => ({ ...info(list.find((c) => c.address === params.get('address'))!), unanswered: arrived && params.get('address') === anna.address ? waiting : null }))
+    }, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    const unanswered = () => screen.getByRole('navigation', { name: 'People' }).querySelector('.item:nth-child(2)')!.textContent
+    expect(unanswered()).toBe('Unanswered')
+    arrived = true
+    act(() => emit({ type: 'mail', accountId: 'a1' }))
+    await waitFor(() => expect(unanswered()).toBe('Unanswered1'))
+    expect(await screen.findByRole('button', { name: /Done$/ })).toBeInTheDocument()
+  })
+
   it('lists A to Z with ⇧O', async () => {
     const server = await start({}, [me], () => {}, list)
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))

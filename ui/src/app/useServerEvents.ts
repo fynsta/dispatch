@@ -82,6 +82,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
         return recheckSafety()
       case 'mail':
         mailArrived()
+        people.mailChanged()
         return mailChanged()
       case 'open': {
         setOverlay(null)
@@ -163,6 +164,6 @@ type UseServerEventsScope = {
   calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent' | 'importEvents'>
   tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>
   inboxFor: (accountId?: string) => View
-  people: Pick<ReturnType<typeof usePeople>, 'peopleChanged' | 'addressBooksChanged'>
+  people: Pick<ReturnType<typeof usePeople>, 'peopleChanged' | 'addressBooksChanged' | 'mailChanged'>
   booking: Pick<ReturnType<typeof useBooking>, 'refreshBooking'>
 }

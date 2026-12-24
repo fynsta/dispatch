@@ -1,0 +1,9 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Mila Krause <mila@test.local>", "to": "Anna Schmidt <anna@northwind.test>", "folder": "Sent", "subject": "Slides for the pitch", "text": "Hi Anna,\n\nhere is the latest version of the slides. What do you think?\n\nMila", "minutesAgo": 4300 },
+    { "from": "Jonas Weber <jonas@test.local>", "to": "Mila Krause <mila@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 1500 },
+    { "from": "Mila Krause <mila@test.local>", "to": "Jonas Weber <jonas@test.local>", "folder": "Sent", "subject": "Re: Q3 numbers", "text": "Thanks Jonas, that is all I need.\n\nMila", "minutesAgo": 1400 }
+  ]
+}
