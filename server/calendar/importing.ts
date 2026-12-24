@@ -6,7 +6,7 @@ import * as log from '../log.ts'
 import { seriesZone } from './events.ts'
 import { ianaZone } from './iana.ts'
 import { calendarOf, colorIn, first, readEvent, text, time, tzidOf } from './ical.ts'
-import { occurrencesBy, occurrencesOf } from './recur.ts'
+import { datesListed, occurrencesOf } from './recur.ts'
 import { draftOf } from './requested.ts'
 import * as reading from './reading.ts'
 import * as writing from './writing.ts'
@@ -19,7 +19,8 @@ import type { Component } from '../text/contentlines.ts'
 import type { Draft } from './sources.ts'
 import type { EventColor } from '../api/calendar.ts'
 
-type Imported = { draft: Draft; starts: number[]; removed: string[]; changed: { key: string; draft: Draft }[]; extra: Draft[] }
+type Dated = { key: string; draft: Draft }
+type Imported = { draft: Draft; starts: number[]; removed: string[]; changed: Dated[]; extra: Dated[] }
 
 function ownEvents(ics: string) {
   const { events = [], zones = [] } = calendarOf(ics) ?? {}
@@ -61,16 +62,16 @@ function imported(event: Component, changes: Component[], zones: Component[], co
     return key ? [{ key, change }] : []
   })
   const changed = dated.filter(({ change }) => !isCancelled(change)).map(({ key, change }) => ({ key, draft: draftFrom(change, zones, colors) }))
-  const removed = [...occurrencesBy('EXDATE', event, zones), ...dated.filter(({ change }) => isCancelled(change))].map(({ key }) => key)
+  const removed = [...datesListed('EXDATE', event, zones), ...dated.filter(({ change }) => isCancelled(change))].map(({ key }) => key)
   const { repeat: _repeat, ...once } = draft
   return {
     draft,
     starts: [msOf(draft.start!), ...occurrencesOf(event, zones, from, to).map((o) => o.startMs)],
     removed,
     changed,
-    extra: occurrencesBy('RDATE', event, zones)
+    extra: datesListed('RDATE', event, zones)
       .filter((o) => !removed.includes(o.key))
-      .map((o) => changed.find((c) => c.key === o.key)?.draft ?? { ...once, start: o.start, end: o.end }),
+      .map(({ key, start, end }) => changed.find((c) => c.key === key) ?? { key, draft: { ...once, start, end } }),
   }
 }
 
@@ -108,7 +109,7 @@ async function add(calendarId: string, { draft, removed, changed, extra }: Impor
   const inSeries = (key: string) => reading.event(made.idAt(key)) !== null
   for (const key of removed) if (inSeries(key)) await writing.remove(made.idAt(key), { which: 'one' })
   for (const change of changed) if (inSeries(change.key)) await writing.change(made.idAt(change.key), changesTo(draft, change.draft), { which: 'one' })
-  for (const date of extra) await writing.create(calendarId, date)
+  for (const date of extra) if (!inSeries(date.key)) await writing.create(calendarId, date.draft)
 }
 
 const TIME_FIELDS = ['start', 'end', 'allDay', 'timeZone', 'endTimeZone']

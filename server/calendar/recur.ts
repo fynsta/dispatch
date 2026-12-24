@@ -138,9 +138,7 @@ const listed = (event: Component, name: string, zones: Component[]) =>
     .flatMap((l) => l.value.split(',').map((v) => wallTime(l, zones, v.trim())))
     .filter((w) => w != null)
 
-export function occurrencesOf(event: Component, zones: Component[], from: number, to: number): Timed[] {
-  const start = wallTime(first(event, 'DTSTART'), zones)
-  if (!start) return []
+function timing(event: Component, zones: Component[], start: Wall) {
   const length = lengthOf(event, zones, start)
   const at: (wall: number) => Timed = (wall): Timed => {
     if (start.allDay) {
@@ -150,14 +148,28 @@ export function occurrencesOf(event: Component, zones: Component[], from: number
     return fromInstant(start.instant(wall))
   }
   const fromInstant = (ms: number) => ({ key: iso(ms), start: iso(ms), end: iso(ms + length), allDay: false, startMs: ms, endMs: ms + length })
+  const on = (date: Wall): Timed => {
+    if (start.allDay) return at(date.wall)
+    return fromInstant(date.allDay ? start.instant(date.wall + mod(start.wall, DAY_MS)) : date.instant(date.wall))
+  }
+  return { at, on }
+}
+
+export function datesListed(name: 'RDATE' | 'EXDATE', event: Component, zones: Component[]): Timed[] {
+  const start = wallTime(first(event, 'DTSTART'), zones)
+  if (!start) return []
+  const { on } = timing(event, zones, start)
+  return [...new Map(listed(event, name, zones).map(on).map((o) => [o.key, o])).values()]
+}
+
+export function occurrencesOf(event: Component, zones: Component[], from: number, to: number): Timed[] {
+  const start = wallTime(first(event, 'DTSTART'), zones)
+  if (!start) return []
+  const { at, on } = timing(event, zones, start)
   const rrule = first(event, 'RRULE')
   const rule: Rule | { supported: false; until?: undefined } = rrule ? parseRule(rrule.value) : { supported: false }
   const limit = to + DAY_MS
-  const found = [...walls(rule, start.wall, limit, untilOf(rule.until, start))].map(at)
-  for (const extra of listed(event, 'RDATE', zones)) {
-    if (start.allDay) found.push(at(extra.wall))
-    else found.push(fromInstant(extra.allDay ? start.instant(extra.wall + mod(start.wall, DAY_MS)) : extra.instant(extra.wall)))
-  }
+  const found = [...[...walls(rule, start.wall, limit, untilOf(rule.until, start))].map(at), ...listed(event, 'RDATE', zones).map(on)]
   const exdates = listed(event, 'EXDATE', zones)
   const instants = new Set(exdates.filter((x) => !x.allDay && !start.allDay).map((x) => iso(x.instant(x.wall))))
   const days = new Set(exdates.filter((x) => x.allDay || start.allDay).map((x) => day(x.wall)))
@@ -167,17 +179,6 @@ export function occurrencesOf(event: Component, zones: Component[], from: number
     .filter((o) => (seen.has(o.key) ? false : seen.add(o.key)))
     .filter((o) => overlaps(o, from, to))
     .sort((a, b) => a.startMs - b.startMs)
-}
-
-export function occurrencesBy(name: 'RDATE' | 'EXDATE', event: Component, zones: Component[]): Timed[] {
-  const dates = listed(event, name, zones).map((date) => date.wall)
-  if (!dates.length) return []
-  const until = Math.max(...dates) + 2 * DAY_MS
-  const without = { ...event, lines: event.lines.filter((l) => l.name !== name) }
-  const [there, before] = [event, without].map((e) => occurrencesOf(e, zones, -Infinity, until))
-  const [more, fewer] = name === 'RDATE' ? [there, before] : [before, there]
-  const keys = new Set(fewer.map((o) => o.key))
-  return more.filter((o) => !keys.has(o.key))
 }
 
 export function lastEnd({ repeat, start, end, allDay }: { repeat: string | null; start: string; end: string | null; allDay: boolean }, zone?: string | null) {

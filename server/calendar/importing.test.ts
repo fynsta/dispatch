@@ -124,6 +124,18 @@ describe('importEvents', () => {
     expect(shown()).toEqual(['2027-01-04T18:00:00.000Z Yoga', '2027-01-25T18:00:00.000Z Yoga'])
   })
 
+  it('works out no dates up to one far off', () => {
+    const since = performance.now()
+    const { events } = eventsToImport(ics([...weekly.slice(0, 3), 'RRULE:FREQ=DAILY', 'SUMMARY:Yoga', 'EXDATE:99990101T180000Z', 'RDATE:99990102T180000Z']))
+    expect(performance.now() - since).toBeLessThan(1000)
+    expect(events[0]).toMatchObject({ removed: ['9999-01-01T18:00:00.000Z'], extra: [{ key: '9999-01-02T18:00:00.000Z' }] })
+  })
+
+  it('adds an extra date the series has already once', async () => {
+    await importEvents(home, [ics([...weekly, 'RDATE:20270104T180000Z,20270111T180000Z'])])
+    expect(shown('2027-01-01', '2027-01-12')).toEqual(['2027-01-04T18:00:00.000Z Yoga', '2027-01-11T18:00:00.000Z Yoga'])
+  })
+
   it('adds the extra dates of a series', async () => {
     await importEvents(home, [ics([...weekly, 'RDATE:20270106T180000Z,20270107T180000Z', 'EXDATE:20270107T180000Z'])])
     expect(shown('2027-01-01', '2027-01-12')).toEqual(['2027-01-04T18:00:00.000Z Yoga', '2027-01-06T18:00:00.000Z Yoga', '2027-01-11T18:00:00.000Z Yoga'])
