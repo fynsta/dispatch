@@ -67,7 +67,13 @@ phone's calendar shows the plan without Dispatch on it.
    series with another time on each weekday, changed and deleted as one.
 3. **Rescheduling, and the daily review.** What was not ticked moves to the next free time, proposed once a day rather
    than done silently; working hours, gaps between blocks, travel time before and after an event.
-4. **Time tracking and analytics.** Planned against actual, by area of life.
+4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
+   in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
+   [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
+   last days, the last months or between two dates: how many, the average a week and a month, a bar for each month and
+   each weekday, and the events themselves. It reads the range once through `GET /api/occurrences` and counts in the
+   window, so typing costs no request. Not counted: canceled and declined events, hidden calendars, and what starts
+   before the range.
 5. **AI.** Plan my day, a weekly review, with the key Settings → AI already holds.
 
 ## Open questions
@@ -86,4 +92,8 @@ phone's calendar shows the plan without Dispatch on it.
   on ("this and following"), which makes a new series.
 - **A title given to all of a habit, away from Dispatch.** Whether Google and Outlook then keep each day's mark is
   not checked; Dispatch's own copy and CalDAV do.
+- **Statistics over Outlook calendars.** Outlook's events are fetched six to seven months back (`BEHIND`), so a longer
+  range counts too few of them; the screen says so. Fetching further back would lengthen every Outlook sync.
+- **A pattern that never ends.** The search term is a regular expression run in the window; one that backtracks
+  without end (as `(a+)+$` on a long title) holds the window until it is quit. A title is read to 300 characters.
 - **Mail as a source.** `T` on a conversation makes a task; with a plan calendar it could make a to-do linked to the mail.

@@ -8,6 +8,7 @@ import { CalendarSettings, SubscribeCalendar } from '../calendar/Calendars'
 import { AddressBookSettings, Blocked } from '../people/AddressBooks'
 import { Availability } from '../calendar/Availability'
 import { GoToDate } from '../calendar/GoToDate'
+import { CalendarStatistics } from '../calendar/CalendarStatistics'
 import { Composer } from '../compose/Composer'
 import { SearchSettings } from '../settings/SearchSettings'
 import { SplitSheet } from '../mail/Splits'
@@ -129,6 +130,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={closeOverlay} />}
       {overlay?.name === 'go-date' && <GoToDate onPick={calendar.showDay} onClose={closeOverlay} />}
+      {overlay?.name === 'calendar-statistics' && <CalendarStatistics calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} onClose={closeOverlay} />}
       {overlay?.name === 'shortcuts' && <Shortcuts on={sections.map((s) => s.id)} onClose={closeOverlay} onChange={() => openSettings('shortcuts')} />}
       {overlay?.name === 'about' && <About onClose={closeOverlay} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={closeOverlay} />}

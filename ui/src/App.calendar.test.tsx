@@ -704,6 +704,21 @@ describe('events in search', () => {
   })
 })
 
+describe('the calendar statistics', () => {
+  it('open from ⌘K over the calendar’s events, and close with Esc', async () => {
+    const server = withCalendar()
+    server.occurrences = [occurrence('Gym', at(-3, 18), at(-3, 19)), occurrence('Lunch', at(-2, 12), at(-2, 13)), occurrence('Gym', at(-1, 18), at(-1, 19))]
+    await start(server)
+    press('k', { metaKey: true })
+    fireEvent.click(await screen.findByText('Calendar statistics…', { selector: '.palette *' }))
+    const term = await screen.findByRole('textbox', { name: 'Search term' })
+    fireEvent.change(term, { target: { value: 'gym' } })
+    expect(await screen.findByText('2 matches')).toBeTruthy()
+    fireEvent.keyDown(term, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Calendar statistics' })).toBeNull()
+  })
+})
+
 describe('managing calendars', () => {
   it('goes back from subscribing to where it was asked for', async () => {
     await start()

@@ -22,6 +22,7 @@ import CalendarView from './de/CalendarView'
 import badges from './de/badges'
 import keyHints from './de/keyHints'
 import Calendars from './de/Calendars'
+import CalendarStatistics from './de/CalendarStatistics'
 import CalendarSidebar from './de/CalendarSidebar'
 import Certificate from './de/Certificate'
 import ComposeWindow from './de/ComposeWindow'
@@ -117,6 +118,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   badges: badges,
   keyHints: keyHints,
   Calendars: Calendars,
+  CalendarStatistics: CalendarStatistics,
   CalendarSidebar: CalendarSidebar,
   Certificate: Certificate,
   ComposeWindow: ComposeWindow,

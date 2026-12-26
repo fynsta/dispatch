@@ -61,6 +61,7 @@ const ALSO: Record<string, string> = {
   'import-contacts': 'vcf vcard address book',
   'new-group': 'contact group label list team club',
   'go-date': 'jump day datum tag springen',
+  'calendar-statistics': 'stats how often count average analytics auswertung wie oft häufigkeit',
   'new-event': 'create',
   'new-event-editor': 'create',
   'subscribe-calendar': 'ics webcal',

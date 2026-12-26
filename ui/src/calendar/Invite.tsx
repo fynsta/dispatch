@@ -5,9 +5,9 @@ import { dayOf } from '../../../server/text/dates.ts'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
-import { listed, locale, number, t, tn, tx } from '../i18n'
+import { listed, number, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
-import { clock, dayText, dayWithin, describe, spanText, spanWithinDay, startDate } from '../times'
+import { clock, dayText, dayWithin, describe, shortMonth, spanText, spanWithinDay, startDate } from '../times'
 import { NewTime } from './NewTime'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
@@ -323,7 +323,7 @@ function DayTile({ invite, mark }: { invite: Invite; mark?: string | null }) {
   const day = startDate(invite)
   return (
     <span className="invite-day" style={invite.color ? ({ '--calendar': invite.color } as CSSProperties) : undefined}>
-      <span className="invite-day-month">{day.toLocaleDateString(locale(), { month: 'short' })}</span>
+      <span className="invite-day-month">{shortMonth(day, false)}</span>
       <span className="invite-day-date">{day.getDate()}</span>
       <Mark status={mark} />
     </span>

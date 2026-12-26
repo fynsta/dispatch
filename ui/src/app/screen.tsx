@@ -22,6 +22,7 @@ export type Overlay =
   | { name: 'confirm'; title: string; detail?: string; confirm: string; cancel?: string; danger?: boolean; run: () => void }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'go-date' }
+  | { name: 'calendar-statistics' }
   | { name: 'shortcuts' }
   | { name: 'about' }
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } | { name: 'export' } }

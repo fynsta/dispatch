@@ -27,7 +27,9 @@ function batchTimes(): string[] {
   return given.length && given.every(isWall) ? [...given].sort() : BATCH_TIMES
 }
 
-const midnight = (day: string) => instantAt(day, '00:00', hereZone(), { forward: true }) as number
+const instantOn = (day: string, wall: string) => instantAt(day, wall, hereZone(), { forward: true }) as number
+
+const midnight = (day: string) => instantOn(day, '00:00')
 
 const span = (start: number, minutes: number) => ({ start: new Date(start).toISOString(), end: new Date(start + minutes * MINUTE_MS).toISOString(), allDay: false })
 
@@ -62,8 +64,6 @@ function pickedCalendar() {
   if (!calendar) throw refusal(409, t('Pick a plan calendar in Settings → Calendar first.'))
   return calendar
 }
-
-const instantOn = (day: string, wall: string) => instantAt(day, wall, hereZone(), { forward: true }) as number
 
 const slotsOn = (day: string) => batchTimes().map((wall) => instantOn(day, wall))
 
@@ -101,6 +101,7 @@ export async function tick(id: string, done: boolean, line?: number) {
 export function streakOf(id: string, now = Date.now()) {
   const { calendar, uid } = todo(id)
   const today = dayIn(now, hereZone())
-  const days = between(keptSpan(now).from, midnight(nextDay(today)), { hidden: true }).filter((o) => o.calendar === calendar && o.uid === uid)
-  return streak(days.map((o) => ({ summary: o.summary, over: o.startMs < midnight(today) })))
+  const [todayStarts, todayEnds] = [midnight(today), midnight(nextDay(today))]
+  const days = between(keptSpan(now).from, todayEnds, { hidden: true }).filter((o) => o.calendar === calendar && o.uid === uid)
+  return streak(days.map((o) => ({ summary: o.summary, over: o.startMs < todayStarts })))
 }

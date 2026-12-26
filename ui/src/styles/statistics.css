@@ -1,0 +1,133 @@
+.sheet.statistics {
+  width: min(620px, 94vw);
+}
+
+.sheet.statistics h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.sheet.statistics > .text-box {
+  width: 100%;
+  margin-top: var(--s3);
+}
+
+.statistics-range,
+.statistics-calendar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.statistics-range > .text-box {
+  width: 72px;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-calendar {
+  color: var(--muted);
+}
+
+.statistics-calendar > .select-box {
+  height: 32px;
+}
+
+.sheet.statistics > .switch {
+  margin-top: var(--s3);
+}
+
+.sheet.statistics > .spinner {
+  display: block;
+  margin: var(--s5) auto 0;
+}
+
+.statistics-results {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.sheet.statistics > .error {
+  margin: var(--s3) 0 0;
+}
+
+.sheet .statistics-results p {
+  margin: 0 0 var(--s2);
+}
+
+.statistics-total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-total strong {
+  color: var(--fg);
+  font: 700 var(--title) / 1.2 var(--font-display);
+}
+
+.statistics-results h3 {
+  margin: var(--s5) 0 var(--s2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.statistics-results ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statistics-bars li {
+  display: grid;
+  grid-template-columns: 96px 1fr 112px;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.statistics-bar {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.statistics-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.statistics-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-events li {
+  display: grid;
+  grid-template-columns: 10px 136px 128px minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: var(--s3);
+  padding: 2px 0;
+}
+
+.statistics-what,
+.statistics-events li > .muted:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statistics-events li > .muted:last-child {
+  max-width: 160px;
+}

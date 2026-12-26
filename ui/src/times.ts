@@ -77,6 +77,8 @@ export const monthText = (date: Date, now = new Date()) => date.toLocaleDateStri
 
 export const weekdayName = (day: number) => new Date(2026, 10, 1 + day).toLocaleDateString(locale(), { weekday: 'long' })
 
+export const shortMonth = (date: Date, withYear: boolean) => date.toLocaleDateString(locale(), { month: 'short', year: withYear ? '2-digit' : undefined })
+
 export const monthName = (month: number) => new Date(2026, month - 1, 1).toLocaleDateString(locale(), { month: 'long' })
 
 export type Span = { start: string; end?: string | null; allDay?: boolean }

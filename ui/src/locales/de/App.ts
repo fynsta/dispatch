@@ -378,6 +378,7 @@ export default {
   'Drop to add to a calendar': 'Loslassen, um zu einem Kalender hinzuzufügen',
   'Events to import': 'Zu importierende Ereignisse',
   'Import events…': 'Ereignisse importieren …',
+  'Calendar statistics…': 'Kalenderstatistik …',
   '“{subject}” was not sent ({error}), and goes to Drafts.': '„{subject}“ wurde nicht gesendet ({error}) und kommt in „Entwürfe“.',
   '“{subject}” goes to Drafts.': '„{subject}“ kommt in „Entwürfe“.',
   'Drafts can’t be reached now. It goes there once it can.': '„Entwürfe“ ist gerade nicht erreichbar. Der Entwurf kommt dorthin, sobald es geht.',

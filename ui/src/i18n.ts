@@ -46,7 +46,7 @@ export const countryName = (code: string) => nameOf('region', code)
 
 export const locale = (): string | undefined => pickedLocale(chosen)
 
-export const number = (n: number) => n.toLocaleString(locale())
+export const number = (n: number, decimals?: number) => n.toLocaleString(locale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
 
 export function roughly(count: number) {
   if (count < 1000) return number(count)

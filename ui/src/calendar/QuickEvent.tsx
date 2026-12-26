@@ -13,10 +13,9 @@ import type { Todo } from './Events'
 import { isAppointment, joinsBatch, LONGEST_TODO, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.ts'
-import { dayKey, wallOfMinutes } from '../../../server/text/dates.ts'
+import { dayKey, MINUTE_MS, minutesOfDay, wallOfMinutes } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
-const MINUTE = 60_000
 const FLIP = 't'
 const FLIPS = {
   toEvent: phrase('{enter} in {calendar} · {flip} makes it an event · {tab} for the editor'),
@@ -63,17 +62,17 @@ export function QuickEvent({
   const atClock = timed && !line.around
   const todo = planCalendar && isAppointment({ ...line, timed: atClock }) === flipped
   const calendar = todo ? planCalendar : (defaultCalendar(calendars.filter((c) => c !== planCalendar)) ?? planCalendar)
-  const minutes = line.length ? Math.round(line.length / MINUTE) : QUICK_MINUTES
+  const minutes = line.length ? Math.round(line.length / MINUTE_MS) : QUICK_MINUTES
   const placed = todo && !line.location && minutes <= LONGEST_TODO && (line.repeat ? !atClock : !timed)
   const repeat = placed ? line.repeat : null
   const day = (repeat && !line.dated ? null : line.start) ?? new Date()
-  const from = line.start && timed ? line.start : null
+  const from = timed ? line.start : null
   const planned = {
     title: line.summary,
     day: dayKey(day),
     ...(line.length && { minutes }),
     ...(repeat && { repeat }),
-    ...(from && { at: wallOfMinutes(from.getHours() * 60 + from.getMinutes()) }),
+    ...(from && { at: wallOfMinutes(minutesOfDay(from)) }),
   }
 
   function whenText() {
