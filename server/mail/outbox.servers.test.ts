@@ -112,7 +112,7 @@ describe('the outbox against Dovecot', () => {
     expect(cachePages.page(account.id, 'Archive', 0, 50).map((m) => m.uid)).toEqual([archived.uid])
     expect(await sync.soon(account, 'INBOX')).toBe(0)
     expect(await sync.soon(account, 'Archive')).toBe(0)
-    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+    expect(outbox.list()).toEqual({ offline: [], cutOff: false, waiting: [] })
   })
 
   it('reads a message from the copy while offline, with its HTML', async () => {

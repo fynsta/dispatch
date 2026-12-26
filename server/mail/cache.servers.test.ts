@@ -154,6 +154,8 @@ describe('the copy of mail against Dovecot', () => {
 
   it('opens a folder only when something changed', async () => {
     await sync.soon(account, 'INBOX')
+    const openAnother = () => sync.soon(account, 'Sent', { heard: true })
+    await openAnother()
     const opened = vi.spyOn(ImapFlow.prototype, 'mailboxOpen')
     try {
       expect(await sync.soon(account, 'INBOX')).toBe(0)
@@ -312,7 +314,7 @@ describe('the copy of mail against Dovecot', () => {
   it('finds a conversation in the copy', async () => {
     await put('Sent', { subject: 'Re: Budget for Q3', from: account.email, id: '<budget-reply-2@test.local>', parents: ['<budget@test.local>'] })
     await sync.soon(account, 'Sent')
-    const found = await api('conversation', { accountId: account.id, folder: 'INBOX', ids: ['<budget@test.local>'] })
+    const found = await api('conversation', { accountId: account.id, folder: 'INBOX', threadId: null, ids: ['<budget@test.local>'] })
     expect(found.map((m) => [m.folder, m.messageId])).toEqual([
       ['INBOX', '<budget@test.local>'],
       ['Sent', '<budget-reply-2@test.local>'],

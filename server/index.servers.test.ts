@@ -124,7 +124,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     const later = new Date(Date.now() + 3_600_000)
     await client.append('Sent', raw({ from: email, to: 'anna@example.com', subject: 'Re: Lunch on Friday?', id: '<lunch-reply@test.local>', parents: ['<lunch@test.local>'] }), ['\\Seen'], later)
     const [message] = await inbox()
-    const found = await api('conversation', { accountId: account.id, folder: 'INBOX', ids: [message.messageId] })
+    const found = await api('conversation', { accountId: account.id, folder: 'INBOX', threadId: message.threadId, ids: [message.messageId] })
     expect(found.map((m) => [m.folder, m.messageId])).toEqual([
       ['INBOX', '<lunch@test.local>'],
       ['Sent', '<lunch-reply@test.local>'],

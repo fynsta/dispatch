@@ -259,8 +259,8 @@ describe('mail against Dovecot', () => {
       }
       const people = await correspondents.contacts(other)
       expect(people.sort((a, b) => b.weight - a.weight)).toEqual([
-        { name: 'Carla Gomez', address: 'carla@example.com', weight: 6 },
-        { name: 'David Lee', address: 'david@example.com', weight: 4 },
+        { name: 'Carla Gomez', address: 'carla@example.com', weight: 6, yours: [other.email] },
+        { name: 'David Lee', address: 'david@example.com', weight: 4, yours: [other.email] },
       ])
     } finally {
       await seed.logout()

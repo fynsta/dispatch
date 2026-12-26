@@ -58,7 +58,8 @@ beforeAll(async () => {
   await api(`accounts/${account.id}/calendar`, { url: CALDAV })
   const [work] = await api('calendars/writable')
   expect(work.name).toBe('Work')
-  await api('link/booking', { settings: { hours: ALL_DAY, notice: 0, ahead: 3, lengths: [60], zone: 'Europe/Berlin', bookedIn: work.id, title: '{name} and Fynn', name: 'Fynn Test' }, personal: { id: LINK, open: true }, address: base }, 'PUT')
+  const settings = { hours: ALL_DAY, daysOff: [], notice: 0, ahead: 3, perDay: null, lengths: [60], gap: 0, busy: {}, bookedIn: work.id, title: '{name} and Fynn', place: '', notes: '', name: 'Fynn Test', line: '', zone: 'Europe/Berlin' }
+  await api('link/booking', { settings, personal: { id: LINK, open: true }, address: base }, 'PUT')
 })
 
 describe('booking against Radicale and Mailpit', () => {
