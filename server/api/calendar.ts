@@ -1,7 +1,7 @@
 // Calendar's routes (server/routes/calendar.ts): calendars and events (showing, creating, changing) and invitations.
 import * as v from 'valibot'
 import { addDays, msOf, startOfDay } from '../text/dates.ts'
-import { LONGEST_TODO } from '../calendar/plan.ts'
+import { LONGEST_TODO, QUICK_MINUTES } from '../calendar/plan.ts'
 import { Account } from './accounts.ts'
 import { Appointment, BOOKED, Flight, Hotel, Journey, Restaurant, Ticket } from './bookings.ts'
 import { elsewhere, holding, made, nothing, type Contracts } from './contract.ts'
@@ -389,6 +389,12 @@ const InMail = { accountId: v.string(), folder: v.string(), uid: v.number() }
 const Between = { start: v.string(), end: v.string(), uid: v.optional(v.string()) }
 const EventChange = v.partial(EventDraft).entries
 
+const PlannedTitle = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500))
+
+/** A quick line that comes back on the days its `repeat` (an RRULE value) gives from `from` (YYYY-MM-DD) on; `streak` is how many of its due days in a row were ticked. */
+export const Habit = v.object({ id: v.string(), title: v.string(), minutes: v.number(), repeat: v.string(), from: v.string(), streak: v.number() })
+export type Habit = v.InferOutput<typeof Habit>
+
 export const routes = {
   // `calendar` is set when it was answered in the account's calendar rather than by mail; `warning` when the mail went
   // but couldn't be saved to Sent. `tell: false` answers without notifying the organizer.
@@ -439,9 +445,16 @@ export const routes = {
   'POST /api/event/answer': { body: v.object({ id: v.string(), answer: Rsvp, tell: v.optional(v.boolean()), which: v.optional(Answering) }), answer: v.object({ answer: Rsvp }) },
   // Something to do on `day` (YYYY-MM-DD), in the plan calendar: up to five `minutes` a line of the day's batch, longer an event at the day's first free time.
   'POST /api/plan': {
-    body: v.object({ title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)), day: v.pipe(v.string(), v.isoDate()), minutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(LONGEST_TODO))) }),
+    body: v.object({ title: PlannedTitle, day: v.pipe(v.string(), v.isoDate()), minutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(LONGEST_TODO))) }),
     answer: v.object({ id: v.nullable(v.string()) }),
   },
+  // A quick line that comes back: it joins the batch of each day its `repeat` (an RRULE value) gives from `day` on, after `at` (HH:MM) where given.
+  'POST /api/plan/habits': {
+    body: v.object({ title: PlannedTitle, day: v.pipe(v.string(), v.isoDate()), minutes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(QUICK_MINUTES))), repeat: v.string(), at: v.optional(v.string()) }),
+    answer: nothing,
+  },
+  'GET /api/plan/habits': { answer: v.array(Habit) },
+  'DELETE /api/plan/habits/:id': { answer: nothing },
   // Ticks an event of the plan calendar or takes its tick away; `line`, one line of a batch's checklist.
   'POST /api/plan/done': { body: v.object({ id: v.string(), done: v.boolean(), line: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) }), answer: nothing },
 } satisfies Contracts

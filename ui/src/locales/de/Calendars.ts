@@ -24,4 +24,5 @@ export default {
     'Ereignisse im Plan-Kalender lassen sich abhaken, und ein neues Ereignis ohne Uhrzeit kommt zu den kurzen Aufgaben des Tages.',
   'Quick tasks start at': 'Kurze Aufgaben beginnen um',
   'Batch {n}': 'Block {n}',
+  'Remove the habit {name}': 'Gewohnheit {name} entfernen',
 } satisfies Record<string, string>

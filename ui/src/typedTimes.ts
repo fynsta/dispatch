@@ -79,7 +79,7 @@ export function parse(input: string, now = new Date()): Date | null {
   return read(input, now)?.at ?? null
 }
 
-export function read(input: string, now = new Date(), { past = false, afternoon = false } = {}): { at: Date; timed: boolean } | null {
+export function read(input: string, now = new Date(), { past = false, afternoon = false } = {}): { at: Date; timed: boolean; around?: boolean; dated?: boolean } | null {
   const here = wordsHere()
   let text = ` ${input.toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ')} `
 
@@ -91,7 +91,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
   }
 
-  const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean; exact?: boolean } = { day: null, hour: null, minute: 0 }
+  const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean; exact?: boolean; around?: boolean } = { day: null, hour: null, minute: 0 }
   const take = (pattern: RegExp, use: (match: RegExpMatchArray) => void) => {
     const match = text.match(pattern)
     if (!match) return
@@ -144,22 +144,23 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(here.part, (m) => {
     const part = here.vocabulary.parts[m[1]]
     if (got.hour !== null && !got.exact && part >= 13 && got.hour >= (part >= 20 ? 6 : 1) && got.hour <= 11) got.hour += 12
+    got.around = got.hour === null
     got.hour ??= part
     if (m[1] === here.vocabulary.tonight) got.day ??= on(now, 0, morning())
   })
 
-  const { day, hour, minute, wrong } = got
+  const { day, hour, minute, wrong, around = false } = got
   if (wrong || text.replace(here.filler, '').trim() || (!day && hour === null) || minute > 59 || (hour ?? 0) > 23) return null
   if (!day) {
     const today = on(now, 0, hour!, minute)
-    return { at: today > now ? today : on(now, 1, hour!, minute), timed: true }
+    return { at: today > now ? today : on(now, 1, hour!, minute), timed: true, around, dated: false }
   }
   const result = new Date(day)
   if (hour !== null) result.setHours(hour, minute, 0, 0)
-  return result > now || past ? { at: result, timed: hour !== null } : null
+  return result > now || past ? { at: result, timed: hour !== null, around, dated: true } : null
 }
 
-export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null; length: number | null }
+export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null; length: number | null; around: boolean; dated: boolean }
 
 export function parseEvent(input: string, now = new Date()): EventLine {
   const here = wordsHere()
@@ -215,12 +216,12 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   const placeIndex = rest.findLastIndex((w, i) => i > 0 && (here.place.test(w.toLowerCase()) || w === '@' || (w.startsWith('@') && w.length > 1)))
   const place = placeIndex < 0 ? [] : rest[placeIndex].length > 1 && rest[placeIndex].startsWith('@') ? [rest[placeIndex].slice(1), ...rest.slice(placeIndex + 1)] : rest.slice(placeIndex + 1)
   const what = placeIndex < 0 ? rest : rest.slice(0, placeIndex)
-  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat, length }
+  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat, length, around: Boolean(best && best.around && !allDay), dated: Boolean(days || (best && best.dated)) }
 }
 
-function timeIn(words: string[], now: Date, range = false): { at: Date; timed: boolean; rest: string[] } | null {
+function timeIn(words: string[], now: Date, range = false): { at: Date; timed: boolean; around?: boolean; dated?: boolean; rest: string[] } | null {
   const here = wordsHere()
-  let best: { from: number; to: number; at: Date; timed: boolean } | null = null
+  let best: { from: number; to: number; at: Date; timed: boolean; around?: boolean; dated?: boolean } | null = null
   for (let from = 0; from < words.length; from++) {
     for (let to = words.length; to > from; to--) {
       if (best && to - from <= best.to - best.from) break
@@ -232,7 +233,7 @@ function timeIn(words: string[], now: Date, range = false): { at: Date; timed: b
     }
   }
   if (!best) return null
-  return { at: best.at, timed: best.timed, rest: [...words.slice(0, best.from - joinedBefore(words, best.from)), ...words.slice(best.to)] }
+  return { at: best.at, timed: best.timed, around: best.around, dated: best.dated, rest: [...words.slice(0, best.from - joinedBefore(words, best.from)), ...words.slice(best.to)] }
 }
 
 const joins = (word: string) => wordsHere().joins.test(word.toLowerCase())

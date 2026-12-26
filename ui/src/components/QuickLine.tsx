@@ -12,6 +12,7 @@ export function QuickLine({
   text,
   selected,
   hint,
+  onKey,
   onText,
   onSend,
   onClose,
@@ -24,6 +25,7 @@ export function QuickLine({
   text: string
   selected?: boolean
   hint?: (enter: ReactNode) => ReactNode
+  onKey?: (e: KeyboardEvent) => boolean
   onText: (text: string) => void
   onSend: (how: Sent) => Promise<void> | void
   onClose: () => void
@@ -55,7 +57,7 @@ export function QuickLine({
         onChange: (e) => (onText(e.target.value), setError(null)),
         placeholder,
       }}
-      onKey={sendKey}
+      onKey={(e) => Boolean(onKey?.(e)) || sendKey(e)}
       onClose={onClose}
     >
       <div className="palette-list">

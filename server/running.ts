@@ -6,6 +6,7 @@ import { linkBookedEvents, readBookings } from './bookings/booked.ts'
 import { dropReplacedByGmail } from './calendar/links.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
+import { startHabits, stopHabits } from './calendar/planning.ts'
 import * as writing from './calendar/writing.ts'
 import { contactGroups } from './contacts/groups.ts'
 import { mailChanged as groupsLearntAgain } from './contacts/groupAddresses.ts'
@@ -90,7 +91,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
 
   const fetchFeeds = () => (isOn('feeds') ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety, () => broadcast({ type: 'link-safety' }))
-  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(), tidyBookings()) : calendars.stop())
+  const fetchCalendars = () => (isOn('calendar') ? (calendars.start(), tidyBookings(), startHabits()) : (calendars.stop(), stopHabits()))
 
   const fetchTasks = () => {
     if (isOn('tasks')) syncing.start()
@@ -104,7 +105,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     if ('spotlight' in changes) spotlight.update()
     if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
     if ('linkSafety' in changes) fetchReputation()
-    if ('calendar' in changes) fetchCalendars()
+    if ('calendar' in changes || 'planCalendar' in changes) fetchCalendars()
     if ('tasks' in changes) fetchTasks()
     if ('badge' in changes || 'searches' in changes || 'notifications' in changes) arrivals.recount()
   }

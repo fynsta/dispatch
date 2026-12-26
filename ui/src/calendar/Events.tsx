@@ -38,6 +38,7 @@ export type EventActions = {
 }
 
 export type Todo = All['POST /api/plan']['body']
+export type HabitStart = All['POST /api/plan/habits']['body']
 
 const ASKS = {
   delete: phrase('Delete {event}?'),
@@ -137,10 +138,9 @@ export function useEventActions({ calendars, accounts, plan, notify, choose }: {
     if (made) notify(madeIn(made, [draft]))
   }
 
-  const planTodo = async (todo: Todo) => {
-    await call('POST /api/plan', todo)
-    notify(t('Planned {event}', { event: named({ summary: todo.title }) }))
-  }
+  const planned = ({ title }: Todo) => notify(t('Planned {event}', { event: named({ summary: title }) }))
+  const planTodo = (todo: Todo) => call('POST /api/plan', todo).then(() => planned(todo))
+  const planHabit = (habit: HabitStart) => call('POST /api/plan/habits', habit).then(() => planned(habit))
 
   const copyOf = ({ event, booked }: Opened): Partial<EventDraft> & { calendar?: string } => ({
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
@@ -293,7 +293,7 @@ export function useEventActions({ calendars, accounts, plan, notify, choose }: {
 
   const element =
     dialog?.name === 'quick' ? (
-      <QuickEvent calendars={calendars} accounts={accounts} plan={plan} onMake={make} onPlan={planTodo} onEditor={(draft) => setDialog({ name: 'editor', event: null, draft })} onClose={close} />
+      <QuickEvent calendars={calendars} accounts={accounts} plan={plan} onMake={make} onPlan={planTodo} onHabit={planHabit} onEditor={(draft) => setDialog({ name: 'editor', event: null, draft })} onClose={close} />
     ) : dialog?.name === 'editor' ? (
       <EventEditor
         event={dialog.event}

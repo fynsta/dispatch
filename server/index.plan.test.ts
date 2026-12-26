@@ -115,6 +115,52 @@ describe('ticking', () => {
   })
 })
 
+describe('a habit', () => {
+  const today = dayKey(new Date())
+  const todays = async () => {
+    await writing.settled()
+    const midnight = new Date(new Date().setHours(0, 0, 0, 0))
+    const { body } = await api(`occurrences?from=${encodeURIComponent(midnight.toISOString())}&to=${encodeURIComponent(new Date(+midnight + DAY).toISOString())}`)
+    return body.find((o) => o.todo)
+  }
+  const habits = async () => (await api('plan/habits')).body.map(({ title, streak }) => ({ title, streak }))
+  const vitamin = { title: 'Vitamin D', day: today, minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3' }
+
+  beforeEach(async () => {
+    for (const { id } of (await api('plan/habits')).body) await api(`plan/habits/${id}`, undefined, 'DELETE')
+  })
+
+  it('joins today’s batch when it starts today, marked as one', async () => {
+    expect((await api('plan/habits', vitamin)).status).toBe(200)
+    expect(await notesOf((await todays()).id)).toBe('- ☐ ↻ Vitamin D · 2m')
+    expect(await habits()).toEqual([{ title: 'Vitamin D', streak: 0 }])
+  })
+
+  it('counts a tick of its line, and takes it back', async () => {
+    await api('plan/habits', vitamin)
+    await api('plan/done', { id: (await todays()).id, line: 0, done: true })
+    expect(await habits()).toEqual([{ title: 'Vitamin D', streak: 1 }])
+    await api('plan/done', { id: (await todays()).id, line: 0, done: false })
+    expect(await habits()).toEqual([{ title: 'Vitamin D', streak: 0 }])
+  })
+
+  it('waits for its first day', async () => {
+    await api('plan/habits', { ...vitamin, day })
+    expect(await todays()).toBeUndefined()
+  })
+
+  it('is gone once deleted', async () => {
+    await api('plan/habits', vitamin)
+    const [{ id }] = (await api('plan/habits')).body
+    expect((await api(`plan/habits/${id}`, undefined, 'DELETE')).status).toBe(200)
+    expect(await habits()).toEqual([])
+  })
+
+  it('is refused with a rule that is no way to repeat', async () => {
+    expect((await api('plan/habits', { ...vitamin, repeat: 'sometimes' })).status).toBeGreaterThanOrEqual(400)
+  })
+})
+
 describe('a to-do with a length', () => {
   it('takes the first time that long that is free from the first batch time on', async () => {
     await plan({ title: 'Study', minutes: 120 })

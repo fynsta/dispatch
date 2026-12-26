@@ -304,6 +304,8 @@ describe('parseEvent', () => {
       allDay: false,
       repeat: null,
       length: 60 * 60_000,
+      around: false,
+      dated: true,
     })
   })
 
@@ -311,6 +313,21 @@ describe('parseEvent', () => {
     expect(event('Study 2h tomorrow')).toMatchObject({ summary: 'Study', allDay: true, start: at(10, 22, 0).getTime(), length: 2 * 60 * 60_000 })
     expect(event('Vitamin D 2m')).toMatchObject({ summary: 'Vitamin D', start: null, length: 2 * 60_000 })
     expect(event('Essay 1.5h fri 10:00')).toMatchObject({ summary: 'Essay', start: at(10, 23, 10).getTime(), end: at(10, 23, 11, 30).getTime() })
+  })
+
+  it('says when its time is only a part of the day', () => {
+    expect(event('Vitamin D every 3 days morning')).toMatchObject({ summary: 'Vitamin D', repeat: 'FREQ=DAILY;INTERVAL=3', around: true })
+    expect(event('Study 2h tomorrow afternoon')).toMatchObject({ summary: 'Study', around: true })
+    expect(event('Dinner tomorrow evening at 8').around).toBe(false)
+    expect(event('Call Ben at 3pm').around).toBe(false)
+  })
+
+  it('says whether the line names a day', () => {
+    expect(event('Vitamin D every 3 days morning').dated).toBe(false)
+    expect(event('Call Ben at 3pm').dated).toBe(false)
+    expect(event('Gym bag every monday').dated).toBe(true)
+    expect(event('Study 2h tomorrow afternoon').dated).toBe(true)
+    expect(event('Dinner at Rosa').dated).toBe(false)
   })
 
   it('still reads “in 2h” as a time from now', () => {
@@ -370,6 +387,8 @@ describe('parseEvent', () => {
       allDay: false,
       repeat: null,
       length: 60 * 60_000,
+      around: false,
+      dated: true,
     })
     expect(event('Ben anrufen um 15 Uhr')).toMatchObject({ summary: 'Ben anrufen', start: at(10, 21, 15).getTime(), end: at(10, 21, 16).getTime() })
     expect(event('Standup am Freitag 9:30 für 15 Minuten')).toMatchObject({ summary: 'Standup', start: at(10, 23, 9, 30).getTime(), end: at(10, 23, 9, 45).getTime() })
@@ -378,7 +397,7 @@ describe('parseEvent', () => {
     expect(event('Planung Donnerstag von 9 bis 11')).toMatchObject({ summary: 'Planung', start: at(10, 22, 9).getTime(), end: at(10, 22, 11).getTime() })
     expect(event('Konferenz in Lissabon nächste Woche für 3 Tage')).toMatchObject({ summary: 'Konferenz in Lissabon', allDay: true, start: at(10, 26, 0).getTime(), end: at(10, 29, 0).getTime() })
     expect(event('Klausur morgen ganztägig')).toMatchObject({ summary: 'Klausur', allDay: true, start: at(10, 22, 0).getTime() })
-    expect(event('Abendessen bei Rosa')).toEqual({ summary: 'Abendessen', location: 'Rosa', start: null, end: null, allDay: false, repeat: null, length: null })
+    expect(event('Abendessen bei Rosa')).toEqual({ summary: 'Abendessen', location: 'Rosa', start: null, end: null, allDay: false, repeat: null, length: null, around: false, dated: false })
   })
 
   it('reads "9 am" as a time, not as German "am"', () => {
@@ -386,7 +405,7 @@ describe('parseEvent', () => {
   })
 
   it('has no start until the line gives a time', () => {
-    expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false, repeat: null, length: null })
+    expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false, repeat: null, length: null, around: false, dated: false })
   })
 
   it('repeats as “every” says', () => {

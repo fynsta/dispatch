@@ -59,6 +59,21 @@ describe('the plan calendar in Settings', () => {
   })
 })
 
+describe('the habits in Settings', () => {
+  it('are listed under the plan calendar with how they repeat, each to remove', async () => {
+    const server = new FakeServer({ accounts: [] })
+    server.habits = [{ id: 'h1', title: 'Vitamin D', minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3', from: '2026-12-01', streak: 0 }]
+    server.install()
+    const accounts = [{ id: 'work', label: 'Work', email: 'ana@example.com', kind: 'google', color: 145, calendar: true }] as unknown as Account[]
+    const plan = { id: 'work:plan', source: 'work', name: 'Plan', color: null, writable: true, hidden: false } as CalendarInfo
+    render(<CalendarSettings accounts={accounts} calendars={[plan]} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} plan="work:plan" onPlan={() => {}} onBatches={() => {}} />)
+    expect(await screen.findByText('· Every 3 days')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the habit Vitamin D' }))
+    await waitFor(() => expect(server.changed).toEqual([{ dropped: 'h1' }]))
+    await waitFor(() => expect(screen.queryByText('· Every 3 days')).toBeNull())
+  })
+})
+
 describe('a calendar’s name beside other accounts’', () => {
   const accounts = [{ id: 'work', label: 'Work', email: 'ana@example.com' }] as Account[]
 

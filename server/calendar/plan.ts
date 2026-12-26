@@ -10,25 +10,26 @@ const OPEN = '☐'
 const TICKED = '☑'
 export const QUICK_MINUTES = 5
 export const LONGEST_TODO = 12 * 60
-const LINE = new RegExp(String.raw`^\s*[-*+•]\s+([${OPEN}${TICKED}])\s*(.+?)(?:\s+·\s+(\d+)\s?m)?\s*$`, 'u')
+const HABIT = '↻'
+const LINE = new RegExp(String.raw`^\s*[-*+•]\s+([${OPEN}${TICKED}])\s*(${HABIT}\s*)?(.+?)(?:\s+·\s+(\d+)\s?m)?\s*$`, 'u')
 const COUNT = /\s·\s\d+$/
 
-export type Line = { title: string; minutes: number; done: boolean }
+export type Line = { title: string; minutes: number; done: boolean; habit?: true }
 
 export function checklist(notes: string): { lines: Line[]; rest: string } {
   const written = notes.split('\n')
   const lines: Line[] = []
   let read = 0
   for (const line of written) {
-    const [, box, title, minutes] = line.match(LINE) ?? []
+    const [, box, habit, title, minutes] = line.match(LINE) ?? []
     if (!box && line.trim()) break
-    if (box) lines.push({ title, minutes: minutes ? Number(minutes) : QUICK_MINUTES, done: box === TICKED })
+    if (box) lines.push({ title, minutes: minutes ? Number(minutes) : QUICK_MINUTES, done: box === TICKED, ...(habit && { habit: true }) })
     read++
   }
   return { lines, rest: lines.length ? written.slice(read).join('\n').trim() : notes }
 }
 
-const lineText = ({ title, minutes, done }: Line) => `- ${done ? TICKED : OPEN} ${title}${minutes === QUICK_MINUTES ? '' : ` · ${minutes}m`}`
+const lineText = ({ title, minutes, done, habit }: Line) => `- ${done ? TICKED : OPEN} ${habit ? `${HABIT} ` : ''}${title}${minutes === QUICK_MINUTES ? '' : ` · ${minutes}m`}`
 
 export const withLines = (lines: Line[], rest: string) => [lines.map(lineText).join('\n'), rest].filter(Boolean).join('\n\n')
 

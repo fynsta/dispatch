@@ -2,8 +2,13 @@ import { settings } from '../settings.ts'
 import { hereZone, msOf, nextDay } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
+import * as log from '../log.ts'
+import { every, type Loop } from '../scheduler.ts'
+import { dayIn } from '../text/zones.ts'
 import { instantAt, isWall } from './availability.ts'
 import { between, busyBetween } from './calendars.ts'
+import { addedOn, habits, isDue, keepHabit, streak, tickedOn } from './habits.ts'
+import { ruleOf } from './requested.ts'
 import { BATCH_TIMES, QUICK_MINUTES, batchMinutes, batchStart, batchTitle, checklist, firstFree, isDone, marked, startOfSearch, withLines, type Line } from './plan.ts'
 import { event } from './reading.ts'
 import { writableCalendars } from './sources.ts'
@@ -53,19 +58,63 @@ function openBatch(calendar: string, day: string, now: number) {
   return null
 }
 
-export async function plan({ title, day, minutes = QUICK_MINUTES }: { title: string; day: string; minutes?: number }, now = Date.now()) {
+function pickedCalendar() {
   const calendar = planCalendar()
   if (!calendar) throw refusal(409, t('Pick a plan calendar in Settings → Calendar first.'))
-  const slots = batchTimes().map((wall) => instantAt(day, wall, hereZone(), { forward: true }) as number)
-  if (minutes > QUICK_MINUTES) return writing.create(calendar, { summary: title, ...freeSpan(day, startOfSearch(slots[0], now), minutes) })
-  const line = { title, minutes, done: false }
+  return calendar
+}
+
+const instantOn = (day: string, wall: string) => instantAt(day, wall, hereZone(), { forward: true }) as number
+
+const slotsOn = (day: string) => batchTimes().map((wall) => instantOn(day, wall))
+
+async function addLine(calendar: string, day: string, line: Line, now: number) {
   const open = openBatch(calendar, day, now)
   if (open) {
     await rewritten(open.batch, [...open.lines, line], open.rest)
     return { id: open.batch.id }
   }
-  const start = batchStart(slots, now, midnight(nextDay(day)))
+  const start = batchStart(slotsOn(day), now, midnight(nextDay(day)))
   return writing.create(calendar, { summary: batchTitle(t('Quick tasks'), [line]), description: withLines([line], ''), ...freeSpan(day, start, batchMinutes([line])) })
+}
+
+export async function plan({ title, day, minutes = QUICK_MINUTES }: { title: string; day: string; minutes?: number }, now = Date.now()) {
+  const calendar = pickedCalendar()
+  if (minutes > QUICK_MINUTES) return writing.create(calendar, { summary: title, ...freeSpan(day, startOfSearch(slotsOn(day)[0], now), minutes) })
+  return addLine(calendar, day, { title, minutes, done: false }, now)
+}
+
+export async function addDueHabits(now = Date.now()) {
+  const calendar = planCalendar()
+  if (!calendar) return
+  const today = dayIn(now, hereZone())
+  for (const habit of habits()) {
+    if (habit.added === today || !isDue(habit, today)) continue
+    addedOn(habit.id, today)
+    await addLine(calendar, today, { title: habit.title, minutes: habit.minutes, done: false, habit: true }, Math.max(now, habit.at ? instantOn(today, habit.at) : 0))
+  }
+}
+
+export async function startHabit({ title, day, minutes = QUICK_MINUTES, repeat, at }: { title: string; day: string; minutes?: number; repeat: string; at?: string }) {
+  pickedCalendar()
+  keepHabit({ title, minutes, repeat: ruleOf(repeat) as string, from: day, ...(at && isWall(at) && { at }) })
+  await addDueHabits()
+}
+
+export const shownHabits = (now = Date.now()) => habits().map(({ id, title, minutes, repeat, from, ...kept }) => ({ id, title, minutes, repeat, from, streak: streak({ repeat, from, ...kept }, dayIn(now, hereZone())) }))
+
+const HABITS_CHECKED_EVERY = 10 * MINUTE
+let checking: Loop | null = null
+
+export function startHabits() {
+  const check = () => void addDueHabits().catch((error) => log.warn('plan: could not add the habits due', { error }))
+  checking ??= every(HABITS_CHECKED_EVERY, check)
+  check()
+}
+
+export function stopHabits() {
+  checking?.stop()
+  checking = null
 }
 
 export async function tick(id: string, done: boolean, line?: number) {
@@ -74,5 +123,7 @@ export async function tick(id: string, done: boolean, line?: number) {
   const { lines, rest } = checklist(read.description)
   if (!lines.length) return writing.change(id, { summary: marked(read.summary, done) }, thisOccurrence(read))
   if (line !== undefined && !lines[line]) throw refusal(404, t('That line is no longer in the batch.'))
-  return rewritten(read, lines.map((each, i) => (line === undefined || i === line ? { ...each, done } : each)), rest)
+  const ticked = (at: number) => line === undefined || at === line
+  for (const each of lines.filter((each, at) => each.habit && ticked(at))) tickedOn(each.title, dayIn(read.start, hereZone()), done)
+  return rewritten(read, lines.map((each, at) => (ticked(at) ? { ...each, done } : each)), rest)
 }

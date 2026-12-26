@@ -85,6 +85,27 @@ describe('the line that makes an event, with a plan calendar', () => {
     await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'home', summary: 'Lunch' } }]))
   })
 
+  it('makes a quick line that repeats a habit, after the part of the day it names', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Vitamin D 2m every 3 days morning')
+    expect(read()).toContain('To-do')
+    expect(read()).toContain('Every 3 days')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toHaveLength(1))
+    expect(server.changed[0]).toEqual({ habit: { title: 'Vitamin D', day: dayOf(0), minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3', at: '08:00' } })
+  })
+
+  it('turns a to-do into an event and back with ⌘T', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Study tomorrow 9:00')
+    expect(read()).toContain('To-do')
+    fireEvent.keyDown(input, { key: 't', metaKey: true })
+    expect(read()).toContain('Event')
+    expect(read()).not.toContain('To-do')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'home', summary: 'Study' } }]))
+  })
+
   it('says neither without a plan calendar', async () => {
     const server = withPlan()
     server.settings = {}
@@ -143,5 +164,17 @@ describe('what there is to do, in the calendar', () => {
     expect(within(card).getByText('Bring the folder.')).toBeTruthy()
     fireEvent.click(line('Pay rent'))
     await waitFor(() => expect(server.changed).toEqual([{ ticked: { id: server.occurrences[2].id, line: 2, done: true } }]))
+  })
+
+  it('says how many times in a row a habit’s line was ticked', async () => {
+    const server = withTodos()
+    server.eventDetails[server.occurrences[2].id] = { description: '- ☐ ↻ Vitamin D · 2m\n- ☐ Pay rent' }
+    server.habits = [{ id: 'h1', title: 'Vitamin D', minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3', from: dayOf(-9), streak: 3 }]
+    await start(server)
+    await showCalendar()
+    fireEvent.click(await screen.findByRole('button', { name: /^Quick tasks · 2/ }))
+    const card = await screen.findByRole('complementary', { name: 'Event' })
+    expect(await within(card).findByRole('checkbox', { name: /Vitamin D · 2 min.*3 in a row/ })).not.toBeChecked()
+    expect(within(card).getByRole('checkbox', { name: 'Pay rent' })).toBeTruthy()
   })
 })

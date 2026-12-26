@@ -60,5 +60,6 @@ export default {
   'It was not ticked': 'Es wurde nicht abgehakt',
   'Mark not done': 'Als nicht erledigt markieren',
   'To do': 'Zu erledigen',
+  '{n} in a row': '{n} in Folge',
   '{title} · {n} min': '{title} · {n} Min.',
 } satisfies Record<string, string>

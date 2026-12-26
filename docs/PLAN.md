@@ -34,7 +34,16 @@ phone's calendar shows the plan without Dispatch on it.
   | A time ("Study tomorrow 9") | an event in the plan calendar, an hour long unless it says |
   | Repeats at a time, or names a place ("Football every tue 18:00", "Lunch 12:30 at Café Rosa") | an appointment in another calendar, as before (`isAppointment`) |
 
-  The line says which it read, To-do or Event; Tab opens the editor, where the calendar can be changed.
+  The line says which it read, To-do or Event; ⌘T turns one into the other, and Tab opens the editor, where the
+  calendar can be changed.
+- **A habit is a quick line that comes back.** A to-do of at most five minutes that repeats, with no time or only a
+  part of the day ("Vitamin D 2m every 3 days morning", "Stretch every day"), is kept in `habits.json`
+  ([habits.ts](../server/calendar/habits.ts)), not in a calendar: its rule, its first day (today unless the line names
+  one), the time it comes after, and the days it was ticked. On each day it is due it joins that day's batch as
+  `- ☐ ↻ Vitamin D · 2m`, in the first batch not over after its time (`addDueHabits`, when the server starts and every
+  ten minutes). One not ticked stays in the batch of its day and is not carried on, so nothing piles up. Its streak is
+  the due days ticked in a row, a due day still open today not breaking it; the batch's card says it from the second on.
+  Settings → Calendar lists the habits under the plan calendar, each to remove.
 
 ## Where the code is
 
@@ -49,9 +58,9 @@ phone's calendar shows the plan without Dispatch on it.
 ## Steps
 
 1. **The plan calendar, the done mark, batches.** Built.
-2. **Habits, one line for everything, a global key.** Repeating quick lines that expire rather than pile up, with
-   their streaks; the key that turns To-do into Event in the line; the first run asking for Mail and Calendar or Mail
-   alone; a series with another time on each weekday, changed and deleted as one.
+2. **Habits, one line for everything, a global key.** Built: habits with their streaks, and ⌘T in the line. Left: a key
+   that opens the line from any app; the first run asking for Mail and Calendar or Mail alone; a series with another
+   time on each weekday, changed and deleted as one.
 3. **Rescheduling, and the daily review.** What was not ticked moves to the next free time, proposed once a day rather
    than done silently; working hours, gaps between blocks, travel time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life.
@@ -63,4 +72,7 @@ phone's calendar shows the plan without Dispatch on it.
   come with step 3.
 - **A batch that grows into what follows it.** It overlaps until step 3 moves one of them.
 - **Marks in a shared calendar.** Whoever sees the plan calendar sees the ✓ and the checklist.
+- **A habit shows only on its day.** Tomorrow's batch does not hold tomorrow's habits yet, so their minutes are not
+  blocked ahead.
+- **A habit is known by its title.** Renaming its line in a batch's notes cuts that day from its streak.
 - **Mail as a source.** `T` on a conversation makes a task; with a plan calendar it could make a to-do linked to the mail.

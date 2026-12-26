@@ -141,6 +141,8 @@ const TELLS = {
   'PATCH /api/event': async () => (await withCalendar(), [{ id: occurrence(), summary: 'Brunch' }, 'calendar']),
   'POST /api/plan': async () => (await withPlanCalendar(), [{ title: 'Call grandma', day: soon.toISOString().slice(0, 10) }, 'calendar']),
   'POST /api/plan/done': async () => (await withPlanCalendar(), [{ id: occurrence(), done: true }, 'calendar']),
+  'POST /api/plan/habits': async () => (await withPlanCalendar(), [{ title: 'Vitamin D', day: soon.toISOString().slice(0, 10), repeat: 'FREQ=DAILY' }, 'calendar']),
+  'DELETE /api/plan/habits/:id': () => [undefined, 'calendar', 'plan/habits/none'],
   'DELETE /api/event': async () => (await withCalendar(), [{ id: occurrence() }, 'calendar']),
   'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
   'POST /api/rsvp': () => {

@@ -1,5 +1,5 @@
 import { CalendarPlus, Clock, MapPin, Repeat } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { t, tx } from '../i18n'
 import { dayText, spanText } from '../times'
@@ -9,14 +9,19 @@ import { calendarName } from './calendar'
 import { colorOf } from '../placing'
 import { repeatText } from './repeat'
 import { defaultCalendar, NO_CALENDAR, writableOf } from './eventDrafts'
-import type { Todo } from './Events'
+import type { HabitStart, Todo } from './Events'
 import { isAppointment, LONGEST_TODO, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.ts'
-import { dayKey } from '../../../server/text/dates.ts'
+import { dayKey, wallOfMinutes } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 const MINUTE = 60_000
+const FLIP = 't'
+const FLIPS = {
+  toEvent: phrase('{enter} in {calendar} · {flip} makes it an event · {tab} for the editor'),
+  toTodo: phrase('{enter} in {calendar} · {flip} makes it a to-do · {tab} for the editor'),
+}
 
 const PLACED = { batch: phrase('{day}, with the quick tasks'), free: phrase('{day}, at the first free time') }
 
@@ -38,6 +43,7 @@ export function QuickEvent({
   plan,
   onMake,
   onPlan,
+  onHabit,
   onEditor,
   onClose,
 }: {
@@ -46,19 +52,24 @@ export function QuickEvent({
   plan?: string
   onMake: (calendar: string, draft: Partial<EventDraft>) => Promise<void>
   onPlan: (todo: Todo) => Promise<void>
+  onHabit: (habit: HabitStart) => Promise<void>
   onEditor: (draft: Partial<EventDraft> & { calendar?: string }) => void
   onClose: () => void
 }) {
   const [text, setText] = useState('')
+  const [flipped, setFlipped] = useState(false)
   const line = useMemo(() => parseEvent(text), [text])
   const draft = draftOf(line)
   const planCalendar = writableOf(calendars).find((c) => c.id === plan)
   const timed = Boolean(line.start) && !line.allDay
-  const todo = planCalendar && !isAppointment({ ...line, timed })
+  const atClock = timed && !line.around
+  const todo = planCalendar && isAppointment({ ...line, timed: atClock }) === flipped
   const calendar = todo ? planCalendar : (defaultCalendar(calendars.filter((c) => c !== planCalendar)) ?? planCalendar)
   const minutes = line.length ? Math.round(line.length / MINUTE) : QUICK_MINUTES
-  const placed = todo && !timed && !line.repeat && minutes <= LONGEST_TODO
-  const day = line.start ?? new Date()
+  const habit = todo && line.repeat && !atClock && minutes <= QUICK_MINUTES ? line.repeat : null
+  const placed = habit || (todo && !timed && !line.repeat && minutes <= LONGEST_TODO)
+  const day = (habit && !line.dated ? null : line.start) ?? new Date()
+  const planned = { title: line.summary, day: dayKey(day), ...(line.length && { minutes }) }
 
   function whenText() {
     if (placed) return t(minutes > QUICK_MINUTES ? PLACED.free : PLACED.batch, { day: dayText(day) })
@@ -66,14 +77,27 @@ export function QuickEvent({
     return t('No time yet')
   }
 
+  function flip(e: KeyboardEvent) {
+    if (!planCalendar || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== FLIP) return false
+    setFlipped(!flipped)
+    return true
+  }
+
   async function send(how: Sent) {
     if (!calendar) return
     if (how === 'tab') return onClose(), onEditor({ ...draft, calendar: calendar.id })
     if (!line.summary.trim()) throw new Error(t('Give the event a name, as “Lunch with Anna tomorrow 12:30”.'))
-    if (placed) await onPlan({ title: line.summary, day: dayKey(day), ...(line.length && { minutes }) })
+    if (habit) await onHabit({ ...planned, repeat: habit, ...(line.start && timed && { at: wallOfMinutes(line.start.getHours() * 60 + line.start.getMinutes()) }) })
+    else if (placed) await onPlan(planned)
     else if (!draft.start) throw new Error(t('Give the event a time, as “tomorrow 12:30” or “fri 3pm”, or press Tab for the editor.'))
     else await onMake(calendar.id, draft)
     onClose()
+  }
+
+  const hint = (enter: ReactNode) => {
+    const parts = { enter, calendar: calendarName(calendar!, accounts), tab: <kbd key="tab">Tab</kbd>, flip: <kbd key="flip">{shown(`⌘${FLIP.toUpperCase()}`)}</kbd> }
+    if (!planCalendar) return tx('{enter} in {calendar} · {tab} for the calendar, guests and more', parts)
+    return tx(todo ? FLIPS.toEvent : FLIPS.toTodo, parts)
   }
 
   return (
@@ -83,7 +107,8 @@ export function QuickEvent({
       label={t('New event')}
       placeholder={t('New event… “Lunch with Anna tomorrow 12:30 for 1h at Café Rosa”')}
       text={text}
-      hint={calendar ? (enter) => tx('{enter} in {calendar} · {tab} for the calendar, guests and more', { enter, calendar: calendarName(calendar, accounts), tab: <kbd key="tab">Tab</kbd> }) : undefined}
+      hint={calendar ? hint : undefined}
+      onKey={flip}
       onText={setText}
       onSend={send}
       onClose={onClose}
@@ -101,9 +126,9 @@ export function QuickEvent({
               <MapPin size={12} /> {line.location}
             </span>
           )}
-          {line.repeat && line.start && (
+          {line.repeat && (line.start || habit) && (
             <span className="muted">
-              <Repeat size={12} /> {repeatText(line.repeat, { start: line.start })}
+              <Repeat size={12} /> {repeatText(line.repeat, { start: day })}
             </span>
           )}
         </QuickRead>

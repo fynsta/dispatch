@@ -75,6 +75,12 @@ describe('a batch’s checklist', () => {
     expect(withLines(read, rest)).toBe(`${notes}\n\nBring the folder.`)
   })
 
+  it('marks a habit’s line with ↻', () => {
+    const habit = [{ title: 'Vitamin D', minutes: 2, done: false, habit: true }]
+    expect(checklist('- ☐ ↻ Vitamin D · 2m').lines).toEqual(habit)
+    expect(withLines(habit, '')).toBe('- ☐ ↻ Vitamin D · 2m')
+  })
+
   it('finds none in notes that are no checklist', () => {
     expect(checklist('- milk\n- eggs').lines).toEqual([])
     expect(checklist('').lines).toEqual([])

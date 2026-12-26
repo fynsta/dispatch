@@ -307,6 +307,16 @@
   margin-top: 0;
 }
 
+.event-line-habit {
+  margin-left: var(--s2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.event-line-habit svg {
+  vertical-align: -1px;
+}
+
 .event-lines {
   display: grid;
   gap: var(--s1);

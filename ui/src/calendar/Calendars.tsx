@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, RotateCw } from 'lucide-react'
+import { CalendarDays, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { call } from '../api'
 import { colorChoices } from '../components/colorChoices'
@@ -20,8 +20,12 @@ import { writableOf } from './eventDrafts'
 import { BATCH_TIMES } from '../../../server/calendar/plan.ts'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { CalendarInfo, Habit } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
+import { dayOf } from '../../../server/text/dates.ts'
+import { Action } from '../components/Action'
+import { useCalled } from '../useCalled'
+import { repeatText } from './repeat'
 
 export const calendarsSection: SectionEntry = {
   id: 'calendars',
@@ -141,6 +145,9 @@ export function CalendarSettings({
   const subscriptions = calendars?.filter((c) => c.source === 'subscription') ?? []
   const writable = writableOf(calendars ?? [])
   const planned = writable.find((c) => c.id === plan)
+  const [habits, setHabits] = useState<Habit[]>([])
+  const [habitsAsked, setHabitsAsked] = useState(0)
+  useCalled('GET /api/plan/habits', planned ? [] : null, [planned?.id, habitsAsked], setHabits)
   const access = (account: Account) => (
     <button className="ghost" disabled={busy} onClick={() => (account.kind === 'password' && setAsking({ id: account.id, url: '' }), showFor(account))}>
       <CalendarDays size={15} /> {t('Access its calendars')}
@@ -220,6 +227,21 @@ export function CalendarSettings({
               </div>
             </div>
           )}
+          {planned &&
+            habits.map((habit) => (
+              <div key={habit.id} className="stacked inline">
+                <span>
+                  {habit.title} <span className="muted">· {repeatText(habit.repeat, { start: dayOf(habit.from) })}</span>
+                </span>
+                <Action
+                  className="small"
+                  icon={<Trash2 size={13} />}
+                  label={t('Remove the habit {name}', { name: habit.title })}
+                  tip={t('Remove')}
+                  onClick={() => run(() => call('DELETE /api/plan/habits/:id', { id: habit.id }).then(() => setHabitsAsked((n) => n + 1)), habit.id)}
+                />
+              </div>
+            ))}
         </Group>
       )}
 
