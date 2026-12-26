@@ -12,8 +12,8 @@ const tomorrow = new Date(Date.now() + DAY)
 const day = dayKey(tomorrow)
 const at = (hour, minute = 0) => new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), hour, minute).toISOString()
 const stamp = (iso) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-const ics = ({ uid, summary, description, start, end }) =>
-  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, `SUMMARY:${escapeText(summary)}`, ...(description ? [`DESCRIPTION:${escapeText(description)}`] : []), 'END:VEVENT', 'END:VCALENDAR']
+const ics = ({ uid, summary, description, start, end, people = [] }) =>
+  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, `SUMMARY:${escapeText(summary)}`, ...(description ? [`DESCRIPTION:${escapeText(description)}`] : []), ...people, 'END:VEVENT', 'END:VCALENDAR']
     .map(foldLine)
     .join('\r\n') + '\r\n'
 
@@ -112,6 +112,39 @@ describe('ticking', () => {
     const review = (await shown()).find((o) => o.summary === 'Review')
     expect(review.todo).toBeUndefined()
     expect((await api('plan/done', { id: review.id, done: true })).status).toBe(404)
+  })
+})
+
+describe('an event with other people in the plan calendar', () => {
+  const list = '- ☐ Bring slides'
+  const anna = 'mailto:anna@example.com'
+  const me = 'mailto:one@example.com'
+  const kept = (people) => (stored['/plan/shared.ics'] = { uid: 'shared', summary: 'Kickoff', description: list, start: at(11), end: at(12), people })
+  const shared = async () => (await shown()).find((o) => o.uid === 'shared')
+
+  it('is no to-do and takes no tick when someone else organizes it', async () => {
+    kept([`ORGANIZER:${anna}`, `ATTENDEE;PARTSTAT=ACCEPTED:${me}`])
+    await calendars.refreshNow()
+    expect((await shared()).todo).toBeUndefined()
+    expect((await api('plan/done', { id: (await shared()).id, done: true })).status).toBe(404)
+  })
+
+  it('takes no quick line into its notes, whoever organizes it', async () => {
+    for (const people of [[`ORGANIZER:${anna}`, `ATTENDEE;PARTSTAT=ACCEPTED:${me}`], [`ORGANIZER:${me}`, `ATTENDEE;PARTSTAT=ACCEPTED:${anna}`]]) {
+      kept(people)
+      await calendars.refreshNow()
+      await plan({ title: 'Call grandma' })
+      expect(await notesOf((await shared()).id)).toBe(list)
+    }
+  })
+
+  it('keeps its list when its organizer ticks it, and gets the mark in its title', async () => {
+    kept([`ORGANIZER:${me}`, `ATTENDEE;PARTSTAT=ACCEPTED:${anna}`])
+    await calendars.refreshNow()
+    await api('plan/done', { id: (await shared()).id, done: true })
+    expect(await shared()).toMatchObject({ summary: '✓ Kickoff', todo: 'done' })
+    expect(await notesOf((await shared()).id)).toBe(list)
+    expect((await api('plan/done', { id: (await shared()).id, line: 0, done: true })).status).toBe(404)
   })
 })
 

@@ -72,6 +72,9 @@ phone's calendar shows the plan without Dispatch on it.
   come with step 3.
 - **A batch that grows into what follows it.** It overlaps until step 3 moves one of them.
 - **Marks in a shared calendar.** Whoever sees the plan calendar sees the ✓ and the checklist.
+- **Events with other people.** An invitation in the plan calendar is no to-do, and an event with guests is never a
+  batch: nothing is written into notes its guests are sent (`keepsList`). Ticking one's own event with guests changes
+  its title, which its provider may tell the guests.
 - **A habit shows only on its day.** Tomorrow's batch does not hold tomorrow's habits yet, so their minutes are not
   blocked ahead.
 - **A habit is known by its title.** Renaming its line in a batch's notes cuts that day from its streak.

@@ -1,3 +1,5 @@
+import { clamp } from '../numbers.ts'
+
 const DONE = '✓'
 
 export const isDone = (summary: string) => summary.startsWith(DONE)
@@ -11,19 +13,40 @@ const TICKED = '☑'
 export const QUICK_MINUTES = 5
 export const LONGEST_TODO = 12 * 60
 const HABIT = '↻'
-const LINE = new RegExp(String.raw`^\s*[-*+•]\s+([${OPEN}${TICKED}])\s*(${HABIT}\s*)?(.+?)(?:\s+·\s+(\d+)\s?m)?\s*$`, 'u')
+const BOXED = new RegExp(`^[-*+•]\\s+([${OPEN}${TICKED}])`, 'u')
+const MINUTES = /^(\d{1,5})\s?m$/
+const BEFORE_MINUTES = '·'
+const LONGEST_LINE = 600
 const COUNT = /\s·\s\d+$/
 
 export type Line = { title: string; minutes: number; done: boolean; habit?: true }
+
+function minutesSaid(said: string) {
+  const at = said.lastIndexOf(BEFORE_MINUTES)
+  const minutes = at > 0 && !said[at - 1].trim() && said[at + 1] === ' ' ? said.slice(at + 2).match(MINUTES) : null
+  return minutes ? { title: said.slice(0, at).trimEnd(), minutes: clamp(Number(minutes[1]), 1, LONGEST_TODO) } : { title: said, minutes: QUICK_MINUTES }
+}
+
+function lineOf(written: string): Line | null {
+  const text = written.trim()
+  const boxed = text.length <= LONGEST_LINE ? text.match(BOXED) : null
+  if (!boxed) return null
+  const marked = text.slice(boxed[0].length).trimStart()
+  const habit = marked.startsWith(HABIT)
+  const said = minutesSaid(habit ? marked.slice(HABIT.length).trimStart() : marked)
+  return said.title ? { ...said, done: boxed[1] === TICKED, ...(habit && { habit: true }) } : null
+}
+
+export const keepsList = (event: { mine: boolean; guests(): unknown[] }) => event.mine && !event.guests().length
 
 export function checklist(notes: string): { lines: Line[]; rest: string } {
   const written = notes.split('\n')
   const lines: Line[] = []
   let read = 0
-  for (const line of written) {
-    const [, box, habit, title, minutes] = line.match(LINE) ?? []
-    if (!box && line.trim()) break
-    if (box) lines.push({ title, minutes: minutes ? Number(minutes) : QUICK_MINUTES, done: box === TICKED, ...(habit && { habit: true }) })
+  for (const each of written) {
+    const line = lineOf(each)
+    if (!line && each.trim()) break
+    if (line) lines.push(line)
     read++
   }
   return { lines, rest: lines.length ? written.slice(read).join('\n').trim() : notes }

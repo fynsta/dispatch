@@ -81,6 +81,28 @@ describe('a batch’s checklist', () => {
     expect(withLines(habit, '')).toBe('- ☐ ↻ Vitamin D · 2m')
   })
 
+  it('keeps a line’s minutes within what a to-do may take', () => {
+    expect(checklist('- ☐ Nap · 99999m').lines).toEqual([{ title: 'Nap', minutes: 720, done: false }])
+    expect(checklist('- ☐ Blink · 0m').lines).toEqual([{ title: 'Blink', minutes: 1, done: false }])
+  })
+
+  it('reads a dot that gives no minutes as part of the title', () => {
+    expect(checklist('- ☐ Rent · water').lines).toEqual([{ title: 'Rent · water', minutes: 5, done: false }])
+    expect(checklist('- ☐ Rent·2m').lines).toEqual([{ title: 'Rent·2m', minutes: 5, done: false }])
+  })
+
+  it('takes no line longer than a title may be', () => {
+    expect(checklist(`- ☐ ${'a'.repeat(600)}`).lines).toEqual([])
+  })
+
+  it('reads a long run of spaces at once', () => {
+    const spaced = `- ☐ a${' '.repeat(400)}b`
+    const began = performance.now()
+    for (let i = 0; i < 200; i++) checklist(spaced)
+    expect(performance.now() - began).toBeLessThan(200)
+    expect(checklist(spaced).lines).toHaveLength(1)
+  })
+
   it('finds none in notes that are no checklist', () => {
     expect(checklist('- milk\n- eggs').lines).toEqual([])
     expect(checklist('').lines).toEqual([])

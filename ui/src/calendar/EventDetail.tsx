@@ -1,6 +1,6 @@
 import { AlignLeft, Cake, ChevronRight, Circle, CircleCheck, ListChecks, Mail, MapPin, Paperclip, Phone, Repeat, Trash2, UserRound, Users, X } from 'lucide-react'
 import { splitNotes } from '../../../server/calendar/notes.ts'
-import { checklist, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
+import { checklist, keepsList, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
 import { Checkbox } from '../components/Controls'
 import { shownSummary } from './calendar'
 import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meetings.ts'
@@ -163,7 +163,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const listed = attendees.some(organizes)
   const { notes: written, block } = splitNotes(event ? notesOf(event, booking) : '')
   const todo = occurrence?.todo && actions ? occurrence : null
-  const { lines, rest: notes } = todo ? checklist(written) : { lines: [], rest: written }
+  const { lines, rest: notes } = todo && event && keepsList(event) ? checklist(written) : { lines: [], rest: written }
   const [habits, setHabits] = useState<Habit[]>([])
   useCalled('GET /api/plan/habits', lines.some((line) => line.habit) ? [] : null, [id, version, lines.length], setHabits)
   const streakOf = (title: string) => habits.find((habit) => habit.title === title)?.streak ?? 0
