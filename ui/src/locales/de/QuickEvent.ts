@@ -9,5 +9,6 @@ export default {
   '{enter} in {calendar} · {flip} makes it a to-do · {tab} for the editor': '{enter} in {calendar} · {flip} macht eine Aufgabe daraus · {tab} für alle Angaben',
   '{day}, with the quick tasks': '{day}, bei den kurzen Aufgaben',
   '{day}, at the first free time': '{day}, zur ersten freien Zeit',
+  '{day}, at the first free time from {time}': '{day}, zur ersten freien Zeit ab {time}',
   '{enter} in {calendar} · {tab} for the calendar, guests and more': '{enter} in {calendar} · {tab} für Kalender, Teilnehmer und mehr',
 } satisfies Record<string, string>

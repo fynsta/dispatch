@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import * as calendars from './calendar/calendars.ts'
 import * as sources from './calendar/sources.ts'
 import * as writing from './calendar/writing.ts'
+import { changeEvent, newEvent } from './calendar/events.ts'
 import { updateSettings } from './settings.ts'
 import { escapeText, foldLine } from './text/contentlines.ts'
 import { dayKey } from './text/dates.ts'
@@ -10,7 +11,7 @@ import { dayKey } from './text/dates.ts'
 const DAY = 86_400_000
 const tomorrow = new Date(Date.now() + DAY)
 const day = dayKey(tomorrow)
-const at = (hour, minute = 0) => new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), hour, minute).toISOString()
+const at = (hour, minute = 0, days = 0) => new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate() + days, hour, minute).toISOString()
 const stamp = (iso) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 const ics = ({ uid, summary, description, start, end, people = [] }) =>
   ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, `SUMMARY:${escapeText(summary)}`, ...(description ? [`DESCRIPTION:${escapeText(description)}`] : []), ...people, 'END:VEVENT', 'END:VCALENDAR']
@@ -18,7 +19,7 @@ const ics = ({ uid, summary, description, start, end, people = [] }) =>
     .join('\r\n') + '\r\n'
 
 let stored
-const resource = (href) => ({ href, etag: `"${JSON.stringify(stored[href]).length}"`, ics: ics(stored[href]) })
+const resource = (href) => ({ href, etag: `"${stored[href].length}"`, ics: stored[href] })
 
 sources.addSource('planned', (a) => a?.email === 'one@example.com', {
   calendars: async () => [
@@ -28,11 +29,11 @@ sources.addSource('planned', (a) => a?.email === 'one@example.com', {
   changes: async (owner, calendar) => ({ cursor: null, all: Object.keys(stored).filter((href) => href.startsWith(calendar.remote)).map(resource) }),
   create: async (owner, calendar, draft, { uid }) => {
     const href = `${calendar.remote}${uid}.ics`
-    stored[href] = { uid, summary: draft.summary, description: draft.description, start: draft.start, end: draft.end }
+    stored[href] = newEvent(draft, { uid }).ics
     return { uid, href, resource: resource(href) }
   },
-  update: async (owner, calendar, target, patch) => {
-    Object.assign(stored[target.href], patch)
+  update: async (owner, calendar, target, patch, { which }) => {
+    stored[target.href] = changeEvent(stored[target.href], target, patch, { which }).ics
     return { etag: resource(target.href).etag }
   },
   remove: async () => ({}),
@@ -47,7 +48,7 @@ const plan = (body) => api('plan', { day, ...body })
 
 beforeEach(async () => {
   account('one@example.com')
-  stored = { '/work/review.ics': { uid: 'review', summary: 'Review', start: at(9), end: at(10) } }
+  stored = { '/work/review.ics': ics({ uid: 'review', summary: 'Review', start: at(9), end: at(10) }) }
   await calendars.refreshNow()
   updateSettings({ planCalendar: calendarNamed('Plan'), planBatches: undefined })
 })
@@ -119,7 +120,7 @@ describe('an event with other people in the plan calendar', () => {
   const list = '- ☐ Bring slides'
   const anna = 'mailto:anna@example.com'
   const me = 'mailto:one@example.com'
-  const kept = (people) => (stored['/plan/shared.ics'] = { uid: 'shared', summary: 'Kickoff', description: list, start: at(11), end: at(12), people })
+  const kept = (people) => (stored['/plan/shared.ics'] = ics({ uid: 'shared', summary: 'Kickoff', description: list, start: at(11), end: at(12), people }))
   const shared = async () => (await shown()).find((o) => o.uid === 'shared')
 
   it('is no to-do and takes no tick when someone else organizes it', async () => {
@@ -148,49 +149,97 @@ describe('an event with other people in the plan calendar', () => {
   })
 })
 
-describe('a habit', () => {
-  const today = dayKey(new Date())
-  const todays = async () => {
+describe('a to-do that repeats', () => {
+  const stretch = { title: 'Stretch', repeat: 'FREQ=DAILY' }
+  const stretches = async (from, to) => {
     await writing.settled()
-    const midnight = new Date(new Date().setHours(0, 0, 0, 0))
-    const { body } = await api(`occurrences?from=${encodeURIComponent(midnight.toISOString())}&to=${encodeURIComponent(new Date(+midnight + DAY).toISOString())}`)
-    return body.find((o) => o.todo)
+    const { body } = await api(`occurrences?from=${encodeURIComponent(at(0, 0, from))}&to=${encodeURIComponent(at(0, 0, to))}`)
+    return body.filter((o) => o.uid === body.find((each) => each.todo)?.uid)
   }
-  const habits = async () => (await api('plan/habits')).body.map(({ title, streak }) => ({ title, streak }))
-  const vitamin = { title: 'Vitamin D', day: today, minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3' }
+  const shownOn = async (from, to) => (await stretches(from, to)).map(({ summary, start, end, todo }) => ({ summary, start, end, todo }))
+  const tick = async (days, done = true) => api('plan/done', { id: (await stretches(days, days + 1))[0].id, done })
+  const streak = async () => (await api(`plan/streak?id=${encodeURIComponent((await stretches(-1, 0))[0].id)}`)).body.streak
 
-  beforeEach(async () => {
-    for (const { id } of (await api('plan/habits')).body) await api(`plan/habits/${id}`, undefined, 'DELETE')
+  it('is an event of its own on every day its rule gives, at the first free time of its first day', async () => {
+    expect((await plan(stretch)).status).toBe(200)
+    expect(await shownOn(0, 3)).toEqual([0, 1, 2].map((days) => ({ summary: 'Stretch', start: at(10, 0, days), end: at(10, 5, days), todo: 'open' })))
   })
 
-  it('joins today’s batch when it starts today, marked as one', async () => {
-    expect((await api('plan/habits', vitamin)).status).toBe(200)
-    expect(await notesOf((await todays()).id)).toBe('- ☐ ↻ Vitamin D · 2m')
-    expect(await habits()).toEqual([{ title: 'Vitamin D', streak: 0 }])
+  it('is as long as it says, from the part of the day it names, though that has passed', async () => {
+    await plan({ ...stretch, day: dayKey(new Date()), minutes: 2, at: '00:00' })
+    expect(await shownOn(-1, 1)).toMatchObject([
+      { start: at(0, 0, -1), end: at(0, 2, -1) },
+      { start: at(0), end: at(0, 2) },
+    ])
   })
 
-  it('counts a tick of its line, and takes it back', async () => {
-    await api('plan/habits', vitamin)
-    await api('plan/done', { id: (await todays()).id, line: 0, done: true })
-    expect(await habits()).toEqual([{ title: 'Vitamin D', streak: 1 }])
-    await api('plan/done', { id: (await todays()).id, line: 0, done: false })
-    expect(await habits()).toEqual([{ title: 'Vitamin D', streak: 0 }])
+  it('is ticked one day at a time', async () => {
+    await plan(stretch)
+    await tick(1)
+    expect(await shownOn(0, 3)).toMatchObject([
+      { summary: 'Stretch', todo: 'open' },
+      { summary: '✓ Stretch', todo: 'done' },
+      { summary: 'Stretch', todo: 'open' },
+    ])
   })
 
-  it('waits for its first day', async () => {
-    await api('plan/habits', { ...vitamin, day })
-    expect(await todays()).toBeUndefined()
+  it('keeps each day’s tick when all of it gets another title', async () => {
+    await plan(stretch)
+    await tick(1)
+    const [first, ticked] = await stretches(0, 2)
+    expect((await api('event', { id: first.id, summary: 'Stretch well', which: 'all' }, 'PATCH')).status).toBe(200)
+    expect(await shownOn(0, 3)).toMatchObject([
+      { summary: 'Stretch well', todo: 'open' },
+      { summary: '✓ Stretch well', todo: 'done' },
+      { summary: 'Stretch well', todo: 'open' },
+    ])
+    await api('event', { id: (await stretches(1, 2))[0].id, summary: '✓ Stretch', which: 'all' }, 'PATCH')
+    expect(ticked.todo).toBe('done')
+    expect(await shownOn(0, 3)).toMatchObject([
+      { summary: 'Stretch', todo: 'open' },
+      { summary: '✓ Stretch', todo: 'done' },
+      { summary: 'Stretch', todo: 'open' },
+    ])
   })
 
-  it('is gone once deleted', async () => {
-    await api('plan/habits', vitamin)
-    const [{ id }] = (await api('plan/habits')).body
-    expect((await api(`plan/habits/${id}`, undefined, 'DELETE')).status).toBe(200)
-    expect(await habits()).toEqual([])
+  it('counts the days ticked in a row, which a day not over yet does not end', async () => {
+    await plan({ ...stretch, day: dayKey(new Date(Date.parse(at(0, 0, -4)))) })
+    expect(await streak()).toBe(0)
+    await tick(-3)
+    await tick(-2)
+    expect(await streak()).toBe(2)
+    await tick(-1)
+    expect(await streak()).toBe(3)
+    await tick(-2, false)
+    expect(await streak()).toBe(1)
   })
 
   it('is refused with a rule that is no way to repeat', async () => {
-    expect((await api('plan/habits', { ...vitamin, repeat: 'sometimes' })).status).toBeGreaterThanOrEqual(400)
+    expect((await plan({ ...stretch, repeat: 'sometimes' })).status).toBe(400)
+    expect((await plan({ ...stretch, repeat: '' })).status).toBe(400)
+    expect(await shownOn(0, 3)).toEqual([])
+  })
+
+  it('has no streak outside the plan calendar', async () => {
+    const review = (await shown()).find((o) => o.summary === 'Review')
+    expect((await api(`plan/streak?id=${encodeURIComponent(review.id)}`)).status).toBe(404)
+  })
+})
+
+describe('a part of the day', () => {
+  it('sends a quick line to the batch after it', async () => {
+    await plan({ title: 'Call the bank', at: '13:00' })
+    expect(await planned()).toEqual([{ summary: 'Quick tasks · 1', start: at(13, 30), end: at(13, 35), todo: 'open' }])
+  })
+
+  it('is where a to-do with a length looks for a free time from', async () => {
+    await plan({ title: 'Study', minutes: 120, at: '14:00' })
+    expect(await planned()).toMatchObject([{ summary: 'Study', start: at(14), end: at(16) }])
+  })
+
+  it('is refused when it is no time of day to start at', async () => {
+    expect((await plan({ title: 'Study', at: 'noonish' })).status).toBe(400)
+    expect((await plan({ title: 'Study', at: '24:00' })).status).toBe(400)
   })
 })
 

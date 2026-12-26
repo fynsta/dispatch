@@ -2,15 +2,15 @@ import { CalendarPlus, Clock, MapPin, Repeat } from 'lucide-react'
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { t, tx } from '../i18n'
-import { dayText, spanText } from '../times'
+import { clock, dayText, spanText } from '../times'
 import { shown } from '../keys'
 import { parseEvent, type EventLine } from '../typedTimes'
 import { calendarName } from './calendar'
 import { colorOf } from '../placing'
 import { repeatText } from './repeat'
 import { defaultCalendar, NO_CALENDAR, writableOf } from './eventDrafts'
-import type { HabitStart, Todo } from './Events'
-import { isAppointment, LONGEST_TODO, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
+import type { Todo } from './Events'
+import { isAppointment, joinsBatch, LONGEST_TODO, QUICK_MINUTES } from '../../../server/calendar/plan.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.ts'
 import { dayKey, wallOfMinutes } from '../../../server/text/dates.ts'
@@ -23,7 +23,7 @@ const FLIPS = {
   toTodo: phrase('{enter} in {calendar} · {flip} makes it a to-do · {tab} for the editor'),
 }
 
-const PLACED = { batch: phrase('{day}, with the quick tasks'), free: phrase('{day}, at the first free time') }
+const PLACED = { batch: phrase('{day}, with the quick tasks'), free: phrase('{day}, at the first free time'), from: phrase('{day}, at the first free time from {time}') }
 
 function draftOf(line: EventLine): Partial<EventDraft> {
   if (!line.start || !line.end) return { summary: line.summary, location: line.location }
@@ -43,7 +43,6 @@ export function QuickEvent({
   plan,
   onMake,
   onPlan,
-  onHabit,
   onEditor,
   onClose,
 }: {
@@ -52,7 +51,6 @@ export function QuickEvent({
   plan?: string
   onMake: (calendar: string, draft: Partial<EventDraft>) => Promise<void>
   onPlan: (todo: Todo) => Promise<void>
-  onHabit: (habit: HabitStart) => Promise<void>
   onEditor: (draft: Partial<EventDraft> & { calendar?: string }) => void
   onClose: () => void
 }) {
@@ -66,13 +64,21 @@ export function QuickEvent({
   const todo = planCalendar && isAppointment({ ...line, timed: atClock }) === flipped
   const calendar = todo ? planCalendar : (defaultCalendar(calendars.filter((c) => c !== planCalendar)) ?? planCalendar)
   const minutes = line.length ? Math.round(line.length / MINUTE) : QUICK_MINUTES
-  const habit = todo && line.repeat && !atClock && minutes <= QUICK_MINUTES ? line.repeat : null
-  const placed = habit || (todo && !timed && !line.repeat && minutes <= LONGEST_TODO)
-  const day = (habit && !line.dated ? null : line.start) ?? new Date()
-  const planned = { title: line.summary, day: dayKey(day), ...(line.length && { minutes }) }
+  const placed = todo && !line.location && minutes <= LONGEST_TODO && (line.repeat ? !atClock : !timed)
+  const repeat = placed ? line.repeat : null
+  const day = (repeat && !line.dated ? null : line.start) ?? new Date()
+  const from = line.start && timed ? line.start : null
+  const planned = {
+    title: line.summary,
+    day: dayKey(day),
+    ...(line.length && { minutes }),
+    ...(repeat && { repeat }),
+    ...(from && { at: wallOfMinutes(from.getHours() * 60 + from.getMinutes()) }),
+  }
 
   function whenText() {
-    if (placed) return t(minutes > QUICK_MINUTES ? PLACED.free : PLACED.batch, { day: dayText(day) })
+    if (placed && from) return t(PLACED.from, { day: dayText(day), time: clock(from) })
+    if (placed) return t(joinsBatch({ minutes, repeat }) ? PLACED.batch : PLACED.free, { day: dayText(day) })
     if (draft.start) return spanText({ ...draft, start: draft.start })
     return t('No time yet')
   }
@@ -87,8 +93,7 @@ export function QuickEvent({
     if (!calendar) return
     if (how === 'tab') return onClose(), onEditor({ ...draft, calendar: calendar.id })
     if (!line.summary.trim()) throw new Error(t('Give the event a name, as “Lunch with Anna tomorrow 12:30”.'))
-    if (habit) await onHabit({ ...planned, repeat: habit, ...(line.start && timed && { at: wallOfMinutes(line.start.getHours() * 60 + line.start.getMinutes()) }) })
-    else if (placed) await onPlan(planned)
+    if (placed) await onPlan(planned)
     else if (!draft.start) throw new Error(t('Give the event a time, as “tomorrow 12:30” or “fri 3pm”, or press Tab for the editor.'))
     else await onMake(calendar.id, draft)
     onClose()
@@ -126,7 +131,7 @@ export function QuickEvent({
               <MapPin size={12} /> {line.location}
             </span>
           )}
-          {line.repeat && (line.start || habit) && (
+          {line.repeat && (line.start || placed) && (
             <span className="muted">
               <Repeat size={12} /> {repeatText(line.repeat, { start: day })}
             </span>

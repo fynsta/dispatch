@@ -5,6 +5,7 @@ import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { block, components, escapeText, line, PRODID, written, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
+import { withMarkOf } from './plan.ts'
 import { addressKey, midOf } from '../text/addresses.ts'
 import { day, DAY_MS, hereZone, later, roundedToDays, SECOND_MS, startOfDayMs } from '../text/dates.ts'
 import { t } from '../text/words.ts'
@@ -22,6 +23,10 @@ export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
 const lineOf = (name: string, params: Record<string, string>, value: string) => line(`${name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${value}`)
 const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Draft) => content
+const contentFor = (other: Component, patch: Draft) => {
+  const content = contentPart(patch)
+  return typeof content.summary === 'string' ? { ...content, summary: withMarkOf(text(other, 'SUMMARY'), content.summary) } : content
+}
 const occurrenceOf = (master: Component): Component => ({ name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) })
 
 const isSecond = (instant: number, zone: string | null | undefined) => knownZone(zone) && instantOf(clockMs(instant, zone as string), zone as string) !== Math.floor(instant / SECOND_MS) * SECOND_MS
@@ -273,7 +278,7 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by, { wall, zone }) : l))
       for (const change of changes.values()) {
         change.lines = change.lines.map((l) => (['RECURRENCE-ID', 'DTSTART', 'DTEND'].includes(l.name) ? shifted(l, zones, by, { wall, zone }) : l))
-        apply(change, calendar, change === edited ? patch : contentPart(patch), { organizer })
+        apply(change, calendar, change === edited ? patch : contentFor(change, patch), { organizer })
       }
       calendar.children = calendar.children.filter((c) => !needless(c, master, zones))
       pinned(calendar, master, zone)
@@ -297,13 +302,13 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
         const to = dayOf(recurrence, zones) - dayOf((first(master, 'DTSTART') as Line), zones)
         change.lines = change.lines.map((l) => (['DTSTART', 'DTEND'].includes(l.name) ? redated(first(master, l.name) ?? l, zones, to) : l))
       }
-      apply(change, calendar, change === edited ? patch : contentPart(patch), { organizer })
+      apply(change, calendar, change === edited ? patch : contentFor(change, patch), { organizer })
     }
     return { ics: written(calendar), moved }
   }
   const moved = apply(target, calendar, patch, { organizer })
   if (which === 'all' && repeats) {
-    for (const other of [master, ...changes.values()]) if (other && other !== target) apply(other, calendar, contentPart(patch), { organizer })
+    for (const other of [master, ...changes.values()]) if (other && other !== target) apply(other, calendar, contentFor(other, patch), { organizer })
   }
   return { ics: written(calendar), moved }
 }

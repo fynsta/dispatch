@@ -8,18 +8,26 @@ export const unmarked = (summary: string) => (isDone(summary) ? summary.slice(DO
 
 export const marked = (summary: string, done: boolean) => (done ? `${DONE} ${unmarked(summary)}` : unmarked(summary))
 
+export const withMarkOf = (own: string, summary: string) => marked(summary, isDone(own))
+
 const OPEN = '☐'
 const TICKED = '☑'
 export const QUICK_MINUTES = 5
 export const LONGEST_TODO = 12 * 60
-const HABIT = '↻'
 const BOXED = new RegExp(`^[-*+•]\\s+([${OPEN}${TICKED}])`, 'u')
 const MINUTES = /^(\d{1,5})\s?m$/
 const BEFORE_MINUTES = '·'
 const LONGEST_LINE = 600
 const COUNT = /\s·\s\d+$/
 
-export type Line = { title: string; minutes: number; done: boolean; habit?: true }
+export type Line = { title: string; minutes: number; done: boolean }
+
+export const joinsBatch = (todo: { minutes: number; repeat?: string | null }) => !todo.repeat && todo.minutes <= QUICK_MINUTES
+
+export function streak(days: { summary: string; over: boolean }[]) {
+  const counted = days.filter((day) => day.over || isDone(day.summary))
+  return counted.length - 1 - counted.findLastIndex((day) => !isDone(day.summary))
+}
 
 function minutesSaid(said: string) {
   const at = said.lastIndexOf(BEFORE_MINUTES)
@@ -31,10 +39,8 @@ function lineOf(written: string): Line | null {
   const text = written.trim()
   const boxed = text.length <= LONGEST_LINE ? text.match(BOXED) : null
   if (!boxed) return null
-  const marked = text.slice(boxed[0].length).trimStart()
-  const habit = marked.startsWith(HABIT)
-  const said = minutesSaid(habit ? marked.slice(HABIT.length).trimStart() : marked)
-  return said.title ? { ...said, done: boxed[1] === TICKED, ...(habit && { habit: true }) } : null
+  const said = minutesSaid(text.slice(boxed[0].length).trimStart())
+  return said.title ? { ...said, done: boxed[1] === TICKED } : null
 }
 
 export const keepsList = (event: { mine: boolean; guests(): unknown[] }) => event.mine && !event.guests().length
@@ -52,7 +58,7 @@ export function checklist(notes: string): { lines: Line[]; rest: string } {
   return { lines, rest: lines.length ? written.slice(read).join('\n').trim() : notes }
 }
 
-const lineText = ({ title, minutes, done, habit }: Line) => `- ${done ? TICKED : OPEN} ${habit ? `${HABIT} ` : ''}${title}${minutes === QUICK_MINUTES ? '' : ` · ${minutes}m`}`
+const lineText = ({ title, minutes, done }: Line) => `- ${done ? TICKED : OPEN} ${title}${minutes === QUICK_MINUTES ? '' : ` · ${minutes}m`}`
 
 export const withLines = (lines: Line[], rest: string) => [lines.map(lineText).join('\n'), rest].filter(Boolean).join('\n\n')
 

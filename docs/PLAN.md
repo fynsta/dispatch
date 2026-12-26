@@ -1,8 +1,8 @@
 # Planning in the calendar
 
 A design for living from the calendar rather than a to-do list (timeboxing): everything there is to do takes time in
-the calendar, and small things take it together, in one block, rather than as a dozen three-minute events. The first of
-five steps is built: the plan calendar, the done mark and batches. It builds on the calendar (see
+the calendar, and small things take it together, in one block, rather than as a dozen three-minute events. Of five
+steps the first is built, and the second in part (see Steps). It builds on the calendar (see
 [CALENDAR.md](CALENDAR.md)): what there is to do is an event like any other, written through the same queue, so a
 phone's calendar shows the plan without Dispatch on it.
 
@@ -31,26 +31,30 @@ phone's calendar shows the plan without Dispatch on it.
   |---|---|
   | No time, no length, or a length up to five minutes ("Call grandma tomorrow", "Vitamin D 2m") | a line in that day's batch, today's without a day |
   | A length, no time ("Study 2h tomorrow") | an event in the plan calendar at the day's first free time from the first batch time on (`firstFree`) |
+  | Repeats, with no time ("Stretch every day", "Vitamin D 2m every 3 days") | a repeating event in the plan calendar, five minutes long unless it says, at the first free time of its first day |
   | A time ("Study tomorrow 9") | an event in the plan calendar, an hour long unless it says |
   | Repeats at a time, or names a place ("Football every tue 18:00", "Lunch 12:30 at Café Rosa") | an appointment in another calendar, as before (`isAppointment`) |
 
-  The line says which it read, To-do or Event; ⌘T turns one into the other, and Tab opens the editor, where the
-  calendar can be changed.
-- **A habit is a quick line that comes back.** A to-do of at most five minutes that repeats, with no time or only a
-  part of the day ("Vitamin D 2m every 3 days morning", "Stretch every day"), is kept in `habits.json`
-  ([habits.ts](../server/calendar/habits.ts)), not in a calendar: its rule, its first day (today unless the line names
-  one), the time it comes after, and the days it was ticked. On each day it is due it joins that day's batch as
-  `- ☐ ↻ Vitamin D · 2m`, in the first batch not over after its time (`addDueHabits`, when the server starts and every
-  ten minutes). One not ticked stays in the batch of its day and is not carried on, so nothing piles up. Its streak is
-  the due days ticked in a row, a due day still open today not breaking it; the batch's card says it from the second on.
-  Settings → Calendar lists the habits under the plan calendar, each to remove.
+  On a line that repeats, a part of the day ("Vitamin D every 3 days morning") is no time: it is from when the free
+  time is looked for (`at`). On one that does not, it is a time as before ("Dinner with Anna tomorrow evening"). A
+  to-do that names a place is made as an event of the plan calendar, which keeps the place. The line says which it
+  read, To-do or Event; ⌘T turns one into the other, and Tab opens the editor, where the calendar can be changed.
+- **What comes back is a repeating event.** A habit ("Stretch every day") is an event of the plan calendar that
+  repeats, so it shows on every day ahead as any daily event does, on the phone too, and is moved, changed and deleted
+  as one. Its time is the first free one of its first day, from the part of the day it names or the first batch time;
+  without a day it starts today, though that time has passed. Each day is ticked on its own (the mark goes into that
+  day's title alone), and a day not ticked stays as it is, so nothing piles up. A title given to all of it keeps each
+  day's mark (`withMarkOf`). Its streak is the days ticked in a row up to today, which today, while open, does not end
+  (`streak`, `GET /api/plan/streak`); the event's card says it from the second day on. It is counted from the events
+  themselves, so a tick set on the phone counts, as far back as the copy keeps every day ready (`keptSpan`, six to
+  seven months).
 
 ## Where the code is
 
 | Part | Server | UI |
 |---|---|---|
 | The rules, for both sides | `calendar/plan.ts` | |
-| Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
+| Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`, `GET /api/plan/streak`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
 | Settings | `planCalendar`, `planBatches` | `Calendars.tsx` |
@@ -58,9 +62,9 @@ phone's calendar shows the plan without Dispatch on it.
 ## Steps
 
 1. **The plan calendar, the done mark, batches.** Built.
-2. **Habits, one line for everything, a global key.** Built: habits with their streaks, and ⌘T in the line. Left: a key
-   that opens the line from any app; the first run asking for Mail and Calendar or Mail alone; a series with another
-   time on each weekday, changed and deleted as one.
+2. **Habits, one line for everything, a global key.** Built: habits as repeating events with their streaks, and ⌘T in
+   the line. Left: a key that opens the line from any app; the first run asking for Mail and Calendar or Mail alone; a
+   series with another time on each weekday, changed and deleted as one.
 3. **Rescheduling, and the daily review.** What was not ticked moves to the next free time, proposed once a day rather
    than done silently; working hours, gaps between blocks, travel time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life.
@@ -75,7 +79,11 @@ phone's calendar shows the plan without Dispatch on it.
 - **Events with other people.** An invitation in the plan calendar is no to-do, and an event with guests is never a
   batch: nothing is written into notes its guests are sent (`keepsList`). Ticking one's own event with guests changes
   its title, which its provider may tell the guests.
-- **A habit shows only on its day.** Tomorrow's batch does not hold tomorrow's habits yet, so their minutes are not
-  blocked ahead.
-- **A habit is known by its title.** Renaming its line in a batch's notes cuts that day from its streak.
+- **A habit keeps the time of its first day.** On a later day that time may be taken; it overlaps until step 3.
+- **A habit is not in the batch.** Each is a block of its own, however short; several a day are several blocks.
+- **A habit not ticked.** It stays open on its day; the rescheduler (step 3) must leave what repeats where it is.
+- **A long streak.** It stops counting at six to seven months, and starts anew when a habit is changed from one day
+  on ("this and following"), which makes a new series.
+- **A title given to all of a habit, away from Dispatch.** Whether Google and Outlook then keep each day's mark is
+  not checked; Dispatch's own copy and CalDAV do.
 - **Mail as a source.** `T` on a conversation makes a task; with a plan calendar it could make a to-do linked to the mail.

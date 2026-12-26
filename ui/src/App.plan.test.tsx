@@ -85,14 +85,45 @@ describe('the line that makes an event, with a plan calendar', () => {
     await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'home', summary: 'Lunch' } }]))
   })
 
-  it('makes a quick line that repeats a habit, after the part of the day it names', async () => {
+  it('plans a line that repeats without a clock time as a to-do of its own, from the part of the day it names', async () => {
     const server = await start(withPlan())
     const input = await typed('Vitamin D 2m every 3 days morning')
     expect(read()).toContain('To-do')
     expect(read()).toContain('Every 3 days')
+    expect(read()).toMatch(/at the first free time from 8:00/)
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(server.changed).toHaveLength(1))
-    expect(server.changed[0]).toEqual({ habit: { title: 'Vitamin D', day: dayOf(0), minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3', at: '08:00' } })
+    expect(server.changed[0]).toEqual({ planned: { title: 'Vitamin D', day: dayOf(0), minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3', at: '08:00' } })
+  })
+
+  it('plans a longer line that repeats the same way', async () => {
+    const server = await start(withPlan())
+    fireEvent.keyDown(await typed('Run 30m every day'), { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ planned: { title: 'Run', day: dayOf(0), minutes: 30, repeat: 'FREQ=DAILY' } }]))
+  })
+
+  it('starts a line that repeats on the day it names', async () => {
+    const server = await start(withPlan())
+    fireEvent.keyDown(await typed('Run 30m every week in 3 days'), { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ planned: { title: 'Run', day: dayOf(3), minutes: 30, repeat: 'FREQ=WEEKLY' } }]))
+  })
+
+  it('makes a line with a part of the day that does not repeat an event at that time', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Dinner with Anna tomorrow evening')
+    expect(read()).toContain('To-do')
+    expect(read()).not.toContain('with the quick tasks')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'plan', summary: 'Dinner with Anna', allDay: false } }]))
+  })
+
+  it('keeps the place of a to-do, as an event in the plan calendar', async () => {
+    const server = await start(withPlan())
+    const input = await typed('Yoga 1h every week tomorrow morning at Studio Nord')
+    fireEvent.keyDown(input, { key: 't', metaKey: true })
+    expect(read()).toContain('To-do')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'plan', summary: 'Yoga', location: 'Studio Nord', repeat: 'FREQ=WEEKLY' } }]))
   })
 
   it('turns a to-do into an event and back with ⌘T', async () => {
@@ -166,15 +197,38 @@ describe('what there is to do, in the calendar', () => {
     await waitFor(() => expect(server.changed).toEqual([{ ticked: { id: server.occurrences[2].id, line: 2, done: true } }]))
   })
 
-  it('says how many times in a row a habit’s line was ticked', async () => {
+  it('says in its card how many days in a row one that repeats was ticked', async () => {
     const server = withTodos()
-    server.eventDetails[server.occurrences[2].id] = { description: '- ☐ ↻ Vitamin D · 2m\n- ☐ Pay rent' }
-    server.habits = [{ id: 'h1', title: 'Vitamin D', minutes: 2, repeat: 'FREQ=DAILY;INTERVAL=3', from: dayOf(-9), streak: 3 }]
+    server.occurrences.push(
+      occurrence('Stretch', at(0, 8), at(0, 8, 5), { calendar: 'plan', todo: 'open', repeats: true }),
+      occurrence('Standup', at(0, 18), at(0, 19), { calendar: 'home', repeats: true }),
+      occurrence('Read', at(0, 20), at(0, 20, 30), { calendar: 'plan', todo: 'open', repeats: true }),
+    )
+    server.streaks = { [server.occurrences[4].id]: 3, [server.occurrences[5].id]: 9 }
     await start(server)
     await showCalendar()
-    fireEvent.click(await screen.findByRole('button', { name: /^Quick tasks · 2/ }))
-    const card = await screen.findByRole('complementary', { name: 'Event' })
-    expect(await within(card).findByRole('checkbox', { name: /Vitamin D · 2 min.*3 in a row/ })).not.toBeChecked()
-    expect(within(card).getByRole('checkbox', { name: 'Pay rent' })).toBeTruthy()
+    const opened = async (name: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
+      await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Event' })).getByRole('heading', { name })).toBeTruthy())
+    }
+    await opened('Stretch')
+    expect(await screen.findByText(/3 in a row/)).toBeTruthy()
+    await opened('Standup')
+    expect(screen.queryByText(/in a row/)).toBeNull()
+    await opened('Stretch')
+    await screen.findByText(/3 in a row/)
+    await opened('Read')
+    expect(screen.queryByText(/in a row/)).toBeNull()
+  })
+
+  it('says nothing of a row before the second day', async () => {
+    const server = withTodos()
+    server.occurrences.push(occurrence('Stretch', at(0, 8), at(0, 8, 5), { calendar: 'plan', todo: 'open', repeats: true }))
+    server.streaks = { [server.occurrences[4].id]: 1 }
+    await start(server)
+    await showCalendar()
+    fireEvent.click(await screen.findByRole('button', { name: /^Stretch/ }))
+    await waitFor(() => expect(server.requests('GET plan/streak')[0]?.result).toBeDefined())
+    expect(screen.queryByText(/in a row/)).toBeNull()
   })
 })

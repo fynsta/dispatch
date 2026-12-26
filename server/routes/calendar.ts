@@ -24,8 +24,7 @@ import { hasCalendars, list, writableCalendars } from '../calendar/sources.ts'
 import { routes } from '../api/calendar.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
-import { plan, shownHabits, startHabit, tick, withTodos } from '../calendar/planning.ts'
-import { dropHabit } from '../calendar/habits.ts'
+import { plan, streakOf, tick, withTodos } from '../calendar/planning.ts'
 
 export function calendarRoutes(server: Express, { broadcast, openExternal }: Context) {
   const app = serving(server, routes)
@@ -179,23 +178,11 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     res.json({ id })
   })
 
-  app.post('/api/plan/habits', async (req, res) => {
-    await startHabit(req.body)
-    broadcast({ type: 'calendar' })
-    res.json({})
-  })
-
-  app.get('/api/plan/habits', (req, res) => res.json(shownHabits()))
-
-  app.delete('/api/plan/habits/:id', (req, res) => {
-    dropHabit(req.params.id)
-    broadcast({ type: 'calendar' })
-    res.json({})
-  })
-
   app.post('/api/plan/done', async (req, res) => {
     const { id, done, line } = req.body
     await tick(id, done, line)
     res.json({})
   })
+
+  app.get('/api/plan/streak', (req, res) => res.json({ streak: streakOf(req.query.id) }))
 }

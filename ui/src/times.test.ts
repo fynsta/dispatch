@@ -326,6 +326,7 @@ describe('parseEvent', () => {
     expect(event('Vitamin D every 3 days morning').dated).toBe(false)
     expect(event('Call Ben at 3pm').dated).toBe(false)
     expect(event('Gym bag every monday').dated).toBe(true)
+    expect(event('Run every week in 3 days').dated).toBe(true)
     expect(event('Study 2h tomorrow afternoon').dated).toBe(true)
     expect(event('Dinner at Rosa').dated).toBe(false)
   })

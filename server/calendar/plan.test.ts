@@ -1,10 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../mail/markdown.ts'
 import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
-import { batchMinutes, batchStart, batchTitle, checklist, firstFree, isAppointment, isDone, marked, unmarked, withLines } from './plan.ts'
+import { batchMinutes, batchStart, batchTitle, checklist, firstFree, isAppointment, isDone, joinsBatch, marked, streak, unmarked, withLines } from './plan.ts'
 
 const at = (hour, minute = 0) => Date.UTC(2026, 11, 14, hour, minute)
 const MINUTE = 60_000
+
+describe('what joins the day’s batch', () => {
+  it('is up to five minutes long and does not repeat', () => {
+    expect([{ minutes: 5 }, { minutes: 6 }, { minutes: 2, repeat: 'FREQ=DAILY' }, { minutes: 2, repeat: null }].map(joinsBatch)).toEqual([true, false, false, true])
+  })
+})
+
+describe('a streak', () => {
+  const days = (ticks, today) => [...ticks].map((tick, at) => ({ summary: tick === '✓' ? '✓ Stretch' : 'Stretch', over: !(today && at === ticks.length - 1) }))
+
+  it('counts the days ticked in a row up to the last one', () => {
+    expect(streak(days('·✓✓✓'))).toBe(3)
+    expect(streak(days('✓✓·✓'))).toBe(1)
+    expect(streak(days('✓✓✓'))).toBe(3)
+    expect(streak(days(''))).toBe(0)
+  })
+
+  it('ends with a day missed', () => {
+    expect(streak(days('✓✓·'))).toBe(0)
+  })
+
+  it('lasts through a day not over yet, and counts it once ticked', () => {
+    expect(streak(days('✓✓·', true))).toBe(2)
+    expect(streak(days('✓✓✓', true))).toBe(3)
+  })
+})
 
 describe('where a new batch goes', () => {
   const slots = [at(9), at(13, 30)]
@@ -73,12 +99,6 @@ describe('a batch’s checklist', () => {
     expect(read).toEqual(lines)
     expect(rest).toBe('Bring the folder.')
     expect(withLines(read, rest)).toBe(`${notes}\n\nBring the folder.`)
-  })
-
-  it('marks a habit’s line with ↻', () => {
-    const habit = [{ title: 'Vitamin D', minutes: 2, done: false, habit: true }]
-    expect(checklist('- ☐ ↻ Vitamin D · 2m').lines).toEqual(habit)
-    expect(withLines(habit, '')).toBe('- ☐ ↻ Vitamin D · 2m')
   })
 
   it('keeps a line’s minutes within what a to-do may take', () => {

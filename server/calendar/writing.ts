@@ -14,6 +14,7 @@ import { keptBy } from './reminders.ts'
 import { keepReminders, ownReminders } from './choices.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
+import { withMarkOf } from './plan.ts'
 import { calendarOf, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
@@ -90,10 +91,10 @@ function othersInSeries(calendarId: string, resource: Target) {
   if (!series) return []
   return (data()
       .prepare(
-        `SELECT r.href, r.ics, o.uid, o.key, o.start, o.end FROM resources r JOIN occurrences o ON o.calendar = r.calendar AND o.href = r.href
+        `SELECT r.href, r.ics, o.uid, o.key, o.start, o.end, o.summary FROM resources r JOIN occurrences o ON o.calendar = r.calendar AND o.href = r.href
        WHERE r.calendar = ? AND r.href != ? AND instr(${UNFOLDED}, ?) > 0`,
       )
-      .all(calendarId, resource.href, mscal.seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
+      .all(calendarId, resource.href, mscal.seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end' | 'summary'> & { ics: string })[])
 }
 
 const apartInExchange = (calendarId: string, others: ReturnType<typeof othersInSeries>) =>
@@ -147,7 +148,8 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
     const nowAllDay = allDay ?? read.allDay
     for (const s of which === 'one' ? [] : othersInSeries(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)) {
       const moved = shown.start && (nowAllDay === read.allDay ? shiftedWith : movedAlong)(s, resource.was, shown as typeof shown & { start: string }, nowAllDay)
-      set.push({ href: s.href, ics: changeEvent(s.ics, { uid: s.uid, key: s.key, was: { start: s.start, end: s.end } }, { ...content, ...moved }, { which: 'one', organizer }).ics })
+      const titled = typeof content.summary === 'string' && { summary: withMarkOf(s.summary, content.summary) }
+      set.push({ href: s.href, ics: changeEvent(s.ics, { uid: s.uid, key: s.key, was: { start: s.start, end: s.end } }, { ...content, ...titled, ...moved }, { which: 'one', organizer }).ics })
     }
     return { set }
   })

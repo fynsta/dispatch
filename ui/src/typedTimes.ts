@@ -88,7 +88,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   if (relative && unit) {
     const count = here.one.test(relative[1]) ? 1 : Number(relative[1])
     const days = (count * unit) / DAY_MS
-    return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
+    return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false, dated: true } : { at: new Date(now.getTime() + count * unit), timed: true }
   }
 
   const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean; exact?: boolean; around?: boolean } = { day: null, hour: null, minute: 0 }

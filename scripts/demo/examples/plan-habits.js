@@ -4,9 +4,10 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, palette }) => {
   const keyIn = (el, k, modifiers) => keydown(el, k, modifiers)
   const events = () => [...document.querySelectorAll('.week .event')]
   const titleOf = (event) => event.querySelector('.event-title')?.textContent ?? ''
-  const eventNamed = (re) => events().find((e) => re.test(titleOf(e)))
+  const named = (re) => events().filter((e) => re.test(titleOf(e)))
   const read = () => $('.quick-event .quick-line-read')?.textContent
   const planGroup = () => [...document.querySelectorAll('.setting-group')].find((g) => g.querySelector('h3')?.textContent === 'Plan')
+  const week = () => events().map((e) => `${titleOf(e)} (${e.title.split('\n')[1]})`).join(', ')
 
   async function line(text) {
     await press('C', () => key('c'))
@@ -29,28 +30,37 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, palette }) => {
   }
   await until('the batch times', () => $('.plan-batches .time-picker-value'), 10000)
   await press('Esc', () => key('Escape'))
-  await press('D', () => key('d'))
+  await until('the week', () => $('.week'), 10000)
   await sleep(500)
 
-  await say('A quick task that repeats is a habit')
-  const vitamin = await line('Vitamin D 2m every 3 days morning')
-  seen.push(`“Vitamin D 2m every 3 days morning” reads as: ${read()}`)
-  await press('↵', () => keyIn(vitamin, 'Enter'))
-  await until('today’s quick tasks', () => eventNamed(/Quick tasks · 1/), 10000)
+  await say('What repeats without a time is a habit')
   const stretch = await line('Stretch every day')
   seen.push(`“Stretch every day” reads as: ${read()}`)
   await press('↵', () => keyIn(stretch, 'Enter'))
-  await until('both habits', () => eventNamed(/Quick tasks · 2/), 10000)
-  seen.push(`today: ${events().map((e) => `${titleOf(e)} (${e.title.split('\n')[1]})`).join(', ')}`)
+  await until('Stretch today', () => named(/^Stretch/).length > 0, 10000)
+  const vitamin = await line('Vitamin D 2m every 3 days morning')
+  seen.push(`“Vitamin D 2m every 3 days morning” reads as: ${read()}`)
+  await press('↵', () => keyIn(vitamin, 'Enter'))
+  await until('Vitamin D', () => named(/^Vitamin D/).length > 0, 10000)
+  seen.push(`this week: ${week()}`)
+  await press('→', () => key('ArrowRight'))
+  await until('Stretch on every day of next week', () => named(/^Stretch/).length === 7, 10000)
+  seen.push(`next week: ${week()}`)
+  await say('It is in the calendar on every day ahead, like any daily event', 3000)
+  await press('←', () => key('ArrowLeft'))
+  await until('this week again', () => $('.week [role="checkbox"][aria-label="Done: Stretch"]'), 10000)
 
-  await say('It joins the quick tasks of each day it is due, marked ↻')
-  await click(eventNamed(/Quick tasks/))
-  const first = await until('the list', () => $('.event-detail .event-lines input'), 10000)
-  seen.push(`lines: ${[...document.querySelectorAll('.event-detail .event-lines li')].map((l) => l.textContent.trim()).join(', ')}`)
-  await sleep(1400)
-  await click(first)
-  await until('one line left', () => eventNamed(/Quick tasks · 1/), 10000)
-  await say('A habit not ticked stays in its day; nothing piles up', 2800)
+  await say('Each day is ticked on its own')
+  await click($('.week [role="checkbox"][aria-label="Done: Stretch"]'))
+  await until('one day done', () => $('.week [role="checkbox"][aria-label="Not done: Stretch"]'), 10000)
+  seen.push(`ticked: ${named(/^Stretch/).filter((e) => e.classList.contains('done')).length} of ${named(/^Stretch/).length} days shown`)
+  await say('A day not ticked stays as it is; nothing piles up', 2800)
+
+  await say('Its card says how it repeats')
+  await click(named(/^Stretch/)[0])
+  const tag = await until('the card', () => $('.event-detail .event-detail-tag'), 10000)
+  seen.push(`card: ${tag.textContent.trim()}`)
+  await sleep(2200)
   await press('Esc', () => key('Escape'))
 
   await say('⌘T turns a to-do into an event, and back')
@@ -60,13 +70,6 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, palette }) => {
   await sleep(1600)
   seen.push(`after ⌘T: ${read()}`)
   await press('Esc', () => keyIn(study, 'Escape'))
-  await sleep(400)
-
-  await say('Settings → Calendar lists the habits, each to remove')
-  await palette('Manage calendars')
-  const listed = await until('the habits listed', () => (planGroup()?.textContent.includes('Vitamin D') ? planGroup() : null), 10000)
-  listed.scrollIntoView({ block: 'center' })
-  seen.push(`settings: ${listed.querySelector('.settings-card').textContent}`)
-  await sleep(2600)
+  await sleep(1200)
   return seen
 }

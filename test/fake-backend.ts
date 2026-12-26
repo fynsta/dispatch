@@ -10,7 +10,7 @@ import { within } from '../server/mail/foldernames.ts'
 import type { Account, Identity } from '../server/api/accounts.ts'
 import type { Booked } from '../server/api/bookings.ts'
 import type { AutoReply, Failed, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Summary } from '../server/api/mail.ts'
-import { CalendarEvent, Occurrence, type Booking, type CalendarEventFields, type CalendarInfo, type EventColor, type Habit, type OccurrenceFields } from '../server/api/calendar.ts'
+import { CalendarEvent, Occurrence, type Booking, type CalendarEventFields, type CalendarInfo, type EventColor, type OccurrenceFields } from '../server/api/calendar.ts'
 import type { Contact, ContactGroup } from '../server/api/people.ts'
 import type { Draft, Outbox, Template } from '../server/api/compose.ts'
 import type { Feed, Imported, Offered } from '../server/api/feeds.ts'
@@ -150,7 +150,7 @@ export class FakeServer {
   offered: Record<string, Offered[]> = {}
   imported: Imported = { added: 0, known: 0, failed: [] }
   eventDetails: Record<string, Partial<CalendarEventFields>> = {}
-  habits: Habit[] = []
+  streaks: Record<string, number> = {}
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
@@ -739,20 +739,11 @@ export class FakeServer {
       this.changed.push({ planned: body })
       return { id: null }
     },
-    'POST plan/habits': ({ body }) => {
-      this.changed.push({ habit: body })
-      return {}
-    },
-    'GET plan/habits': () => this.habits,
-    'DELETE plan/habits/:id': ({ path }) => {
-      this.changed.push({ dropped: path.split('/')[2] })
-      this.habits = this.habits.filter((habit) => habit.id !== path.split('/')[2])
-      return {}
-    },
     'POST plan/done': ({ body }) => {
       this.changed.push({ ticked: body })
       return {}
     },
+    'GET plan/streak': ({ params }) => ({ streak: this.streaks[params.get('id') ?? ''] ?? 0 }),
     'POST event/answer': ({ body }) => {
       this.changed.push({ answered: body.id, answer: body.answer, ...(body.which === 'one' && { which: 'one' }) })
       this.occurrences = this.occurrences.map((o) => (o.id === body.id ? o.with({ answer: body.answer }) : o))

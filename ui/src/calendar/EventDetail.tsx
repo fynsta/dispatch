@@ -27,7 +27,7 @@ import { MailCard } from '../mail/MailCard'
 import { useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../components/Action'
-import type { Booking, CalendarEvent, Habit, Occurrence } from '../../../server/api/calendar.ts'
+import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.ts'
 import type { TaskMail } from '../../../server/api/tasks.ts'
 
 function Place({ location, meeting }: { location: string; meeting: string | null }) {
@@ -147,12 +147,13 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [booking, setBooking] = useState<Booking | null>(null)
+  const [streak, setStreak] = useState(0)
   const mail = booking?.mail
   const key = useKey()
   const [shown, setShown] = useState(id)
   if (shown !== id) {
     setShown(id)
-    if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null))
+    if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null), setStreak(0))
   }
   useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
   useEvent(id, [id, version], (e) => (setEvent(e), setError(null)), (e) => setError(e.message))
@@ -164,9 +165,8 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const { notes: written, block } = splitNotes(event ? notesOf(event, booking) : '')
   const todo = occurrence?.todo && actions ? occurrence : null
   const { lines, rest: notes } = todo && event && keepsList(event) ? checklist(written) : { lines: [], rest: written }
-  const [habits, setHabits] = useState<Habit[]>([])
-  useCalled('GET /api/plan/habits', lines.some((line) => line.habit) ? [] : null, [id, version, lines.length], setHabits)
-  const streakOf = (title: string) => habits.find((habit) => habit.title === title)?.streak ?? 0
+  const repeated = todo?.repeats ? todo : null
+  useCalled('GET /api/plan/streak', repeated && [{ id }], [id, version, repeated?.todo], (counted) => setStreak(counted.streak))
   const dialIn = block && dialInOf(block)
   const birthday = occurrence?.kind === 'birthday' || Boolean(event?.birthday)
   const age = event?.birthday && turns(event.birthday.born, at.getFullYear())
@@ -201,6 +201,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
                 {head.repeats && (
                   <span className="event-detail-tag">
                     <Repeat size={12} /> {event?.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
+                    {repeated && streak > 1 && <span>· {t('{n} in a row', { n: streak })}</span>}
                   </span>
                 )}
               </>
@@ -266,20 +267,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
                 <ul className="event-lines">
                   {lines.map((line, at) => (
                     <li key={at}>
-                      <Checkbox
-                        label={
-                          <>
-                            {line.minutes === QUICK_MINUTES ? line.title : t('{title} · {n} min', { title: line.title, n: line.minutes })}
-                            {line.habit && (
-                              <span className="event-line-habit muted">
-                                <Repeat size={11} /> {streakOf(line.title) > 1 && t('{n} in a row', { n: streakOf(line.title) })}
-                              </span>
-                            )}
-                          </>
-                        }
-                        checked={line.done}
-                        onChange={(done) => actions!.tickLine(todo.id, at, done)}
-                      />
+                      <Checkbox label={line.minutes === QUICK_MINUTES ? line.title : t('{title} · {n} min', { title: line.title, n: line.minutes })} checked={line.done} onChange={(done) => actions!.tickLine(todo.id, at, done)} />
                     </li>
                   ))}
                 </ul>

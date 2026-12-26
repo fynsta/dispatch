@@ -244,6 +244,13 @@ describe('a change to an event', () => {
       expect(standups().map((o) => o.allDay)).toEqual([true, true, true])
     })
 
+    it('keeps the done mark of each occurrence when all of it gets another title', async () => {
+      await seed()
+      await writing.change(standups()[1].id, { summary: '✓ Standup' }, { which: 'one' })
+      await writing.change(standups()[0].id, { summary: 'Daily' }, { which: 'all' })
+      expect(summaries().filter((summary) => summary !== 'Lunch')).toEqual(['Daily', '✓ Daily', 'Daily'])
+    })
+
     it('is told apart in the copy once one occurrence changed alone', async () => {
       await seed()
       await writing.change(standups()[1].id, { summary: 'Standup, later' }, { which: 'one' })
