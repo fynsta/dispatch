@@ -8,7 +8,7 @@ import * as mailFolders from './folders.ts'
 import { roleSearch } from './foldernames.ts'
 import * as identities from './identities.ts'
 import type { MailAccount } from './imap.ts'
-import { dateOrder, EVERY, FEEDS, newestFirst, oncePerMessage } from './listed.ts'
+import { EVERY, FEEDS, newestFirst, oncePerMessage, pageOrder } from './listed.ts'
 import { withKnownSenders } from './relevant.ts'
 import * as schedule from './schedule.ts'
 import { everyFound, sourceOf, type Source } from './sources.ts'
@@ -51,16 +51,16 @@ function withoutSnoozedHere(messages: Summary[], q: string | undefined) {
 }
 
 export async function pageOf(view: View & { order?: SearchOrder; deep?: string; cursor?: string }, { expand, withSplitMail }: { expand: Expand; withSplitMail: Splitting }): Promise<Page> {
-  const oldest = view.order === 'oldest'
+  const { order } = view
   const cursor = view.cursor ? JSON.parse(view.cursor) : null
   const { all, pathOf, splitOf, queryOf } = await sourcesOf(view, withSplitMail)
   const sources = all.filter((source) => !cursor || cursor[source.id])
-  const bestToo = view.order === 'best' && !cursor && !view.deep
+  const bestToo = order === 'best' && !cursor && !view.deep
   const results = await perAccount(view.q ? 'search' : 'messages', sources, async (source) => {
     const asked = queryOf(source)
-    if (!asked) return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
+    if (!asked) return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), order === 'oldest')) }
     const q = await expand(asked)
-    const found = await source.search(pathOf(source), q, Boolean(view.deep), cursor?.[source.id])
+    const found = await source.search(pathOf(source), q, { deep: Boolean(view.deep), at: cursor?.[source.id], order })
     const best = bestToo ? await source.best(pathOf(source), q) : []
     return { accountId: source.id, next: null, ...found, messages: onceEach([...found.messages, ...best]) }
   })
@@ -68,7 +68,7 @@ export async function pageOf(view: View & { order?: SearchOrder; deep?: string; 
   const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
   const messages = results.flatMap((r) => r.messages ?? [])
   return {
-    messages: withoutSnoozedHere(view.q ? withKnownSenders(messages) : messages, view.q).sort(dateOrder(oldest)),
+    messages: withoutSnoozedHere(view.q ? withKnownSenders(messages) : messages, view.q).sort(pageOrder(order)),
     cursor: Object.keys(next).length ? next : null,
     ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
     errors: results.filter((r) => r.error),

@@ -51,6 +51,8 @@ const QUIET = {
   'POST /api/unmute': 'the mutes are read when a conversation opens',
   'POST /api/unmute-list': 'the mutes are read when a conversation opens',
   'POST /api/snooze': 'moves through the outbox, which tells (schedule.test.js)',
+  'POST /api/files/delete': 'moves through the outbox, which tells (deletedfiles.test.ts)',
+  'POST /api/files/undelete': 'moves through the outbox, which tells (deletedfiles.test.ts)',
   'POST /api/schedule': 'the draft goes through the outbox, which tells; the schedule tells of the rest',
   'POST /api/unschedule': 'hands the draft back to the window that asks; the schedule tells',
   'POST /api/unremind': 'the schedule tells `scheduled` (schedule.js)',

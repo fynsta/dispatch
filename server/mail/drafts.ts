@@ -4,13 +4,12 @@ import * as log from '../log.ts'
 import { folderFor, noFolder } from './folders.ts'
 import { about, imap, inMailbox, opened, type MailAccount } from './imap.ts'
 import { labelsAreFolders } from './providers.ts'
-import { summaries } from './messages.ts'
+import { saveInto } from './saving.ts'
 import { readMessage } from './reading.ts'
 import { formatPerson, peopleIn } from '../text/addresses.ts'
 import { isTime } from '../text/dates.ts'
 import type { Draft, Saved } from '../api/compose.ts'
-import { expunge, toldOf, uidOf } from './changes.ts'
-import { SUMMARY } from './finding.ts'
+import { expunge, toldOf } from './changes.ts'
 import { parseHtmlFragment } from '../text/html.ts'
 import { htmlToMarkdown } from '../text/htmlToMarkdown.ts'
 import { messageIdIn } from '../text/mime.ts'
@@ -43,13 +42,7 @@ export async function saveToSent(account: MailAccount, raw: Buffer) {
 export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { folder: string; uid: number | null; uidvalidity?: number | string } | null): Promise<Omit<Saved, 'accountId'>> {
   const folder = await folderFor(account, 'drafts')
   if (!folder) throw noFolder(account, 'drafts')
-  let { uid, uidValidity }: { uid?: number; uidValidity?: bigint } =(await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])) || {}
-  // A host without UIDPLUS doesn't report the UID it assigned; the draft is the newest message with its Message-ID.
-  if (!uid) {
-    const messageId = messageIdIn(raw)
-    if (messageId) ({ uid, uidValidity } = await inMailbox(account, folder, async (client) => ({ uid: await uidOf(account, client, messageId), uidValidity: opened(client).uidValidity })))
-  }
-  if (uid) await keepDraft(account, folder, uid, uidValidity).catch((error) => log.warn('drafts: could not keep the saved draft in the copy', { ...about(account), error }))
+  const { uid, uidValidity } = await saveInto(account, folder, raw, ['\\Draft', '\\Seen'])
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
   if (uid) await discardStrays(account, folder, raw, uid).catch((error) => log.warn('drafts: could not delete an earlier copy', { ...about(account), error }))
   return { folder, uid: uid ?? null, ...(uid && uidValidity && { uidvalidity: String(uidValidity) }) }
@@ -60,13 +53,6 @@ async function discardStrays(account: MailAccount, folder: string, raw: Buffer, 
   if (!messageId) return
   const strays = await inMailbox(account, folder, async (client) => ((await client.search({ header: { 'message-id': messageId } }, { uid: true })) || []).filter((other) => other !== uid))
   for (const stray of strays) await discardDraft(account, { folder, uid: stray })
-}
-
-async function keepDraft(account: MailAccount, folder: string, uid: number, uidValidity: bigint | undefined) {
-  const kept = cached.folder(account.id, folder)
-  if (!kept?.complete || (uidValidity && kept.uidvalidity !== String(uidValidity))) return
-  const fetched = await inMailbox(account, folder, (client) => client.fetchAll(String(uid), SUMMARY, { uid: true }))
-  cache.put(account.id, folder, await summaries(account, folder, fetched, { full: true }))
 }
 
 export async function discardDraft(account: MailAccount, { folder, uid, uidvalidity }: { folder: string; uid: number | null; uidvalidity?: number | string }) {

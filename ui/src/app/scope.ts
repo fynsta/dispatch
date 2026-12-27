@@ -23,6 +23,7 @@ import { useBooking } from './useBooking'
 import { useExtensions } from '../extensions/useExtensions'
 import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
+import { useLargeFiles } from './useLargeFiles'
 import { useMailFiles } from './useMailFiles'
 import { useOpenedOut } from './useOpenedOut'
 import { usePeople } from './usePeople'
@@ -45,6 +46,7 @@ export type AppScope = {
   composer: ReturnType<typeof useCompose>
   triage: ReturnType<typeof useTriage>
   files: ReturnType<typeof useMailFiles>
+  largeFiles: ReturnType<typeof useLargeFiles>
   saved: ReturnType<typeof useSearches>
   nav: ReturnType<typeof useNavigation>
   windows: ReturnType<typeof windowLinks>

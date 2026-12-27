@@ -1,4 +1,4 @@
-import type { Summary } from '../api/mail.ts'
+import type { SearchOrder, Summary } from '../api/mail.ts'
 
 export const FEEDS = 'feeds'
 
@@ -39,7 +39,11 @@ export const newestFirst = (a: Summary, b: Summary): number => (b.woke ?? b.date
 
 const newestLast = (a: Summary, b: Summary): number => newestFirst(b, a)
 
-export const dateOrder = (oldestOnTop: boolean) => (oldestOnTop ? newestLast : newestFirst)
+export const attachedBytes = ({ files = [] }: Pick<Summary, 'files'>): number => files.reduce((sum, file) => sum + file.size, 0)
+
+const largestFirst = (a: Summary, b: Summary): number => attachedBytes(b) - attachedBytes(a) || newestFirst(a, b)
+
+export const pageOrder = (order: SearchOrder | undefined) => (order === 'oldest' ? newestLast : order === 'largest' ? largestFirst : newestFirst)
 
 export const newestAcross = <A, M extends Summary>(results: { account: A; messages: M[] }[]) =>
   results.flatMap(({ account, messages }) => messages.map((message) => ({ ...message, account }))).sort(newestFirst)

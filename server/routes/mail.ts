@@ -3,6 +3,7 @@ import { byFolder, listedAt } from '../mail/listed.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { answerReceipt } from '../mail/outgoing.ts'
+import { deleteFiles, undeleteFiles } from '../mail/deletedfiles.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as mailbox from '../mail/mailbox.ts'
 import { autoReply, setAutoReply } from '../mail/autoreply.ts'
@@ -175,6 +176,16 @@ export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withd
     res.json({})
   })
   app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to, req.body.forGood) }))
+
+  app.post('/api/files/delete', async (req, res) => {
+    const { item, files } = req.body
+    res.json(await deleteFiles(getAccount(item.accountId), item, files))
+  })
+
+  app.post('/api/files/undelete', async (req, res) => {
+    await undeleteFiles(getAccount(req.body.copy.accountId), req.body)
+    res.json({})
+  })
 
   app.post('/api/labels', async (req, res) => {
     await labelMail(getAccount(req.body.accountId), req.body.conversations, { add: req.body.add, remove: req.body.remove })

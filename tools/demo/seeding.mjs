@@ -2,6 +2,7 @@ import { addDays, dayKey, startOfDay, startOfWeek } from '../../server/text/date
 import { cn, stamp } from '../../server/calendar/ical.ts'
 import { escapeText } from '../../server/text/contentlines.ts'
 import { personIn } from '../../server/text/addresses.ts'
+import { MB } from '../../server/text/sizes.ts'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_AI, DEMO_FEEDS } = process.env
 
@@ -83,7 +84,8 @@ export function contentOf({ text = '', html, images, calendar, attachments = [] 
   if (calendar) parts.push([`text/calendar; charset=utf-8; method=${calendar.method}`, calendar.text])
   const [contentType, body] = parts.length === 1 ? [parts[0][0], crlf(parts[0][1])] : ['multipart/alternative; boundary="seed"', [...parts.flatMap(([type, part]) => ['--seed', `Content-Type: ${type}`, '', crlf(part)]), '--seed--', ''].join('\r\n')]
   if (!attachments.length) return { contentType, body }
-  const files = attachments.flatMap((a) => ['--files', `Content-Type: ${a.type ?? 'application/octet-stream'}; name="${a.filename}"`, `Content-Disposition: attachment; filename="${a.filename}"`, 'Content-Transfer-Encoding: base64', '', a.base64 ?? Buffer.from(a.text ?? '').toString('base64')])
+  const bytesOf = (a) => (a.mb ? Buffer.alloc(a.mb * MB) : Buffer.from(a.text ?? ''))
+  const files = attachments.flatMap((a) => ['--files', `Content-Type: ${a.type ?? 'application/octet-stream'}; name="${a.filename}"`, `Content-Disposition: attachment; filename="${a.filename}"`, 'Content-Transfer-Encoding: base64', '', a.base64 ?? bytesOf(a).toString('base64')])
   return { contentType: 'multipart/mixed; boundary="files"', body: ['--files', `Content-Type: ${contentType}`, '', body, ...files, '--files--', ''].join('\r\n') }
 }
 

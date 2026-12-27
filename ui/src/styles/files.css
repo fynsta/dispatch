@@ -104,6 +104,39 @@
 .file-kind[data-tone='media'] { --tone: #c2418f; }
 .file-kind[data-tone='key'] { --tone: #7d55d0; }
 
+.result-lead .file-kind {
+  width: 100%;
+  height: 100%;
+}
+
+.file-preview {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: var(--s4);
+  text-align: center;
+}
+
+.file-preview .file-kind {
+  width: 56px;
+  height: 56px;
+  font-size: 15px;
+}
+
+.file-preview-name {
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.file-preview-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
 .file-name-stem {
   overflow: hidden;
   text-overflow: ellipsis;

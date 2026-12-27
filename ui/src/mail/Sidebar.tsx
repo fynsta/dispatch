@@ -128,7 +128,7 @@ export function Sidebar({
   })
   const dropInto = useDropInto()
   const total = totalOf(unread)
-  const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split, label: view.label } : view
+  const here = accounts.length === 1 && !view.account ? { ...view, account: accounts[0].id } : view
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, { count = 0, depth = 0, title, spot, color, own, after }: Row = {}) => {
     const on = samePlace(to, here)
     const take = dropInto(placeKey(to), () => !reorder.dragging.current && Boolean(conversations?.fits(to)), () => conversations!.onDrop(to))

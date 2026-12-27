@@ -13,6 +13,7 @@ import { Group, Hint, IconChoice } from '../components/Controls'
 import { TextArea, TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { AccountMark, Pictogram } from '../components/AccountMark'
+import { StorageUsed } from '../components/StorageUsed'
 import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.ts'
 
@@ -124,6 +125,7 @@ export function AccountSettings({
         <div>
           <h2>{accountName(shown)}</h2>
           <div className="muted small">{accountDetail(shown, account.via ? t('Shared mailbox, through {address}', { address: through?.email ?? '' }) : ACCOUNT_KINDS[account.kind])}</div>
+          <StorageUsed account={account}>{t('Storage used')}</StorageUsed>
         </div>
       </div>
 

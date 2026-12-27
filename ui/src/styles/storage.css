@@ -1,0 +1,24 @@
+.storage-used {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-used progress {
+  width: 80px;
+  accent-color: var(--accent);
+}
+
+.storage-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) var(--s3) var(--s3);
+}
+
+.storage-banner:empty {
+  display: none;
+}

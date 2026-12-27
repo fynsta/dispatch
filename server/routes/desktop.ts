@@ -99,7 +99,7 @@ export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread,
     const limit = limitOf(req.query.limit, 10, 100)
     const searched = account ? [account] : listAccounts()
     const at = req.query.at || null
-    const results = await perAccount('search', searched, async (candidate) => ({ account: candidate, ...(await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), false, at, limit)) }))
+    const results = await perAccount('search', searched, async (candidate) => ({ account: candidate, ...(await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), { at, most: limit })) }))
     res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit), ...(searched.length === 1 && { next: results[0].next ?? null }) })
   })
 

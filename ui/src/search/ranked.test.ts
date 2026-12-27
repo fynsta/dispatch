@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ownBy } from '../../../server/text/addresses.ts'
-import { eventEntry, mailEntry, personEntry, taskEntry, type Entry } from '../list/entries'
+import { eventEntry, mailEntry, personEntry, taskEntry, titleOf, type Entry } from '../list/entries'
 import { ranked } from './ranked'
 import type { Correspondent } from '../../../server/api/people.ts'
 import type { Summary } from '../../../server/api/mail.ts'
@@ -17,7 +17,7 @@ const message = (date: string, from: string, to: string, starred = false) => ({ 
 const conversation = (subject: string, messages: Summary[]) => mailEntry(new Thread([{ ...messages[0], subject }, ...messages.slice(1)], subject))
 const mail = (subject: string, date: string) => conversation(subject, [message(date, 'someone@example.com', ME)])
 const person = (name: string, last: string, fromYou: number, saved = false) => personEntry({ name, address: `${name}@example.com`, last, fromYou, saved } as Correspondent)
-const titles = (entries: Entry[]) => entries.map((e) => (e.kind === 'mail' ? e.thread.subject : e.kind === 'event' ? e.event.summary : e.kind === 'task' ? e.task.title : e.person.name))
+const titles = (entries: Entry[]) => entries.map(titleOf)
 
 describe('ranked', () => {
   it('puts title matches first, then the newest, with what is still to come counting as now', () => {
@@ -41,6 +41,16 @@ describe('ranked', () => {
       conversation('Feedback for Northwind', [message('2025-03-01T10:00:00Z', LANDLORD, ME)]),
     ]
     expect(titles(ranked(entries, 'northwind', 'best', NOW, isOwn))).toEqual(['Rent', 'Notice', 'Heating', 'Feedback for Northwind'])
+  })
+
+  it('puts the conversations with the largest attachments first', () => {
+    const withFiles = (date: string, ...sizes: number[]) => ({ ...message(date, 'someone@example.com', ME), files: sizes.map((size, i) => ({ name: `${i}.pdf`, size, type: 'application/pdf' })) })
+    const entries = [
+      event('Offsite', '2026-11-22T09:00:00Z'),
+      conversation('One file', [withFiles('2026-11-20T10:00:00Z', 5_000)]),
+      conversation('Two messages', [withFiles('2026-01-01T10:00:00Z', 3_000), withFiles('2026-01-02T10:00:00Z', 1_000, 2_000)]),
+    ]
+    expect(titles(ranked(entries, 'has:attachment', 'largest', NOW, isOwn))).toEqual(['Two messages', 'One file', 'Offsite'])
   })
 
   it('puts those who only wrote to you after the people you wrote to', () => {

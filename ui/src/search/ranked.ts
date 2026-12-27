@@ -2,13 +2,13 @@ import { peopleNamed } from '../../../server/query.ts'
 import { rankedMail, relevance, type Ranked } from '../../../server/relevance.ts'
 import { displayName } from '../../../server/text/addresses.ts'
 import { msOf } from '../../../server/text/dates.ts'
-import { titleOf, type Entry } from '../list/entries'
+import { bytesOf, titleOf, type Entry } from '../list/entries'
 import type { Person } from '../../../server/api/person.ts'
 import type { Correspondent } from '../../../server/api/people.ts'
 import type { SearchOrder } from '../../../server/api/mail.ts'
 
 type IsOwn = (p: Person) => boolean
-const dateOf = (e: Entry) => (e.kind === 'mail' ? e.thread.date : e.kind === 'event' ? e.event.start : e.kind === 'task' ? (e.task.due ?? e.task.created) : (e.person.last ?? '1970-01-01'))
+const dateOf = (e: Entry) => (e.kind === 'mail' ? e.thread.date : e.kind === 'file' ? e.message.date : e.kind === 'event' ? e.event.start : e.kind === 'task' ? (e.task.due ?? e.task.created) : (e.person.last ?? '1970-01-01'))
 
 const youKnow = (person: Correspondent) => Boolean(person.fromYou || person.saved)
 
@@ -20,8 +20,12 @@ function asRanked(e: Entry, isOwn: IsOwn): Ranked {
 
 function inOrder(entries: Entry[], query: string, order: SearchOrder, now: Date, isOwn: IsOwn) {
   const at = (e: Entry) => Math.min(msOf(dateOf(e)), now.getTime())
-  const scores = new Map(order === 'best' ? entries.map((e) => [e, relevance(query, asRanked(e, isOwn), now)]) : [])
-  return entries.toSorted((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (order === 'oldest' ? at(a) - at(b) : at(b) - at(a)))
+  function scoreOf(e: Entry) {
+    if (order === 'best') return relevance(query, asRanked(e, isOwn), now)
+    return order === 'largest' ? bytesOf(e) : 0
+  }
+  const scores = new Map(entries.map((e) => [e, scoreOf(e)]))
+  return entries.toSorted((a, b) => scores.get(b)! - scores.get(a)! || (order === 'oldest' ? at(a) - at(b) : at(b) - at(a)))
 }
 
 export function ranked(entries: Entry[], query: string, order: SearchOrder, now: Date, isOwn: IsOwn) {

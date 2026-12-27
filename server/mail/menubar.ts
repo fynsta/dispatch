@@ -15,7 +15,7 @@ export async function menuBarMail(limit: number, searches: SavedSearch[]) {
   const results = await perAccount('search', accounts, async (account) => {
     const loud = await loudIn(account, searches)
     const hasDone = await hasDoneFolder(account, 'INBOX')
-    const { messages } = await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)
+    const { messages } = await sourceOf(account.id).search('INBOX', 'is:unread in:inbox')
     return { account, messages: messages.filter(loud).map((m) => ({ ...m, hasDoneFolder: hasDone })) }
   })
   return latestUnread(results.filter((result) => result.messages), limit, accounts.length > 1)

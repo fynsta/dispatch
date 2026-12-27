@@ -163,10 +163,10 @@ export class FakeHost {
     return Array.isArray(fields) ? added : added[0]
   }
 
-  store(box, { source, flags = [], labels = [], threadId = null, internalDate, unreadable = null, ...fields }) {
+  store(box, { source, flags = [], labels = [], threadId = null, internalDate, unreadable = null, structure = null, ...fields }) {
     const raw = Buffer.from(source ?? rawMessage(fields))
     const envelope = envelopeOf(raw)
-    const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope, unreadable }
+    const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope, unreadable, structure }
     if (this.gmail) message.emailId = String(++this.emailIds)
     if (this.slowIndex) message.unindexed = true
     box.messages.push(message)
@@ -331,6 +331,10 @@ export class FakeImapFlow extends EventEmitter {
     }))
   }
 
+  async getQuota() {
+    return false
+  }
+
   async status(path, query) {
     this.record('status', path, query)
     return this.statusOf(path)
@@ -364,7 +368,7 @@ export class FakeImapFlow extends EventEmitter {
     if (query.labels && this.host.gmail) result.labels = new Set([...m.labels].filter((l) => !(l === '\\Draft' && this.host.box(this.mailbox.path).specialUse === '\\Drafts')))
     if (query.source) result.source = m.source
     if (query.size) result.size = m.source.length
-    if (query.bodyStructure) result.bodyStructure = { type: valueOf(fieldsOf(m.source), 'content-type')?.split(';')[0].toLowerCase(), parameters: {}, size: bodyOf(m.source).length }
+    if (query.bodyStructure) result.bodyStructure = m.structure ?? { type: valueOf(fieldsOf(m.source), 'content-type')?.split(';')[0].toLowerCase(), parameters: {}, size: bodyOf(m.source).length }
     if (query.headers) {
       const lines = fieldsOf(m.source).filter((f) => query.headers === true || query.headers.includes(f.name)).flatMap((f) => f.lines)
       result.headers = Buffer.from(lines.join('\r\n') + this.host.headersEnd)

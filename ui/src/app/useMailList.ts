@@ -7,7 +7,7 @@ import { sameMessage, threadsOf, type Thread } from '../mail/threads'
 import { EVERY } from '../../../server/mail/listed.ts'
 import { sectionOf, type View } from '../mail/view'
 import { useData } from './data'
-import { mailEntry, mailId, tasksIn, threadsIn } from '../list/entries'
+import { filesIn, mailEntry, mailId, tasksIn, threadsIn, type Entry, type FileEntry } from '../list/entries'
 import { useEntries } from '../list/useEntries'
 import { ranked } from '../search/ranked'
 import { foundEntries, inScope, type SearchFound } from '../search/results'
@@ -15,6 +15,7 @@ import { useNow } from '../useNow'
 import { useConversationSizes } from './useConversationSizes'
 import { useHeldChanges } from './useHeldChanges'
 import { useMailPages } from './useMailPages'
+import { largeFiles } from '../mail/largeFiles'
 import type { Summary } from '../../../server/api/mail.ts'
 
 const AHEAD = 10
@@ -24,6 +25,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const { scope } = useView()
   const now = useNow()
   const ofFeeds = sectionOf(view) === 'feeds'
+  const ofFiles = view.role === 'attachments' && !search
   const [seen, setSeen] = useState(shown)
   const [found, setFound] = useState<SearchFound | null>(null)
   const [reading, setReading] = useState(false)
@@ -45,19 +47,24 @@ export function useMailList(view: View, search: string, shown: boolean) {
     if (again) pendingOpen.current = { id: again.id, where }
   }
 
-  const order = search && !ofFeeds ? settings.searchOrder : ofFeeds ? settings.feedOrder : settings.listOrder
+  const order = ofFeeds ? settings.feedOrder : search ? settings.searchOrder : ofFiles ? 'largest' : settings.listOrder
   const oldestOnTop = order === 'oldest'
+  const largestFirst = order === 'largest'
   const held = useHeldChanges()
   const isOpen = (m: Summary) => Boolean(read.current?.messages.some((o) => o.id === m.id))
-  const { messages, setMessages, hasMore, unloaded, loading, stale, reload, refresh, latest, loadMore, showLastListed } = useMailPages({ view, search, order, held, isOpen, onLoaded: reopenKept })
+  const { messages, setMessages, hasMore: moreMessages, unloaded, loading, stale, reload, refresh, latest, loadMore, showLastListed } = useMailPages({ view, search, order, held, isOpen, onLoaded: reopenKept })
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  const { files, hasMore } = useMemo(() => (ofFiles ? largeFiles(messages, moreMessages) : { files: [], hasMore: moreMessages }), [ofFiles, messages, moreMessages])
   const threads = useMemo(() => {
+    if (ofFiles) return []
     const inOrder = oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)
-    return order === 'best' ? threadsIn(ranked(inOrder.map(mailEntry), search, 'best', new Date(), isOwn)) : inOrder
-  }, [messages, oldestOnTop, order, search, isOwn])
+    return order === 'best' || largestFirst ? threadsIn(ranked(inOrder.map(mailEntry), search, order, new Date(), isOwn)) : inOrder
+  }, [ofFiles, messages, oldestOnTop, order, search, isOwn])
   const entries = useMemo(() => {
+    if (ofFiles) return ranked(files.filter((f) => !hidden.has(f.id)), search, 'largest', now, isOwn)
     const mail = threads.map(mailEntry)
     return found ? ranked([...mail, ...foundEntries(found)].filter((e) => inScope(scope, e.kind)), search, order ?? 'newest', now, isOwn) : mail
-  }, [threads, found, scope, search, order, now, isOwn])
+  }, [ofFiles, files, hidden, threads, found, scope, search, order, now, isOwn])
   const aloneId = alone ? mailId(alone.thread) : undefined
   const selection = useEntries(entries, { unlisted: aloneId })
   const { selected, selectedId, select, checked, setChecked } = selection
@@ -107,12 +114,12 @@ export function useMailList(view: View, search: string, shown: boolean) {
     reload().then(hideSplash)
   }, [accountIds, view, search, reload, seen])
 
-  const hidden = useRef(false)
+  const wasHidden = useRef(false)
   useEffect(() => {
-    if (!shown) return void (hidden.current = true)
+    if (!shown) return void (wasHidden.current = true)
     setSeen(true)
-    if (hidden.current && seen && !search) refresh()
-    hidden.current = false
+    if (wasHidden.current && seen && !search) refresh()
+    wasHidden.current = false
   }, [shown])
 
   useEffect(() => {
@@ -234,6 +241,20 @@ export function useMailList(view: View, search: string, shown: boolean) {
     return all ?? threadsIn(selection.actedOn)
   }
 
+  const targetFiles = () => (onOpenOne ? [] : filesIn(selection.actedOn))
+  const filesWith = (row: FileEntry) => (checked.has(row.id) ? filesIn(selection.checkedEntries) : [row])
+  function hideFiles(gone: FileEntry[]) {
+    const ids = new Set(gone.map((f) => f.id))
+    const stays = (e: Entry) => !ids.has(e.id)
+    const next = entries.slice(selection.index).find(stays) ?? entries.findLast(stays)
+    setHidden((before) => new Set([...before, ...ids]))
+    if (next) select(next.id)
+    setChecked(new Set())
+  }
+  function showFiles(back: FileEntry[]) {
+    const ids = new Set(back.map((f) => f.id))
+    setHidden((before) => new Set([...before].filter((id) => !ids.has(id))))
+  }
   const targetTasks = () => (onOpenOne ? [] : tasksIn(selection.actedOn))
 
   function step(delta: number) {
@@ -255,6 +276,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const at = selection.index
     const near = entries.slice(at).find((e) => e.kind === 'mail') ?? entries.slice(0, at).findLast((e) => e.kind === 'mail')
     if (near) select(near.id)
+    return Boolean(near)
   }
 
   const pickedWith = (row: Thread) => (isChecked(row) ? threads.filter(isChecked) : [row])
@@ -293,6 +315,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
     pendingOpen,
     keepOpen,
     oldestOnTop,
+    largestFirst,
     threads,
     sizes,
     askSizes,
@@ -311,6 +334,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
     loadMore,
     targets,
     targetTasks,
+    ofFiles,
+    targetFiles,
+    filesWith,
+    hideFiles,
+    showFiles,
     step,
     check: selection.check,
     extend: selection.extend,

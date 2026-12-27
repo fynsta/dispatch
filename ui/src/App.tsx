@@ -34,6 +34,7 @@ import { useBooking } from './app/useBooking'
 import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
+import { useLargeFiles } from './app/useLargeFiles'
 import { useMailFiles } from './app/useMailFiles'
 import { ListProvider, useLists } from './app/listing'
 import { usePeople } from './app/usePeople'
@@ -177,7 +178,7 @@ function Main() {
   useEffect(() => {
     const account = mailAccountOf(view)
     if (account && accounts && !accounts.some((a) => a.id === account)) setView({})
-    else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
+    else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id, role: view.role })
   }, [accounts, view.account, together])
 
   useEffect(() => {
@@ -252,6 +253,7 @@ function Main() {
     unfollow: feedOps.confirmUnfollow,
   })
   const { markDone, canMarkDone, hasLabels } = triage
+  const largeFiles = useLargeFiles({ showListedFile: files.showListedFile, openAlone, openAt: triage.openAt })
 
   const answering = () => (openThread ? reader.current?.answering() : undefined)
 
@@ -301,14 +303,16 @@ function Main() {
   }
   const found = useFound({ ...findIn, searched: searchedElsewhere })
   const openEntry = (e: Entry) =>
-    e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'event' ? calendar.showEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
+    e.kind === 'mail' ? nav.openAlone(e.thread.latest) : e.kind === 'file' ? void largeFiles.open(e) : e.kind === 'event' ? calendar.showEvent(e.event) : e.kind === 'task' ? tasks.showTask(e.task.id) : people.showPerson(e.person.address, e.person)
   const results = useResults({ list: lists.mail, found, search: searchedElsewhere })
   const typedEntries = useFoundWhileTyping({ typed, findIn, scope: looking.scope, order: settings.searchOrder, isOwn: data.isOwn })
   const foundWhileTyping = { entries: typedEntries, context: { lists: tasks.taskData?.lists ?? [], accounts: accounts ?? [], isOwn: data.isOwn }, onOpen: openEntry }
 
   const folderOfView = view.folder ? viewedFolder(folders, view) : undefined
   const title = listTitle({ searching, inContacts, inFeeds, folder: folderOfView, label: view.label, role: view.role, split: splitShown?.name })
-  const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
+  const severalAccounts = (accounts?.length ?? 0) > 1
+  const accountsShown = view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
+  const subtitle = searching ? t('“{search}”', { search }) : severalAccounts ? accountsShown : ''
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
   const picked = openThread ? 0 : all ? all.length : checked.size
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
@@ -329,7 +333,7 @@ function Main() {
   })
 
   const scope: AppScope = {
-    data, screen, looking, list, openEntry, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
+    data, screen, looking, list, openEntry, composer, triage, files, largeFiles, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side, history, results, foundWhileTyping,
     accounts: accounts ?? [], answering, arrived, besideList, dictating,
     elsewhere, folderOfView, feedIcons, inContacts, inFeeds, kb,

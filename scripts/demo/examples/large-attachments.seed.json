@@ -1,0 +1,11 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Raw footage from the harbor", "text": "Hi Mila,\n\nhere is the footage, uncut.\n\nJonas", "minutesAgo": 420000, "seen": true, "thread": "3001", "messageId": "<footage@test.local>", "attachments": [{ "filename": "harbor-1.mov", "type": "video/quicktime", "mb": 11 }, { "filename": "harbor-2.mov", "type": "video/quicktime", "mb": 9 }] },
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Site plans, all floors", "text": "Hi Mila,\n\nthe plans are attached.\n\nAnna", "minutesAgo": 200000, "seen": true, "messageId": "<plans@northwind.test>", "attachments": [{ "filename": "Site-plans.zip", "type": "application/zip", "mb": 14 }] },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Offsite pictures", "text": "Hi Mila,\n\na few pictures from the lake.\n\nLena", "minutesAgo": 90000, "seen": true, "thread": "3002", "messageId": "<pictures@test.local>", "attachments": [{ "filename": "Offsite.zip", "type": "application/zip", "mb": 7.4 }] },
+    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nthe draft is attached.\n\nTom", "minutesAgo": 1500, "seen": true, "thread": "3003", "messageId": "<contract@becker-legal.test>", "attachments": [{ "filename": "Contract.pdf", "type": "application/pdf", "mb": 0.3 }] },
+    { "from": "Lufthansa <booking@lufthansa.test>", "subject": "Your flight to Lisbon", "text": "Booking LH1166, Frankfurt to Lisbon.", "minutesAgo": 300, "thread": "3004" },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 60, "thread": "3005" }
+  ]
+}

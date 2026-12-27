@@ -1,11 +1,13 @@
 import { Bell, BellOff, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronUp, CircleCheck, CirclePlus, Clock, FolderInput, Forward, Mail, MailOpen, PanelLeftClose, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type * as React from 'react'
-import { number, roughly, t } from '../i18n'
+import { size } from '../../../server/text/sizes.ts'
+import { locale, number, roughly, t } from '../i18n'
 import { poppedOut } from '../api'
 import { HeadSlot, SectionHead } from '../components/SectionHead'
 import { shown, titled } from '../keys'
 import { fitting, HeadMore, PickAll } from '../components/Toolbar'
 import { Action } from '../components/Action'
+import { bytesOf, mailEntry } from '../list/entries'
 import { actionOf, onConversations, type ConversationActionId } from './actions'
 import type { AppLayoutScope } from './layout'
 
@@ -71,6 +73,13 @@ function conversationActions(scope: AppLayoutScope, lead?: React.ReactNode) {
     const { label, available, run } = onConversations(id, list, scope.triage.acting)
     return <Action icon={icon} label={label} keys={scope.data.k(id)} disabled={!available} onClick={run} />
   }
+  if (scope.list.ofFiles && !openThread)
+    return (
+      <div className="actions">
+        {lead}
+        {actionButton(scope, 'delete', <Trash2 size={18} />)}
+      </div>
+    )
   return (
     <div className="actions">
       {lead && (
@@ -120,12 +129,14 @@ function backToList(scope: AppLayoutScope) {
 }
 
 function pickedInList(scope: AppLayoutScope) {
-  const { all, threads, pickAll, setChecked, gathering } = scope.list
+  const { all, entries, checked, pickAll, setChecked, gathering, largestFirst } = scope.list
   const { picked } = scope
+  const chosen = all?.map(mailEntry) ?? entries.filter((e) => checked.has(e.id))
+  const bytes = largestFirst ? chosen.reduce((sum, e) => sum + bytesOf(e), 0) : 0
   return (
     <>
-      <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
-      {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
+      <PickAll picked={picked} total={all ? all.length : entries.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
+      {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : [t('{n} selected', { n: picked }), bytes && size(bytes, { t, locale })].filter(Boolean).join(' · ')}</span>}
     </>
   )
 }

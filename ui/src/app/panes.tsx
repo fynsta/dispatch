@@ -147,7 +147,7 @@ function listPage(scope: AppLayoutScope) {
   const { shownConversation } = scope.composer
   if (previewsPerson(scope) && people.shownPerson) return <div className="result-preview">{personPanel(scope, people.shownPerson)}</div>
   if (besideList && results.previewed)
-    return <EntryPreview entry={results.previewed} calendar={calendar} tasks={tasks} accounts={accounts} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
+    return <EntryPreview entry={results.previewed} calendar={calendar} tasks={tasks} accounts={accounts} largeFiles={scope.largeFiles} onPerson={people.showPerson} onClose={scope.list.selectNearestConversation} />
   if (openThread) return shownConversation ? conversationReader(scope, openThread, shownConversation) : <div className="empty" />
   return arrived && !lone && !besideList ? messageList : <div className="empty" />
 }

@@ -438,6 +438,13 @@
   margin-left: calc(var(--s2) - var(--row-gap, 14px));
 }
 
+.row-bytes {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .date {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;

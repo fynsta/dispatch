@@ -1077,6 +1077,34 @@ describe('pages of a search', () => {
   })
 })
 
+describe('the largest first', () => {
+  const file = (size, name = 'file.pdf') => ({ name, size, type: 'application/pdf' })
+  const largest = (options = {}) => cachePages.searchPage('a', [{ path: 'INBOX' }], 'has:attachment', { order: 'largest', ...options })
+
+  it('orders by what all of a message’s files take, then by date, with sizes not known yet last', () => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, subject: 'two files', attachment: true, date: '2020-10-01T10:00:00.000Z', files: [file(4000), file(3000, 'b.pdf')] }),
+      record({ uid: 2, subject: 'one file', attachment: true, files: [file(5000)] }),
+      record({ uid: 3, subject: 'one file, later', attachment: true, date: '2026-10-02T10:00:00.000Z', files: [file(5000)] }),
+      record({ uid: 4, subject: 'unknown', attachment: true, date: '2026-10-03T10:00:00.000Z' }),
+    ])
+    expect(largest().messages.map((m) => m.subject)).toEqual(['two files', 'one file, later', 'one file', 'unknown'])
+  })
+
+  it('pages through every message once', () => {
+    cache.put('a', 'INBOX', Array.from({ length: 7 }, (_, i) => record({ uid: i + 1, attachment: true, files: [file([10, 30, 20, 30, 5, 30, 0][i])] })))
+    const uids = []
+    let after = null
+    for (let i = 0; i < 9; i++) {
+      const page = largest({ after, most: 2 })
+      uids.push(...page.messages.map((m) => m.uid))
+      if (!page.left) break
+      after = cachePages.afterOf(page.messages.at(-1))
+    }
+    expect(uids).toEqual([6, 4, 2, 3, 1, 5, 7])
+  })
+})
+
 describe('search of non-ASCII text', () => {
   beforeEach(() =>
     cache.put('a', 'INBOX', [

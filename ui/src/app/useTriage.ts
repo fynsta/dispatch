@@ -19,6 +19,7 @@ import { useMailDrag } from './useMailDrag'
 import { useMarking } from './useMarking'
 import { useMuting } from './useMuting'
 import { usePages } from './usePages'
+import { useUndoably } from './useUndoably'
 import { useUnsubscribing } from './useUnsubscribing'
 import type { Answer } from '../../../server/api/routes.ts'
 import type { MailingList, Summary } from '../../../server/api/mail.ts'
@@ -27,7 +28,6 @@ import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
 
 export type AsksFirst = (list: Thread[], title: string, confirm: string, run: () => void) => boolean
-export type SendUndoably = (request: Promise<unknown>, done: string, undoWith: () => Promise<unknown>) => Promise<void>
 export type Move = (list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) => Promise<unknown>
 
 const isSnooze = (to: Destination): to is { until: Date } => typeof to === 'object' && 'until' in to
@@ -65,7 +65,8 @@ export function useTriage({
   unfollow: (ids: string[]) => void
 }) {
   const { accounts, notify, k, folders, refreshFolders, makeFolder, refreshUnread, uncountDrafts, muted, draftReplies, scheduled, isOwn, nameOf } = useData()
-  const { setOverlay, remember, forget } = useScreen()
+  const { setOverlay, remember } = useScreen()
+  const sendUndoably = useUndoably()
   const { viewRole, viewKey, latestView } = useView()
   const { latest, hold, takeOut, settled, threads, all: bulk, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
@@ -82,8 +83,8 @@ export function useTriage({
     return true
   }
 
-  const { markRead, readOnOpen, star, readUndoably, toggleRead } = useMarking({ facts, asksFirst, sendUndoably })
-  const { mutingOf, toggleMute, mailingListOf, toggleMuteList, muteListLabel } = useMuting({ facts, asksFirst, sendUndoably, move })
+  const { markRead, readOnOpen, star, readUndoably, toggleRead } = useMarking({ facts, asksFirst })
+  const { mutingOf, toggleMute, mailingListOf, toggleMuteList, muteListLabel } = useMuting({ facts, asksFirst, move })
   const { unsubscribe, unsubscribesInOneClick, unsubscribeFromAll } = useUnsubscribing({ facts, asksFirst, move, unfollow })
 
   function remove(list: Thread[], done: string) {
@@ -118,13 +119,6 @@ export function useTriage({
   }
 
   const sayReadOnly = (list: Thread[]) => notify(t('You may read mail in {folder}, but not move or delete it.', { folder: folderNameOf(list.find((t) => !mayMove([t]))!) }))
-
-  async function sendUndoably(request: Promise<unknown>, done: string, undoWith: () => Promise<unknown>) {
-    const undo: Undo = { run: async () => (await request, await undoWith(), notify(t('Undone'))) }
-    remember(undo)
-    notify(done, true)
-    if (!(await settled(request))) forget(undo)
-  }
 
   const snoozeRequest = (list: Thread[], at: Date) => call('POST /api/snooze', { threads: list.map((t) => t.conversation()), at: at.toISOString() })
 
@@ -358,6 +352,7 @@ export function useTriage({
     chooseLabels,
     labelMenu,
     rowMenu,
+    openAt,
     openRowMenu,
     acting,
     canMarkDone: (thread: Thread) => onConversations('done', [thread], acting).available,

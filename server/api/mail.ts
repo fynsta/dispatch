@@ -255,6 +255,9 @@ export type Moved = v.InferOutput<typeof Moved>
 /** A message by location. */
 export const Item = v.object({ accountId: v.string(), folder: v.string(), uid: v.number(), messageId: v.optional(v.nullable(v.string())) })
 export type Item = v.InferOutput<typeof Item>
+/** How to undo deleting a message's files: the message with them, moved to Trash, and the `copy` that took its place. */
+export const Resaved = v.object({ original: Moved, copy: Item })
+export type Resaved = v.InferOutput<typeof Resaved>
 /** A conversation as the server completes it: its messages, the Message-IDs they have and reply to, and the host's thread ID. */
 export const Conversation = v.object({ items: v.array(Item), ids: v.optional(v.array(v.string())), threadId: v.optional(v.nullable(v.string())) })
 export type Conversation = v.InferOutput<typeof Conversation>
@@ -271,8 +274,8 @@ export type Restored = v.InferOutput<typeof Restored>
 export const FolderSize = v.object({ folders: v.number(), messages: v.number() })
 export type FolderSize = v.InferOutput<typeof FolderSize>
 /**
- * A view's list or search in it: `account` is a source ID, `role` a folder role, `split` an inbox split ID. `label` is
- * an Outlook label, whose mail is in any of the account's folders.
+ * A view's list or search in it: `account` is a source ID, `role` a folder role or `attachments` for all mail with
+ * attachments, `split` an inbox split ID. `label` is an Outlook label, whose mail is in any of the account's folders.
  */
 export const View = v.object({ account: v.optional(v.string()), folder: v.optional(v.string()), role: v.optional(v.string()), split: v.optional(v.string()), label: v.optional(v.string()), q: v.optional(v.string()) })
 export type View = v.InferOutput<typeof View>
@@ -284,8 +287,8 @@ export const Unsubscribed = v.object({ how: v.picklist(['one-click', 'mail', 'pa
 export type Unsubscribed = v.InferOutput<typeof Unsubscribed>
 export const ListOrder = v.picklist(['newest', 'oldest'])
 export type ListOrder = v.InferOutput<typeof ListOrder>
-/** Search results by the best match (the words in a title first, then the newest), or by time either way. */
-export const SearchOrder = v.picklist(['best', ...ListOrder.options])
+/** Search results by the best match (the words in a title first, then the newest), by time either way, or by the size of their attachments. */
+export const SearchOrder = v.picklist(['best', ...ListOrder.options, 'largest'])
 export type SearchOrder = v.InferOutput<typeof SearchOrder>
 /** A mailing list to mute or unmute in an account, by its List-Id. */
 export const MutedList = v.object({ accountId: v.string(), id: v.string(), name: v.optional(v.string()) })
@@ -429,6 +432,9 @@ export const routes = {
   'POST /api/refresh': { body: v.object({ accountId: v.string(), folder: v.optional(v.string()) }), answer: nothing },
   // `forGood` lets mail moved to Trash from Trash or Spam be deleted.
   'POST /api/move': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: MoveTo, forGood: v.optional(v.boolean()) }), answer: v.object({ undo: v.array(Moved) }) },
+  // Swaps files of a message for small text files that say so: `files` are their places in its summary's `files`.
+  'POST /api/files/delete': { body: v.object({ item: Item, files: v.array(v.number()) }), answer: Resaved },
+  'POST /api/files/undelete': { body: Resaved, answer: nothing },
   // Gmail's labels, given as folder paths, or Outlook's categories, by name.
   'POST /api/labels': {
     body: v.object({

@@ -11,6 +11,7 @@ import * as mailMessages from './messages.ts'
 import * as drafts from './drafts.ts'
 import * as correspondents from './correspondents.ts'
 import * as mailWatch from './watch.ts'
+import { storageOf } from './storage.ts'
 
 let account
 let client
@@ -55,6 +56,14 @@ describe('mail against Dovecot', () => {
       Junk: 'spam',
       Trash: 'trash',
     })
+  })
+
+  it('tells how full the account is', async () => {
+    const { used } = await storageOf(account)
+    await put('Archive', { subject: 'Plans', body: 'x'.repeat(100_000), date: new Date(Date.UTC(2026, 7, 1)) })
+    const after = await storageOf(account)
+    expect(after.limit).toBe(2 * 1024 ** 3)
+    expect(after.used - used).toBeGreaterThanOrEqual(97 * 1024)
   })
 
   it('pages through the inbox, newest first in fifty', async () => {

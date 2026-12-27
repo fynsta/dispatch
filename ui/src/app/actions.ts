@@ -19,7 +19,8 @@ export type ActionScope = Pick<
   | 'openConversationLength'
 > & {
   composer: Pick<AppScope['composer'], 'compose' | 'forward' | 'forwardAll' | 'reply' | 'composeInWindow'>
-  list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'targetTasks' | 'pickAll'>
+  list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'targetTasks' | 'targetFiles' | 'pickAll'>
+  largeFiles: Pick<AppScope['largeFiles'], 'remove'>
   triage: Pick<AppScope['triage'], 'acting' | 'mailingListOf'>
   data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
   screen: Pick<AppScope['screen'], 'undoLast' | 'setOverlay'>
@@ -134,7 +135,9 @@ const ONCE_ELSEWHERE = new Set(['undo', 'task-done', 'task-important', 'task-del
 
 const ON_TASKS: Partial<Record<ConversationActionId, TaskActionId>> = { done: 'task-done', delete: 'task-delete', star: 'task-important' }
 
-function onTargetTasks(id: ConversationActionId, s: ActionScope) {
+function onOtherTargets(id: ConversationActionId, s: ActionScope) {
+  const files = s.list.targetFiles()
+  if (files.length) return id === 'delete' ? { label: t('Delete'), available: true, run: () => s.largeFiles.remove(files) } : undefined
   const tasks = s.list.targetTasks()
   const taskId = ON_TASKS[id]
   return taskId && tasks.length ? onTasks(tasks, s.tasks.taskData?.lists ?? [], s.tasks.actions)[taskId] : undefined
@@ -142,13 +145,13 @@ function onTargetTasks(id: ConversationActionId, s: ActionScope) {
 
 const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action => ({
   group,
-  label: (s) => (targets(s).length ? ON_CONVERSATIONS[id].label(targets(s), s.triage.acting) : (onTargetTasks(id, s)?.label ?? ON_CONVERSATIONS[id].label([], s.triage.acting))),
-  available: (s) => mailOrFeeds(s) && (availableOn(id, targets(s), s.triage.acting) || Boolean(onTargetTasks(id, s)?.available)),
+  label: (s) => (targets(s).length ? ON_CONVERSATIONS[id].label(targets(s), s.triage.acting) : (onOtherTargets(id, s)?.label ?? ON_CONVERSATIONS[id].label([], s.triage.acting))),
+  available: (s) => mailOrFeeds(s) && (availableOn(id, targets(s), s.triage.acting) || Boolean(onOtherTargets(id, s)?.available)),
   pressable: always,
   run: (s) => {
-    const tasks = onTargetTasks(id, s)
-    if (tasks?.available) tasks.run()
-    return tasks && !targets(s).length ? true : ON_CONVERSATIONS[id].run(targets(s), s.triage.acting)
+    const others = onOtherTargets(id, s)
+    if (others?.available) others.run()
+    return others && !targets(s).length ? true : ON_CONVERSATIONS[id].run(targets(s), s.triage.acting)
   },
 })
 

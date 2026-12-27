@@ -22,6 +22,10 @@ export function watch(account: MailAccount, onNew: OnNew, onChange?: (account: M
   connect(watcher)
 }
 
+const expected = new Set<string>()
+export const expect = (accountId: string, messageId: string) => void expected.add(`${accountId} ${messageId}`)
+export const unexpect = (accountId: string, messageId: string) => expected.delete(`${accountId} ${messageId}`)
+
 const stillWatched = (watcher: Watcher) => watchers.get(watcher.account.id) === watcher
 
 function connectNow(watcher: Watcher | undefined) {
@@ -96,9 +100,10 @@ async function passOn(watcher: Watcher, live: ImapFlow, fetch: () => Promise<Fet
   const top = found.reduce((most, m) => Math.max(most, m.uid), watcher.known ?? 0)
   const arrived = await summaries(account, 'INBOX', found, { full: true })
   log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: arrived.filter((m) => !m.seen).length, ...(late && { late }) })
-  const stayed = await watcher.onNew(account, arrived, { uidvalidity: String(opened(live).uidValidity), ...(late && { late }) })
+  const news = arrived.filter((m) => !(m.messageId && unexpect(account.id, m.messageId)))
+  const stayed = news.length ? await watcher.onNew(account, news, { uidvalidity: String(opened(live).uidValidity), ...(late && { late }) }) : []
   watcher.known = top
-  const kept = Array.isArray(stayed) ? arrived.filter((m) => stayed.some((s) => s.uid === m.uid)) : arrived
+  const kept = Array.isArray(stayed) ? arrived.filter((m) => !news.includes(m) || stayed.some((s) => s.uid === m.uid)) : arrived
   await keepArrived(account, live, kept)
 }
 

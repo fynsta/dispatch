@@ -5,6 +5,9 @@ import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
 import { MessageList } from '../mail/MessageList'
+import { AccountMark } from '../components/AccountMark'
+import { StorageUsed } from '../components/StorageUsed'
+import type { Account } from '../../../server/api/accounts.ts'
 import { EntryRow } from '../list/EntryRow'
 import { mailId } from '../list/entries'
 import { ResultsHead } from '../search/ResultsHead'
@@ -23,11 +26,11 @@ export function MailList(scope: AppListScope) {
   const { splits, splitsShown, splitShown, inboxView, showSplit, splitOff, moveSearch, doneWithAll } = scope.saved
   const { search, view, viewRole } = scope.looking
   const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders, saveSettings, accountOf } = scope.data
-  const { threads, entries, selectedId, select, selectThread, isChecked, check, sizes, loading, hasMore, loadMore } = scope.list
+  const { threads, entries, selectedId, select, selectThread, isChecked, check, sizes, loading, hasMore, loadMore, largestFirst, ofFiles } = scope.list
   const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, markRead, openInBrowser, acting } = scope.triage
   const { searching, showLabel } = scope.nav
   const { setOverlay } = scope.screen
-  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, openEntry, tasks, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
+  const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, openEntry, tasks, folderOps, folderOfView, results, besideList, hovered, fetchAhead, largeFiles } = scope
   const trashes = search ? [] : trashesOfView(view, accounts, folders, folderOfView)
 
   function clickRow(i: number) {
@@ -80,12 +83,13 @@ export function MailList(scope: AppListScope) {
       answered={hasAnswer}
       forwarded={hasForward}
       size={(thread) => sizes[thread.sizeKey]}
+      showsBytes={largestFirst}
       openedOut={openedOut}
       onOpenMessage={open}
       task={taskMarkOf}
       loading={loading && (!searching || results.mailShown)}
       hasMore={hasMore && (!searching || results.mailShown)}
-      empty={search ? t('Nothing matches.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
+      empty={search ? t('Nothing matches.') : ofFiles ? t('No large attachments.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptied={cleared}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
       entries={entries}
@@ -98,6 +102,7 @@ export function MailList(scope: AppListScope) {
           onCheck={(range) => check(entry.id, range)}
           context={{ lists: tasks.taskData?.lists ?? [], accounts, isOwn }}
           onOpen={() => (select(entry.id), besideList || openEntry(entry))}
+          onMenu={entry.kind === 'file' ? (x, y) => largeFiles.openMenu(entry, x, y) : undefined}
         />
       )}
       banner={
@@ -112,6 +117,7 @@ export function MailList(scope: AppListScope) {
               onOrder={(searchOrder) => saveSettings({ searchOrder })}
             />
           )}
+          {ofFiles && <StorageBanner accounts={view.account ? accounts.filter((a) => a.id === view.account) : accounts} />}
           {splitShown && !search && (
             <SplitBanner
               split={splitShown}
@@ -142,6 +148,18 @@ export function MailList(scope: AppListScope) {
   )
 }
 
+function StorageBanner({ accounts }: { accounts: Account[] }) {
+  return (
+    <div className="storage-banner">
+      {accounts.map((account) => (
+        <StorageUsed key={account.id} account={account}>
+          {accounts.length > 1 ? <><AccountMark account={account} /> {shortName(account, accounts)}</> : t('Storage used')}
+        </StorageUsed>
+      ))}
+    </div>
+  )
+}
+
 function TrashBanner({ everyAccount, onClear }: { everyAccount: boolean; onClear: () => void }) {
   return (
     <div className="list-banner">
@@ -156,7 +174,7 @@ function TrashBanner({ everyAccount, onClear }: { everyAccount: boolean; onClear
 type AppListScope = Pick<
   AppScope,
   | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds'
-  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'folderOps' | 'folderOfView' | 'results' | 'besideList' | 'files'
+  | 'feedIcons' | 'openedOut' | 'open' | 'openEntry' | 'tasks' | 'folderOps' | 'folderOfView' | 'results' | 'besideList' | 'files' | 'largeFiles'
 > & {
   hovered: RefObject<Thread | null>
   fetchAhead: () => void

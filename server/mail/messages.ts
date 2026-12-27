@@ -1,4 +1,4 @@
-import { Splitter } from '@zone-eu/mailsplit'
+import { Splitter, type MimeNode } from '@zone-eu/mailsplit'
 import { bareId, isRobot, ownBy, peopleIn } from '../text/addresses.ts'
 import { addressesOf } from './identities.ts'
 import { fromMail } from '../contacts/saved-names.ts'
@@ -143,20 +143,27 @@ async function shown(m: Fetched) {
   return { snippet: previewOf(text, '', subject), ...(origin && { origin }) }
 }
 
-export function filesIn(part: Part | undefined, inline = false): { name: string; size: number; type: string }[] {
+const nameOf = (part: Part) => part.dispositionParameters?.filename ?? part.parameters?.name
+
+export function filePartsIn(part: Part | undefined, inline = false): Part[] {
   if (!part) return []
-  if (part.childNodes) return part.childNodes.flatMap((child, i) => filesIn(child, inline || (part.type === 'multipart/related' && i > 0)))
-  const name = part.dispositionParameters?.filename ?? part.parameters?.name
+  if (part.childNodes) return part.childNodes.flatMap((child, i) => filePartsIn(child, inline || (part.type === 'multipart/related' && i > 0)))
+  const name = nameOf(part)
   // Apple Mail sends files as named inline parts.
   const attached = part.disposition === 'attachment' || (!inline && Boolean(name))
-  if (!attached || (!name && isCalendarFile({ contentType: part.type }))) return []
-  const size = part.encoding === 'base64' ? Math.floor((part.size ?? 0) * 0.75) : (part.size ?? 0)
-  return [{ name: name ?? 'attachment', size, type: part.type }]
+  return attached && (name || !isCalendarFile({ contentType: part.type })) ? [part] : []
 }
+
+export function fileOf(part: Part) {
+  const size = part.encoding === 'base64' ? Math.floor((part.size ?? 0) * 0.75) : (part.size ?? 0)
+  return { name: nameOf(part) ?? 'attachment', size, type: part.type }
+}
+
+export const filesIn = (part: Part | undefined) => filePartsIn(part).map(fileOf)
 
 export function aboutMeeting(m: Pick<Fetched, 'bodyStructure' | 'headers'>) {
   const calendar = (part: Part): boolean =>
-    isCalendarFile({ contentType: part.type, filename: part.dispositionParameters?.filename ?? part.parameters?.name }) || (part.childNodes ?? []).some(calendar)
+    isCalendarFile({ contentType: part.type, filename: nameOf(part) }) || (part.childNodes ?? []).some(calendar)
   return /^content-class:\s*urn:content-classes:calendarmessage/im.test(m.headers?.toString() ?? '') || (m.bodyStructure ? calendar(m.bodyStructure) : false)
 }
 
@@ -318,10 +325,12 @@ async function alternatives(source: Buffer) {
   splitter.end(source)
   for await (const chunk of splitter) {
     if (chunk.type !== 'node' || !chunk.parentNode || chunk.parentNode.contentType !== 'multipart/alternative') continue
-    found.add((chunk.partNr || []).filter((nr: string | number) => typeof nr === 'number').join('.'))
+    found.add(partNumberOf(chunk))
   }
   return found
 }
+
+export const partNumberOf = ({ partNr }: Pick<MimeNode, 'partNr'>) => (partNr || []).filter((nr) => typeof nr === 'number').join('.')
 
 async function keptFirst<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
   const kept = cache.keptSource(account.id, path, Number(uid))

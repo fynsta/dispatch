@@ -63,7 +63,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       if (openThread && reader.current?.act('close-find')) return true
       if (lone) window.close()
       else if (openThread) close()
-      else if (besideList && selected && selected.kind !== 'mail') selectNearestConversation()
+      else if (besideList && selected && selected.kind !== 'mail' && selectNearestConversation()) return true
       else if (search || searchText !== null) closeSearch()
       else return false
       return true
@@ -97,10 +97,12 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       return true
     case 'menu': {
       const at = openThread ? threads.findIndex((thread) => thread.id === openThread.id) : index
-      if (!threads[at]) return false
+      const file = !openThread && selected?.kind === 'file' ? selected : null
+      if (!threads[at] && !file) return false
       const under = document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions')
       const { x, y } = under ? below(under) : { x: 0, y: 0 }
-      scope.triage.openRowMenu(at, x, y)
+      if (file) scope.largeFiles.openMenu(file, x, y)
+      else scope.triage.openRowMenu(at, x, y)
       return true
     }
     case 'person-into':
@@ -120,6 +122,7 @@ type ShortcutScope = ActionScope &
   Pick<AppScope, 'open' | 'openEntry' | 'openedOut'> & {
     list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads' | 'selected' | 'selectNearestConversation'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>
+    largeFiles: Pick<AppScope['largeFiles'], 'openMenu'>
     nav: Pick<AppScope['nav'], 'closeSearch'>
     looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole'>
     saved: Pick<AppScope['saved'], 'splits' | 'showSplit'>

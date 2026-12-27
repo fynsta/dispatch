@@ -13,7 +13,7 @@ import { addressed } from './outbox'
 import { subjectOf } from '../mail/threads'
 import { isFeed } from '../mail/threadFacts'
 import { withWords } from './commandWords'
-import { SECTIONS } from './sections'
+import { mailAccountOf, SECTIONS } from './sections'
 import type { AppScope } from './scope'
 import { sectionOn } from '../../../server/sections.ts'
 import type { Folder, ListOrder, Summary } from '../../../server/api/mail.ts'
@@ -293,7 +293,7 @@ function pendingCommands(scope: CommandsScope): Command[] {
 
 function goToCommands(scope: CommandsScope): Command[] {
   const { folders, labels } = scope.data
-  const { setView, show } = scope.looking
+  const { setView, show, view } = scope.looking
   const { accounts, together } = scope
   const openFolder = (account: string, f: Folder) => () => setView(viewOf(account, f))
   return [
@@ -306,6 +306,7 @@ function goToCommands(scope: CommandsScope): Command[] {
           run: () => show({ role }),
         }))
       : []),
+    { id: 'large-attachments', label: roleName('attachments'), group: t('Mail'), run: () => show({ account: mailAccountOf(view), role: 'attachments' }) },
     ...offer(scope, ...scope.sections.filter((s) => s.id !== 'mail').map((s) => s.shortcut)),
     ...accounts.flatMap((a) => [
       ...(folders[a.id] ?? NO_FOLDERS).all.map((f) => ({

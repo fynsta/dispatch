@@ -88,6 +88,10 @@ export type NewAccount = v.InferOutput<typeof NewAccount>
 export const SignIn = v.object({ status: v.picklist(['waiting', 'done', 'failed', 'unknown']), error: v.optional(v.string()), accountId: v.optional(v.string()) })
 export type SignIn = v.InferOutput<typeof SignIn>
 
+/** How many bytes an account's mail takes on its server, and how many it may; on Gmail, with Drive and Photos. */
+export const Storage = v.object({ used: v.number(), limit: v.number() })
+export type Storage = v.InferOutput<typeof Storage>
+
 export const routes = {
   'GET /api/accounts': { answer: v.array(Account) },
   // By account ID.
@@ -101,6 +105,7 @@ export const routes = {
   'GET /api/accounts/:id/permissions': { answer: v.array(Permission) },
   // The largest message, in bytes, its server accepts, where it reports one.
   'GET /api/accounts/:id/largest': { answer: v.object({ largest: v.nullable(v.number()) }) },
+  'GET /api/accounts/:id/storage': { answer: v.object({ storage: v.nullable(Storage) }) },
   'DELETE /api/accounts/:id': { answer: nothing },
   // `ask`: IDs of the permissions to sign in again for; a new account requests those requested at sign-in.
   'POST /api/oauth': { body: v.object({ provider: v.picklist(['google', 'microsoft']), email: v.optional(v.string()), ask: v.optional(v.array(v.string())) }), answer: v.object({ state: v.string(), url: v.string() }) },

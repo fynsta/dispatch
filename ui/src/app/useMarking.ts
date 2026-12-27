@@ -7,9 +7,11 @@ import type { Summary } from '../../../server/api/mail.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
 import { useData } from './data'
 import { useList } from './listing'
-import type { AsksFirst, SendUndoably } from './useTriage'
+import type { AsksFirst } from './useTriage'
+import { useUndoably } from './useUndoably'
 
-export function useMarking({ facts, asksFirst, sendUndoably }: { facts: ThreadFacts; asksFirst: AsksFirst; sendUndoably: SendUndoably }) {
+export function useMarking({ facts, asksFirst }: { facts: ThreadFacts; asksFirst: AsksFirst }) {
+  const sendUndoably = useUndoably()
   const { settings, notify, refreshUnread, countUnread } = useData()
   const { hold, settled, setChecked, setMessages, openThread, close } = useList()
   const { folderOf, folderNameOf, mayMark } = facts

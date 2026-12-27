@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { call } from '../api'
 import { sameMessage } from '../mail/threads'
-import { dateOrder, newestFirst } from '../../../server/mail/listed.ts'
+import { newestFirst, pageOrder } from '../../../server/mail/listed.ts'
 import { useData } from './data'
 import { sectionOf, type View } from '../mail/view'
 import type { HeldChanges } from './useHeldChanges'
@@ -42,21 +42,21 @@ export function useMailPages({ view, search, order, held, isOpen, onLoaded }: Li
   const lastShown = useRef(new Map<string, Summary[]>())
   const where = listKey(view, search)
   const oldestOnTop = order === 'oldest'
-  const byOrder = dateOrder(oldestOnTop)
+  const byOrder = pageOrder(order)
   const readStay = sectionOf(view) === 'feeds' && view.folder === 'unread'
   const splitsKey = JSON.stringify(settings.searches.filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
 
   const fetchPage = useCallback(
-    async (asked: { oldest?: boolean; deep?: boolean; cursor?: Cursor | null }, started: number) => {
+    async (asked: { order?: SearchOrder; deep?: boolean; cursor?: Cursor | null }, started: number) => {
       const page = await call('GET /api/messages', {
         ...searchedView(view, search),
-        order: (asked.oldest ?? oldestOnTop) ? 'oldest' : order === 'best' ? 'best' : undefined,
+        order: asked.order ?? order,
         deep: asked.deep ? '1' : undefined,
         cursor: asked.cursor ? JSON.stringify(asked.cursor) : undefined,
       })
       return { ...page, messages: held.asLeft(page.messages, started) }
     },
-    [view, search, splitsKey, oldestOnTop, order],
+    [view, search, splitsKey, order],
   )
 
   function take(from: 'copy' | 'deeper', page: Page) {
@@ -99,13 +99,13 @@ export function useMailPages({ view, search, order, held, isOpen, onLoaded }: Li
         if (!page.deeper) return
         const deeper = await fetchPage({ deep: true }, started)
         if (!current()) return
-        setMessages((list) => appended(list, deeper.messages, newestFirst))
+        setMessages((list) => appended(list, deeper.messages, byOrder))
         take('deeper', deeper)
         notifyEach(deeper.errors)
       },
       () => void (loadedFor.current = where),
     )
-  }, [whileLoading, fetchPage, notifyEach, view, search])
+  }, [whileLoading, fetchPage, notifyEach, byOrder, view, search])
 
   const loadNext = useCallback(() => {
     const { copy, deeper } = rest.current
@@ -113,7 +113,7 @@ export function useMailPages({ view, search, order, held, isOpen, onLoaded }: Li
     return whileLoading(async (current, started) => {
       const page = await fetchPage(from === 'deeper' ? { deep: true, cursor: deeper.cursor } : { cursor: copy.cursor }, started)
       if (!current()) return
-      setMessages((list) => appended(list, page.messages, from === 'deeper' ? newestFirst : byOrder))
+      setMessages((list) => appended(list, page.messages, byOrder))
       take(from, page)
       notifyEach(page.errors)
     })
@@ -123,7 +123,7 @@ export function useMailPages({ view, search, order, held, isOpen, onLoaded }: Li
     const newestEnd = oldestOnTop && !rest.current.copy.cursor
     const keeps = (m: Summary) => (readStay && m.seen) || isOpen(m)
     return whileLoading(async (current, started) => {
-      const page = await fetchPage({ oldest: oldestOnTop && !newestEnd }, started)
+      const page = await fetchPage(newestEnd ? { order: 'newest' } : {}, started)
       if (!current()) return
       setMessages((list) => refreshed(list, page, { loadedTo: rest.current.copy.cursor, byOrder, below: newestEnd ? newestFirst : byOrder, keeps }))
       notifyEach(page.errors)

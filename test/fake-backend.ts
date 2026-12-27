@@ -2,14 +2,14 @@ import { act } from '@testing-library/react'
 import * as v from 'valibot'
 import { vi } from 'vitest'
 import { formatPerson } from '../server/text/addresses.ts'
-import { byFolder, FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
+import { byFolder, FEEDS, listedId, pageOrder } from '../server/mail/listed.ts'
 import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
 import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
 import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
-import type { Account, Identity } from '../server/api/accounts.ts'
+import type { Account, Identity, Storage } from '../server/api/accounts.ts'
 import type { Booked } from '../server/api/bookings.ts'
-import type { AutoReply, Failed, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Summary } from '../server/api/mail.ts'
+import type { AutoReply, Failed, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Resaved, SearchOrder, Summary } from '../server/api/mail.ts'
 import { CalendarEvent, Occurrence, type Booking, type CalendarEventFields, type CalendarInfo, type EventColor, type OccurrenceFields } from '../server/api/calendar.ts'
 import type { Contact, ContactGroup } from '../server/api/people.ts'
 import type { Draft, Outbox, Template } from '../server/api/compose.ts'
@@ -159,6 +159,7 @@ export class FakeServer {
   taskAccess: string[] = []
   appleReminders = { here: false, shown: false, allowed: true, lists: ['Reminders'] }
   largest: Record<string, number | null> = {}
+  storage: Record<string, Storage> = {}
   private nextTask = 1
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
@@ -278,7 +279,8 @@ export class FakeServer {
     const folder = params.get('folder') ?? 'INBOX'
     const role = params.get('role')
     const label = params.get('label')
-    const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
+    const withFiles = role === 'attachments' || params.get('q')?.includes('has:attachment')
+    const q = params.get('q')?.replace(/(^|\s)(in:\S+|has:attachment)/g, '').trim().toLowerCase()
     const flagged = (m: Summary) =>
       m.starred && !this.foldersOf(m.accountId).some((f) => f.role === 'starred' || (['spam', 'trash'].includes(f.role ?? '') && f.path === m.folder))
     const gmailDone = (m: Summary) =>
@@ -287,7 +289,7 @@ export class FakeServer {
       label
         ? Boolean(m.labels?.includes(label))
         : role
-        ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) || (role === 'starred' && flagged(m)) || gmailDone(m)
+        ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) || (role === 'starred' && flagged(m)) || role === 'attachments' || gmailDone(m)
         : account === FEEDS
           ? this.inFeedView(folder, m)
           : m.folder === folder
@@ -297,9 +299,9 @@ export class FakeServer {
       .filter((m) => {
         const id = q?.match(/^rfc822msgid:<?([^>]*)>?$/)?.[1]
         if (id) return (!account || m.accountId === account) && m.messageId?.toLowerCase() === `<${id}>`
-        return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)) && (!inbox || this.splitOf(m) === split)
+        return (!account || m.accountId === account) && inView(m) && (!withFiles || Boolean(m.files?.length)) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)) && (!inbox || this.splitOf(m) === split)
       })
-      .sort(params.get('order') === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst)
+      .sort(pageOrder((params.get('order') as SearchOrder | null) ?? undefined))
   }
 
   private found(params: URLSearchParams) {
@@ -361,6 +363,7 @@ export class FakeServer {
       return added
     },
     'GET accounts/:id/largest': ({ path }) => ({ largest: this.largest[path.split('/')[1]] ?? null }),
+    'GET accounts/:id/storage': ({ path }) => ({ storage: this.storage[path.split('/')[1]] ?? null }),
     'PATCH accounts/:id': ({ path, body }) => {
       const account = this.accounts.find((a) => a.id === path.split('/')[1])
       if (!account) throw new Refusal('That account no longer exists.')
@@ -863,6 +866,20 @@ export class FakeServer {
         move.messages.map((m) => ({ accountId: move.accountId, folder: move.to, was: m.was, uid: this.relocate(move.accountId, move.from, m.uid!, move.to) })),
       ),
     }),
+    'POST files/delete': ({ body }) => {
+      const { item, files } = body as { item: Item; files: number[] }
+      const whole = this.mail.find((m) => m.accountId === item.accountId && m.folder === item.folder && m.uid === item.uid)!
+      const uid = this.nextUid++
+      const [original] = this.move([item], (accountId) => this.pathOf(accountId, 'trash'))
+      this.mail.push({ ...whole, uid, id: listedId({ ...item, uid }), files: whole.files!.map((file, i) => (files.includes(i) ? { name: `${file.name} (deleted).txt`, size: 40, type: 'text/plain' } : file)) })
+      return { original, copy: { ...item, uid } }
+    },
+    'POST files/undelete': ({ body }) => {
+      const { original, copy } = body as Resaved
+      for (const m of original.messages) this.relocate(original.accountId, original.from, m.uid!, original.to)
+      this.move([copy], (accountId) => this.pathOf(accountId, 'trash'))
+      return {}
+    },
     'POST snooze': ({ body }) => {
       const undo: Moved[] = []
       for (const { items } of body.threads as { items: Item[] }[]) {

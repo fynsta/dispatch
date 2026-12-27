@@ -251,7 +251,7 @@ type Searching = { accounts: MailAccount[]; expand: (query: string) => Promise<s
 
 async function searchMail({ accounts, expand }: Searching, query: string): Promise<Summary[]> {
   const expanded = await expand(query)
-  const found = await Promise.all(accounts.map((account) => sourceOf(account.id).search('INBOX', expanded, false).then((result) => result.messages ?? [], () => [])))
+  const found = await Promise.all(accounts.map((account) => sourceOf(account.id).search('INBOX', expanded).then((result) => result.messages ?? [], () => [])))
   return byRelevanceTo(expanded, found.flat())
 }
 

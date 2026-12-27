@@ -20,7 +20,7 @@ const feedSource: Source = {
   kind: 'feeds',
   folders: async () => sidebarFolders(),
   page: async (path, at, split, oldest, size) => reading.page(path, at, oldest, size),
-  search: async (path, q, deep, at, most) => ({ messages: reading.search(path, q, undefined, most) }),
+  search: async (path, q, { most } = {}) => ({ messages: reading.search(path, q, undefined, most) }),
   best: async () => [],
   message: async (path, uid, options) => reading.message(uid, options),
   conversation: async () => [],

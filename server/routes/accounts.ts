@@ -7,6 +7,7 @@ import * as log from '../log.ts'
 import { finishSignIn, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
 import { addShared, onAccountsChanged } from '../mail/sharedMailboxes.ts'
 import * as smtp from '../mail/send.ts'
+import { storageOf } from '../mail/storage.ts'
 import { t } from '../text/words.ts'
 import { identitiesByAccount, shown, type Context } from './shared.ts'
 import { routes } from '../api/accounts.ts'
@@ -47,6 +48,9 @@ export function accountsRoutes(server: Express, { broadcast, listening, openExte
   app.get('/api/accounts/:id/permissions', async (req, res) => res.json(await permissions(getAccount(req.params.id))))
 
   app.get('/api/accounts/:id/largest', async (req, res) => res.json({ largest: await smtp.largest(getAccount(req.params.id)) }))
+
+  app.get('/api/accounts/:id/storage', async (req, res) => res.json({ storage: await storageOf(getAccount(req.params.id)) }))
+
   app.delete('/api/accounts/:id', (req, res) => {
     getAccount(req.params.id)
     forgetAccount(req.params.id).catch((error) => log.warn('accounts: could not drop all of an account removed', { account: req.params.id, error }))

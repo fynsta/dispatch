@@ -25,6 +25,6 @@ export const questionIn = (text: string) => text.trim().match(/^\?\s*(.+)/)?.[1]
 
 export const scopeAfter =(scope: SearchScope, delta: number) => SCOPES[(SCOPES.indexOf(scope) + delta + SCOPES.length) % SCOPES.length]
 
-const KIND_SCOPES = { mail: 'mail', event: 'calendar', task: 'tasks', person: 'people' } as const
+const KIND_SCOPES = { mail: 'mail', file: 'mail', event: 'calendar', task: 'tasks', person: 'people' } as const
 
 export const inScope = (scope: SearchScope, kind: Entry['kind']) => scope === 'all' || scope === KIND_SCOPES[kind]

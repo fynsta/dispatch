@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
@@ -37,6 +37,17 @@ function setupKeys(onCertificate = vi.fn()) {
 }
 
 describe('AccountSettings', () => {
+  it('says how full the account is where its server tells', async () => {
+    answers['GET accounts/a2/storage'] = { storage: { used: 12.34 * 1024 ** 3, limit: 15 * 1024 ** 3 } }
+    setup()
+    expect(await screen.findByText(/12\.3 of 15 GB/)).toBeInTheDocument()
+    cleanup()
+    answers['GET accounts/a2/storage'] = { storage: null }
+    setup()
+    await waitFor(() => expect(sent.filter((s) => s.key === 'GET accounts/a2/storage')).toHaveLength(2))
+    expect(screen.queryByText(/ of 15 GB/)).toBeNull()
+  })
+
   it('shows what is set for the account', () => {
     setup({ ...work, color: 265 }, 'Me\nWork Inc.')
     expect(screen.getByRole('heading', { name: 'me@work.org' })).toBeInTheDocument()

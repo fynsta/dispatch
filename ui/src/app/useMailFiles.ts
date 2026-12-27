@@ -30,19 +30,26 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
   const { setOverlay } = useScreen()
   const showFailure = failed(notify)
 
-  async function showFile(summary: Summary, which: (file: Attached) => boolean) {
+  async function showFile(summary: Summary, pick: (files: Attached[]) => Attached | undefined) {
     const { attachments } = await bodies.get(summary)
-    const file = attachments.find(which)
-    if (!file) return
+    const file = pick(attachments)
+    if (!file) return false
     const shown = attachments.filter(lookOf)
-    if (shown.includes(file)) return setOverlay({ name: 'file', files: shownFiles(summary, shown), at: shown.indexOf(file) })
-    if (!desktop.quickLook) return downloadEach(summary, [file])
-    await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index: file.index })
+    if (shown.includes(file)) setOverlay({ name: 'file', files: shownFiles(summary, shown), at: shown.indexOf(file) })
+    else if (!desktop.quickLook) downloadEach(summary, [file])
+    else await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index: file.index })
+    return true
   }
-  const showFileNamed = (summary: Summary, name: string) => showFile(summary, (file) => file.filename === name).catch(showFailure)
+  const showFileNamed = (summary: Summary, name: string) => showFile(summary, (files) => files.find((file) => file.filename === name)).catch(showFailure)
+  function showListedFile(summary: Summary, at: number) {
+    const listed = summary.files ?? []
+    const { name } = listed[at]
+    const before = listed.slice(0, at).filter((file) => file.name === name).length
+    return showFile(summary, (files) => files.filter((file) => file.filename === name)[before])
+  }
   const look: QuickLook = {
     shows: (file) => Boolean(lookOf(file)) || desktop.quickLook,
-    open: (summary, index) => showFile(summary, (file) => file.index === index).catch(showFailure),
+    open: (summary, index) => showFile(summary, (files) => files.find((file) => file.index === index)).catch(showFailure),
     picture: (url, filename) => setOverlay({ name: 'file', files: [{ filename, url, look: 'picture', saves: false }], at: 0 }),
   }
 
@@ -149,7 +156,7 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
 
   const exportFolder = (account: string, folder: Folder) => download(mboxUrl({ account, folder: folder.path, name: folderName(folder) }))
 
-  return { look, showFileNamed, print, savePdf, saveEml, saveMbox, messageWithFiles, saveAttachments, folderShown, importFiles, importIntoChosen, importInput, pickImport, exportFolder }
+  return { look, showFileNamed, showListedFile, print, savePdf, saveEml, saveMbox, messageWithFiles, saveAttachments, folderShown, importFiles, importIntoChosen, importInput, pickImport, exportFolder }
 }
 
 type Attached = Message['attachments'][number]

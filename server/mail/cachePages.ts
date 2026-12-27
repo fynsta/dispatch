@@ -3,9 +3,9 @@ import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
 import { ALWAYS, like, matching, type Condition } from './cacheQuery.ts'
 import { withWoke, woken } from './woken.ts'
-import type { Summary } from '../api/mail.ts'
+import type { SearchOrder, Summary } from '../api/mail.ts'
 import type { Split } from './splits.ts'
-import { listedId, oncePerMessage, withFiles } from './listed.ts'
+import { attachedBytes, listedId, oncePerMessage, withFiles } from './listed.ts'
 import { foundPreview } from './preview.ts'
 
 export type MessageRow = {
@@ -136,7 +136,24 @@ function once(messages: Summary[], folders: string[]) {
 
 export type Place = { path: string; outOf?: string | null }
 
-export type After = { date: string; uid: number; folder?: string; id?: string | null }
+export type After = { date: string; uid: number; folder?: string; id?: string | null; bytes?: number }
+
+export const afterOf = (last: Summary): After => ({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId, bytes: attachedBytes(last) })
+
+type Falling = { keys: string[]; at: (after: After) => (string | number)[] }
+
+const NEWEST: Falling = { keys: ['date', 'uid', 'folder'], at: ({ date, uid, folder = '' }) => [date, uid, folder] }
+const LARGEST: Falling = {
+  keys: ["(SELECT coalesce(sum(value ->> '$.size'), 0) FROM json_each(coalesce(files, '[]')))", ...NEWEST.keys],
+  at: (after) => [after.bytes ?? 0, ...NEWEST.at(after)],
+}
+
+const byFalling = ({ at }: Falling) => (a: Summary, b: Summary) => {
+  const [first, second] = [at(afterOf(a)), at(afterOf(b))]
+  const differs = first.findIndex((value, i) => value !== second[i])
+  if (differs < 0) return 0
+  return first[differs] < second[differs] ? 1 : -1
+}
 
 function matchingIn(accountId: string, places: Place[], text: string, now: Date, own: string[]) {
   const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
@@ -155,25 +172,26 @@ export function newestMatches(accountId: string, places: Place[], text: string, 
   return withWoke(accountId, once(rows.map(foundBy(text)), places.map((p) => p.path)))
 }
 
-export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND }: { after?: After | null; own?: string[]; now?: Date; most?: number } = {}): { messages: Summary[]; left: number } {
+export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND, order }: { after?: After | null; own?: string[]; now?: Date; most?: number; order?: SearchOrder } = {}): { messages: Summary[]; left: number } {
   const db = database()
   if (!db || !places.length) return { messages: [], left: 0 }
   const folders = places.map((p) => p.path)
   const { where, params } = matchingIn(accountId, places, text, now, own)
-  const beyond: (at: After) => Condition = (at): Condition => ({ sql: "(date, uid, folder) < (?, ?, ?) AND (? = '' OR coalesce(message_id, '') != ?)", params: [at.date, at.uid, at.folder ?? '', at.id ?? '', at.id ?? ''] })
+  const falling = order === 'largest' ? LARGEST : NEWEST
+  const { keys } = falling
+  const beyond = (at: After): Condition => ({ sql: `(${keys.join(', ')}) < (${marks(keys)}) AND (? = '' OR coalesce(message_id, '') != ?)`, params: [...falling.at(at), at.id ?? '', at.id ?? ''] })
   const from = after ? beyond(after) : ALWAYS
-  const select = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC, folder DESC LIMIT ?`)
+  const select = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY ${keys.map((key) => `${key} DESC`).join(', ')} LIMIT ?`)
   let messages
   for (let limit = most * folders.length; ; limit *= 4) {
     const rows = (select.all(...params, ...from.params, limit) as MessageRow[])
     messages = withWoke(accountId, once(rows.map(foundBy(text)), folders))
-      .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid || Number(a.folder < b.folder) - Number(a.folder > b.folder))
+      .sort(byFalling(falling))
       .slice(0, most)
     if (messages.length >= most || rows.length < limit) break
   }
   if (messages.length < most) return { messages, left: 0 }
-  const last = (messages.at(-1) as Summary)
-  const rest = beyond({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })
+  const rest = beyond(afterOf(messages.at(-1) as Summary))
   const left = counted(
     db.prepare(`SELECT count(DISTINCT coalesce(message_id, folder || ' ' || uid)) AS n FROM messages WHERE ${where.join(' AND ')} AND ${rest.sql}`).get(...params, ...rest.params),
   )

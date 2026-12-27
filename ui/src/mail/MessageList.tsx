@@ -5,7 +5,8 @@ import { isFeed } from './threadFacts'
 import { firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
-import { t } from '../i18n'
+import { size as bytesText } from '../../../server/text/sizes.ts'
+import { locale, t } from '../i18n'
 import { fullDate, shortDate } from '../times'
 import { subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
@@ -40,6 +41,7 @@ type Props = {
   answered?: (thread: Thread) => boolean
   forwarded?: (thread: Thread) => boolean
   size?: (thread: Thread) => number | undefined
+  showsBytes?: boolean
   task?: (thread: Thread) => string | undefined
   openedOut?: OpenedOut
   onOpenMessage?: (index: number, messageId: string) => void
@@ -75,9 +77,9 @@ type AccountTag = { label: string; account: Account }
 
 type Files = Thread['files']
 
-type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files }
+type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files; bytes?: string }
 
-export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, showsBytes, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
   const { density, listing } = useAppearance()
   const roomy = density === 'comfortable'
@@ -95,6 +97,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
     forwarded: forwarded?.(thread),
     task: task?.(thread),
     files: thread.files,
+    bytes: showsBytes && thread.attachedBytes ? bytesText(thread.attachedBytes, { t, locale }) : undefined,
   })
   const current = shown.find((e) => e.id === selectedId)
 
@@ -148,6 +151,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
             <RowTags thread={thread} labels={labels?.(thread) ?? []} folder={folderLabel?.(thread)} account={accountTag?.(thread.accountId)} onLabel={onLabel} />
             {!roomy && marks.files.length > 0 && <TitledIcon icon={Paperclip} className="has-files" size={13} label={attachmentCount(marks.files.length)} />}
             {marks.task && <TitledIcon icon={CircleCheck} className="has-task" size={13} label={marks.task} />}
+            {marks.bytes && <span className="row-bytes">{marks.bytes}</span>}
             <RowDate thread={thread} wakes={marks.wakes} />
             <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
           </span>
@@ -303,7 +307,7 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActio
 
 const whoLine = (to: boolean, names: string) => (to ? t('To {names}', { names }) : names)
 
-function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
+function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files, bytes }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
   const count = thread.count(size)
   const who = thread.who(isOwn, sent)
   return [
@@ -317,6 +321,7 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
     forwarded && t('Forwarded'),
     thread.starred && t('Starred'),
     files.length > 0 && attachmentCount(files.length),
+    bytes,
     task && t('Task: {task}', { task }),
     wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
     thread.woke && t('Back from snoozing'),

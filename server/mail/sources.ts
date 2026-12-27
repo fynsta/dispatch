@@ -9,7 +9,7 @@ import { isMe, serversOnly, tokens } from '../query.ts'
 import * as sync from './sync.ts'
 import { textSince } from './mailKeptSince.ts'
 import type { MailAccount } from './imap.ts'
-import type { Conversation, Folder, Item, Label, Message, Moved, Summary } from '../api/mail.ts'
+import type { Conversation, Folder, Item, Label, Message, Moved, SearchOrder, Summary } from '../api/mail.ts'
 import type { Back, Flag, To } from './outboxActions.ts'
 import type { Split } from './splits.ts'
 import * as cachePages from './cachePages.ts'
@@ -27,6 +27,9 @@ type Found = Omit<Paged, 'next'> & { next?: string | number | null; deeper?: boo
 
 export type MessageOptions = { whole?: boolean }
 
+type PageOfFound = { at?: string | null; most?: number; order?: SearchOrder }
+type SearchOptions = PageOfFound & { deep?: boolean }
+
 const IMAP_FLAG_OF = { seen: '\\Seen', starred: '\\Flagged' } as const satisfies Record<string, Flag>
 
 export type Source = {
@@ -35,7 +38,7 @@ export type Source = {
   folders(): Promise<Folder[]>
   labels?(): Promise<Label[]>
   page(path: string, at?: string | number | null, split?: Split | null, oldest?: boolean, size?: number): Promise<Paged>
-  search(path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<Found>
+  search(path: string, q: string, options?: SearchOptions): Promise<Found>
   best(path: string, q: string): Promise<Summary[]>
   message(path: string, uid: number | string, options?: MessageOptions): Promise<Message>
   conversation(path: string, of: ConversationOf): Promise<Summary[]>
@@ -60,8 +63,8 @@ export const sourceOf = (id: string): Source => added.get(id)?.source ?? mailSou
 const PAGE = 50
 
 export async function everyFound(search: Source['search'], path: string, q: string) {
-  const found = await search(path, q, false, null, EVERY)
-  const deeper = found.deeper ? (await search(path, q, true, null, EVERY)).messages : []
+  const found = await search(path, q, { most: EVERY })
+  const deeper = found.deeper ? (await search(path, q, { deep: true, most: EVERY })).messages : []
   const messages = oncePerMessage([...found.messages, ...deeper], (m) => m.messageId ?? m.id)
   return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
 }
@@ -97,7 +100,7 @@ async function foldersWithColors(account: MailAccount) {
 }
 
 function mailSource(account: MailAccount): Source {
-  const search = (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => (deep ? searchDeeper : searchCopyFirst)(account, path, q, at, most)
+  const search = (path: string, q: string, { deep, ...page }: SearchOptions = {}) => (deep ? searchDeeper : searchCopyFirst)(account, path, q, page)
   const inFolder = async (path: string, of: ConversationOf): Promise<Summary[]> =>
     cached.isOpen() && cached.isCopied(account.id, path) ? cachePages.conversation(account.id, [path], of) : finding.inConversation(account, path, of)
   return {
@@ -176,26 +179,24 @@ async function bestIn(account: MailAccount, path: string, q: string) {
   return byRelevanceTo(q, newest).slice(0, BEST)
 }
 
-async function searchCopyFirst(account: MailAccount, path: string, q: string, at?: string | null, most?: number): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
+async function searchCopyFirst(account: MailAccount, path: string, q: string, { at, most, order }: PageOfFound): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
   if (copyCursor(at) != null && !cached.isCopied(account.id)) return { messages: [], next: null, left: 0 }
   const own = await addressesForMe(account, q)
   if (!copyCanAnswer(account, q) || String(at ?? '').startsWith('imap:')) return finding.searchPage(account, path, q, at, own, most)
   const { places, copied } = await copiedPlaces(account, path, q)
   const cursor = copyCursor(at)
   const after = cursor ? JSON.parse(cursor) : null
-  const { messages, left } = cachePages.searchPage(account.id, copied, q, { after, own, most })
+  const { messages, left } = cachePages.searchPage(account.id, copied, q, { after, own, most, order })
   const last = messages.at(-1)
   return {
     messages,
-    next: left && last
-      ? `${COPY_CURSOR}${JSON.stringify({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })}`
-      : null,
+    next: left && last ? `${COPY_CURSOR}${JSON.stringify(cachePages.afterOf(last))}` : null,
     left,
     ...(!at && { deeper: copied.length < places.length || tokens(q).some((t) => !t.key) }),
   }
 }
 
-async function searchDeeper(account: MailAccount, path: string, q: string, at?: string | null, most?: number) {
+async function searchDeeper(account: MailAccount, path: string, q: string, { at, most }: PageOfFound) {
   const own = await addressesForMe(account, q)
   if (!copyCanAnswer(account, q)) return finding.searchPage(account, path, q, at, own, most)
   const { places, copied } = await copiedPlaces(account, path, q)
@@ -204,7 +205,7 @@ async function searchDeeper(account: MailAccount, path: string, q: string, at?: 
 
 export async function firstFound<T>(accounts: MailAccount[], query: string, read: (account: MailAccount, m: Summary) => Promise<T | null | undefined | false>) {
   for (const account of accounts) {
-    for (const m of (await searchCopyFirst(account, 'INBOX', query, null, 5).catch(() => ({ messages: [] }))).messages) {
+    for (const m of (await searchCopyFirst(account, 'INBOX', query, { most: 5 }).catch(() => ({ messages: [] }))).messages) {
       const found = await read(account, m)
       if (found) return { account, m, found }
     }

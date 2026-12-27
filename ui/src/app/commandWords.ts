@@ -74,6 +74,7 @@ const ALSO: Record<string, string> = {
   'split-search': 'tab split inbox',
   'split-off': 'tab split inbox',
   'saved-searches': 'smart folders bookmarks',
+  'large-attachments': 'storage space size quota full big files speicher speicherplatz voll dateien',
 }
 
 export const withWords = (commands: Command[]): Command[] => commands.map((c) => (ALSO[c.id] && !c.also ? { ...c, also: ALSO[c.id] } : c))

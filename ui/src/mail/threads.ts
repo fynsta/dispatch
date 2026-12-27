@@ -1,5 +1,6 @@
 import { itemOf } from '../api'
 import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
+import { attachedBytes } from '../../../server/mail/listed.ts'
 import { conversationsOf } from '../../../server/mail/threading.ts'
 import { number, t } from '../i18n'
 import type { Person } from '../../../server/api/person.ts'
@@ -86,6 +87,10 @@ export class Thread {
   get files() {
     const all = this.messages.toReversed().flatMap((message) => (message.files ?? []).map((file) => ({ ...file, message })))
     return all.filter((file, i) => all.findIndex((other) => other.name === file.name) === i)
+  }
+
+  get attachedBytes() {
+    return this.messages.reduce((sum, m) => sum + attachedBytes(m), 0)
   }
 
   get draftedTo() {

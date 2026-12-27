@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
+import * as accounts from '../accounts/accounts.ts'
 import * as sources from './sources.ts'
 import * as written from './written.ts'
 import { pageOf } from './views.ts'
 
+vi.mock('../accounts/accounts.ts', { spy: true })
 vi.mock('./sources.ts', { spy: true })
 vi.mock('./written.ts', { spy: true })
 
@@ -24,6 +26,16 @@ describe('a search’s page', () => {
     expect(first.messages.map((m) => m.id)).toEqual(['recent', 'old'])
     expect((await pageOf({ account: 'a', folder: 'INBOX', q: 'report' }, listing)).messages.map((m) => m.id)).toEqual(['recent'])
     expect((await pageOf({ account: 'a', folder: 'INBOX', q: 'report', order: 'best', cursor: '{"a":"cache:1"}' }, listing)).messages.map((m) => m.id)).toEqual(['recent'])
+  })
+
+  it('has every account’s attachments, the largest first', async () => {
+    const sized = (id: string, ...sizes: number[]) => ({ ...mail(id, '2026-10-20T10:00:00Z'), files: sizes.map((size) => ({ name: 'a.pdf', size, type: 'application/pdf' })) })
+    const search = vi.fn(async () => ({ messages: [sized('small', 10), sized('two', 40, 50), sized('one', 60)], left: 0 }))
+    standIn(sources, { sourceOf: () => ({ id: 'a', search }) as unknown as sources.Source })
+    standIn(accounts, { listAccounts: () => [{ id: 'a' }] as ReturnType<typeof accounts.listAccounts> })
+    const page = await pageOf({ role: 'attachments', order: 'largest' }, listing)
+    expect(page.messages.map((m) => m.id)).toEqual(['two', 'one', 'small'])
+    expect(search).toHaveBeenCalledWith('INBOX', 'has:attachment', expect.objectContaining({ order: 'largest' }))
   })
 
   it('says how well the user knows each sender', async () => {

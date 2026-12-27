@@ -47,7 +47,10 @@ export const filtersMoveInto = (f: Righted & Roled): boolean => !roleIn(f) && ta
 
 export const holdsFolders = (account: Account, folder: { role?: string | null }): boolean => !folder.role || (folder.role === 'inbox' && !labelsAreFolders(account))
 
-export const roleSearch = (account: Account | undefined, role: string): string | null => (account && labelsAreFolders(account) && role === 'archive' ? 'in:done' : null)
+export function roleSearch(account: Account | undefined, role: string): string | null {
+  if (role === 'attachments') return 'has:attachment'
+  return account && labelsAreFolders(account) && role === 'archive' ? 'in:done' : null
+}
 
 export const ROLE_NAMES: Record<string, string> = {
   inbox: phrase('Inbox'),
@@ -61,6 +64,7 @@ export const ROLE_NAMES: Record<string, string> = {
   spam: phrase('Spam'),
   trash: phrase('Trash'),
   history: phrase('Conversation History'),
+  attachments: phrase('Large attachments'),
 }
 
 export const OUTLOOK_ROLES: Record<string, string | null> = {

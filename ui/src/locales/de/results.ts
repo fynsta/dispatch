@@ -5,4 +5,5 @@ export default {
   'Best match': 'Beste Treffer',
   Newest: 'Neueste',
   Oldest: 'Älteste',
+  Largest: 'Größte',
 }

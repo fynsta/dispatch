@@ -175,7 +175,7 @@ export type AppLayoutScope = SidebarScope &
     AppScope,
     | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
-    | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
+    | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList' | 'largeFiles'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion' | 'mailVersion'
     | 'reader' | 'images' | 'trashed' | 'openMail' | 'results' | 'foundWhileTyping'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

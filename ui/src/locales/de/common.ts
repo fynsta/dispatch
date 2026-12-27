@@ -222,4 +222,5 @@ export default {
   Yes: 'Ja',
   '{n} KB': '{n} KB',
   '{n} MB': '{n} MB',
+  '{n} GB': '{n} GB',
 } satisfies Record<string, string>

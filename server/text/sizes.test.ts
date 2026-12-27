@@ -10,5 +10,6 @@ describe('size', () => {
     expect(size(5_100_000, inLocale('en'))).toBe('5.1 MB')
     expect(size(5_100_000, inLocale('de'))).toBe('5,1 MB')
     expect(size(25_000_000, inLocale('de'))).toBe('25 MB')
+    expect(size(1_240_000_000, inLocale('de'))).toBe('1,2 GB')
   })
 })

@@ -6,9 +6,11 @@ import { many, type Thread } from '../mail/threads'
 import type { MailingList, MutedList } from '../../../server/api/mail.ts'
 import { useData } from './data'
 import { useList } from './listing'
-import type { AsksFirst, Move, SendUndoably } from './useTriage'
+import type { AsksFirst, Move } from './useTriage'
+import { useUndoably } from './useUndoably'
 
-export function useMuting({ facts, asksFirst, sendUndoably, move }: { facts: ThreadFacts; asksFirst: AsksFirst; sendUndoably: SendUndoably; move: Move }) {
+export function useMuting({ facts, asksFirst, move }: { facts: ThreadFacts; asksFirst: AsksFirst; move: Move }) {
+  const sendUndoably = useUndoably()
   const { notify, bodies, refreshMuted } = useData()
   const { latest, setChecked } = useList()
   const { isShared, isMuted, isListMuted } = facts

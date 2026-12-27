@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, mail } from '../../test/fake-backend'
+import { account, day, mail, Refusal } from '../../test/fake-backend'
 import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, paletteLabel, pickCommand, typeInPalette, sidebarRow, sheet, sidebar, folderItems, openFolder, runCommand, toasted, railItem, paletteItems, firstShown, onScreen, dragTo } from '../../test/app'
 
 afterEach(() => {
@@ -190,6 +190,172 @@ describe('search and the palette', () => {
       fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Newest' }))
       await waitFor(() => expect(server.settings.searchOrder).toBe('newest'))
       expect(screen.getByRole('button', { name: /Newest/ })).toBeInTheDocument()
+    })
+  })
+
+  describe('large attachments', () => {
+    const GiB = 1024 ** 3
+    const pdf = (name: string, size: number) => ({ name, size, type: 'application/pdf' })
+    function withLargeFiles() {
+      const server = twoAccounts()
+      server.mail = [
+        mail({ subject: 'Small and new', from: anna, date: day(12), files: [pdf('note.pdf', 20_000)] }),
+        mail({ subject: 'Holiday pictures', from: anna, date: day(10), files: [pdf('one.pdf', 20_000_000), pdf('two.pdf', 4_000_000)] }),
+        mail({ accountId: 'a2', subject: 'Site plans', from: ben, date: day(9), files: [pdf('plans.pdf', 31_000_000)] }),
+        mail({ subject: 'No files', from: ben, date: day(13) }),
+      ]
+      server.storage = { a1: { used: 12.34 * GiB, limit: 15 * GiB } }
+      return server
+    }
+    const listedFiles = () => onScreen('.list-row .sender').map((s) => s.textContent)
+    async function findLarge() {
+      runCommand('Large attachments')
+      await waitFor(() => expect(listedFiles()).toEqual(['plans.pdf', 'one.pdf', 'two.pdf']))
+    }
+
+    it('have a view of their own, a row each, the largest first', async () => {
+      const server = await start(withLargeFiles())
+      await findLarge()
+      expect(title()).toMatch(/^Large attachments/)
+      expect(onScreen('.row-bytes').map((s) => s.textContent)).toEqual(['31 MB', '20 MB', '4 MB'])
+      expect(server.requests('GET messages').at(-1)!.params.get('order')).toBe('largest')
+      expect(screen.getByRole('option', { name: /one\.pdf.*20 MB.*Holiday pictures/ })).toBeInTheDocument()
+    })
+
+    const passSettling = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
+
+    it('deletes one after the other, keeping their messages', async () => {
+      const server = await start(withLargeFiles())
+      await findLarge()
+      passSettling()
+      press('j')
+      press('#')
+      await toasted('File deleted. Clear Trash to free its space.')
+      expect(listedFiles()).toEqual(['plans.pdf', 'two.pdf'])
+      press('#')
+      await waitFor(() => expect(listedFiles()).toEqual(['plans.pdf']))
+      await waitFor(() => expect(server.requests('POST files/delete').map((r) => r.body.files)).toEqual([[0], [1]]))
+      expect(server.requests('POST move')).toHaveLength(0)
+      expect(server.mail.filter((m) => m.subject === 'Holiday pictures' && m.folder === 'INBOX')).toHaveLength(1)
+    })
+
+    it('deletes a file from one folder, leaving its copy in another', async () => {
+      const server = twoAccounts()
+      const inInbox = mail({ subject: 'To myself', from: anna, date: day(10), files: [pdf('one.pdf', 20_000_000)] })
+      server.mail = [inInbox, mail({ ...inInbox, id: undefined, uid: 900, folder: 'Sent' })]
+      await start(server)
+      runCommand('Large attachments')
+      await waitFor(() => expect(listedFiles()).toEqual(['one.pdf', 'one.pdf']))
+      passSettling()
+      press('#')
+      await waitFor(() => expect(server.requests('POST files/delete')).toHaveLength(1))
+      expect(listedFiles()).toEqual(['one.pdf'])
+    })
+
+    it('deletes several of a message at once, and brings them back', async () => {
+      const server = await start(withLargeFiles())
+      await findLarge()
+      passSettling()
+      press('j')
+      press('x')
+      press('j')
+      press('x')
+      press('#')
+      await waitFor(() => expect(listedFiles()).toEqual(['plans.pdf']))
+      await waitFor(() => expect(server.requests('POST files/delete').map((r) => r.body.files)).toEqual([[0, 1]]))
+      press('z')
+      await waitFor(() => expect(listedFiles()).toEqual(['plans.pdf', 'one.pdf', 'two.pdf']))
+      expect(server.requests('POST files/undelete')).toHaveLength(1)
+    })
+
+    it('brings back what it can when one can’t be undone', async () => {
+      const server = withLargeFiles()
+      await start(server)
+      await findLarge()
+      passSettling()
+      press('x')
+      press('j')
+      press('x')
+      press('#')
+      await waitFor(() => expect(server.requests('POST files/delete')).toHaveLength(2))
+      server.on('POST files/undelete', ({ body }) => {
+        if (body.copy.accountId === 'a2') throw new Refusal('No room')
+        return {}
+      })
+      press('z')
+      await toasted('No room')
+      await waitFor(() => expect(listedFiles()).toEqual(['one.pdf', 'two.pdf']))
+    })
+
+    it('shows a file again when it can’t be deleted', async () => {
+      const server = withLargeFiles()
+      server.on('POST files/delete', () => {
+        throw new Refusal('This message is signed or encrypted, so its files can’t be deleted.')
+      })
+      await start(server)
+      await findLarge()
+      passSettling()
+      press('#')
+      await toasted(/signed or encrypted/)
+      expect(listedFiles()).toEqual(['plans.pdf', 'one.pdf', 'two.pdf'])
+    })
+
+    it('opens a file, or its conversation from the menu', async () => {
+      const server = withLargeFiles()
+      const plans = server.mail.find((m) => m.subject === 'Site plans')!
+      server.bodies.set(plans.messageId!, { text: 'The plans', attachments: [{ index: 0, filename: 'plans.pdf', contentType: 'application/pdf', size: 31_000_000 }] })
+      await start(server)
+      await findLarge()
+      press('Enter')
+      expect(await screen.findByRole('dialog', { name: 'plans.pdf' })).toBeInTheDocument()
+      press('Escape')
+      fireEvent.contextMenu(onScreen('.list-row')[0])
+      fireEvent.click(await screen.findByRole('menuitem', { name: /Open the conversation/ }))
+      expect(await screen.findByText('The plans')).toBeInTheDocument()
+    })
+
+    it('are not taken for the inbox of the only account', async () => {
+      await start()
+      expect(sidebarRow(/^Inbox/)).toHaveAttribute('aria-current')
+      runCommand('Large attachments')
+      await waitFor(() => expect(title()).toBe('Large attachments'))
+      expect(sidebarRow(/^Inbox/)).not.toHaveAttribute('aria-current')
+      expect(header().queryByText('All accounts')).toBeNull()
+    })
+
+    it('go back to the list before', async () => {
+      await start(withLargeFiles())
+      await findLarge()
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
+      await waitFor(() => expect(title()).toMatch(/^Inbox/))
+      expect(screen.queryByText(/of 15 GB/)).toBeNull()
+    })
+
+    it('says how full an account is where its server tells', async () => {
+      await start(withLargeFiles())
+      await findLarge()
+      expect(await screen.findByRole('progressbar', { name: /12\.3 of 15 GB/ })).toBeInTheDocument()
+      expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    })
+
+    it('adds up what is selected', async () => {
+      await start(withLargeFiles())
+      await findLarge()
+      press('x')
+      press('j')
+      press('x')
+      await waitFor(() => expect(picked()).toBe(2))
+      expect(document.querySelector('.picked')).toHaveTextContent('2 selected · 51 MB')
+    })
+
+    it('come first in a search ordered by size', async () => {
+      await start(withLargeFiles())
+      press('/')
+      await userEvent.type(searchField()!, 'has:attachment{Enter}')
+      fireEvent.click(await screen.findByRole('button', { name: /Best match/ }))
+      fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Largest' }))
+      await waitFor(() => expect(subjects()).toEqual(['Site plans', 'Holiday pictures', 'Small and new']))
+      expect(onScreen('.row-bytes')).toHaveLength(3)
     })
   })
 
