@@ -73,6 +73,7 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
     if (field === 'location' && patch.location !== text(event, 'LOCATION')) moved = true
     set(name, patch[field].trim() ? `${name}:${escapeText(patch[field].trim())}` : null)
   }
+  if (patch.free) set('TRANSP', 'TRANSP:TRANSPARENT')
   if (patch.mail) set('URL', `URL:${midOf(patch.mail.messageId)}`)
   if ('color' in patch) set('COLOR', patch.color ? `COLOR:${patch.color.color}` : null)
   if (patch.start) {

@@ -25,6 +25,8 @@ export const ServerEvent = v.variant('type', [
   v.object({ type: v.literal('update'), update: Updates }),
   // `renamed`: maps the temporary IDs of events created locally to the IDs their server assigned.
   v.object({ type: v.literal('calendar'), renamed: v.optional(v.record(v.string(), v.string())) }),
+  // The plan calendar or the times of its batches changed, here or on another device.
+  v.object({ type: v.literal('plan') }),
   v.object({ type: v.literal('address-books') }),
   // A person was blocked, unblocked, saved to contacts or grouped, or the server refused one of these.
   v.object({ type: v.literal('people') }),

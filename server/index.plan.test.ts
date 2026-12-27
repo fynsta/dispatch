@@ -1,11 +1,15 @@
 import { api, account } from '../test/backend.ts'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as calendars from './calendar/calendars.ts'
 import * as sources from './calendar/sources.ts'
 import * as writing from './calendar/writing.ts'
+import { idOf } from './calendar/copy.ts'
 import { changeEvent, newEvent } from './calendar/events.ts'
+import { travellingIn } from './calendar/planNotes.ts'
+import { settlePlanSettings } from './calendar/planSettings.ts'
 import { movedText, reschedule } from './calendar/rescheduling.ts'
-import { updateSettings } from './settings.ts'
+import { calendarOf, first, text } from './calendar/ical.ts'
+import { settings, updateSettings } from './settings.ts'
 import { escapeText, foldLine } from './text/contentlines.ts'
 import { dayKey } from './text/dates.ts'
 
@@ -43,7 +47,10 @@ sources.addSource('planned', (a) => a?.email === 'one@example.com', {
     stored[target.href] = changeEvent(stored[target.href], target, patch, { which }).ics
     return { etag: resource(target.href).etag }
   },
-  remove: async () => ({}),
+  remove: async (owner, calendar, target) => {
+    if (refusing) throw new Error('Not allowed')
+    delete stored[target.href]
+  },
   respond: async () => ({}),
 })
 
@@ -615,5 +622,222 @@ describe('a to-do whose time is over', () => {
   it('tells in one sentence what it moved', async () => {
     expect(movedText([{ summary: 'Stretch', start: at(18) }], noon)).toMatch(/^Moved Stretch to .*6:00 PM, as it was not done\.$/)
     expect(movedText([{ summary: 'Stretch', start: at(18) }, { summary: 'Study', start: at(19) }], noon)).toBe('Moved 2 to-dos that were not done.')
+  })
+})
+
+describe('the plan’s settings', () => {
+  const PLAN = 'a-plan'
+  const EARLIER = '2026-01-01T00:00:00.000Z'
+  const notes = ({ plan = PLAN, changed = EARLIER, batches = '09:00,13:30', more = '' } = {}) => `dispatch-plan-settings v1 plan=${plan} changed=${changed} batches=${batches}${more}`
+  const carried = (calendar) =>
+    Object.entries(stored)
+      .filter(([href]) => href.startsWith(`/${calendar}/`))
+      .flatMap(([href, ics]) => {
+        const [event] = calendarOf(ics).events
+        const read = travellingIn(text(event, 'DESCRIPTION'))
+        return read ? [{ href, event, ...read }] : []
+      })
+  const settled = async () => (await writing.settled(), await calendars.refreshNow(), await writing.settled())
+  const fieldsIn = async (calendar) => (await settled(), carried(calendar).map(({ fields }) => fields))
+  const later = (iso, ms = 60_000) => new Date(Date.parse(iso) + ms).toISOString()
+  const rewrite = (href, changes) => {
+    const { event, fields } = carried(href.split('/')[1]).find((each) => each.href === href)
+    stored[href] = changeEvent(stored[href], { uid: text(event, 'UID') }, { description: notes({ ...fields, ...changes }) }).ics
+  }
+  const put = (href, description, start = at(11), end = at(12)) => (stored[href] = ics({ uid: href, summary: 'Settings', description, start, end }))
+  const daysAhead = ({ event }) => (Date.parse(first(event, 'DTSTART').value.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) - Date.now()) / DAY
+
+  it('are written into the plan calendar as one free all-day event a year ahead', async () => {
+    await settled()
+    const [written, ...others] = carried('plan')
+    expect(others).toEqual([])
+    expect(written).toMatchObject({ version: 1, fields: { plan: expect.any(String), batches: '09:00,13:30' } })
+    expect(first(written.event, 'DTSTART').params.VALUE).toBe('DATE')
+    expect(text(written.event, 'TRANSP')).toBe('TRANSPARENT')
+    expect(text(written.event, 'X-DISPATCH-NO-ALARM')).toBe('TRUE')
+    expect(daysAhead(written)).toBeGreaterThan(350)
+    expect(carried('work')).toEqual([])
+  })
+
+  it('are written again when the batch times change', async () => {
+    const [before] = await fieldsIn('plan')
+    updateSettings({ planBatches: ['18:00', '07:30'] })
+    const [after, ...others] = await fieldsIn('plan')
+    expect(others).toEqual([])
+    expect(after).toMatchObject({ plan: before.plan, batches: '07:30,18:00' })
+    expect(Date.parse(after.changed)).toBeGreaterThan(Date.parse(before.changed))
+  })
+
+  it('go along to another calendar and leave the old one', async () => {
+    const [before] = await fieldsIn('plan')
+    updateSettings({ planCalendar: calendarNamed('Work') })
+    expect(await fieldsIn('work')).toMatchObject([{ plan: before.plan, batches: before.batches }])
+    expect(carried('plan')).toEqual([])
+    expect(stored['/work/review.ics']).toBeDefined()
+  })
+
+  it('are removed when no calendar is picked, and nothing else is', async () => {
+    await settled()
+    put('/plan/mine.ics', 'dispatch-plan-settings is what Dispatch writes')
+    put('/plan/foreign.ics', notes({ plan: 'another-plan' }))
+    await settled()
+    updateSettings({ planCalendar: '' })
+    await settled()
+    expect(Object.keys(stored).filter((href) => href.startsWith('/plan/')).sort()).toEqual(['/plan/foreign.ics', '/plan/mine.ics'])
+  })
+
+  it('changed elsewhere are read back, without being written again', async () => {
+    await settled()
+    const [{ href, fields }] = carried('plan')
+    rewrite(href, { changed: later(fields.changed), batches: '18:00,06:00', more: ' colors=on' })
+    const elsewhere = stored[href]
+    await settled()
+    await settled()
+    expect(settings().planBatches).toEqual(['06:00', '18:00'])
+    expect(stored[href]).toBe(elsewhere)
+    updateSettings({ planBatches: ['10:00'] })
+    expect(await fieldsIn('plan')).toMatchObject([{ batches: '10:00', colors: 'on' }])
+  })
+
+  it('older than the ones here are put right', async () => {
+    updateSettings({ planBatches: ['10:00'] })
+    await settled()
+    rewrite(carried('plan')[0].href, { changed: EARLIER, batches: '06:00' })
+    await settled()
+    expect(settings().planBatches).toEqual(['10:00'])
+    expect(await fieldsIn('plan')).toMatchObject([{ batches: '10:00' }])
+  })
+
+  it('stay newer than a change made by a clock that runs ahead', async () => {
+    await settled()
+    const ahead = new Date(Date.now() + 30 * DAY).toISOString()
+    rewrite(carried('plan')[0].href, { changed: ahead, batches: '06:00' })
+    await settled()
+    updateSettings({ planBatches: ['10:00'] })
+    expect(Date.parse((await fieldsIn('plan'))[0].changed)).toBeGreaterThan(Date.parse(ahead))
+    expect(settings().planBatches).toEqual(['10:00'])
+  })
+
+  it('are taken over from a calendar that holds them already', async () => {
+    put('/work/theirs.ics', notes({ batches: '06:00' }))
+    await settled()
+    expect(settings().planCalendar).toBe(calendarNamed('Plan'))
+    updateSettings({ planCalendar: calendarNamed('Work') })
+    expect(await fieldsIn('work')).toMatchObject([{ plan: PLAN, batches: '06:00' }])
+    expect(settings().planBatches).toEqual(['06:00'])
+    expect(carried('plan')).toEqual([])
+  })
+
+  it('leave no copy behind when only the old calendar was fetched after another Mac moved them', async () => {
+    const [{ plan, changed }] = await fieldsIn('plan')
+    delete stored[carried('plan')[0].href]
+    await calendars.refreshAndTell(calendarNamed('Plan'))
+    await writing.settled()
+    put('/work/moved.ics', notes({ plan, changed: later(changed), batches: '06:00' }))
+    expect(await fieldsIn('work')).toHaveLength(1)
+    expect(settings().planCalendar).toBe(calendarNamed('Work'))
+    await writing.settled()
+    expect(carried('plan')).toEqual([])
+  })
+
+  it.each([
+    ['another plan’s', () => PLAN],
+    ['the plan’s own, newer', (own) => own],
+  ])('wait for a calendar that could not be fetched, and take %s settings over from it', async (_whose, planOf) => {
+    const [{ plan, changed }] = await fieldsIn('plan')
+    put('/work/theirs.ics', notes({ plan: planOf(plan), changed: later(changed), batches: '06:00' }))
+    const failing = vi.spyOn(sources.sourceOf('planned'), 'changes').mockRejectedValue(Object.assign(new Error('Busy'), { status: 503 }))
+    await calendars.refreshAndTell(calendarNamed('Work'))
+    updateSettings({ planCalendar: calendarNamed('Work') })
+    failing.mockRestore()
+    expect(await fieldsIn('work')).toMatchObject([{ plan: planOf(plan), batches: '06:00' }])
+    expect(settings().planBatches).toEqual(['06:00'])
+    expect(carried('plan')).toEqual([])
+  })
+
+  it('do not follow another plan to its calendar', async () => {
+    const [{ changed }] = await fieldsIn('plan')
+    put('/work/foreign.ics', notes({ plan: 'another-plan', changed: later(changed, DAY), batches: '06:00' }))
+    await settled()
+    expect(settings()).toMatchObject({ planCalendar: calendarNamed('Plan'), planBatches: ['09:00', '13:30'] })
+  })
+
+  it('follow the plan to the calendar another Mac picked', async () => {
+    const [{ plan, changed }] = await fieldsIn('plan')
+    delete stored[carried('plan')[0].href]
+    put('/work/moved.ics', notes({ plan, changed: later(changed), batches: '06:00' }))
+    await settled()
+    expect(settings()).toMatchObject({ planCalendar: calendarNamed('Work'), planBatches: ['06:00'] })
+    expect(await fieldsIn('plan')).toEqual([])
+  })
+
+  it('come back once deleted elsewhere', async () => {
+    const [before] = await fieldsIn('plan')
+    delete stored[carried('plan')[0].href]
+    put('/plan/foreign.ics', notes({ plan: 'another-plan' }))
+    const foreign = stored['/plan/foreign.ics']
+    expect(await fieldsIn('plan')).toEqual(expect.arrayContaining([before]))
+    expect(stored['/plan/foreign.ics']).toBe(foreign)
+  })
+
+  it('are moved ahead again when their day comes near, as the same change', async () => {
+    await settled()
+    const [{ href, event, fields }] = carried('plan')
+    const near = dayKey(new Date(Date.now() + 100 * DAY))
+    stored[href] = changeEvent(stored[href], { uid: text(event, 'UID') }, { start: near, end: near, allDay: true }).ics
+    await settled()
+    expect(daysAhead(carried('plan')[0])).toBeGreaterThan(350)
+    expect(carried('plan')[0].fields).toEqual(fields)
+  })
+
+  it('are not offered again and again to a calendar that refuses them', async () => {
+    await settled()
+    const asked = vi.spyOn(sources.sourceOf('planned'), 'update')
+    refusing = true
+    updateSettings({ planBatches: ['10:00'] })
+    for (let i = 0; i < 5; i++) (await settled(), settlePlanSettings())
+    expect(asked.mock.calls.length).toBe(2)
+    asked.mockRestore()
+  })
+
+  it('wait for the calendar while it is offline', async () => {
+    await settled()
+    unreachable = true
+    updateSettings({ planBatches: ['10:00'] })
+    unreachable = false
+    expect(await fieldsIn('plan')).toMatchObject([{ batches: '10:00' }])
+  })
+
+  describe('in the plan calendar at the time of a to-do', () => {
+    const [start, end] = [at(10), at(12)]
+    const id = () => idOf({ calendar: calendarNamed('Plan'), href: '/plan/hidden.ics', uid: '/plan/hidden.ics', key: start })
+    beforeEach(async () => {
+      await settled()
+      put('/plan/hidden.ics', notes({ plan: 'another-plan' }), start, end)
+      await settled()
+    })
+
+    it('are in no view and no search', async () => {
+      expect(await planned()).toEqual([])
+      const years = (n) => encodeURIComponent(new Date(Date.now() + n * 365 * DAY).toISOString())
+      expect((await api(`occurrences?from=${years(-1)}&to=${years(1.2)}`)).body.map((o) => o.summary)).toEqual(['Review'])
+      expect((await api(`occurrences?from=${years(-3)}&to=${years(3)}`)).body.map((o) => o.summary)).toEqual(['Review'])
+      for (const q of ['Settings', 'dispatch-plan-settings', 'on:tomorrow']) expect((await api(`occurrences/search?q=${encodeURIComponent(q)}`)).body.filter((o) => o.summary !== 'Review')).toEqual([])
+    })
+
+    it('take no time and no quick line', async () => {
+      expect((await api(`clashes?start=${start}&end=${end}`)).body).toEqual([])
+      await plan({ title: 'Call grandma' })
+      await plan({ title: 'Study', minutes: 60 })
+      expect(await planned()).toMatchObject([{ summary: 'Quick tasks · 1', start: at(10) }, { summary: 'Study', start: at(10, 15) }])
+    })
+
+    it('are neither ticked nor moved, and have no streak', async () => {
+      updateSettings({ planMoves: true })
+      expect((await api('plan/done', { id: id(), done: true })).status).toBe(404)
+      expect((await api(`plan/streak?id=${encodeURIComponent(id())}`)).status).toBe(404)
+      expect((await api(`plan/moving?id=${encodeURIComponent(id())}`)).status).toBe(404)
+      expect(await reschedule(Date.parse(at(13)))).toEqual([])
+    })
   })
 })

@@ -356,6 +356,19 @@ describe('Google calendars', () => {
 describe('writing to Google calendars', () => {
   const calendar = { remote: 'me@gmail.com' }
 
+  it('changes an event Google says the calendar itself organizes', async () => {
+    events['me@gmail.com'] = [{ ...lunch, organizer: { email: 'plan@group.calendar.google.com', displayName: 'Plan', self: true } }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    await (await writing.change(found.id, { summary: 'Lunch, later' })).done
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', body: { summary: 'Lunch, later' } })
+  })
+
+  it('makes an event that leaves its day free', async () => {
+    await gcal.create(account, calendar, { summary: 'Settings', start: '2026-11-03', end: '2026-11-04', allDay: true, free: true })
+    expect(written[0].body).toMatchObject({ start: { date: '2026-11-03' }, end: { date: '2026-11-04' }, transparency: 'transparent' })
+  })
+
   it('makes an event with its guests, reminder and a Meet link', async () => {
     await gcal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: iso(soon), end: iso(soon + HOUR), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'me@gmail.com' }], reminders: [15], meeting: true })
     const [made] = written

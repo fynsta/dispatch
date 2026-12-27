@@ -142,6 +142,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
 
   const patched = new Map()
   const made = []
+  const inGoogle = () => made.map(({ calendar, event }) => ({ calendar, ...event, updated: new Date().toISOString(), ...patched.get(event.id) }))
   function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
     if (path === 'freeBusy' && init?.method === 'POST') {
@@ -183,7 +184,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
       const organizer = e.organizer ? { email: e.organizer.email, displayName: e.organizer.name } : { email }
       return { id, status: 'confirmed', summary: e.summary, location: e.location, colorId: e.colorId, ...times, updated: new Date().toISOString(), organizer, attachments, ...gmail, ...patched.get(id) }
     })
-    items.push(...made.filter((m) => m.calendar === calendarId).map((m) => ({ ...m.event, updated: new Date().toISOString(), ...patched.get(m.event.id) })))
+    items.push(...inGoogle().filter((e) => e.calendar === calendarId))
     const since = url.searchParams.get('syncToken')
     return answer({ items: since ? items.filter((e) => patched.has(e.id)) : items.filter((e) => e.status !== 'cancelled'), nextSyncToken: 'events' })
   }
@@ -609,6 +610,14 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, cat
         if (q.has('mobile')) contact.fields = { ...contact.fields, ...(google ? { phoneNumbers: [{ value: q.get('mobile'), type: 'mobile' }] } : { mobilePhone: q.get('mobile') }) }
         console.log(`demo-contacts: ${q.get('account')} changed ${contact.name} on the phone: ${q}`)
         return send({ changed: contact.name })
+      }
+      if (url.pathname === '/events' && req.method === 'GET') return send(inGoogle().filter((e) => e.status !== 'cancelled'))
+      if (url.pathname === '/events' && req.method === 'POST') {
+        const { id, ...change } = Object.fromEntries(url.searchParams)
+        if (!made.some((m) => m.event.id === id)) return send({ error: 'No such event.' })
+        patched.set(id, { ...patched.get(id), ...change })
+        console.log(`demo-calendar: ${id} changed on the phone: ${JSON.stringify(change)}`)
+        return send({ changed: id })
       }
       if (url.pathname === '/slow-down' && req.method === 'POST') {
         slowDown(Object.fromEntries([...url.searchParams].map(([kind, ms]) => [kind, Number(ms)])))

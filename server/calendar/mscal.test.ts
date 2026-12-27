@@ -411,6 +411,11 @@ describe('writing to Microsoft calendars', () => {
     }
   })
 
+  it('makes an event that leaves its day free', async () => {
+    await mscal.create(account, calendar, { summary: 'Settings', start: '2026-11-03', end: '2026-11-04', allDay: true, free: true })
+    expect(written[0].body).toMatchObject({ isAllDay: true, showAs: 'free' })
+  })
+
   it('makes an event on the zone’s clock with guests, reminder and a Teams link', async () => {
     await mscal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@northwind.test' }], reminders: [5], meeting: true })
     expect(written[0]).toEqual({

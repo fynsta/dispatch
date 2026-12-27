@@ -300,6 +300,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
     const nearest = draft.reminders.filter((m) => m >= 0).sort((a, b) => a - b)[0]
     Object.assign(body, nearest === undefined ? { isReminderOn: false } : { isReminderOn: true, reminderMinutesBeforeStart: nearest })
   }
+  if (draft.free) body.showAs = 'free'
   if (draft.meeting) body.isOnlineMeeting = true
   if ('color' in draft) body.categories = draft.color ? [draft.color.id] : []
   if (draft.repeat && body.start) body.recurrence = recurrenceOf(draft.repeat, body.start.dateTime.slice(0, 10), body.start.timeZone)

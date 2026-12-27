@@ -497,9 +497,11 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
   const slowDown = (delays) => provider(`/slow-down?${new URLSearchParams(delays)}`, 'POST')
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
+  const madeEvents = () => provider('/events')
+  const eventChanged = (change) => provider(`/events?${new URLSearchParams(change)}`, 'POST')
 
   return {
-    ...{ sleep, until, $, shot, savedContacts, contactChanged, slowDown, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications },
+    ...{ sleep, until, $, shot, savedContacts, contactChanged, madeEvents, eventChanged, slowDown, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

@@ -147,7 +147,9 @@ function veventOf(event: Json): string[] {
   if (event.transparency === 'transparent') lines.push('TRANSP:TRANSPARENT')
   const color = EVENT_COLORS.find((c) => c.google === event.colorId)?.color
   if (color) lines.push(`COLOR:${color}`)
-  if (event.organizer?.email) lines.push(`ORGANIZER${cn(event.organizer.displayName)}:mailto:${event.organizer.email}`)
+  // Google names a secondary calendar itself as the organizer of the events made in it.
+  const ownedByCalendar = event.organizer?.self && !event.attendees?.length
+  if (event.organizer?.email && !ownedByCalendar) lines.push(`ORGANIZER${cn(event.organizer.displayName)}:mailto:${event.organizer.email}`)
   for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${cn(a.displayName)}:mailto:${a.email}`)
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p: Json) => p.entryPointType === 'video')?.uri
   if (meeting) lines.push(`X-GOOGLE-CONFERENCE:${meeting}`)
@@ -178,6 +180,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   // Google supports only reminders before the start.
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
   if (Array.isArray(draft.files)) body.attachments = draft.files.map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
+  if (draft.free) body.transparency = 'transparent'
   if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(bareId(draft.mail.messageId))}` }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []

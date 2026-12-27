@@ -9,6 +9,7 @@ import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
 import { lazyStore, openStore } from '../store.ts'
 import { applyChanges, fetched, rowId, type Changes, type Kind } from '../syncing.ts'
+import { travellingEvent } from './planNotes.ts'
 import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
@@ -152,7 +153,7 @@ function store(resource: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: W
 
 export function occurrencesIn(ics: string, from: number, to: number, own: Set<string> = new Set(), subscribed = false) {
   const read = calendarOf(ics)
-  if (!read) return []
+  if (!read || travellingEvent(read.events)) return []
   return expand(read.events, read.zones, from, to).map((o) => {
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'

@@ -27,7 +27,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const lists = useLists()
   const { reload, refresh, reading, setConversationAsked } = useList()
   const { viewRole, search, show } = useView()
-  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
+  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted, refreshSettings } = useData()
   const { setOverlay } = useScreen()
   const waiting = useRef<ServerEvent[]>([])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
@@ -98,6 +98,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'calendar':
         bodies.outdateCalendared()
         return calendar.refreshCalendars(event.renamed)
+      case 'plan':
+        return void refreshSettings('planCalendar', 'planBatches').catch(() => {})
       case 'tasks':
         return tasks.refreshTasks(event.renamed)
       case 'address-books':

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { account, FakeServer, mail, occurrence } from '../../test/fake-backend'
+import { account, emit, FakeServer, mail, occurrence } from '../../test/fake-backend'
 import { firstShown } from '../../test/app'
 import { App } from './App'
 
@@ -45,6 +45,16 @@ describe('the line that makes an event, with a plan calendar', () => {
     return input
   }
   const read = () => document.querySelector('.quick-event .quick-line-read')!.textContent
+
+  it('makes to-dos once a plan calendar is picked elsewhere', async () => {
+    const server = withPlan()
+    server.settings = {}
+    await start(server)
+    server.settings = { planCalendar: 'plan' }
+    emit({ type: 'plan' })
+    await typed('Call grandma')
+    await waitFor(() => expect(document.querySelector('.quick-kind')?.textContent).toBe('To-do'))
+  })
 
   it('adds a line without a time to the quick tasks of its day', async () => {
     const server = await start(withPlan())
