@@ -533,6 +533,10 @@
   line-height: 1.65;
 }
 
+.trimmed + :is(.mail-frame, .plain) {
+  margin-top: var(--s3);
+}
+
 .plain a {
   color: var(--accent);
   text-underline-offset: 2px;

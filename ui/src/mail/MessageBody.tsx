@@ -13,7 +13,7 @@ import { CodeCard } from './Code'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
 import { t } from '../i18n'
-import { repeats, trimmedOf } from './quotes'
+import { partsOf, repeats } from './quotes'
 import { ForwardedText, markForwards } from './forwards'
 import { linkify } from './links'
 import { hasRemoteContent, siteOfPage, useFramePictures } from './images'
@@ -85,20 +85,13 @@ export function MessageBody({
   const [original, setOriginal] = useState(!useAppearance().darkMail)
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
   const [whole, setWhole] = useState(false)
-  const trimmed = useMemo(() => message && trimmedOf(message, html), [message, html])
-  const folded = !whole && trimmed !== null
   const repeated = useRepeated(message, earlier, bodies)
-  const shownHtml = useMemo(() => {
-    const visible = folded ? trimmed : html
-    return visible && (markForwards(visible, message?.subject ?? '', isOwn) ?? visible)
-  }, [html, trimmed, folded])
-  const plainShown = (folded ? trimmed : message?.text) || ''
-  const paragraphs = useMemo(() => plainShown.split(/\n{2,}/), [plainShown])
-  const coloured = useMemo(() => dark && !!shownHtml && paintsItself(shownHtml), [dark, shownHtml])
-  const asSent = coloured && original
-  const [framed, setFramed] = useState<string[] | null>(null)
+  const parts = useMemo(() => message && partsOf(message, html, repeated), [message, html, repeated])
   const translatedHere = translating.shown && (!message?.language || foreign(message.language, translating))
-  const translated = useTranslated({ accountId: summary.accountId, texts: translatedHere ? (html ? framed : paragraphs) : null, from: message?.language, by: translating.by })
+  const reading = { isHtml: Boolean(html), subject: message?.subject ?? '', isOwn, dark, accountId: summary.accountId, translate: translatedHere, from: message?.language, by: translating.by }
+  const own = usePart(parts?.own ?? null, reading)
+  const unfolded = usePart((whole && parts?.folded) || null, reading)
+  const translated = unfolded.translated.running || unfolded.translated.error || unfolded.translated.downloading ? unfolded.translated : own.translated
   const { openAt, menu } = useContextMenu({ withKeys: true })
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
@@ -135,6 +128,31 @@ export function MessageBody({
   const showsImages = images.shows(summary, message)
   const open = (url: string) => (/^mailto:/i.test(url) && onWriteTo ? (onWriteTo(url, summary.accountId, message), true) : askFirst(url))
   const held = showsImages || summary.draft || isOwn(message.from) ? null : heldBack(html, Boolean(thumbnails) && message.attachments.some(hasPreview))
+
+  function shownPart(part: Part) {
+    if (part.content === null) return null
+    const { translations } = part.translated
+    if (!html)
+      return (
+        <PlainText paragraphs={part.paragraphs} translations={translations} onLink={linkMenu} onSelection={selectionMenu} onOpen={open} onHover={hover}>
+          <ForwardedText text={part.content} subject={message!.subject} isOwn={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+        </PlainText>
+      )
+    const asSent = part.coloured && original
+    const colours = asSent ? t('Dark colors') : t('Original colors')
+    return (
+      <div className="mail-frame">
+        <MailFrame html={part.content} images={showsImages} shown={shownOne} dark={dark && !asSent} translations={translations} onPieces={part.setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={open} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+        {(part === own || repeated) && <Trackers trackers={trackers} />}
+        {part.coloured && (
+          <button className="colours" title={colours} aria-label={colours} onClick={() => setOriginal(!asSent)}>
+            {asSent ? <Moon size={14} /> : <Sun size={14} />}
+          </button>
+        )}
+      </div>
+    )
+  }
+
   return (
     <>
       <PageLinks summary={summary} message={message} onOpenLink={onOpenLink} onMenu={linkMenu} />
@@ -161,28 +179,29 @@ export function MessageBody({
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
-      {repeated && !whole ? null : html ? (
-        <div className="mail-frame">
-          <MailFrame html={shownHtml || html} images={showsImages} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onPicture={quickLook?.picture} onOpen={open} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
-          <Trackers trackers={trackers} />
-          {coloured && (
-            <button className="colours" title={asSent ? t('Dark colors') : t('Original colors')} aria-label={asSent ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!asSent)}>
-              {asSent ? <Moon size={14} /> : <Sun size={14} />}
-            </button>
-          )}
-        </div>
-      ) : (
-        <PlainText paragraphs={paragraphs} translations={translated.translations} onLink={linkMenu} onSelection={selectionMenu} onOpen={open} onHover={hover}>
-          <ForwardedText text={plainShown} subject={message.subject} isOwn={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
-        </PlainText>
-      )}
-      {(trimmed !== null || repeated) && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
+      {shownPart(own)}
+      {parts?.folded != null && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
+      {shownPart(unfolded)}
       {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} onClose={() => setPicked(null)} />}
       {asking}
     </>
   )
+}
+
+type Part = ReturnType<typeof usePart>
+
+function usePart(
+  text: string | null,
+  { isHtml, subject, isOwn, dark, accountId, translate, from, by }: { isHtml: boolean; subject: string; isOwn: (p: Person) => boolean; dark: boolean; accountId: string; translate: boolean; from?: string; by: Translating['by'] },
+) {
+  const content = useMemo(() => (text !== null && isHtml ? (markForwards(text, subject, isOwn) ?? text) : text), [text, isHtml, subject])
+  const paragraphs = useMemo(() => (content ?? '').split(/\n{2,}/), [content])
+  const coloured = useMemo(() => dark && isHtml && content !== null && paintsItself(content), [dark, isHtml, content])
+  const [framed, setFramed] = useState<string[] | null>(null)
+  const translated = useTranslated({ accountId, texts: translate && content !== null ? (isHtml ? framed : paragraphs) : null, from, by })
+  return { content, paragraphs, coloured, setFramed, translated }
 }
 
 function heldBack(html: string | null | undefined, previews: boolean): Held | null {

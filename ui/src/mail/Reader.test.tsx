@@ -1372,8 +1372,17 @@ describe('HTML mail', () => {
     open([mail({ messageId: '<re@test>' })], {}, { '<re@test>': { html: '<p>Yes, at noon.</p><p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote>' } })
     await waitFor(() => expect(framed(frame())).toContain('Yes, at noon.'))
     expect(framed(frame())).not.toContain('Lunch?')
-    fireEvent.click(screen.getByRole('button', { name: 'Show quoted text' }))
-    expect(framed(frame())).toContain('Lunch?')
+    const own = frame()
+    const written = own.contentDocument!.body.firstChild
+    const button = screen.getByRole('button', { name: 'Show quoted text' })
+    fireEvent.click(button)
+    const [reply, quote] = screen.getAllByTitle<HTMLIFrameElement>('Message')
+    expect(framed(quote)).toContain('Lunch?')
+    expect(reply).toBe(own)
+    expect(reply.contentDocument!.body.firstChild).toBe(written)
+    expect(button).toHaveAccessibleName('Hide quoted text')
+    expect(button.compareDocumentPosition(reply)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+    expect(button.compareDocumentPosition(quote)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('keeps the height of an image sized by its height alone, and lets one with a width keep its shape', () => {
@@ -1776,6 +1785,20 @@ describe('a message in another language', () => {
     expect(server.requests('POST translate')[0].body).toMatchObject({ texts: ['Payez ', 'ici', '.'] })
     fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
     expect(frame().contentDocument!.querySelector('td')!.textContent).toBe('Payez ici.')
+  })
+
+  it('translates a quote on opening it, leaving the reply translated', async () => {
+    const reply = mail({ from: anna, seen: true, messageId: '<fr-quote@test>' })
+    const text = 'Oui, à midi.\n\nOn Tue, Ben wrote:\n> On déjeune ?'
+    const { server } = open([reply], { translator }, { '<fr-quote@test>': { text, language: 'fr' } }, (s) =>
+      s.on('POST translate', answering({ 'Oui, à midi.': 'Yes, at noon.', 'On Tue, Ben wrote:\n> On déjeune ?': 'On Tue, Ben wrote:\n> Shall we have lunch?' })),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    await screen.findByText('Yes, at noon.')
+    fireEvent.click(screen.getByRole('button', { name: 'Show quoted text' }))
+    expect(screen.getByText('Yes, at noon.')).toBeInTheDocument()
+    expect(await screen.findByText(/Shall we have lunch/)).toBeInTheDocument()
+    expect(server.requests('POST translate').filter((call) => call.body.texts.includes('Oui, à midi.'))).toHaveLength(1)
   })
 
   it('opens translated in an always-translated language', async () => {

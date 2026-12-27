@@ -224,13 +224,15 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
   return -1
 }
 
-export function trimTextQuote(text: string, subject = '', attached = false): string | null {
+export type Split = { own: string; quote: string }
+
+export function splitTextQuote(text: string, subject = '', attached = false): Split | null {
   if (forwardSubject(subject)) return null
   const lines = text.replace(/\s+$/, '').split(/\r?\n/)
   const start = quoteLineIn(lines, languagesOf({ text, subject }))
   if (start < 0) return null
-  const kept = lines.slice(0, start).join('\n').replace(/\s+$/, '')
-  return kept || attached ? kept : null
+  const own = lines.slice(0, start).join('\n').replace(/\s+$/, '')
+  return own || attached ? { own, quote: lines.slice(start).join('\n') } : null
 }
 
 function quoteLineIn(lines: string[], languages: string[]): number {
