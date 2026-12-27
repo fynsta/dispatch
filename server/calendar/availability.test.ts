@@ -21,6 +21,11 @@ describe('withDefaults', () => {
     const s = withDefaults({ daysOff: [{ from: '2026-02-30' }, { from: '2026-03-01', to: '2026-13-01' }, { from: '2026-03-02' }] })
     expect(s.daysOff).toEqual([{ from: '2026-03-02', to: '2026-03-02' }])
   })
+
+  it('keeps that days off come back every year', () => {
+    const christmas = { from: '2026-12-24', to: '2026-12-26', yearly: true }
+    expect(withDefaults({ daysOff: [christmas] }).daysOff).toEqual([christmas])
+  })
 })
 
 describe('instantAt', () => {
@@ -55,6 +60,12 @@ describe('freeTimes', () => {
     expect(startsOn(times, '2026-10-23').length).toBe(15)
     expect(startsOn(times, '2026-10-26')).toEqual([])
     expect(startsOn(times, '2026-10-27')).toEqual([])
+  })
+
+  it('leaves out yearly days off set in an earlier year', () => {
+    const times = freeTimes({ ...ZURICH, daysOff: [{ from: '2024-10-22', to: '2024-10-22', yearly: true }] }, { now: NOW, length: 60 })
+    expect(startsOn(times, '2026-10-22')).toEqual([])
+    expect(startsOn(times, '2026-10-23').length).toBe(15)
   })
 
   it('keeps busy times free, and a gap around them', () => {
@@ -144,5 +155,30 @@ describe('a day off', () => {
   it('is any day from the first to the last of a range', () => {
     const christmas = [{ from: '2026-12-24', to: '2026-12-26' }]
     expect(['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'].map((day) => isDayOff(christmas, day))).toEqual([false, true, true, true, false])
+  })
+
+  const offAmong = (days, range) => days.filter((day) => isDayOff([range], day))
+
+  it('is off in its own year alone unless it is yearly', () => {
+    expect(offAmong(['2025-12-25', '2026-12-25', '2027-12-25'], { from: '2026-12-24', to: '2026-12-26' })).toEqual(['2026-12-25'])
+  })
+
+  it('is off on the same days of every year when it is yearly', () => {
+    const days = ['2025-12-23', '2025-12-24', '2025-12-26', '2025-12-27', '2031-12-23', '2031-12-24', '2031-12-26', '2031-12-27']
+    expect(offAmong(days, { from: '2026-12-24', to: '2026-12-26', yearly: true })).toEqual(['2025-12-24', '2025-12-26', '2031-12-24', '2031-12-26'])
+  })
+
+  it('wraps when it is yearly and set across New Year', () => {
+    const days = ['2029-01-02', '2029-01-03', '2029-07-01', '2029-12-23', '2029-12-24', '2029-12-31']
+    expect(offAmong(days, { from: '2026-12-24', to: '2027-01-02', yearly: true })).toEqual(['2029-01-02', '2029-12-24', '2029-12-31'])
+  })
+
+  it('is every day when it is yearly and longer than a year', () => {
+    const days = ['2029-01-01', '2029-03-05', '2029-12-31']
+    expect(offAmong(days, { from: '2026-03-01', to: '2027-03-10', yearly: true })).toEqual(days)
+  })
+
+  it('is February 29 in leap years alone', () => {
+    expect(offAmong(['2027-02-28', '2027-03-01', '2028-02-28', '2028-02-29', '2028-03-01'], { from: '2024-02-29', to: '2024-02-29', yearly: true })).toEqual(['2028-02-29'])
   })
 })

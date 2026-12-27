@@ -3,7 +3,7 @@ import * as v from 'valibot'
 import { AI_OFF, AiState } from './ai.ts'
 import { BATCH_TIMES, MOVE_HOURS } from '../calendar/plan.ts'
 import { weekdaysFrom } from '../text/dates.ts'
-import { HoursByWeekday, PairsOfHours } from './calendar.ts'
+import { DaysOff, HoursByWeekday, PairsOfHours } from './calendar.ts'
 import { elsewhere, type Contracts } from './contract.ts'
 import { ListOrder, SearchOrder } from './mail.ts'
 import { VoiceState } from './voice.ts'
@@ -212,8 +212,8 @@ export const Settings = v.object({
   planMoveHours: v.optional(v.pipe(HoursByWeekday, v.transform((hours) => ({ ...MOVE_HOURS_BY_WEEKDAY, ...hours }))), {}),
   /** The same for events of the plan calendar that have hours of their own, by the event's UID. */
   planMoveHoursOf: v.optional(v.record(v.string(), PairsOfHours), {}),
-  /** Days (YYYY-MM-DD, first to last) on which nothing is moved and onto which nothing moves. */
-  planDaysOff: v.optional(v.array(v.object({ from: v.string(), to: v.string() })), []),
+  /** Days on which nothing is moved and onto which nothing moves. */
+  planDaysOff: v.optional(v.array(DaysOff), []),
   /** The day weeks start on in the calendar and date pickers, 0 for Sunday to 6 for Saturday (Settings → Calendars). */
   weekStart: v.optional(v.number(), 1),
   /** The hour mornings start at: when “Tomorrow” and “Monday morning” snooze, send and remind, and the time of a typed day without one (Settings → General). */

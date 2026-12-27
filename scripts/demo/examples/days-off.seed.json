@@ -1,0 +1,20 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila Krause",
+  "server": true,
+  "settings": {
+    "language": "en",
+    "planMoves": true,
+    "planDaysOff": [
+      { "from": "2026-12-24", "to": "2027-01-02" },
+      { "from": "2027-03-26", "to": "2027-03-29" }
+    ]
+  },
+  "calendars": {
+    "mila@gmail.test": [
+      { "name": "Mila Krause", "color": "#4285f4", "events": [{ "summary": "Signals lecture", "day": 1, "at": "09:00", "minutes": 90 }] },
+      { "name": "Plan", "color": "#34a853", "events": [{ "summary": "Call the bank", "day": 1, "at": "11:00", "minutes": 20 }] }
+    ]
+  },
+  "messages": [{ "from": "Anna Schmidt <anna@northwind.test>", "subject": "Lunch tomorrow?", "text": "Hi Mila,\n\n12:30 at the usual place?\n\nAnna", "minutesAgo": 35 }]
+}

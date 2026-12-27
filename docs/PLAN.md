@@ -82,15 +82,16 @@ phone's calendar shows the plan without Dispatch on it.
    one without, it stays too. On the days Settings lists as without moving (`planDaysOff`, first to last as Booking's
    days off, `DaysOffList`) what is planned stays, later too, and nothing moves onto them; they are passed over when the
    seven days are counted, up to sixty days ahead. A range is changed where it is listed, so it is never gone meanwhile.
-   A habit's own hours and the days off count from the next look, not at once, so nothing moves while they are being
-   set. Nothing moves that began before the day the switch was turned on, or before the moment the plan calendar was
-   picked (`planMovesFrom`), and nothing moves unless the plan calendar was just fetched, so a tick set on the phone
-   counts. A batch moves with its list, as long as its open lines. Dispatch says what it moved, once a day for each
-   to-do however often it moves, in a notification when its window is not in front; the to-do's card says where it was
-   first and puts it back, after which it stays until it is planned elsewhere, as it does where it is once its calendar
-   refuses a move (`moved.json` keeps where it was and where it went for two weeks; planned anew by hand, both are
-   forgotten). Left: hours of its own for a to-do that does not repeat, days off that come back each year, a gap between
-   blocks, the daily review, travel time before and after an event.
+   One marked Every year (`yearly`, in Booking too) counts by month and day in every year (`isDayOff`), across New Year
+   when it was set across it, and on February 29 in leap years alone. A habit's own hours and the days off count from
+   the next look, not at once, so nothing moves while they are being set. Nothing moves that began before the day the
+   switch was turned on, or before the moment the plan calendar was picked (`planMovesFrom`), and nothing moves unless
+   the plan calendar was just fetched, so a tick set on the phone counts. A batch moves with its list, as long as its
+   open lines. Dispatch says what it moved, once a day for each to-do however often it moves, in a notification when its
+   window is not in front; the to-do's card says where it was first and puts it back, after which it stays until it is
+   planned elsewhere, as it does where it is once its calendar refuses a move (`moved.json` keeps where it was and where
+   it went for two weeks; planned anew by hand, both are forgotten). Left: hours of its own for a to-do that does not
+   repeat, a gap between blocks, the daily review, travel time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
    in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the

@@ -406,6 +406,22 @@ describe('a to-do whose time is over', () => {
     expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 15) }])
   })
 
+  const fourYearsBefore = (day) => `${Number(day.slice(0, 4)) - 4}${day.slice(4)}`
+  const yearlySetEarlier = (first, last) => ({ from: fourYearsBefore(dayOf(first)), to: fourYearsBefore(dayOf(last)), yearly: true })
+
+  it('passes over a yearly day off set in an earlier year', async () => {
+    updateSettings({ planMoveHours: everyDay([['08:00', '12:30']]), planDaysOff: [yearlySetEarlier(1, 2)] })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 3) }])
+  })
+
+  it('stays on a yearly day off set in an earlier year', async () => {
+    updateSettings({ planDaysOff: [yearlySetEarlier(0, 0)] })
+    await study()
+    expect(await moved()).toEqual([])
+    expect(await timesOf('Study')).toEqual([[at(8), at(9)]])
+  })
+
   it('stays on a day off, on the days after it too', async () => {
     updateSettings({ planDaysOff: [{ from: dayOf(0), to: dayOf(0) }] })
     await study()
