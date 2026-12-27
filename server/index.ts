@@ -6,6 +6,7 @@ import { findAccount, getAccount, listAccounts } from './accounts/accounts.ts'
 import { windowsShown } from './onScreen.ts'
 import { onSettingsChanged, settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
+import * as cached from './mail/cacheReading.ts'
 import * as mailFolders from './mail/folders.ts'
 import * as outbox from './mail/outbox.ts'
 import { bookingPages as servePages } from './calendar/bookingapp.ts'
@@ -91,7 +92,7 @@ export async function startServer({
   let listeningPort: number | undefined
   if (keepLog) (log.openLog(), stalls.start())
   if (keepCache) cache.open()
-  for (const id of cache.keptAccounts()) if (!findAccount(id)) cache.forget(id)
+  for (const id of cached.keptAccounts()) if (!findAccount(id)) cache.forget(id)
   listAccounts().forEach((account: MailAccount) => log.info('account', servers(account)))
   const shownByApp = (changes: object) => {
     const { appearance, keys, menuBar, language } = settings()

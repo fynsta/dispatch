@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import * as ai from '../ai/ai.ts'
 import * as aiTranslation from '../ai/translate.ts'
 import * as appleTranslation from './apple.ts'
-import * as cache from '../mail/cache.ts'
+import * as cacheAi from '../mail/cacheAi.ts'
 import { settings } from '../settings.ts'
 import { t } from '../text/words.ts'
 import type { Translator } from '../api/settings.ts'
@@ -29,9 +29,9 @@ export async function translate({ accountId, by, ...asked }: Translating & { acc
   const fitting = { ...asked, texts: firstThatFit(asked.texts) }
   if (!fitting.texts.some((text) => text.trim())) return say({ error: t('This message has no text to translate.') })
   const key = keyOf(by, fitting)
-  const kept = cache.translationOf(accountId, key)
+  const kept = cacheAi.translationOf(accountId, key)
   if (kept?.length) return kept.forEach((text, index) => say({ index, text }))
   const translated: string[] = []
   await TRANSLATORS[by](fitting, (piece) => ((translated[piece.index] = piece.text), say(piece)), signal)
-  if (!signal.aborted && fitting.texts.every((_, index) => translated[index] !== undefined)) cache.saveTranslation(accountId, key, translated)
+  if (!signal.aborted && fitting.texts.every((_, index) => translated[index] !== undefined)) cacheAi.saveTranslation(accountId, key, translated)
 }

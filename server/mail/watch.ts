@@ -8,6 +8,7 @@ import { htmlOf, summaries, textAndHead } from './messages.ts'
 import type { FetchMessageObject, ImapFlow } from 'imapflow'
 import { BODY, SUMMARY, type Listed } from './finding.ts'
 import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
+import { addWokenElsewhere } from './wokenElsewhere.ts'
 
 type OnNew = (account: MailAccount, arrived: Listed[], about: { uidvalidity: string; late?: boolean }) => Promise<unknown>
 type Watcher = { account: MailAccount; onNew: OnNew; onChange?: (account: MailAccount) => void; client: ImapFlow | null; timer: scheduler.Loop | undefined; failures: number; known: number | null; validity: string | null; queue: Promise<void> }
@@ -111,7 +112,7 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: List
   if (!arrived.length || cached.folder(account.id, 'INBOX')?.uidvalidity !== String(opened(client).uidValidity)) return
   try {
     cache.put(account.id, 'INBOX', arrived)
-    cache.wokenElsewhere(account.id, arrived.map((m) => m.messageId))
+    addWokenElsewhere(account.id, arrived.map((m) => m.messageId))
     const uids = arrived.map((m) => m.uid)
     const bodies = new Map<number, string>(uids.map((uid) => [uid, '']))
     const headers = new Map<number, string>()

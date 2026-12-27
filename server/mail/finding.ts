@@ -1,6 +1,6 @@
-import * as cache from './cache.ts'
 import { scope, withinDates } from '../query.ts'
 import { anyOf, forGmail, criteria as toCriteria } from './criteria.ts'
+import { serverCursor } from './cursors.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { folderFor, knownFolders } from './folders.ts'
@@ -62,7 +62,7 @@ export async function search(account: MailAccount, path: string, query: string, 
 export async function searchPage(account: MailAccount, path: string, query: string, at: string | null = null, own: string[] = [], most = PAGE) {
   const gmail = labelsAreFolders(account)
   const { text } = scope(query)
-  const below: Record<string, number | null> | null = at ? JSON.parse(String(at).slice('imap:'.length)) : null
+  const below: Record<string, number | null> | null = JSON.parse(serverCursor.read(at) ?? 'null')
   const pages = []
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
     if (below && !(folder in below)) continue
@@ -88,7 +88,7 @@ export async function searchPage(account: MailAccount, path: string, query: stri
     if (rest) (next[folder] = these.length ? these[these.length - 1].uid : (below?.[folder] ?? null)), (left += rest)
   }
   const messages = oncePerMessage(shown, (m) => m.messageId).sort(newest)
-  return { messages, next: left ? `imap:${JSON.stringify(next)}` : null, left }
+  return { messages, next: left ? serverCursor.write(JSON.stringify(next)) : null, left }
 }
 
 export async function searchFolders(account: MailAccount, path: string, query: string) {
@@ -157,7 +157,7 @@ export function arrivedSince(account: MailAccount, uidvalidity: string | null | 
 }
 
 export async function listHeaders(account: MailAccount, path: string, uid: number | string) {
-  const kept = cache.kept(account.id, path, Number(uid))?.headers
+  const kept = cached.kept(account.id, path, Number(uid))?.headers
   if (kept) return kept
   return inMailbox(account, path, async (client) => {
     const fetched = await fetchUid(client, uid, { headers: ['list-unsubscribe', 'list-unsubscribe-post'] })

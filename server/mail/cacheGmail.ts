@@ -1,4 +1,4 @@
-import { database, inTransaction, uidsOf } from './cacheDb.ts'
+import { database, inTransaction, marks, uidsOf } from './cacheDb.ts'
 
 export function wantingEmailIds(accountId: string, path: string, limit: number): number[] {
   const db = database()
@@ -26,7 +26,7 @@ export function share(accountId: string, path: string, uids: number[]) {
   const copies = "account = ? AND email_id <> '' AND email_id IN (SELECT k.email_id FROM messages k WHERE k.account = ? AND k.folder = ? AND k.uid IN (SELECT value FROM json_each(?)) AND k.email_id <> '')"
   const asked = [accountId, accountId, path, JSON.stringify(uids)]
   const other = (column: string) => `SELECT rowid FROM messages o WHERE ${sameMessage} AND o.${column} IS NOT NULL ORDER BY o.rowid LIMIT 1`
-  const from: (column: string, first: string) => string = (column, first): string => `(SELECT d.${column} FROM messages d WHERE d.rowid = (${other(first)}))`
+  const from = (column: string, first: string) => `(SELECT d.${column} FROM messages d WHERE d.rowid = (${other(first)}))`
   const sets = SHARED.map((group) => {
     const [first, ...rest] = [group].flat()
     return [first, ...rest].map((column) => `${column} = CASE WHEN ${first} IS NULL THEN coalesce(${from(column, first)}, ${column}) ELSE ${column} END`).join(', ')
@@ -51,7 +51,7 @@ export type Copy = { folder: string; uid: number; emailId: string; seen: boolean
 export function gmailCopies(accountId: string, emailIds: string[]): Copy[] {
   const db = database()
   if (!db || !emailIds.length) return []
-  const rows = db.prepare(`SELECT folder, uid, email_id, seen, starred, draft, answered, forwarded, labels FROM messages WHERE account = ? AND email_id <> '' AND email_id IN (${emailIds.map(() => '?').join(',')})`)
+  const rows = db.prepare(`SELECT folder, uid, email_id, seen, starred, draft, answered, forwarded, labels FROM messages WHERE account = ? AND email_id <> '' AND email_id IN (${marks(emailIds)})`)
   return (rows.all(accountId, ...emailIds) as CopyRow[]).map((r) => ({ folder: r.folder, uid: r.uid, emailId: r.email_id, seen: Boolean(r.seen), starred: Boolean(r.starred), draft: Boolean(r.draft), answered: Boolean(r.answered), forwarded: Boolean(r.forwarded), labels: JSON.parse(r.labels ?? '[]') }))
 }
 

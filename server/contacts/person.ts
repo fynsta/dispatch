@@ -17,7 +17,7 @@ import type { Account } from '../accounts/accounts.ts'
 import type { Contact, Correspondent } from '../api/people.ts'
 import type { Profile } from './sources.ts'
 import type { Summary } from '../api/mail.ts'
-import * as cachePages from '../mail/cachePages.ts'
+import * as cacheSearch from '../mail/cacheSearch.ts'
 import { conversationsOf } from '../mail/threading.ts'
 import { contacts as mailContacts } from '../mail/correspondents.ts'
 import { perAccount } from '../accounts/peraccount.ts'
@@ -97,7 +97,7 @@ export async function personOf(address: string) {
   }
 }
 
-type Kept = ReturnType<typeof cachePages.withAddress>[number]
+type Kept = ReturnType<typeof cacheSearch.withAddress>[number]
 type Owned = ReturnType<typeof ownBy>
 
 function messagesWith(accounts: Pick<Account, 'id'>[], theirs: Set<string>) {
@@ -107,7 +107,7 @@ function messagesWith(accounts: Pick<Account, 'id'>[], theirs: Set<string>) {
     return !seen.has(key) && Boolean(seen.add(key))
   }
   return accounts
-    .flatMap((account) => [...theirs].flatMap((a) => cachePages.withAddress(account.id, a, cached.leftOut(account.id))))
+    .flatMap((account) => [...theirs].flatMap((a) => cacheSearch.withAddress(account.id, a, cached.leftOut(account.id))))
     .filter((m) => !m.draft && once(m))
     .sort((a, b) => b.date.localeCompare(a.date))
 }

@@ -1,6 +1,6 @@
-import { fold as folded, variants } from '../text/fold.ts'
+import { fold as folded, foldedWords, variants } from '../text/fold.ts'
 import { bracketed } from '../text/addresses.ts'
-import { ago, clauses, day, flagOf, isMe, isPeopleKey, PEOPLE_HEADERS, type Token } from '../query.ts'
+import { asksForFiles, clauses, dateLimit, flagOf, gmailLabel, isMe, isPeopleKey, PEOPLE_HEADERS, type Token } from '../query.ts'
 
 export type Condition = { sql: string; params: (string | number)[] }
 
@@ -10,16 +10,19 @@ export const NEVER: Condition = { sql: '0', params: [] }
 
 export const like = (value: string) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
-export function matchingBy(groups: Token[][], term: (token: Token) => Condition): Condition {
-  const each = groups.map((group) => {
-    const conditions = group.map((token) => {
-      const condition = term(token)
-      return token.negated ? { ...condition, sql: `NOT (${condition.sql})` } : condition
-    })
-    return { sql: `(${conditions.map((c) => c.sql).join(' OR ')})`, params: conditions.flatMap((c) => c.params) }
-  })
-  return { sql: each.map((g) => g.sql).join(' AND ') || ALWAYS.sql, params: each.flatMap((g) => g.params) }
-}
+const joined = (conditions: Condition[], by: 'AND' | 'OR'): Condition => ({
+  sql: `(${conditions.map((c) => c.sql).join(` ${by} `)})`,
+  params: conditions.flatMap((c) => c.params),
+})
+
+export const allOf = (conditions: Condition[]) => (conditions.length ? joined(conditions, 'AND') : ALWAYS)
+
+export const anyOf = (conditions: Condition[]) => (conditions.length ? joined(conditions, 'OR') : NEVER)
+
+export const not = ({ sql, params }: Condition): Condition => ({ sql: `NOT (${sql})`, params })
+
+export const matchingBy = (groups: Token[][], term: (token: Token) => Condition) =>
+  allOf(groups.map((group) => anyOf(group.map((token) => (token.negated ? not(term(token)) : term(token))))))
 
 export const matching = (text: string, now: Date, own: string[] = []): Condition => matchingBy(clauses(text), (token) => term(token, now, own) ?? words(token.raw))
 
@@ -30,16 +33,13 @@ export function containsAny(columns: string[], values: string[]): Condition {
 
 export const contains = (column: string, value: string): Condition => containsAny([column], [value])
 
-export function ftsQuery(text: string, prefix: boolean) {
-  const lists = variants(text.replace(/^"|"$/g, '')).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
-  if (!lists[0].length) return null
-  const found = lists.map((list) => (prefix ? list.map((w: string) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`))
-  return found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
-}
-
 export function fullTextMatch(raw: string) {
   const typed = raw.replace(/^-/, '')
-  return ftsQuery(typed, !typed.startsWith('"'))
+  const lists = variants(typed.replace(/^"|"$/g, '')).map(foldedWords)
+  if (!lists[0].length) return null
+  const isPhrase = typed.startsWith('"')
+  const found = lists.map((words) => (isPhrase ? `"${words.join(' ')}"` : words.map((word) => `"${word}"*`).join(' ')))
+  return found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
 }
 
 export const fullTextIn = (table: string, key: string) => (raw: string): Condition => {
@@ -51,11 +51,8 @@ const inMessage = fullTextIn('text', 'rowid')
 const inFile = fullTextIn('file_words', 'id')
 
 function words(raw: string): Condition {
-  const [message, file] = [inMessage(raw), inFile(raw)]
-  return {
-    sql: `(${message.sql} OR rowid IN (SELECT rowid FROM messages WHERE file_text <> '' AND file_text IN (SELECT source FROM file_texts WHERE ${file.sql})))`,
-    params: [...message.params, ...file.params],
-  }
+  const { sql, params } = inFile(raw)
+  return anyOf([inMessage(raw), { sql: `rowid IN (SELECT rowid FROM messages WHERE file_text <> '' AND file_text IN (SELECT source FROM file_texts WHERE ${sql}))`, params }])
 }
 
 const whom = (headers: readonly string[], value: string, own: string[]): Condition =>
@@ -73,14 +70,14 @@ function term({ key, value }: Token, now: Date, own: string[] = []): Condition |
     case 'label':
       return {
         sql: "EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE fold(value) = ? OR replace(replace(fold(value), '/', '-'), ' ', '-') = ?)",
-        params: [folded(value), folded(value).replace(/[\s/]/g, '-')],
+        params: [folded(value), gmailLabel(folded(value))],
       }
     case 'filename': {
       const name = contains("json_extract(value, '$.name')", value)
       return { sql: `EXISTS (SELECT 1 FROM json_each(messages.files) WHERE ${name.sql})`, params: name.params }
     }
     case 'has':
-      return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
+      return asksForFiles(value) ? { sql: 'attachment = 1', params: [] } : null
     // `IS` rather than `=`: a message without a Message-ID then doesn't match instead of yielding NULL, which `-rfc822msgid:` would drop.
     case 'rfc822msgid':
       return { sql: 'message_id IS ?', params: [bracketed(value)] }
@@ -92,7 +89,7 @@ function term({ key, value }: Token, now: Date, own: string[] = []): Condition |
   return dated({ key, value }, now)
 }
 
-export function dated({ key, value }: Pick<Token, 'key' | 'value'>, now: Date): Condition | null {
-  const date = key === 'before' || key === 'after' || key === 'since' ? day(value) : key === 'older_than' || key === 'newer_than' ? ago(value, now) : null
-  return date && { sql: key === 'before' || key === 'older_than' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
+export function dated(token: Pick<Token, 'key' | 'value'>, now: Date): Condition | null {
+  const limit = dateLimit(token, now)
+  return limit && { sql: limit.before ? 'date < ?' : 'date >= ?', params: [limit.date.toISOString()] }
 }

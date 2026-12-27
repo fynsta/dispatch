@@ -1,4 +1,4 @@
-import { ago, bytes, clauses, day, flagOf, gmailLabel, isMe, isPeopleKey, PEOPLE_HEADERS, SYNONYMS, type Token } from '../query.ts'
+import { asksForFiles, bytes, clauses, dateLimit, flagOf, gmailLabel, isMe, isPeopleKey, PEOPLE_HEADERS, SYNONYMS, type Token } from '../query.ts'
 import { ATTACHED, BULK_HEADERS } from './messages.ts'
 import { bareId } from '../text/addresses.ts'
 import { addDays } from '../text/dates.ts'
@@ -28,7 +28,7 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
     case 'label':
       return { keyword: value }
     case 'has':
-      return /^attachments?$/i.test(value) ? { header: { 'content-type': ATTACHED } } : null
+      return asksForFiles(value) ? { header: { 'content-type': ATTACHED } } : null
     // IMAP has no search key for an attachment's name; it is in the part's headers, which TEXT searches.
     case 'filename':
       return { header: { 'content-type': ATTACHED }, or: [{ text: value }] }
@@ -44,19 +44,11 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
         }
       return flag ? { [flag.field === 'starred' ? 'flagged' : flag.field]: flag.value } : null
     }
-    case 'before':
-    case 'after':
-    case 'since': {
-      const date = day(value)
-      return date && (key === 'before' ? { before: calendarDay(date) } : { since: calendarDay(date) })
-    }
-    case 'older_than':
-    case 'newer_than': {
-      const date = ago(value, now)
-      return date && (key === 'older_than' ? { before: calendarDay(addDays(date, 1)) } : { since: calendarDay(date) })
-    }
   }
-  return null
+  const limit = dateLimit({ key, value }, now)
+  if (!limit) return null
+  if (!limit.before) return { since: calendarDay(limit.date) }
+  return { before: calendarDay(key === 'older_than' ? addDays(limit.date, 1) : limit.date) }
 }
 
 // ImapFlow writes a Date's day in UTC: local midnight east of Greenwich would ask for the previous day.

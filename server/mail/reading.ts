@@ -1,7 +1,7 @@
 import libmime from 'libmime'
 import { ownAddresses } from './identities.ts'
 import { settings } from '../settings.ts'
-import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { shownAction } from './actions.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { peopleIn } from '../text/addresses.ts'
@@ -64,7 +64,7 @@ export async function shownMessage(account: MailAccount, path: string, uid: numb
 }
 
 async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown): Promise<Parsed> {
-  const m = cache.kept(account.id, path, Number(uid))
+  const m = cached.kept(account.id, path, Number(uid))
   if (!m?.headers || !(reach.unreachable(error) || m.body || m.html)) throw error
   log.warn('message: shown from the copy', { error })
   const parsed = await parse(Buffer.from(`${m.headers}\r\n\r\n`))

@@ -6,6 +6,7 @@ import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } fr
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { withWoke } from './woken.ts'
 import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
 import * as cached from './cacheReading.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
@@ -333,7 +334,7 @@ async function alternatives(source: Buffer) {
 export const partNumberOf = ({ partNr }: Pick<MimeNode, 'partNr'>) => (partNr || []).filter((nr) => typeof nr === 'number').join('.')
 
 async function keptFirst<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
-  const kept = cache.keptSource(account.id, path, Number(uid))
+  const kept = cacheSources.keptSource(account.id, path, Number(uid))
   if (kept) return fromKept(kept)
   if (Number(uid) < 0 || reach.isDown(account.id)) throw Object.assign(new Error(t('{account} can’t be reached.', { account: accountName(account) })), { code: 'ENOTFOUND' })
   return fromServer()
@@ -368,7 +369,7 @@ export async function* sources(account: MailAccount, path: string, uids?: number
       const about = { uid: true, internalDate: true, flags: true, labels: labels && labelsAreFolders(account) } as const
       const unkept: number[] = []
       for (const m of await client.fetchAll(uids ? pack(uids) : '1:*', about, { uid: Boolean(uids) })) {
-        const source = cache.keptSource(account.id, path, m.uid)
+        const source = cacheSources.keptSource(account.id, path, m.uid)
         if (source) yield { ...m, source }
         else unkept.push(m.uid)
       }

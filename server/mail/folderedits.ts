@@ -1,6 +1,6 @@
 import { encodePath, normalizePath } from 'imapflow/lib/tools.js'
 import type { ImapFlow } from 'imapflow'
-import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { cleaned, holdsFolders, refusal, within } from './foldernames.ts'
 import { folderFor, knownFolders, listFolders, specialUseOf } from './folders.ts'
 import * as log from '../log.ts'
@@ -14,7 +14,7 @@ export type Tree = { list: Folder[]; delimiter: string }
 
 export async function folderTree(account: MailAccount): Promise<Tree> {
   const { all: list } = await knownFolders(account)
-  const kept = cache.folderDelimiter(account.id)
+  const kept = cached.folderDelimiter(account.id)
   if (kept) return { list, delimiter: kept }
   const client = await clients.get(account.id)?.catch(() => null)
   const delimiter =
@@ -102,7 +102,7 @@ export async function folderSize(account: MailAccount, path: string): Promise<Fo
   const tree = await folderTree(account)
   if (path !== (await folderFor(account, 'trash'))) changeableFolder(account, tree, path)
   const inside = pathsWithin(tree, path)
-  const kept = () => ({ folders: inside.length, messages: inside.reduce((sum: number, p) => sum + cache.count(account.id, p), 0) })
+  const kept = () => ({ folders: inside.length, messages: inside.reduce((sum: number, p) => sum + cached.count(account.id, p), 0) })
   if (reach.isDown(account.id)) return kept()
   try {
     const client = await imap(account)

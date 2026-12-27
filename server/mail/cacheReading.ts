@@ -1,6 +1,9 @@
+import { gunzipSync } from 'node:zlib'
 import { listAccounts } from '../accounts/accounts.ts'
-import { database } from './cacheDb.ts'
-import { summary, type MessageRow } from './cachePages.ts'
+import { fromMail } from '../contacts/saved-names.ts'
+import { counted, database, marks, uidsOf } from './cacheDb.ts'
+import { withImages } from './cacheImages.ts'
+import { recipientsOf, summary, type MessageRow } from './cacheRows.ts'
 import { oncePerMessage } from './listed.ts'
 import { withWoke } from './woken.ts'
 import { roleIn } from './foldernames.ts'
@@ -34,17 +37,26 @@ export const leftOut = (accountId: string) => (folderList(accountId)?.all ?? [])
 
 const inboxOf = (accountId: string) => folderList(accountId)?.byRole('inbox')?.path ?? 'INBOX'
 
-export const recipientsText = (list: { name?: string; address?: string }[] = []) =>
-  list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).filter(Boolean).join(', ')
+export const folderDelimiter = (accountId: string) =>
+  (database()?.prepare('SELECT delimiter FROM lists WHERE account = ?').get(accountId) as { delimiter: string | null } | undefined)?.delimiter ?? null
 
-export function recipientsOf(text: string) {
-  return text
-    .replace(/^[\s,]+|[\s,]+$/g, '')
-    .split(/(?<=>)\s*,\s*/)
-    .flatMap((entry) => {
-      const found = entry.match(/^([^<>]*)<([^<>\s]+@[^<>\s]+)>$/)
-      return found ? [{ name: found[1].trim(), address: found[2].toLowerCase() }] : []
-    })
+export const keptAccounts = () => ((database()?.prepare('SELECT account FROM folders UNION SELECT account FROM messages').all() ?? []) as { account: string }[]).map((row) => row.account)
+
+export const uids = (accountId: string, path: string) => uidsOf(database()?.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ?').all(accountId, path) ?? [])
+
+export const count = (accountId: string, path: string) => counted(database()?.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ?').get(accountId, path))
+
+export function kept(accountId: string, path: string, uid: number) {
+  const row = database()?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as (MessageRow & { rowid: number }) | undefined
+  if (!row) return null
+  return {
+    ...summary(row),
+    cc: recipientsOf(row.cc_text).map(fromMail),
+    replyTo: row.reply_to ? JSON.parse(row.reply_to) : [],
+    body: row.body,
+    headers: row.headers && gunzipSync(row.headers).toString('utf8'),
+    html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), row.rowid) : null,
+  }
 }
 
 export function forSpotlight(since: string, skip: { account: string; path: string }[], limit: number) {
@@ -131,7 +143,7 @@ export function correspondence(accountId: string, skip: string[] = leftOut(accou
   const found = db
     .prepare(
       `SELECT message_id, folder, sender, to_text, cc_text, date, bulk, answered FROM messages
-       WHERE account = ? AND draft = 0 AND folder NOT IN (${skip.map(() => '?').join(', ')}) ORDER BY date DESC`,
+       WHERE account = ? AND draft = 0 AND folder NOT IN (${marks(skip)}) ORDER BY date DESC`,
     )
     .all(accountId, ...skip)
   const rows = found as Pick<MessageRow, 'message_id' | 'folder' | 'sender' | 'to_text' | 'cc_text' | 'date' | 'bulk' | 'answered'>[]

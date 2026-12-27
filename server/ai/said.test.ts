@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as cache from '../mail/cache.ts'
 import { matchesEvent, scope } from '../query.ts'
 import { tidied, understood } from './said.ts'
-import * as cachePages from '../mail/cachePages.ts'
+import * as cacheSearch from '../mail/cacheSearch.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 const read = (text) => understood(text, NOW).query
@@ -315,7 +315,7 @@ describe('what a phrase finds', () => {
   const mailFound = (said) => {
     const { places, text } = scope(read(said))
     const folders = places ? places.map((p) => ({ path: p === 'sent' ? 'Sent' : 'INBOX' })) : [{ path: 'INBOX' }, { path: 'Sent' }]
-    return cachePages.searchPage('a', folders, text, { now: NOW }).messages
+    return cacheSearch.searchPage('a', folders, text, { now: NOW }).messages
       .map((m) => m.subject)
       .sort()
   }

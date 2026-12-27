@@ -13,6 +13,7 @@ import { textOfBytes } from '../text/mime.ts'
 import { peopleKeys } from '../trust/keys.ts'
 import { savePgp } from '../trust/own-keys.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import * as oauth from '../accounts/oauth.ts'
 import * as pgp from '../trust/pgp.ts'
 import * as cachePages from './cachePages.ts'
@@ -1084,9 +1085,9 @@ describe('watch', () => {
         { subject: 'Newsletter', contentType: 'text/html; charset=utf-8', body: '<p>All the news</p>' },
         { subject: 'Muted', body: 'Shh' },
       ])
-      await vi.waitFor(() => expect(cache.kept(account.id, 'INBOX', 2)?.html).toContain('All the news'))
-      expect(cache.kept(account.id, 'INBOX', 1).body).toContain('Hi there')
-      expect(cache.kept(account.id, 'INBOX', 3)).toBeFalsy()
+      await vi.waitFor(() => expect(cached.kept(account.id, 'INBOX', 2)?.html).toContain('All the news'))
+      expect(cached.kept(account.id, 'INBOX', 1).body).toContain('Hi there')
+      expect(cached.kept(account.id, 'INBOX', 3)).toBeFalsy()
       expect(host.connections).toHaveLength(1)
     } finally {
       cache.close()
@@ -1106,7 +1107,7 @@ describe('watch', () => {
       mailWatch.watch(account, async (a, messages) => messages)
       await settle()
       host.add('INBOX', [{ subject: 'Updates', messageId: '<updates@notion.so>', date: day(1) }])
-      await vi.waitFor(() => expect(cache.kept(account.id, 'INBOX', 2)).toBeTruthy())
+      await vi.waitFor(() => expect(cached.kept(account.id, 'INBOX', 2)).toBeTruthy())
       expect(cachePages.pageAfter(account.id, 'INBOX', null, 50).messages.map((m) => m.subject)).toEqual(['Updates', 'Newer'])
     } finally {
       cache.close()

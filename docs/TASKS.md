@@ -162,7 +162,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
 | Permissions | `oauth.ts`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
 | Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `server/routes/tasks.ts`; `{ type: 'tasks' }` on `/api/events` | |
 | View and editor | | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `Sidebar.tsx` (foot) |
-| Mail side | `rfc822msgid:` in `query.ts` and `cache.ts`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
+| Mail side | `rfc822msgid:` in `query.ts` and `cacheQuery.ts`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
 | Calendar side | | `CalendarView.tsx`, `DayPanel.tsx` (all-day strip) |
 | One-line entry | | `parseTask` beside `parseEvent` in `times.ts` |
 | Keys | | `server/keys.ts`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |

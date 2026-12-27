@@ -7,7 +7,6 @@ import { dropReplacedByGmail } from './calendar/links.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as writing from './calendar/writing.ts'
-import { contactGroups } from './contacts/groups.ts'
 import { mailChanged as groupsLearntAgain } from './contacts/groupAddresses.ts'
 import * as contactLinks from './contacts/links.ts'
 import { keepContactsCurrent } from './contacts/pictures.ts'
@@ -33,11 +32,9 @@ import { trimMail } from './mail/mailKeptSince.ts'
 import { onOriginals } from './mail/syncBeyondHeaders.ts'
 import { writtenChanged } from './mail/written.ts'
 import * as reach from './net/reach.ts'
-import { vipGroup, withGroups, withTasks } from './query.ts'
 import { isOn, settings } from './settings.ts'
 import { startReminding } from './system/reminding.ts'
 import * as spotlight from './system/spotlight.ts'
-import * as reading from './tasks/reading.ts'
 import * as appleReminders from './tasks/reminders.ts'
 import * as syncing from './tasks/syncing.ts'
 import * as waiting from './tasks/waiting.ts'
@@ -45,7 +42,7 @@ import { t } from './text/words.ts'
 import { draftName } from './mail/sending.ts'
 import { reputation } from './trust/reputation.ts'
 import { resumeEvery } from './queue.ts'
-import type { SavedSearch, SettingsChange } from './api/settings.ts'
+import type { SettingsChange } from './api/settings.ts'
 import type { Broadcast, ServerEvent, Tell } from './events.ts'
 import { SECOND_MS } from './text/dates.ts'
 
@@ -67,7 +64,6 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     onNewMail,
     onRead,
     onBadge,
-    withSplitMail: (searches) => withSplitMail(searches),
     calendarNews: (accountId) => calendarNews(accountId),
     showWhatIsAllowed: (account) => bookingPages || showWhatIsAllowed(account),
   })
@@ -109,10 +105,6 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     if ('tasks' in changes) fetchTasks()
     if ('badge' in changes || 'searches' in changes || 'notifications' in changes) arrivals.recount()
   }
-
-  const withTaskMail = async (query: string) =>
-    withGroups(withTasks(query, isOn('tasks') ? reading.mailWithTasks() : []), [...(await contactGroups().catch(() => [])), vipGroup(settings().notifications.vips)])
-  const withSplitMail = (searches: SavedSearch[]) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
 
   function startCalendar() {
     calendars.onCalendarsChanged({ changed: calendarChanged })
@@ -200,5 +192,5 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue })
   startMail()
 
-  return { ...arrivals, calendarNews, snoozeReminder, restart, withSplitMail, withTaskMail }
+  return { ...arrivals, calendarNews, snoozeReminder, restart }
 }

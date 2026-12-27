@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Person } from '../api/person.ts'
 import { database, inTransaction } from './cacheDb.ts'
-import { recipientsOf } from './cacheReading.ts'
+import { recipientsOf } from './cacheRows.ts'
 import { ZONES_APART_MS, mailAnswered, sentAt } from './quotedmail.ts'
 import { bareSubject, replySubject } from './subjects.ts'
 import { addressKey } from '../text/addresses.ts'

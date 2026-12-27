@@ -1,4 +1,4 @@
-import { fold as folded, has as hasText, placesOf, variants } from './text/fold.ts'
+import { fold as folded, foldedWords, has as hasText, placesOf, variants } from './text/fold.ts'
 import { bracketed, idQuery, ownBy } from './text/addresses.ts'
 import { DAY_MS, dayOf, isDayOf, msOf } from './text/dates.ts'
 import { phrase } from './text/i18n.ts'
@@ -121,7 +121,7 @@ export function scope(text: string) {
 const orNone = (found: string[]) => (found.length ? found : ['none@dispatch.invalid'])
 
 export function withTasks(text: string, ids: string[]) {
-  const isTask = (t: Token) => t.key === 'has' && /^tasks?$/i.test(t.value)
+  const isTask = (t: Token) => t.key === 'has' && asksForTasks(t.value)
   if (!tokens(text).some(isTask)) return text
   const terms = orNone(ids).map(idQuery)
   const groups = clauses(text).flatMap((group) => {
@@ -157,7 +157,7 @@ export function day(value: string) {
 
 const valid = (year: number, month: number, date: number): Date | null => (isDayOf(year, month, date) ? new Date(year, month - 1, date) : null)
 
-export function ago(value: string, now: Date) {
+function ago(value: string, now: Date) {
   const match = value.match(/^(\d+)([dwmy])$/i)
   return match ? new Date(now.getTime() - +match[1] * UNITS[match[2].toLowerCase()]) : null
 }
@@ -186,7 +186,7 @@ export function serversOnly(text: string, { labels = null }: { labels?: string |
     if (!value || !key) return false
     if (SERVERS.has(key)) return true
     if (key === 'is') return !flagOf(value)
-    if (key === 'has') return !/^(attachments?|tasks?)$/i.test(value)
+    if (key === 'has') return !asksForFiles(value) && !asksForTasks(value)
     return key === 'label' && !labels
   })
 }
@@ -205,18 +205,27 @@ const DATED = new Set(['before', 'after', 'since', 'older_than', 'newer_than'])
 
 export const isDated = (text: string) => tokens(text).some((token) => token.key && DATED.has(token.key))
 
-function onSide({ key, value }: Token, at: Date, now: Date) {
-  const date = key?.endsWith('_than') ? ago(value, now) : day(value)
-  if (!date) return null
-  return key === 'before' || key === 'older_than' ? at < date : at >= date
+export function dateLimit({ key, value }: Pick<Token, 'key' | 'value'>, now: Date) {
+  if (!key || !DATED.has(key)) return null
+  const date = key.endsWith('_than') ? ago(value, now) : day(value)
+  return date && { date, before: key === 'before' || key === 'older_than' }
 }
 
+function onSide(token: Token, at: Date, now: Date) {
+  const limit = dateLimit(token, now)
+  return limit && (limit.before ? at < limit.date : at >= limit.date)
+}
+
+export const asksForFiles = (value: string) => /^attachments?$/i.test(value)
+
+const asksForTasks = (value: string) => /^tasks?$/i.test(value)
+
 function wordsIn(text: string) {
-  const shown = ` ${(folded(text).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
+  const shown = ` ${foldedWords(text).join(' ')} `
   return (raw: string) => {
     const phrase = raw.replace(/^-/, '')
     return variants(phrase).some((variant) => {
-      const list = variant.match(/[\p{L}\p{N}]+/gu) ?? []
+      const list = foldedWords(variant)
       if (!list.length) return false
       return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w) => shown.includes(` ${w}`))
     })
@@ -280,7 +289,7 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
   return holdsFor(text, words, new Date(message.date), {
     ...Object.fromEntries(PEOPLE_KEYS.map((key) => [key, who(key)])),
     subject: (value) => has(message.subject, value),
-    has: (value) => (/^attachments?$/i.test(value) ? Boolean(message.attachment) : words(`has:${value}`)),
+    has: (value) => (asksForFiles(value) ? Boolean(message.attachment) : words(`has:${value}`)),
     rfc822msgid: (value) => message.messageId === bracketed(value),
     label: (value) => (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value)),
     filename: (value) => (message.files ?? []).some((f) => has(f.name, value)),

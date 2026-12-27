@@ -1,5 +1,5 @@
 import { gunzipSync } from 'node:zlib'
-import { database } from './cacheDb.ts'
+import { database, marks } from './cacheDb.ts'
 import type { TaskMail } from '../api/tasks.ts'
 import type { Said } from '../bookings/flightChanges.ts'
 import type { SaidOfStays } from '../bookings/stayChanges.ts'
@@ -28,7 +28,7 @@ function keep(table: Table, accountId: string, messageId: string | null | undefi
   const db = database()
   if (!db || !messageId) return
   const columns = KEPT[table]
-  db.prepare(`INSERT OR REPLACE INTO ${table} (account, message_id, sent, ${columns.join(', ')}) VALUES (?, ?, ?, ${columns.map(() => '?').join(', ')})`).run(
+  db.prepare(`INSERT OR REPLACE INTO ${table} (account, message_id, sent, ${columns.join(', ')}) VALUES (?, ?, ?, ${marks([...columns])})`).run(
     accountId,
     messageId,
     iso(sent),

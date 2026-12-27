@@ -9,7 +9,6 @@ import { t } from '../text/words.ts'
 import { isTime } from '../text/dates.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.ts'
-import type { SavedSearch } from '../api/settings.ts'
 import type { Broadcast, Tell } from '../events.ts'
 import type { Abilities, Unread } from '../api/desktop.ts'
 import type { Named } from '../system/notified.ts'
@@ -27,8 +26,6 @@ export type Context = {
   desktop: Abilities | undefined
   listening: () => number | undefined
   openExternal?: (url: string) => unknown
-  withSplitMail: (searches: SavedSearch[]) => Promise<SavedSearch[]>
-  withTaskMail: (query: string) => Promise<string>
   withdrawRead: (items?: Named[]) => void
   calendarNews: () => unknown
 }

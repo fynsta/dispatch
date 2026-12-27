@@ -240,7 +240,7 @@ export async function destinationFor(account: MailAccount, path: string, role: s
 
 export const hasDoneFolder = async (account: MailAccount, path: string) => Boolean((await knownFolders(account)).destinationFrom(path, 'archive'))
 
-export const delimiterOf = (accountId: string) => cache.folderDelimiter(accountId) ?? '/'
+export const delimiterOf = (accountId: string) => cached.folderDelimiter(accountId) ?? '/'
 
 export const nameIn = (path: string, accountId: string) => placeOf(path, delimiterOf(accountId)).name
 

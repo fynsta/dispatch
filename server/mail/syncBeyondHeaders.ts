@@ -1,6 +1,8 @@
 import type { ImapFlow } from 'imapflow'
 import type { Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
+import * as cacheImages from './cacheImages.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as finding from './finding.ts'
 import * as mailMessages from './messages.ts'
@@ -43,18 +45,18 @@ const PIECES = {
   sources: piece({
     most: SOURCES,
     round: 50,
-    room: () => originalsSince() != null && cache.sourceBytes() < SOURCES_TOTAL,
-    wanting: (accountId, path, limit) => cache.wantingSources(accountId, path, originalsSince()!, limit),
+    room: () => originalsSince() != null && cacheSources.sourceBytes() < SOURCES_TOTAL,
+    wanting: (accountId, path, limit) => cacheSources.wantingSources(accountId, path, originalsSince()!, limit),
     keep: (run, uids) => {
       const { account, path } = run
       const whole = async (m: Parameters<typeof mailMessages.piecesOf>[0]) => ({ source: m.source, ...(await mailMessages.piecesOf(m)) })
       return eachKept(run, uids, mailMessages.sourcesOf, whole, null, (kept) => {
-        cache.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
+        cacheSources.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
         const of = <P extends 'body' | 'headers' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
         cache.putBodies(account.id, path, of('body'))
         cache.putHeaders(account.id, path, of('headers'))
         cache.putHtml(account, path, of('html'))
-        cache.putImages(account.id, path, of('images'))
+        cacheImages.putImages(account.id, path, of('images'))
         cache.putFiles(account.id, path, of('files'))
         originalsKept(account, path, [...kept].flatMap(([uid, m]) => (m?.source ? [uid] : [])))
       })
@@ -80,12 +82,12 @@ const PIECES = {
   images: piece({
     most: IMAGES,
     round: 50,
-    room: () => cache.imageBytes() < IMAGES_TOTAL,
-    wanting: (accountId, path, limit) => cache.wantingImages(accountId, path, keptSince(), limit),
+    room: () => cacheImages.imageBytes() < IMAGES_TOTAL,
+    wanting: (accountId, path, limit) => cacheImages.wantingImages(accountId, path, keptSince(), limit),
     keep: (run, wanting) => {
       const of = new Map(wanting.map((w) => [w.uid, w]))
       const fetch = (client: ImapFlow, uids: number[]) => mailMessages.imagesOf(client, uids.map((uid) => of.get(uid)!))
-      return eachKept(run, [...of.keys()], fetch, (images) => images, [], (images) => cache.putImages(run.account.id, run.path, images))
+      return eachKept(run, [...of.keys()], fetch, (images) => images, [], (images) => cacheImages.putImages(run.account.id, run.path, images))
     },
   }),
   files: piece({

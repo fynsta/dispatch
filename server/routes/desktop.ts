@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { findAccount, listAccounts } from '../accounts/accounts.ts'
+import { withSplitMail, withTaskMail } from '../expandedQueries.ts'
 import { menuBarMail } from '../mail/menubar.ts'
 import { settings } from '../settings.ts'
 import { accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../system/shortcuts.ts'
@@ -21,7 +22,7 @@ import type { Express } from 'express'
 
 const LOGGED_MOST = 4000
 
-export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread, tell, unreadCounts, withSplitMail, withTaskMail }: Context) {
+export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread, tell, unreadCounts }: Context) {
   const app = serving(server, routes)
   const windows = new Map()
   app.post('/api/windows', (req, res) => {

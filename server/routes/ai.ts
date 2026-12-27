@@ -1,7 +1,8 @@
 import { findAccount } from '../accounts/accounts.ts'
 import * as ai from '../ai/ai.ts'
 import { askMail, searchOf } from '../ai/ask.ts'
-import * as cache from '../mail/cache.ts'
+import { withTaskMail } from '../expandedQueries.ts'
+import * as cacheAi from '../mail/cacheAi.ts'
 import { FEEDS } from '../mail/listed.ts'
 import { keyOf, suggestingTasks, summarizing, tasksIn, withTexts } from '../ai/summary.ts'
 import { pickedTranslator, translate } from '../translation/translate.ts'
@@ -14,7 +15,7 @@ import { routes } from '../api/ai.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
 
-export function aiRoutes(server: Express, { desktop, withTaskMail }: Context) {
+export function aiRoutes(server: Express, { desktop }: Context) {
   const app = serving(server, routes)
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 
@@ -33,7 +34,7 @@ export function aiRoutes(server: Express, { desktop, withTaskMail }: Context) {
     const owner = ai.ownerOf(items)
     const key = keyOf(items)
     await streamed(res, 'ai: could not summarize', async (say, signal) => {
-      const kept = !question.trim() && cache.summaryOf(owner.id, key)
+      const kept = !question.trim() && cacheAi.summaryOf(owner.id, key)
       if (kept) return say({ text: kept, kept: true })
       const messages = await withTexts(items)
       let text = ''
@@ -48,7 +49,7 @@ export function aiRoutes(server: Express, { desktop, withTaskMail }: Context) {
         text += part
         say({ text: part })
       }
-      if (!question.trim() && text.trim() && !signal.aborted) cache.saveSummary(owner.id, key, text.trim())
+      if (!question.trim() && text.trim() && !signal.aborted) cacheAi.saveSummary(owner.id, key, text.trim())
     })
   })
 

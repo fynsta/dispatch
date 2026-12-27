@@ -1,4 +1,5 @@
 import { listAccounts, type Account } from './accounts/accounts.ts'
+import { withSplitMail } from './expandedQueries.ts'
 import { isOn, settings } from './settings.ts'
 import * as identities from './mail/identities.ts'
 import { perAccount } from './accounts/peraccount.ts'
@@ -30,7 +31,7 @@ export async function loudIn(account: Account, searches: SavedSearch[]) {
   return (m: Matched) => notifies(splitOf(answerable, account.id, m, undefined, own))
 }
 
-export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches: SavedSearch[]) => Promise<SavedSearch[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<Unread> {
+export async function unreadCounts({ onBadge, withdrawRead }: { onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<Unread> {
   const searches = await withSplitMail(settings().searches)
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
     const unread = await finding.unread(account)

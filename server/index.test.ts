@@ -16,6 +16,7 @@ import { jobs, saveJobs } from './mail/schedule.ts'
 import { muted, saveMuted } from './mail/mute.ts'
 import { startServer } from './index.ts'
 import * as cache from './mail/cache.ts'
+import * as cached from './mail/cacheReading.ts'
 import { request, Server, createServer } from 'node:http'
 import { simpleParser } from 'mailparser'
 import { startAiStub } from '../test/ai-stub.ts'
@@ -471,9 +472,9 @@ describe('accounts', () => {
     expect(await stream.next()).toEqual({ type: 'accounts' })
     stream.close()
     expect(listAccounts()).toEqual([])
-    expect(cache.keptAccounts()).toEqual([one.id])
+    expect(cached.keptAccounts()).toEqual([one.id])
     closed()
-    await vi.waitFor(() => expect(cache.keptAccounts()).toEqual([]))
+    await vi.waitFor(() => expect(cached.keptAccounts()).toEqual([]))
   })
 })
 
@@ -3769,7 +3770,7 @@ describe('starting', () => {
     cache.close()
     const started = await startServer({ port: 0, token: 'other-token', keepCache: true })
     try {
-      expect(cache.keptAccounts()).toEqual([])
+      expect(cached.keptAccounts()).toEqual([])
     } finally {
       await started.close()
     }

@@ -3,6 +3,8 @@ import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeWhole } from '../wholeFile.ts'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { counted, database, inTransaction, lacking } from './cacheDb.ts'
+import { share } from './cacheGmail.ts'
 
 let dir: string | null = null
 
@@ -15,14 +17,14 @@ export const closeSources = () => (dir = null)
 
 export const sourcePath = (name: string) => join(dir as string, name)
 
-export function writeSource(bytes: Buffer) {
+function writeSource(bytes: Buffer) {
   const name = `${randomUUID()}.eml.gz`
   const data = gzipSync(bytes)
   writeWhole(sourcePath(name), data)
   return { name, bytes: data.length }
 }
 
-export function readSource(name: string) {
+function readSource(name: string) {
   try {
     return gunzipSync(readFileSync(sourcePath(name)))
   } catch {
@@ -30,13 +32,38 @@ export function readSource(name: string) {
   }
 }
 
-export function sweepSources(names: Set<string>) {
-  if (!dir) return 0
-  let gone = 0
-  for (const file of readdirSync(dir)) {
-    if (names.has(file)) continue
-    rmSync(join(dir, file), { force: true })
-    gone++
-  }
-  return gone
+export const wantingSources = lacking('source IS NULL')
+
+export function putSources(accountId: string, path: string, sources: Map<number, Buffer | null>) {
+  const db = database()
+  if (!db || !sources.size) return
+  const set = db.prepare('UPDATE messages SET source = ?, source_bytes = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => {
+    sources.forEach((bytes, uid) => {
+      const kept = bytes ? writeSource(bytes) : { name: '', bytes: null }
+      set.run(kept.name, kept.bytes, accountId, path, uid)
+    })
+    share(accountId, path, [...sources.keys()])
+  })
+}
+
+export function keptSource(accountId: string, path: string, uid: number) {
+  const row = database()?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as { source: string | null } | undefined
+  return row?.source ? readSource(row.source) : null
+}
+
+export const sourceBytes = () => counted(database()?.prepare("SELECT coalesce(sum(source_bytes), 0) AS n FROM (SELECT DISTINCT source, source_bytes FROM messages WHERE source <> '')").get())
+
+export function dropOldSources(since: string) {
+  database()?.prepare('UPDATE messages SET source = NULL, source_bytes = NULL WHERE date < ? AND source IS NOT NULL').run(since)
+  sweepSources()
+}
+
+export function sweepSources() {
+  const db = database()
+  if (!db || !dir) return 0
+  const held = new Set((db.prepare("SELECT DISTINCT source FROM messages WHERE source <> ''").all() as { source: string }[]).map((row) => row.source))
+  const unheld = readdirSync(dir).filter((file) => !held.has(file))
+  for (const file of unheld) rmSync(sourcePath(file), { force: true })
+  return unheld.length
 }

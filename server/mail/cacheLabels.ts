@@ -1,5 +1,5 @@
 import { database, inTransaction } from './cacheDb.ts'
-import type { MessageRow } from './cachePages.ts'
+import type { MessageRow } from './cacheRows.ts'
 
 type Conversation = { threadId?: string | null; ids?: string[] }
 

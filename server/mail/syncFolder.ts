@@ -1,6 +1,7 @@
 import type { FetchMessageObject as Fetched, MailboxObject } from 'imapflow'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
+import * as cacheSources from './cacheSources.ts'
 import * as log from '../log.ts'
 import { endDownloading, startDownloading } from './downloading.ts'
 import * as mailMessages from './messages.ts'
@@ -9,6 +10,7 @@ import { backfill, wantingAny } from './syncBeyondHeaders.ts'
 import { alive, connection, uidsIn, type Run } from './syncConnection.ts'
 import { headersOf, inTurn } from './syncFailSafeFetch.ts'
 import { changesIn, selected, statusOf, unchanged, type Found } from './syncFolderChanges.ts'
+import { addWokenElsewhere } from './wokenElsewhere.ts'
 
 const FIRST = 200
 const BATCH = 1000
@@ -23,7 +25,7 @@ export async function syncFolder(run: Run, changed: () => void): Promise<{ chang
   const { found, added } = await copyChanges(run)
   if (!found.state?.complete) changed()
   const { done, more } = await backfill(run)
-  if (found.gone.length || !found.state) cache.sweep()
+  if (found.gone.length || !found.state) cacheSources.sweepSources()
   const changes = found.gone.length + added + found.flags
   if (changes || Object.values(done).some(Boolean)) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: added, gone: found.gone.length, flags: found.flags, ...done })
   if (changes || done.html || done.ids || done.invites) changed()
@@ -62,7 +64,7 @@ async function copyMessages(run: Run, uids: number[], uidvalidity: string) {
   const keep = async (fetched: Map<number, Fetched>) => {
     const summarised = await mailMessages.summaries(account, path, [...fetched.values()], { full: true })
     cache.put(account.id, path, summarised)
-    if (path === 'INBOX') cache.wokenElsewhere(account.id, summarised.map((m) => m.messageId))
+    if (path === 'INBOX') addWokenElsewhere(account.id, summarised.map((m) => m.messageId))
     if (!cached.folder(account.id, path)) cache.saveFolder(account.id, path, { uidvalidity })
   }
   for (const list of inTurn(run, uids)) {

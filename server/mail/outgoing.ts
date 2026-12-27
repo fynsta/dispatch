@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { getAccount } from '../accounts/accounts.ts'
-import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
 import { imip } from '../calendar/invite.ts'
 import { messageIdFor } from '../text/addresses.ts'
 import * as kept from './kept.ts'
@@ -87,7 +87,7 @@ export async function deleteDrafts(items: { accountId: string; folder: string; u
   for (const item of items) {
     const account = getAccount(item.accountId)
     // Keep the raw bytes: a draft from another app may be 8-bit text in its own charset, which a string would alter.
-    const raw = cache.keptSource(account.id, item.folder, Number(item.uid))
+    const raw = cacheSources.keptSource(account.id, item.folder, Number(item.uid))
     const queued = await outbox.discard(account, item, { read: !raw })
     if (raw || queued) deleted.push({ accountId: account.id, raw, queued })
   }

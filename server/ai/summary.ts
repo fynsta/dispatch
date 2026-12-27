@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { isDay } from '../text/dates.ts'
 import { firstNameOf } from '../text/addresses.ts'
@@ -14,7 +14,7 @@ export type Me = { name?: string; email: string }
 export type Read = { from: Person; to?: Person[]; date: string; text: string }
 
 export async function textOf(source: { message: (path: string, uid: number) => Promise<{ subject?: string; html?: string | null; text?: string | null; attachments?: unknown[] }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
-  const kept = cache.kept(accountId, folder, Number(uid))
+  const kept = cached.kept(accountId, folder, Number(uid))
   if (kept?.html || kept?.body) return ownOf({ html: kept.html, text: kept.body, subject: kept.subject, attached: Boolean(kept.files?.length) }, limit)
   const message = await source.message(folder, uid)
   return ownOf({ ...message, attached: Boolean(message.attachments?.length) }, limit)

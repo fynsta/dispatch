@@ -77,7 +77,7 @@ type AccountTag = { label: string; account: Account }
 
 type Files = Thread['files']
 
-type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files; bytes?: string; foundIn?: Summary['foundIn'] }
+type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; bytes?: string }
 
 export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, showsBytes, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
@@ -96,16 +96,16 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
     answered: answered?.(thread),
     forwarded: forwarded?.(thread),
     task: task?.(thread),
-    files: thread.files,
     bytes: showsBytes && thread.attachedBytes ? bytesText(thread.attachedBytes, { t, locale }) : undefined,
-    foundIn: thread.latest.foundIn,
   })
   const current = shown.find((e) => e.id === selectedId)
 
   function conversationRow(thread: Thread, id: string) {
     const i = indexOf.get(thread.id)!
     const marks = marksOf(thread)
-    const otherFiles = marks.files.filter((file) => file.name !== marks.foundIn?.name)
+    const { files, latest } = thread
+    const { foundIn } = latest
+    const otherFiles = files.filter((file) => file.name !== foundIn?.name)
     const opens = listing === 'messages' && !!openedOut && thread.count(marks.size) > 1
     const open = opens && openedOut.isOpen(thread)
     const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
@@ -140,7 +140,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
               <Marked text={subjectOf(thread.subject)} />
             </span>
             {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
-            {marks.foundIn && <RowFile file={marks.foundIn} onOpen={() => onOpenFile(thread.latest, marks.foundIn!.name)} />}
+            {foundIn && <RowFile file={foundIn} onOpen={() => onOpenFile(latest, foundIn.name)} />}
             {tips.length < 2 && (
               <span className="snippet" title="">
                 <Marked text={thread.latest.snippet} />
@@ -152,7 +152,7 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
           {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
           <span className="row-end">
             <RowTags thread={thread} labels={labels?.(thread) ?? []} folder={folderLabel?.(thread)} account={accountTag?.(thread.accountId)} onLabel={onLabel} />
-            {!roomy && marks.files.length > 0 && <TitledIcon icon={Paperclip} className="has-files" size={13} label={attachmentCount(marks.files.length)} />}
+            {!roomy && files.length > 0 && <TitledIcon icon={Paperclip} className="has-files" size={13} label={attachmentCount(files.length)} />}
             {marks.task && <TitledIcon icon={CircleCheck} className="has-task" size={13} label={marks.task} />}
             {marks.bytes && <span className="row-bytes">{marks.bytes}</span>}
             <RowDate thread={thread} wakes={marks.wakes} />
@@ -310,7 +310,8 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActio
 
 const whoLine = (to: boolean, names: string) => (to ? t('To {names}', { names }) : names)
 
-function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files, bytes, foundIn }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
+function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, bytes }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
+  const { files, latest: { foundIn } } = thread
   const count = thread.count(size)
   const who = thread.who(isOwn, sent)
   return [

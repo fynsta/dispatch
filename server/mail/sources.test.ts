@@ -12,10 +12,12 @@ import * as oauth from '../accounts/oauth.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
 import * as reach from '../net/reach.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { parse } from './messages.ts'
-import { firstFound, restOf, sourceOf } from './sources.ts'
+import { firstFound } from './searching.ts'
+import { restOf, sourceOf } from './sources.ts'
 import { filesOf, readMessage } from './reading.ts'
 import { gmailAddsUntil } from '../bookings/inMail.ts'
 import * as sync from './sync.ts'
@@ -245,7 +247,7 @@ describe('recent mail with attachments, offline', () => {
     updateSettings({ keepOriginals: 0 })
     host.add('INBOX', { source: ticket('Ticket') })
     await synced()
-    expect(cache.keptSource(account.id, 'INBOX', 1)).toBeNull()
+    expect(cacheSources.keptSource(account.id, 'INBOX', 1)).toBeNull()
   })
 })
 
@@ -412,7 +414,7 @@ describe('searching the servers for what the copy doesn’t keep', () => {
   }
   const asked = async (fake, id) => {
     for (const { path } of GMAIL_FOLDERS) cache.saveFolder(id, path, { uidvalidity: '1', modseq: null, complete: true })
-    await sourceOf(id).search('INBOX', 'notice', true)
+    await sourceOf(id).search('INBOX', 'notice', { deep: true })
     return fake.called('search').map((c) => c.args[0])
   }
 
@@ -555,7 +557,7 @@ describe('a split by what only the server can tell', () => {
     kept(2, { subject: 'Large', messageId: '<large@example.com>', seen: false })
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
     updateSettings({ searches: [{ id: 's1', name: 'Big', query: 'larger:2K', split: true }] })
-    const counts = await unreadCounts({ withSplitMail: async (searches) => searches ?? [], withdrawRead: () => {} })
+    const counts = await unreadCounts({ withdrawRead: () => {} })
     expect(counts.splits[account.id]).toEqual({ '': 1, s1: 1 })
   })
 })

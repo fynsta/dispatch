@@ -1,4 +1,4 @@
-import { clauses, tokens, type Token } from '../query.ts'
+import { asksForFiles, clauses, tokens, type Token } from '../query.ts'
 import type { Filter, FilterWhen } from '../api/mail.ts'
 
 type Words = { t: (text: string, values?: Record<string, unknown>) => string; either: (items: string[]) => string }
@@ -57,7 +57,7 @@ function fieldsOf(query: string) {
     else if (negated || raw === 'OR') left.push(raw)
     else if (!key) words.push(raw)
     else if ((key === 'from' || key === 'to' || key === 'subject') && !when[key]) when[key] = value
-    else if (key === 'has' && /^attachments?$/i.test(value)) when.attachment = true
+    else if (key === 'has' && asksForFiles(value)) when.attachment = true
     else left.push(raw)
   }
   if (words.length) when.words = words.join(' ')

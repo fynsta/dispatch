@@ -1,4 +1,5 @@
 import { getAccount } from '../accounts/accounts.ts'
+import { withSplitMail, withTaskMail } from '../expandedQueries.ts'
 import { byFolder, listedAt } from '../mail/listed.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
@@ -24,7 +25,7 @@ import { routes } from '../api/mail.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
 
-export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
+export function mailRoutes(server: Express, { withdrawRead, broadcast }: Context) {
   const app = serving(server, routes)
   app.get('/api/folders', async (req, res) => {
     res.json(

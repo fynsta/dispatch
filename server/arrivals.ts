@@ -17,7 +17,7 @@ import { writtenTo } from './mail/written.ts'
 import * as sync from './mail/sync.ts'
 import * as unread from './unread.ts'
 import { arrivalOnScreen } from './onScreen.ts'
-import type { SavedSearch } from './api/settings.ts'
+import { withSplitMail } from './expandedQueries.ts'
 import type { Broadcast } from './events.ts'
 import type { Conversation } from './api/mail.ts'
 import { restOf } from './mail/sources.ts'
@@ -54,7 +54,6 @@ export function startArrivals({
   onNewMail,
   onRead,
   onBadge,
-  withSplitMail,
   calendarNews,
   showWhatIsAllowed,
 }: {
@@ -62,12 +61,11 @@ export function startArrivals({
   onNewMail?: (account: Account, messages: (Listed & Glance & { vip: boolean; onScreen?: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
   onRead?: (accountId: string, uid: number) => void
   onBadge?: (text: string) => void
-  withSplitMail: (searches: SavedSearch[]) => Promise<SavedSearch[]>
   calendarNews: (accountId: string) => void
   showWhatIsAllowed: (account: Account) => void
 }) {
   let counted: ReturnType<typeof unread.unreadCounts> | null = null
-  const unreadCounts = () => (counted = unread.unreadCounts({ withSplitMail, onBadge, withdrawRead }))
+  const unreadCounts = () => (counted = unread.unreadCounts({ onBadge, withdrawRead }))
   const lastUnread = () => counted?.catch(unreadCounts) ?? unreadCounts()
   const recount = () => void unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
   const mailChanged = (accountId: string) => (broadcast({ type: 'mail', accountId }), recount())

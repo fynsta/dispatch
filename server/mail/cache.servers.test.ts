@@ -5,12 +5,14 @@ import { ImapFlow } from 'imapflow'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eventually, raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
 import * as cached from './cacheReading.ts'
 import { startServer } from '../index.ts'
 import { headOf } from '../text/mime.ts'
 import * as outbox from './outbox.ts'
 import * as sync from './sync.ts'
 import * as cachePages from './cachePages.ts'
+import * as cacheSearch from './cacheSearch.ts'
 import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
 import * as finding from './finding.ts'
@@ -125,7 +127,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Sent')).toEqual(['Re: Budget for Q3'])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
     expect(cached.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
-    const found = (path, query) => cachePages.searchPage(account.id, [{ path }], query).messages
+    const found = (path, query) => cacheSearch.searchPage(account.id, [{ path }], query).messages
     expect(found('INBOX', 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
     expect(found('Archive', 'ancient')).toEqual([])
     expect(found('Archive', 'budget')).toHaveLength(1)
@@ -213,9 +215,9 @@ describe('the copy of mail against Dovecot', () => {
 
   it('keeps the HTML of recent mail', async () => {
     const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
-    expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
-    expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=">')
-    expect(cache.kept(account.id, 'INBOX', cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
+    expect(cached.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
+    expect(cached.kept(account.id, 'Shared files', plan.uid).html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=">')
+    expect(cached.kept(account.id, 'INBOX', cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
   })
 
   it('works out a message’s parts as fetching gives them', async () => {
@@ -335,7 +337,7 @@ describe('the copy of mail against Dovecot', () => {
 
   it('keeps the names of attachments', async () => {
     const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
-    const [kept] = cachePages.withAddress(account.id, 'lea@brandt.example')
+    const [kept] = cacheSearch.withAddress(account.id, 'lea@brandt.example')
     expect(kept.files).toEqual([
       { name: 'plan.pdf', size: 300, type: 'application/pdf' },
       { name: 'site.jpg', size: expect.any(Number), type: 'image/jpeg' },
@@ -368,7 +370,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept(inside)).toEqual(['Acme quote'])
     expect(kept(acme.path)).toEqual([])
     expect(await sync.soon(account, inside)).toBe(0)
-    expect(cachePages.searchPage(account.id, [{ path: inside }], 'widgets').messages.map((m) => m.subject)).toEqual(['Acme quote'])
+    expect(cacheSearch.searchPage(account.id, [{ path: inside }], 'widgets').messages.map((m) => m.subject)).toEqual(['Acme quote'])
     expect(await api(`folders/size?${query({ account: account.id, path: renamed.path })}`)).toEqual({ folders: 2, messages: 2 })
     expect((await api('folders/delete', { accountId: account.id, path: renamed.path })).deleted).toEqual([inside, renamed.path])
     expect(kept(renamed.path)).toEqual([])
@@ -387,7 +389,7 @@ describe('the copy of mail against Dovecot', () => {
     }, [])
     await put('Copy first', { subject: 'Unread' }, [])
     await sync.everyFolder(account)
-    expect(cache.keptSource(account.id, 'Copy first', uid)).toBeTruthy()
+    expect(cacheSources.keptSource(account.id, 'Copy first', uid)).toBeTruthy()
     await expunge('Copy first', uid)
     const at = query({ account: account.id, folder: 'Copy first', uid: String(uid) })
     expect((await api(`message?${at}`)).attachments).toEqual([expect.objectContaining({ filename: 'slides.pdf' })])
@@ -424,7 +426,7 @@ describe('the copy of mail against Dovecot', () => {
     const open = await put('Receipts', { subject: 'Read me', ...asking }, [])
     const answered = await put('Receipts', { subject: 'Read elsewhere', ...asking }, ['$MDNSent'])
     await sync.everyFolder(account)
-    expect(cache.keptSource(account.id, 'Receipts', open)).toBeTruthy()
+    expect(cacheSources.keptSource(account.id, 'Receipts', open)).toBeTruthy()
     const read = (uid) => api(`message?${query({ account: account.id, folder: 'Receipts', uid: String(uid) })}`)
     expect((await read(open)).asksReceipt).toMatchObject({ address: 'anna@example.com' })
     expect((await read(answered)).asksReceipt).toBeUndefined()

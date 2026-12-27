@@ -218,7 +218,7 @@ export async function discard(account: Account, saved: { folder: string; uid: nu
 }
 
 export function empty(account: Account, path: string) {
-  const uids = cache.uids(account.id, path)
+  const uids = cached.uids(account.id, path)
   keep(() => {
     cache.remove(account.id, path, uids)
     return { kind: 'empty', accountId: account.id, folder: path }

@@ -6,12 +6,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addWoken } from './woken.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
+import * as cacheImages from './cacheImages.ts'
+import * as cacheAi from './cacheAi.ts'
 import * as cachedLabels from './cacheLabels.ts'
 import * as cached from './cacheReading.ts'
 import { database } from './cacheDb.ts'
 import { foldSql } from '../store.ts'
 import { keepSavedNames } from '../contacts/saved-names.ts'
 import * as cachePages from './cachePages.ts'
+import * as cacheSearch from './cacheSearch.ts'
 import * as cacheGmail from './cacheGmail.ts'
 
 let dir
@@ -22,7 +26,7 @@ function record({ uid = ++made, subject = 'Hello', from = { name: 'Anna Schmidt'
   return { uid, messageId: `<m${uid}@example.com>`, parents: [], threadId: null, from, to: [{ name: 'Me', address: 'me@example.com' }], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
 }
 const subjects = (messages) => messages.map((m) => m.subject).sort()
-const found = (places, query, options = {}) => cachePages.searchPage('a', places, query, options).messages
+const found = (places, query, options = {}) => cacheSearch.searchPage('a', places, query, options).messages
 const search = (query, places = [{ path: 'INBOX' }, { path: 'Archive' }, { path: 'Sent' }]) => subjects(found(places, query, { now: new Date('2026-10-21T12:00:00Z') }))
 
 beforeEach(() => {
@@ -184,14 +188,14 @@ describe('the copy of mail', () => {
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', complete: true })
     cache.saveFolderList('a', [{ path: 'INBOX', role: 'inbox' }])
     cache.remove('a', 'INBOX', [1])
-    expect(cache.uids('a', 'INBOX')).toEqual([2])
+    expect(cached.uids('a', 'INBOX')).toEqual([2])
     cache.dropFolder('a', 'INBOX')
-    expect(cache.uids('a', 'INBOX')).toEqual([])
+    expect(cached.uids('a', 'INBOX')).toEqual([])
     expect(cached.folder('a', 'INBOX')).toBeNull()
     cache.forget('a')
-    expect(cache.uids('a', 'Archive')).toEqual([])
+    expect(cached.uids('a', 'Archive')).toEqual([])
     expect(cached.folderList('a')).toBeNull()
-    expect(cache.uids('b', 'INBOX')).toEqual([4])
+    expect(cached.uids('b', 'INBOX')).toEqual([4])
     expect(search('hello')).toEqual([])
   })
 
@@ -234,11 +238,11 @@ describe('the copy of mail', () => {
     const html = `<p>${'Quarterly numbers. '.repeat(500)}</p>`
     cache.putHtml(account, 'INBOX', new Map([[1, html], [2, '']]))
     expect(cache.wantingHtml('a', 'INBOX', '2026-09-01', 10)).toEqual([])
-    expect(cache.kept('a', 'INBOX', 1).html).toBe(html)
-    expect(cache.kept('a', 'INBOX', 2).html).toBeNull()
-    expect(cache.kept('a', 'INBOX', 3).html).toBeNull()
+    expect(cached.kept('a', 'INBOX', 1).html).toBe(html)
+    expect(cached.kept('a', 'INBOX', 2).html).toBeNull()
+    expect(cached.kept('a', 'INBOX', 3).html).toBeNull()
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
-    expect(cache.kept('a', 'Archive', 9).html).toBe(html)
+    expect(cached.kept('a', 'Archive', 9).html).toBe(html)
   })
 
   it('previews a message by the hidden line its HTML opens with', () => {
@@ -252,32 +256,32 @@ describe('the copy of mail', () => {
   it('lets go of the content of older messages', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-01-01T00:00:00.000Z' })])
     cache.putHtml(account, 'INBOX', new Map([[1, '<img src="cid:a">'], [2, '<img src="cid:a">']]))
-    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'a', type: 'image/png', data: Buffer.from('x') }]], [2, [{ cid: 'a', type: 'image/png', data: Buffer.from('yy') }]]]))
+    cacheImages.putImages('a', 'INBOX', new Map([[1, [{ cid: 'a', type: 'image/png', data: Buffer.from('x') }]], [2, [{ cid: 'a', type: 'image/png', data: Buffer.from('yy') }]]]))
     cache.dropOld('2026-06-01T00:00:00.000Z')
-    expect(cache.kept('a', 'INBOX', 1).html).toContain('data:image/png')
-    expect(cache.kept('a', 'INBOX', 2).html).toBeNull()
-    expect(cache.kept('a', 'INBOX', 2).body).toBeNull()
-    expect(cache.imageBytes()).toBe(1)
+    expect(cached.kept('a', 'INBOX', 1).html).toContain('data:image/png')
+    expect(cached.kept('a', 'INBOX', 2).html).toBeNull()
+    expect(cached.kept('a', 'INBOX', 2).body).toBeNull()
+    expect(cacheImages.imageBytes()).toBe(1)
     expect(cache.wantingHtml('a', 'INBOX', '2026-06-01', 10)).toEqual([])
   })
 
   it('keeps the images a message’s HTML shows from its own parts', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-10-02T00:00:00.000Z' })])
     cache.putHtml(account, 'INBOX', new Map([[1, '<p>Hi <img src="cid:logo"> <img src="cid:Missing"></p>'], [2, '']]))
-    expect(cache.wantingImages('a', 'INBOX', '2026-09-01', 10).map((m) => m.uid)).toEqual([1])
-    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
-    expect(cache.wantingImages('a', 'INBOX', '2026-09-01', 10)).toEqual([])
-    expect(cache.imageBytes()).toBe(4)
+    expect(cacheImages.wantingImages('a', 'INBOX', '2026-09-01', 10).map((m) => m.uid)).toEqual([1])
+    cacheImages.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
+    expect(cacheImages.wantingImages('a', 'INBOX', '2026-09-01', 10)).toEqual([])
+    expect(cacheImages.imageBytes()).toBe(4)
     const shown = `<p>Hi <img src="data:image/png;base64,${Buffer.from('PNG!').toString('base64')}"> <img src="cid:Missing"></p>`
-    expect(cache.kept('a', 'INBOX', 1).html).toBe(shown)
+    expect(cached.kept('a', 'INBOX', 1).html).toBe(shown)
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
-    expect(cache.kept('a', 'Archive', 9).html).toBe(shown)
-    expect(cache.imageBytes()).toBe(4)
+    expect(cached.kept('a', 'Archive', 9).html).toBe(shown)
+    expect(cacheImages.imageBytes()).toBe(4)
     cache.remove('a', 'Archive', [9])
-    expect(cache.imageBytes()).toBe(0)
-    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
+    expect(cacheImages.imageBytes()).toBe(0)
+    cacheImages.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
     cache.forget('a')
-    expect(cache.imageBytes()).toBe(0)
+    expect(cacheImages.imageBytes()).toBe(0)
   })
 
   it('keeps the page a message’s HTML points to', () => {
@@ -297,10 +301,10 @@ describe('the copy of mail', () => {
 
   it('remembers what separates folders on each account', () => {
     cache.saveFolderList('a', [{ path: 'INBOX' }], '.')
-    expect(cache.folderDelimiter('a')).toBe('.')
+    expect(cached.folderDelimiter('a')).toBe('.')
     cache.saveFolderList('a', [{ path: 'INBOX' }, { path: 'INBOX.Clients' }])
-    expect(cache.folderDelimiter('a')).toBe('.')
-    expect(cache.folderDelimiter('b')).toBeNull()
+    expect(cached.folderDelimiter('a')).toBe('.')
+    expect(cached.folderDelimiter('b')).toBeNull()
   })
 
   it('finds recent messages without their plain text or headers', () => {
@@ -333,13 +337,13 @@ describe('the copy of mail', () => {
   it('starts again when the copy was made by another version', () => {
     for (const version of [14, 999]) {
       cache.put('a', 'INBOX', [record({ uid: 1, attachment: true })])
-      cache.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Kept\r\n\r\nHi\r\n')]]))
+      cacheSources.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Kept\r\n\r\nHi\r\n')]]))
       cache.close()
       const db = new DatabaseSync(join(dir, 'mail.db'))
       db.exec(`PRAGMA user_version = ${version}`)
       db.close()
       cache.open(dir)
-      expect(cache.uids('a', 'INBOX')).toEqual([])
+      expect(cached.uids('a', 'INBOX')).toEqual([])
       expect(readdirSync(join(dir, 'sources'))).toEqual([])
     }
     cache.put('a', 'INBOX', [record({ uid: 2, subject: 'Fresh' })])
@@ -379,7 +383,7 @@ describe('the copy of mail', () => {
     db.exec('ALTER TABLE messages DROP COLUMN headers; PRAGMA user_version = 23')
     db.close()
     cache.open(dir)
-    const m = cache.kept('a', 'INBOX', 1)!
+    const m = cached.kept('a', 'INBOX', 1)!
     expect([m.from, m.to, m.cc]).toEqual([
       { name: 'Clara Weber', address: 'clara@example.org' },
       [{ name: 'Mila Krause', address: 'mila@example.org' }],
@@ -392,7 +396,7 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, from: { name: 'tom@example.org', address: 'tom@example.org' }, cc: [{ name: 'Tom', address: 'tom@example.org' }] })])
     keepSavedNames(new Map([['tom@example.org', { name: 'Tom Berger' }]]))
     expect(cachePages.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: 'Tom Berger', address: 'tom@example.org' })
-    expect(cache.kept('a', 'INBOX', 1)!.cc).toEqual([{ name: 'Tom Berger', address: 'tom@example.org' }])
+    expect(cached.kept('a', 'INBOX', 1)!.cc).toEqual([{ name: 'Tom Berger', address: 'tom@example.org' }])
     keepSavedNames(new Map())
     expect(cachePages.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: '', address: 'tom@example.org' })
   })
@@ -409,7 +413,7 @@ describe('the copy of mail', () => {
     cache.putMeetings('a', 'INBOX', new Map([[1, true], [2, false]]))
     cache.put('a', 'INBOX', [record({ uid: 1 })])
     expect(cache.wantingMeetings('a', 'INBOX', 10)).toEqual([])
-    expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.meeting])).toEqual([[3, false], [2, false], [1, true]])
+    expect(cacheSearch.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.meeting])).toEqual([[3, false], [2, false], [1, true]])
   })
 
   it('keeps a copy made before Gmail’s IDs', () => {
@@ -432,16 +436,16 @@ describe('a message in two folders, as on Gmail', () => {
     cache.putHeaders('a', 'INBOX', new Map([[uid, 'Subject: Hello']]))
     cache.putHtml(account, 'INBOX', new Map([[uid, '<p>See you at <b>eight</b></p>']]))
     cache.putFiles('a', 'INBOX', new Map([[uid, [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }]]]))
-    cache.putImages('a', 'INBOX', new Map([[uid, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
-    cache.putSources('a', 'INBOX', new Map([[uid, Buffer.from('Subject: Hello\r\n\r\nSee you at eight\r\n')]]))
+    cacheImages.putImages('a', 'INBOX', new Map([[uid, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
+    cacheSources.putSources('a', 'INBOX', new Map([[uid, Buffer.from('Subject: Hello\r\n\r\nSee you at eight\r\n')]]))
   }
 
   function hasAll(uid, subject = 'Hello') {
-    const kept = cache.kept('a', 'All', uid)
-    expect([kept.body, kept.headers, kept.html]).toEqual([cache.kept('a', 'INBOX', 1).body, 'Subject: Hello', cache.kept('a', 'INBOX', 1).html])
+    const kept = cached.kept('a', 'All', uid)
+    expect([kept.body, kept.headers, kept.html]).toEqual([cached.kept('a', 'INBOX', 1).body, 'Subject: Hello', cached.kept('a', 'INBOX', 1).html])
     expect(cache.wantingFiles('a', 'All', 10)).not.toContain(uid)
-    expect(cache.keptSource('a', 'All', uid).toString()).toContain('See you at eight')
-    expect(cache.wantingImages('a', 'All', '2000-01-01', 10)).toEqual([])
+    expect(cacheSources.keptSource('a', 'All', uid).toString()).toContain('See you at eight')
+    expect(cacheImages.wantingImages('a', 'All', '2000-01-01', 10)).toEqual([])
     expect(search('eight', [{ path: 'All' }])).toContain(subject)
   }
 
@@ -460,7 +464,7 @@ describe('a message in two folders, as on Gmail', () => {
     cache.put('a', 'All', [record({ uid: 11, emailId: '17', attachment: true })])
     hasAll(11)
     cache.put('a', 'All', [record({ uid: 12, subject: 'Later', emailId: undefined, attachment: true })])
-    expect(cache.kept('a', 'All', 12).body).toBeNull()
+    expect(cached.kept('a', 'All', 12).body).toBeNull()
     cacheGmail.putEmailIds('a', 'All', new Map([[12, '17']]))
     hasAll(12, 'Later')
   })
@@ -725,11 +729,11 @@ describe('search in the copy', () => {
     cache.put('a', 'INBOX', many)
     cache.put('a', 'All', many.map((m) => ({ ...m, uid: m.uid + 5000 })))
     const places = [{ path: 'INBOX' }, { path: 'All' }]
-    const first = cachePages.searchPage('a', places, 'report')
+    const first = cacheSearch.searchPage('a', places, 'report')
     expect(first.messages).toHaveLength(200)
     expect(first.left).toBe(50)
     const last = first.messages.at(-1)
-    const second = cachePages.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, id: last.messageId } })
+    const second = cacheSearch.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, id: last.messageId } })
     expect(second).toMatchObject({ left: 0 })
     expect(second.messages).toHaveLength(50)
     expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(250)
@@ -739,16 +743,16 @@ describe('search in the copy', () => {
   it('gives more of the newest matches than a page holds', () => {
     const many = Array.from({ length: 250 }, (_, i) => record({ uid: 1000 + i, subject: `Report ${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString() }))
     cache.put('a', 'INBOX', many)
-    expect(cachePages.searchPage('a', [{ path: 'INBOX' }], 'report').messages).toHaveLength(200)
-    const newest = cachePages.newestMatches('a', [{ path: 'INBOX' }], 'report', { most: 240 })
+    expect(cacheSearch.searchPage('a', [{ path: 'INBOX' }], 'report').messages).toHaveLength(200)
+    const newest = cacheSearch.newestMatches('a', [{ path: 'INBOX' }], 'report', { most: 240 })
     expect(newest).toHaveLength(240)
     expect(newest[0].subject).toBe('Report 249')
   })
 
   const pages = (places) => {
-    const first = cachePages.searchPage('a', places, 'report')
+    const first = cacheSearch.searchPage('a', places, 'report')
     const last = first.messages.at(-1)
-    const second = cachePages.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, folder: last.folder, id: last.messageId } })
+    const second = cacheSearch.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, folder: last.folder, id: last.messageId } })
     return { first, second, all: [...first.messages, ...second.messages] }
   }
 
@@ -803,7 +807,7 @@ describe('attachments in the copy', () => {
     expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([])
     cache.put('a', 'INBOX', [record({ uid: 2, attachment: true, seen: false })])
     cache.copy('a', 'INBOX', 'Archive', [{ from: 2, to: 7 }])
-    expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.id, m.files])).toEqual([
+    expect(cacheSearch.withAddress('a', 'anna@example.com').map((m) => [m.id, m.files])).toEqual([
       ['a:Archive:7', [{ name: 'plan.pdf', size: 1200, type: 'application/pdf' }]],
       ['a:INBOX:3', []],
       ['a:INBOX:1', []],
@@ -817,23 +821,23 @@ describe('attachments in the copy', () => {
       record({ uid: 3, attachment: true, date: '2026-01-01T10:00:00.000Z' }),
       record({ uid: 4, date: '2026-10-03T10:00:00.000Z' }),
     ])
-    expect(cache.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4, 2, 1])
+    expect(cacheSources.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4, 2, 1])
     const plan = Buffer.from('Subject: Plan\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nSee attached.\r\n--b--\r\n')
-    cache.putSources('a', 'INBOX', new Map([[2, plan], [1, null]]))
-    expect(cache.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4])
-    expect([cache.keptSource('a', 'INBOX', 2)?.equals(plan), cache.keptSource('a', 'INBOX', 1), cache.keptSource('a', 'INBOX', 4)]).toEqual([true, null, null])
-    expect(cache.sourceBytes()).toBeGreaterThan(0)
-    const bytes = cache.sourceBytes()
+    cacheSources.putSources('a', 'INBOX', new Map([[2, plan], [1, null]]))
+    expect(cacheSources.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4])
+    expect([cacheSources.keptSource('a', 'INBOX', 2)?.equals(plan), cacheSources.keptSource('a', 'INBOX', 1), cacheSources.keptSource('a', 'INBOX', 4)]).toEqual([true, null, null])
+    expect(cacheSources.sourceBytes()).toBeGreaterThan(0)
+    const bytes = cacheSources.sourceBytes()
     cache.copy('a', 'INBOX', 'Archive', [{ from: 2, to: 8 }], { keep: true })
-    expect([cache.keptSource('a', 'Archive', 8)?.equals(plan), cache.sourceBytes()]).toEqual([true, bytes])
+    expect([cacheSources.keptSource('a', 'Archive', 8)?.equals(plan), cacheSources.sourceBytes()]).toEqual([true, bytes])
     cache.remove('a', 'INBOX', [2])
-    expect(cache.sweep()).toBe(0)
+    expect(cacheSources.sweepSources()).toBe(0)
     cache.remove('a', 'Archive', [8])
-    expect([cache.sweep(), readdirSync(join(dir, 'sources'))]).toEqual([1, []])
+    expect([cacheSources.sweepSources(), readdirSync(join(dir, 'sources'))]).toEqual([1, []])
     cache.put('a', 'INBOX', [record({ uid: 5, attachment: true, date: '2026-10-05T10:00:00.000Z' })])
-    cache.putSources('a', 'INBOX', new Map([[5, plan]]))
-    cache.dropOldSources('2026-10-06T00:00:00.000Z')
-    expect([cache.keptSource('a', 'INBOX', 5), readdirSync(join(dir, 'sources')), cache.sourceBytes()]).toEqual([null, [], 0])
+    cacheSources.putSources('a', 'INBOX', new Map([[5, plan]]))
+    cacheSources.dropOldSources('2026-10-06T00:00:00.000Z')
+    expect([cacheSources.keptSource('a', 'INBOX', 5), readdirSync(join(dir, 'sources')), cacheSources.sourceBytes()]).toEqual([null, [], 0])
   })
 })
 
@@ -844,7 +848,7 @@ describe('senders’ offsets from UTC', () => {
     expect(cache.wantingZones('a', 'INBOX', '2026-10-03T12:00:00.000Z', 10)).toEqual([])
     cache.putZones('a', 'INBOX', new Map([[3, '-0500']]))
     cache.put('a', 'INBOX', [record({ uid: 1 })])
-    expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.zone])).toEqual([
+    expect(cacheSearch.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.zone])).toEqual([
       [3, '-0500'],
       [2, null],
       [1, '+0200'],
@@ -854,26 +858,26 @@ describe('senders’ offsets from UTC', () => {
 
 describe('summaries', () => {
   it('keeps what AI said a conversation is about until the account goes', () => {
-    expect(cache.summaryOf('a', 'k1')).toBeNull()
-    cache.saveSummary('a', 'k1', 'About lunch.')
-    cache.saveSummary('a', 'k1', 'About lunch on Friday.')
-    cache.saveSummary('b', 'k1', 'Another.')
-    expect(cache.summaryOf('a', 'k1')).toBe('About lunch on Friday.')
+    expect(cacheAi.summaryOf('a', 'k1')).toBeNull()
+    cacheAi.saveSummary('a', 'k1', 'About lunch.')
+    cacheAi.saveSummary('a', 'k1', 'About lunch on Friday.')
+    cacheAi.saveSummary('b', 'k1', 'Another.')
+    expect(cacheAi.summaryOf('a', 'k1')).toBe('About lunch on Friday.')
     cache.forget('a')
-    expect(cache.summaryOf('a', 'k1')).toBeNull()
-    expect(cache.summaryOf('b', 'k1')).toBe('Another.')
+    expect(cacheAi.summaryOf('a', 'k1')).toBeNull()
+    expect(cacheAi.summaryOf('b', 'k1')).toBe('Another.')
   })
 })
 
 describe('translations', () => {
   it('keeps a translation of texts until the account goes', () => {
-    expect(cache.translationOf('a', 'k1')).toBeNull()
-    cache.saveTranslation('a', 'k1', ['Hello', ''])
-    cache.saveTranslation('b', 'k1', ['Hi'])
-    expect(cache.translationOf('a', 'k1')).toEqual(['Hello', ''])
+    expect(cacheAi.translationOf('a', 'k1')).toBeNull()
+    cacheAi.saveTranslation('a', 'k1', ['Hello', ''])
+    cacheAi.saveTranslation('b', 'k1', ['Hi'])
+    expect(cacheAi.translationOf('a', 'k1')).toEqual(['Hello', ''])
     cache.forget('a')
-    expect(cache.translationOf('a', 'k1')).toBeNull()
-    expect(cache.translationOf('b', 'k1')).toEqual(['Hi'])
+    expect(cacheAi.translationOf('a', 'k1')).toBeNull()
+    expect(cacheAi.translationOf('b', 'k1')).toEqual(['Hi'])
   })
 })
 
@@ -997,13 +1001,13 @@ describe('mail with someone', () => {
   })
 
   it('finds what is from, to or copied to an address, in its own account only', () => {
-    expect(cachePages.withAddress('a', 'anna.weber@acme.de', ['Trash']).map((m) => m.subject)).toEqual(['To Anna', 'From Anna', 'Copied'])
-    expect(cachePages.withAddress('a', 'anna.weber@acme.de').map((m) => m.subject)).toContain('Thrown away')
-    expect(cachePages.withAddress('b', 'anna.weber@acme.de').map((m) => m.subject)).toEqual(['Other account'])
+    expect(cacheSearch.withAddress('a', 'anna.weber@acme.de', ['Trash']).map((m) => m.subject)).toEqual(['To Anna', 'From Anna', 'Copied'])
+    expect(cacheSearch.withAddress('a', 'anna.weber@acme.de').map((m) => m.subject)).toContain('Thrown away')
+    expect(cacheSearch.withAddress('b', 'anna.weber@acme.de').map((m) => m.subject)).toEqual(['Other account'])
   })
 
   it('finds nothing for what is no address', () => {
-    expect(cachePages.withAddress('a', '@')).toEqual([])
+    expect(cacheSearch.withAddress('a', '@')).toEqual([])
   })
 })
 
@@ -1067,7 +1071,7 @@ describe('pages of a search', () => {
     const uids = []
     let after = null
     for (let i = 0; i < 5; i++) {
-      const page = cachePages.searchPage('a', [{ path: 'INBOX' }], 'report', { after, most: 2 })
+      const page = cacheSearch.searchPage('a', [{ path: 'INBOX' }], 'report', { after, most: 2 })
       uids.push(...page.messages.map((m) => m.uid))
       if (!page.left) break
       const last = page.messages.at(-1)
@@ -1079,7 +1083,7 @@ describe('pages of a search', () => {
 
 describe('the largest first', () => {
   const file = (size, name = 'file.pdf') => ({ name, size, type: 'application/pdf' })
-  const largest = (options = {}) => cachePages.searchPage('a', [{ path: 'INBOX' }], 'has:attachment', { order: 'largest', ...options })
+  const largest = (options = {}) => cacheSearch.searchPage('a', [{ path: 'INBOX' }], 'has:attachment', { order: 'largest', ...options })
 
   it('orders by what all of a message’s files take, then by date, with sizes not known yet last', () => {
     cache.put('a', 'INBOX', [
@@ -1099,7 +1103,7 @@ describe('the largest first', () => {
       const page = largest({ after, most: 2 })
       uids.push(...page.messages.map((m) => m.uid))
       if (!page.left) break
-      after = cachePages.afterOf(page.messages.at(-1))
+      after = cacheSearch.afterOf(page.messages.at(-1))
     }
     expect(uids).toEqual([6, 4, 2, 3, 1, 5, 7])
   })

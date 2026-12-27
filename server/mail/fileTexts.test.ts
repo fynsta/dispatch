@@ -5,8 +5,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { docxOf, mailWith, pdfOf, type Attached } from '../../test/files.ts'
 import * as cache from './cache.ts'
+import * as cacheSources from './cacheSources.ts'
 import { database } from './cacheDb.ts'
-import * as cachePages from './cachePages.ts'
+import * as cacheSearch from './cacheSearch.ts'
 import { putEmailIds } from './cacheGmail.ts'
 import { nextUnread } from './cacheFileTexts.ts'
 import { readFileTexts, timing } from './fileTexts.ts'
@@ -23,10 +24,10 @@ function keep(uid: number, files: Attached[], { folder = 'INBOX', subject = 'Pap
   cache.put('a', folder, [{ uid, messageId: `<m${uid}@example.com>`, from: { name: 'Anna', address: 'anna@example.com' }, subject, date, snippet: text }])
   cache.putBodies('a', folder, new Map([[uid, text]]))
   cache.putFiles('a', folder, new Map([[uid, files.map(({ name, type, content }) => ({ name, type, size: content.length }))]]))
-  cache.putSources('a', folder, new Map([[uid, source]]))
+  cacheSources.putSources('a', folder, new Map([[uid, source]]))
 }
 
-const search = (query: string) => cachePages.searchPage('a', PLACES, query).messages
+const search = (query: string) => cacheSearch.searchPage('a', PLACES, query).messages
 const found = (query: string) => search(query).map((m) => m.uid).sort()
 const countIn = (table: string) => (database()!.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n
 
@@ -123,7 +124,7 @@ describe('the text kept of attachments', () => {
   it('stays when the original is dropped, and goes with the message’s text', async () => {
     keep(1, [await lease()], { date: '2026-01-01T10:00:00.000Z' })
     await readFileTexts()
-    cache.dropOldSources('2026-02-01T00:00:00.000Z')
+    cacheSources.dropOldSources('2026-02-01T00:00:00.000Z')
     expect(found('notice')).toEqual([1])
     cache.dropOld('2026-02-01T00:00:00.000Z')
     expect([found('notice'), countIn('file_texts')]).toEqual([[], 0])
@@ -135,7 +136,7 @@ describe('the text kept of attachments', () => {
     cache.put('a', 'Archive', [{ uid: 9, messageId: '<m1@example.com>', from: {}, date: DATE }])
     putEmailIds('a', 'INBOX', new Map([[1, 'e1']]))
     putEmailIds('a', 'Archive', new Map([[9, 'e1']]))
-    expect([cachePages.searchPage('a', [{ path: 'Archive' }], 'notice').messages.map((m) => m.uid), countIn('file_texts')]).toEqual([[9], 1])
+    expect([cacheSearch.searchPage('a', [{ path: 'Archive' }], 'notice').messages.map((m) => m.uid), countIn('file_texts')]).toEqual([[9], 1])
   })
 
   it('has nothing of an encrypted message', async () => {

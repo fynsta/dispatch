@@ -2,7 +2,7 @@
 
 Dispatch keeps a copy of every account's mail on the Mac, so that lists and conversations open at once, mail reads without a network, and search looks through every folder of every account. The mail servers stay the source of truth: whatever the user does changes the copy at once and goes to IMAP behind it ([COPY-FIRST.md](COPY-FIRST.md)), and the copy follows what the servers say.
 
-`server/mail/cache.ts` is the store, `server/mail/sync.ts` fills it (a folder at a time, `syncFolder.ts`), and `server/mail/mail.ts` changes it as it changes the servers.
+`server/mail/cache.ts` writes the store, `cacheSchema.ts` beside it lays it out and `cacheRows.ts` says what a row holds; `cacheReading.ts` reads messages and folders, `cachePages.ts` lists and conversations, `cacheSearch.ts` what a search finds. `server/mail/sync.ts` fills it (a folder at a time, `syncFolder.ts`), and `server/mail/mail.ts` changes it as it changes the servers.
 
 ## Storage
 
@@ -19,9 +19,9 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text, folded by `fold.ts` as it goes in (accents and case off, ß as ss, ø as o) and as what is looked for is, kept in step with `messages` by triggers.
 
-Beside the database, `cache/sources` holds recent mail as it came, a gzipped file each, which a message's `source` column names (`cacheSources.ts`): gigabytes of it, which a database wouldn't give back to the disk once let go of. Several rows may name one file, as a message moved keeps it; a file no row names goes when the copy opens and after a sync that saw messages go (`cache.sweep`).
+Beside the database, `cache/sources` holds recent mail as it came, a gzipped file each, which a message's `source` column names (`cacheSources.ts`): gigabytes of it, which a database wouldn't give back to the disk once let go of. Several rows may name one file, as a message moved keeps it; a file no row names goes when the copy opens and after a sync that saw messages go (`sweepSources`).
 
-The schema has a version (`PRAGMA user_version`). A copy of any other version is dropped, files and all, and synced again, since all of it can be fetched again, and a change to what is kept, or how it is worked out, counts the version up. The one exception is a change that only adds, which a copy of the version just before takes in place (`ADDED` in cache.js), so that a year of mail is not fetched again for it: Gmail's IDs came so.
+The schema has a version (`PRAGMA user_version`). A copy of any other version is dropped, files and all, and synced again, since all of it can be fetched again, and a change to what is kept, or how it is worked out, counts the version up. The one exception is a change that only adds, which a copy of the version just before takes in place (`MIGRATIONS` in `cacheSchema.ts`), so that a year of mail is not fetched again for it: Gmail's IDs came so.
 
 ## What is kept
 

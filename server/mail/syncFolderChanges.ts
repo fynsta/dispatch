@@ -70,7 +70,7 @@ export async function changesIn(run: Run, client: ImapFlow, state: State | null,
 async function resynced(run: Run, client: ImapFlow, state: State, { box, vanished, flagged }: Selected): Promise<Found | null> {
   const { account, path } = run
   const touched = run.syncer.touched!
-  const known = new Set(cache.uids(account.id, path))
+  const known = new Set(cached.uids(account.id, path))
   const gone = touched.untouched(vanished.filter((uid) => known.has(uid)))
   const uidnext = state.uidnext!
   const newer = Number(box.uidNext) > uidnext ? await searched(client, { uid: `${uidnext}:*` }) : []
@@ -89,7 +89,7 @@ async function resynced(run: Run, client: ImapFlow, state: State, { box, vanishe
 async function compared(run: Run, client: ImapFlow, state: State | null, box: Box): Promise<Found> {
   const { account, path } = run
   const touched = run.syncer.touched!
-  const kept = cache.uids(account.id, path)
+  const kept = cached.uids(account.id, path)
   const has = new Set(await uidsThere(client, state, box, kept.filter((uid) => uid > 0)))
   alive(run)
   const gone = touched.untouched(kept.filter((uid) => !has.has(uid)))

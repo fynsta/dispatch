@@ -41,9 +41,9 @@ export async function* pstMessages(path: string) {
   }
 }
 
-const subfolders: (folder: PSTFolder) => PSTFolder[] = (folder): PSTFolder[] => (folder.hasSubfolders ? folder.getSubFolders() : [])
+const subfolders = (folder: PSTFolder) => (folder.hasSubfolders ? folder.getSubFolders() : [])
 const isMailFolder = (folder: PSTFolder) => !folder.containerClass || /^IPF\.Note/i.test(folder.containerClass)
-const mailIn: (folder: PSTFolder) => number = (folder): number => (isMailFolder(folder) ? folder.contentCount : 0) + subfolders(folder).reduce((n, f) => n + mailIn(f), 0)
+const mailIn = (folder: PSTFolder): number => (isMailFolder(folder) ? folder.contentCount : 0) + subfolders(folder).reduce((n, f) => n + mailIn(f), 0)
 
 async function* folderMessages(folder: PSTFolder, names: string[]): AsyncGenerator<FileMessage> {
   if (isMailFolder(folder) && folder.contentCount > 0) {
@@ -132,7 +132,6 @@ const xml = new XMLParser({
 })
 const text = (value: any) => (value == null ? '' : typeof value === 'object' ? String(value['#text'] ?? '') : String(value))
 
-// An .olm writes times in UTC without a zone marker.
 export async function* olmMessages(path: string): AsyncGenerator<FileMessage> {
   const zip = await yauzl.openPromise(path, { autoClose: false })
   try {
@@ -161,10 +160,9 @@ export async function* olmMessages(path: string): AsyncGenerator<FileMessage> {
 const placeName = (place: string) => (/^Local$/i.test(place) ? 'On My Computer' : place.split('/').filter(Boolean).at(-1) || 'Mail')
 
 async function olmMessage(email: any, read: (name: string) => false | Promise<Buffer>): Promise<FileMessage> {
-  const people: (field: string) => Person[] = (field): Person[] =>
+  const people = (field: string): Person[] =>
     (email[field]?.emailAddress ?? []).map((a: any) => person(a.OPFContactEmailAddressName, a.OPFContactEmailAddressAddress)).filter((p: Person | null) => p !== null)
-  const time = text(email.OPFMessageCopySentTime) || text(email.OPFMessageCopyReceivedTime)
-  const date = time ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(time) ? time : `${time}Z`) : undefined
+  const date = olmDate(text(email.OPFMessageCopySentTime) || text(email.OPFMessageCopyReceivedTime))
   const files: File[] = []
   for (const a of email.OPFMessageCopyAttachmentList?.messageAttachment ?? []) {
     const content = a.OPFAttachmentURL && (await read(a.OPFAttachmentURL))
@@ -177,7 +175,7 @@ async function olmMessage(email: any, read: (name: string) => false | Promise<Bu
     bcc: people('OPFMessageCopyBCCAddresses'),
     replyTo: people('OPFMessageCopyReplyToAddresses')[0],
     subject: text(email.OPFMessageCopySubject),
-    date: date && !Number.isNaN(date.getTime()) ? date : undefined,
+    date,
     messageId: text(email.OPFMessageCopyMessageID) || undefined,
     inReplyTo: text(email.OPFMessageCopyInReplyTo) || undefined,
     references: text(email.OPFMessageCopyReferences) || undefined,
@@ -187,7 +185,13 @@ async function olmMessage(email: any, read: (name: string) => false | Promise<Bu
   })
   // Only versions of Outlook for Mac that write the flagged state have it; the read state is always present.
   const flag = text(email.OPFMessageGetFlagStatus ?? email.OPFMessageGetIsFlagged)
-  return { raw, messageId: messageIdIn(raw), seen: text(email.OPFMessageGetIsRead) !== '0', flagged: flag === '1' || flag === '2', date: date && !Number.isNaN(date.getTime()) ? date : undefined }
+  return { raw, messageId: messageIdIn(raw), seen: text(email.OPFMessageGetIsRead) !== '0', flagged: flag === '1' || flag === '2', date }
+}
+
+// An .olm writes times in UTC without a zone marker.
+function olmDate(time: string) {
+  const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(time) ? time : `${time}Z`)
+  return Number.isNaN(date.getTime()) ? undefined : date
 }
 
 function compose(fields: { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; replyTo?: Person; subject?: string; date?: Date; messageId?: string; inReplyTo?: string; references?: string; text?: string; html?: string; attachments: File[] }): Promise<Buffer> {

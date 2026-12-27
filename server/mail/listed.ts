@@ -33,6 +33,9 @@ export function oncePerMessage<T>(list: T[], idOf: (item: T) => string | null | 
   })
 }
 
+export const oncePerMessageIn = (folders: string[], messages: Summary[]) =>
+  oncePerMessage(messages.toSorted((a, b) => folders.indexOf(a.folder) - folders.indexOf(b.folder)), (m) => m.messageId)
+
 export const withFiles = (files: NonNullable<Summary['files']>) => (files.length ? { files } : {})
 
 export const newestFirst = (a: Summary, b: Summary): number => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid

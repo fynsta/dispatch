@@ -1,10 +1,8 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { counted, database, inTransaction } from './cacheDb.ts'
-import { fullTextMatch } from './cacheQuery.ts'
 import { isSearchable } from './filekinds.ts'
 import type { FileText } from './fileTextWorker.ts'
 import { fold } from '../text/fold.ts'
-import type { Token } from '../query.ts'
 
 const dropUnheld = `
   DELETE FROM file_texts WHERE source = old.file_text AND NOT EXISTS (SELECT 1 FROM messages WHERE file_text <> '' AND file_text = old.file_text);`
@@ -44,19 +42,9 @@ export function putFileTexts(source: string, files: FileText[]) {
 
 export const fileTextBytes = () => counted(database()?.prepare('SELECT coalesce(sum(length(text)), 0) AS n FROM file_texts').get())
 
-type Found = { file: FileText; token: Token }
-
-export function foundInFiles({ rowid, file_text: source }: { rowid: number; file_text: string | null }, tokens: Token[]): Found | null {
-  const db = database()
-  if (!db || !source) return null
-  // node:sqlite binds numbers as reals, and FTS5 ignores a rowid that isn't an integer.
-  const inMessage = db.prepare('SELECT 1 FROM text WHERE rowid = CAST(? AS INTEGER) AND text MATCH ?')
-  const inFile = db.prepare('SELECT name, type, text FROM file_texts WHERE source = ? AND id IN (SELECT rowid FROM file_words WHERE file_words MATCH ?) ORDER BY id LIMIT 1')
-  for (const token of tokens) {
-    const match = fullTextMatch(token.raw)
-    if (!match || inMessage.get(rowid, match)) continue
-    const file = inFile.get(source, match) as { name: string; type: string; text: Uint8Array } | undefined
-    if (file) return { file: { ...file, text: gunzipSync(file.text).toString('utf8') }, token }
-  }
-  return null
+export function fileSaying(source: string, match: string): FileText | null {
+  const file = database()
+    ?.prepare('SELECT name, type, text FROM file_texts WHERE source = ? AND id IN (SELECT rowid FROM file_words WHERE file_words MATCH ?) ORDER BY id LIMIT 1')
+    .get(source, match) as { name: string; type: string; text: Uint8Array } | undefined
+  return file ? { ...file, text: gunzipSync(file.text).toString('utf8') } : null
 }

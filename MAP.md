@@ -30,6 +30,7 @@ Use these rather than writing another:
 - Deleting a file from its message: `deleteFiles` in `server/mail/deletedfiles.ts`; saving a message to a folder: `saveInto`
   in `mail/saving.ts`.
 - Reading a message: `readMessage` in `server/mail/reading.ts`; what the copy of mail answers: `mail/cacheReading.ts`.
+- Searching mail: `mail/searching.ts`, first the copy (`mail/cacheSearch.ts`), then the server.
 - Requests to other servers: `fetchFrom` in `server/net/reach.ts`; to Google's and Graph's APIs: `askGoogle` and
   `askGraph` in `server/accounts/apis.ts`.
 - The search language every section searches with: `server/query.ts`; how well what it finds answers a search:
