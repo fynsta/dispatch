@@ -406,6 +406,8 @@ export const routes = {
   // `sizes` by each conversation's `key`, only for those the local copy holds completely.
   'POST /api/sizes': { body: v.object({ conversations: v.array(v.object({ key: v.string(), ...InConversation })) }), answer: v.object({ sizes: v.record(v.string(), v.number()) }) },
   'POST /api/conversation': { body: v.object(InConversation), answer: v.array(Summary) },
+  // Its messages in Trash, which `POST /api/conversation` leaves out; none when `folder` is Trash.
+  'POST /api/conversation/trashed': { body: v.object(InConversation), answer: v.array(Summary) },
   'POST /api/unsubscribe': { body: Item, answer: Unsubscribed },
   'POST /api/flag': { body: v.object({ items: v.array(Item), flag: v.picklist(['seen', 'starred']), value: v.boolean() }), answer: nothing },
   // Marks everything unread in the folder (the Inbox if omitted) read, for mail and feeds alike; `items` are those marked, for undo.

@@ -348,6 +348,57 @@ describe('not losing mail by accident', () => {
   })
 })
 
+describe('a conversation with messages in Trash', () => {
+  const messages = () => [...reading()!.querySelectorAll('.reader-message')].map((m) => m.textContent)
+  const line = (name: string) => screen.findByRole('button', { name })
+
+  async function openLunch() {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Trash', subject: 'Re: Lunch on Friday?', messageId: '<lunch-0@test>', parents: ['<lunch-1@test>'], from: ben, snippet: 'Thrown away', seen: true, date: day(11) }))
+    await start(server)
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(messages()).toHaveLength(3))
+    return server
+  }
+
+  it('says so, and shows them when asked', async () => {
+    await openLunch()
+    const show = await line('1 message in Trash · Show')
+    expect(messages().join()).not.toContain('Thrown away')
+    fireEvent.click(show)
+    expect(messages()).toHaveLength(4)
+    expect(messages().find((m) => m?.includes('Thrown away'))).toContain('Trash')
+    fireEvent.click(await line('1 message in Trash · Hide'))
+    expect(messages()).toHaveLength(3)
+  })
+
+  it('shows and hides them from ⌘K', async () => {
+    await openLunch()
+    await line('1 message in Trash · Show')
+    pickCommand('Show messages in Trash')
+    expect(messages()).toHaveLength(4)
+    pickCommand('Hide messages in Trash')
+    expect(messages()).toHaveLength(3)
+  })
+
+  it('leaves them in Trash when it is marked done', async () => {
+    const server = await openLunch()
+    fireEvent.click(await line('1 message in Trash · Show'))
+    press('e')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(JSON.stringify(server.requests('POST move')[0].body.items)).not.toContain('lunch-0')
+    expect(server.in('Trash')).toHaveLength(1)
+  })
+
+  it('says nothing when none are', async () => {
+    const server = await start()
+    press('Enter')
+    await waitFor(() => expect(server.requests('POST conversation/trashed').at(-1)?.result).toEqual([]))
+    expect(screen.queryByRole('button', { name: /in Trash ·/ })).toBeNull()
+  })
+})
+
 describe('picking several', () => {
   it('picks with X, extends with ⇧J and ⇧K, and clears with Escape', async () => {
     await start()

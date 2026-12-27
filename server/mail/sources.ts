@@ -38,6 +38,7 @@ export type Source = {
   best(path: string, q: string): Promise<Summary[]>
   message(path: string, uid: number | string, options?: MessageOptions): Promise<Message>
   conversation(path: string, of: ConversationOf): Promise<Summary[]>
+  trashed(path: string, of: ConversationOf): Promise<Summary[]>
   inFolder(path: string, of: ConversationOf): Promise<Summary[]>
   setFlag(path: string, uids: (number | string)[], flag: keyof typeof IMAP_FLAG_OF, value: boolean): Promise<unknown>
   unread(): Promise<number>
@@ -97,6 +98,8 @@ async function foldersWithColors(account: MailAccount) {
 
 function mailSource(account: MailAccount): Source {
   const search = (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => (deep ? searchDeeper : searchCopyFirst)(account, path, q, at, most)
+  const inFolder = async (path: string, of: ConversationOf): Promise<Summary[]> =>
+    cached.isOpen() && cached.isCopied(account.id, path) ? cachePages.conversation(account.id, [path], of) : finding.inConversation(account, path, of)
   return {
     id: account.id,
     email: account.email,
@@ -121,11 +124,12 @@ function mailSource(account: MailAccount): Source {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
       return keptWhole(account.id, folders, { threadId, ids }) ?? finding.conversation(account, path, { threadId, ids })
     },
-    async inFolder(path: string, { threadId, ids }: ConversationOf) {
-      if (cached.isOpen() && cached.isCopied(account.id, path))
-        return cachePages.conversation(account.id, [path], { threadId, ids })
-      return finding.inConversation(account, path, { threadId, ids })
+    async trashed(path: string, of: ConversationOf) {
+      const trash = await mailFolders.folderFor(account, 'trash')
+      if (!trash || trash === path) return []
+      return oncePerMessage(await inFolder(trash, of), (m) => m.messageId).filter((m) => !m.draft)
     },
+    inFolder,
     setFlag: (path: string, uids: (number | string)[], flag: keyof typeof IMAP_FLAG_OF, value: boolean) => outbox.flag(account, path, uids, IMAP_FLAG_OF[flag], value),
     unread: () => finding.unread(account),
     unreadUids: async (path: string) => (await everyFound(search, path, `is:unread in:"${path}"`)).messages.flatMap((m) => (m.folder === path ? [m.uid] : [])),

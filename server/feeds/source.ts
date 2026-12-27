@@ -23,6 +23,7 @@ const feedSource: Source = {
   best: async () => [],
   message: async (path, uid, options) => reading.message(uid, options),
   conversation: async () => [],
+  trashed: async () => [],
   inFolder: async () => [],
   setFlag: async (path, uids, flag, value) => setFlag(uids, flag, value),
   unread: async () => reading.unreadByPlace().INBOX,

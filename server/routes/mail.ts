@@ -146,6 +146,11 @@ export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withd
     res.json(await sourceOf(accountId).conversation(folder, { threadId, ids: ids ?? [] }))
   })
 
+  app.post('/api/conversation/trashed', async (req, res) => {
+    const { accountId, folder, threadId, ids } = req.body
+    res.json(await sourceOf(accountId).trashed(folder, { threadId, ids: ids ?? [] }))
+  })
+
   app.post('/api/unsubscribe', async (req, res) => {
     const { accountId, folder, uid } = req.body
     const account = getAccount(accountId)

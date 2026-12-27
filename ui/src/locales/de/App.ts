@@ -240,6 +240,8 @@ export default {
   Unmute: 'Stummschaltung aufheben',
   Mute: 'Stummschalten',
   'Mark as spam': 'Als Spam markieren',
+  'Show messages in Trash': 'Nachrichten im Papierkorb anzeigen',
+  'Hide messages in Trash': 'Nachrichten im Papierkorb ausblenden',
   'Print this message…': 'Diese Nachricht drucken …',
   'Save the attachment…': 'Anhang speichern …',
   'Saved {n} file to {folder}': '{n} Datei in „{folder}“ gespeichert',

@@ -19,12 +19,13 @@ import { useContextMenu } from '../components/ContextMenu'
 import { FileCount } from '../components/FileCard'
 import type { ReplyKind } from '../compose/drafts'
 import { Label } from '../components/Label'
-import { fromOthers, newestFromOthers, subjectOf, type Thread } from './threads'
+import { fromOthers, newestFromOthers, oldestFirst, subjectOf, type Thread } from './threads'
 import { t, tn, tx } from '../i18n'
 import { describe, fullDate, shortDate } from '../times'
 import { FindBar } from '../components/FindBar'
 import { useConversationFind } from './useConversationFind'
 import { useArrivals } from './useArrivals'
+import type { Trashed } from './useTrashed'
 import { titled, useKey } from '../keys'
 import { stepped } from '../listKeys'
 import { isScroll, scrollBox, type Scroll } from '../scrolling'
@@ -39,6 +40,7 @@ import type { Person } from '../../../server/api/person.ts'
 import type { TaskSuggestion } from '../../../server/api/ai.ts'
 import type { VoiceState } from '../../../server/api/voice.ts'
 
+const NO_TRASHED: Trashed = { messages: [], shown: false, toggle: () => {} }
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 
 export type Answering = { message: Summary; part?: string }
@@ -56,6 +58,7 @@ export type ReaderControl = {
 export type Props = {
   thread: Thread
   conversation: Summary[]
+  trashed?: Trashed
   isOwn: (p: Person) => boolean
   bodies: Bodies
   images: Images
@@ -134,17 +137,18 @@ function marksOf(m: Summary, focused: boolean, depth: number | undefined, lane: 
 }
 
 export function Reader(props: Props) {
-  const { thread, conversation, isOwn, bodies, dismissed = [], trustedSenders = [], muted, labels = [], onLabel, folderOf, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, safetyVersion, strip, onSuggested, startAt } = props
+  const { thread, conversation, trashed = NO_TRASHED, isOwn, bodies, dismissed = [], trustedSenders = [], muted, labels = [], onLabel, folderOf, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, safetyVersion, strip, onSuggested, startAt } = props
   const { open: openMenu, menu } = useContextMenu({ withKeys: true })
   const key = useKey()
   const [bodiesRead, setBodiesRead] = useState(0)
-  const byTime = useMemo(() => withQuoted(conversation, bodies.ready), [conversation, bodiesRead])
+  const received = useMemo(() => (trashed.shown ? [...conversation, ...trashed.messages].sort(oldestFirst) : conversation), [conversation, trashed.shown, trashed.messages])
+  const byTime = useMemo(() => withQuoted(received, bodies.ready, trashed.messages), [received, trashed.messages, bodiesRead])
   useEffect(() => {
     let on = true
-    const waiting = answeringMissing(conversation).filter((m) => !bodies.ready(m))
+    const waiting = answeringMissing(received).filter((m) => !bodies.ready(m))
     if (waiting.length) Promise.allSettled(waiting.map((m) => bodies.get(m))).then(() => on && setBodiesRead((n) => n + 1))
     return () => void (on = false)
-  }, [conversation])
+  }, [received])
   const newest = conversation.at(-1)!
   const layout = useAppearance().conversation
   const { list, answers, depths, lanes } = useMemo(() => {
@@ -362,6 +366,14 @@ export function Reader(props: Props) {
             onGo={find.go}
             onClose={find.close}
           />
+        )}
+        {trashed.messages.length > 0 && (
+          <button className="reader-trashed" aria-expanded={trashed.shown} onClick={trashed.toggle}>
+            <Trash2 size={13} aria-hidden />
+            <span>
+              {tn(trashed.messages.length, '{n} message in Trash', '{n} messages in Trash')} · <span className="reader-trashed-toggle">{trashed.shown ? t('Hide') : t('Show')}</span>
+            </span>
+          </button>
         )}
         <div className="conversation" ref={conversationBox}>
           {list.map((m, i) => {

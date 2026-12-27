@@ -46,6 +46,7 @@ const QUIET = {
   'POST /api/contacts/keep-apart': 'tells every window as it remembers (copies.test.ts)',
   'POST /api/sizes': 'only reads',
   'POST /api/conversation': 'only reads',
+  'POST /api/conversation/trashed': 'only reads',
   'POST /api/unsubscribe': 'writes to the list, not to the mail',
   'POST /api/unmute': 'the mutes are read when a conversation opens',
   'POST /api/unmute-list': 'the mutes are read when a conversation opens',

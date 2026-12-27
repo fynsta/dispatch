@@ -28,10 +28,10 @@ function documentOf(message: Message): Document {
 
 const unquoted = (text: string) => (text.split('\n').every((line) => !line.trim() || line.startsWith('>')) ? text.replace(/^> ?/gm, '') : text)
 
-const heldIds = (list: Summary[]) => new Set(list.flatMap((m) => (m.messageId ? [m.messageId] : [])))
-
 const isQuotedMail = (m: Summary, mail: QuotedMail) =>
   Boolean(mail.sent && mail.from.address && m.from.address?.toLowerCase() === mail.from.address.toLowerCase() && sentAt(mail.sent, m.date))
+
+const holds = (list: Summary[], mail: QuotedMail, messageId: string | null) => list.some((m) => (messageId && m.messageId === messageId) || isQuotedMail(m, mail))
 
 const quotedIdOf = (reply: Summary, index: number) => (reply.parents.length ? reply.parents.at(-1 - index) : null)
 
@@ -60,8 +60,7 @@ function quotedSummary(reply: Summary, mail: QuotedMail, index: number, messageI
   }
 }
 
-export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | undefined): Summary[] {
-  const held = heldIds(list)
+export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | undefined, trashed: Summary[] = []): Summary[] {
   const added: QuotedSummary[] = []
   for (const reply of answeringMissing(list)) {
     const message = bodyOf(reply)
@@ -69,10 +68,9 @@ export function withQuoted(list: Summary[], bodyOf: (m: Summary) => Message | un
     let date = Date.parse(reply.date)
     for (const [index, mail] of mailsIn(reply, message).entries()) {
       const messageId = quotedIdOf(reply, index)
-      if (messageId === undefined || (messageId && held.has(messageId)) || [...list, ...added].some((m) => isQuotedMail(m, mail))) break
-      if (messageId) held.add(messageId)
+      if (messageId === undefined || holds([...list, ...added], mail, messageId)) break
       date = Math.min(mail.sent ? Date.parse(mail.sent) : date, date - SECOND_MS)
-      added.push(quotedSummary(reply, mail, index, messageId, date))
+      if (!holds(trashed, mail, messageId)) added.push(quotedSummary(reply, mail, index, messageId, date))
     }
   }
   return added.length ? [...list, ...added].toSorted((a, b) => a.date.localeCompare(b.date)) : list

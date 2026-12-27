@@ -79,6 +79,8 @@ export default {
   'Find in the conversation': 'In der Konversation finden',
   'Quoted': 'Zitiert',
   'New': 'Neu',
+  '{n} message in Trash': '{n} Nachricht im Papierkorb',
+  '{n} messages in Trash': '{n} Nachrichten im Papierkorb',
   '{n} new message': '{n} neue Nachricht',
   '{n} new messages': '{n} neue Nachrichten',
   'Sent to or by you, but no longer in your mailbox.': 'An oder von dir gesendet, aber nicht mehr in deinem Postfach.',

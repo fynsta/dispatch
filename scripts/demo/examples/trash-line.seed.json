@@ -1,0 +1,39 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Eva Roth <eva@test.local>",
+      "subject": "Photos from the summer party",
+      "text": "Hi Mila,\n\nthe photos are in the shared folder now.\n\nEva",
+      "minutesAgo": 4000,
+      "seen": true
+    },
+    {
+      "id": "clara",
+      "folder": "Trash",
+      "from": "Clara Weber <clara@test.local>",
+      "subject": "Workshop in December",
+      "text": "Hi Mila,\n\nwe still need a date for the workshop in December. Would the 4th suit you?\n\nClara",
+      "minutesAgo": 3000,
+      "seen": true
+    },
+    {
+      "id": "tom",
+      "replyTo": "clara",
+      "folder": "Trash",
+      "from": "Tom Berger <tom@test.local>",
+      "subject": "Re: Workshop in December",
+      "text": "The 4th works for me. I can book the room.\n\nTom",
+      "minutesAgo": 2900,
+      "seen": true
+    },
+    {
+      "replyTo": "tom",
+      "from": "Clara Weber <clara@test.local>",
+      "subject": "Re: Workshop in December",
+      "text": "Hi both,\n\nthe room is booked: Friday the 4th, at ten. Mila, could you bring the handouts?\n\nClara",
+      "minutesAgo": 30
+    }
+  ]
+}

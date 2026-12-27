@@ -8,6 +8,7 @@ import { viewedFolder } from './mail/folders'
 import { focusBack } from './focusBack'
 import type { ReaderControl } from './mail/Reader'
 import { useImages } from './mail/reading'
+import { useTrashed } from './mail/useTrashed'
 import { Kbd } from './components/Kbd'
 import { subjectOf, type Thread } from './mail/threads'
 import { feedActions } from './app/feeds'
@@ -107,6 +108,7 @@ function Main() {
     selectThread, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
     current, listBeside, reload, refresh: refreshList,
   } = list
+  const trashed = useTrashed(openThread, openConversation)
   const openedOut = useOpenedOut({
     on: appearance.listing === 'messages',
     threads,
@@ -311,7 +313,7 @@ function Main() {
   const picked = openThread ? 0 : all ? all.length : checked.size
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
   const labelling = mailOnly && (openThread ? hasLabels(openThread.accountId) : view.account ? hasLabels(view.account) : Boolean(accounts?.some((a) => hasLabels(a.id))))
-  const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
+  const openConversationLength = openThread ? (openConversation ?? openThread.messages).length + (trashed.shown ? trashed.messages.length : 0) : 0
 
   const kb = (id: string) => {
     const keys = k(id)
@@ -334,7 +336,7 @@ function Main() {
     labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
     safetyVersion, recheckSafety, mailVersion, section, sections, sendAndDone,
-    showOriginal, startAt, subtitle, title, together, images,
+    showOriginal, startAt, subtitle, title, together, trashed, images,
   }
 
   if (!accounts) return <div className="app"><div className="empty app-loading"><span className="spinner" /></div></div>

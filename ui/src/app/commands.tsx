@@ -23,7 +23,7 @@ import { favoriteOf } from '../mail/favorites'
 type CommandsScope = ActionScope &
   Pick<
     AppScope,
-    | 'pane' | 'tour' | 'accounts' | 'together' | 'title' | 'elsewhere'
+    | 'pane' | 'tour' | 'accounts' | 'together' | 'title' | 'elsewhere' | 'trashed'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'exposed' | 'askMoveToBcc'>
@@ -131,13 +131,15 @@ function readingCommands(scope: CommandsScope): Command[] {
   const { openThread, oldestOnTop } = scope.list
   const { print, savePdf } = scope.files
   const { saveSettings, desktop, bodies } = scope.data
-  const { mailOnly, inContacts, inFeeds, openConversationLength, reader } = scope
+  const { mailOnly, inContacts, inFeeds, openConversationLength, reader, trashed } = scope
   const code = () => {
     const codeOf = (m?: Summary) => (m && !isFeed(m) ? bodies.ready(m)?.code : undefined)
     return codeOf(reader.current?.focused()) ?? reader.current?.printable().messages.map(codeOf).findLast(Boolean)
   }
   return [
-    ...offer(scope, 'find-in', 'print'),
+    ...offer(scope, 'find-in'),
+    ...(trashed.messages.length ? [{ id: 'trashed', label: trashed.shown ? t('Hide messages in Trash') : t('Show messages in Trash'), group: t('Actions'), run: trashed.toggle }] : []),
+    ...offer(scope, 'print'),
     ...(openThread && desktop.print && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message…'), group: t('Actions'), run: () => print(true) }] : []),
     ...offer(scope, 'save-pdf'),
     ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF…'), group: t('Actions'), run: () => savePdf(true) }] : []),

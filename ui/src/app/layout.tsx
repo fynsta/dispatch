@@ -177,5 +177,5 @@ export type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion' | 'mailVersion'
-    | 'reader' | 'images' | 'openMail' | 'results' | 'foundWhileTyping'
+    | 'reader' | 'images' | 'trashed' | 'openMail' | 'results' | 'foundWhileTyping'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element; runShortcut: (id: string) => boolean }

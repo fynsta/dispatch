@@ -116,6 +116,12 @@ describe('withQuoted', () => {
     expect(list.map((m) => m.id)).toEqual(['clara', 'mila/quoted/0', 'mila'])
   })
 
+  it('passes over a quoted mail in Trash, on to those gone', () => {
+    const tom = summary('tom', { from: { name: 'Tom Berger', address: 'tom@example.org' }, date: '2026-11-03T13:20:00.000Z' })
+    const list = withQuoted([reply], (m) => (m.id === 'mila' ? body(`<p>Ich auch.</p>${outlook.replace('<div class="WordSection1"><p>Passt, ich bin dabei.</p>', '<div>')}`) : undefined), [tom])
+    expect(list.map((m) => m.messageId)).toEqual(['<clara@example.org>', '<mila@example.org>'])
+  })
+
   it('knows a quoted mail written in another time zone', () => {
     const clara = summary('clara', { date: '2026-11-03T17:05:40.000Z' })
     const plain: Message = { ...body(''), html: null, text: 'Ich auch.\n\nAm Mo., 3. Nov. 2026 um 09:05 schrieb Clara Weber <clara@example.org>:\n> Wann passt es euch?' }

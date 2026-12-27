@@ -172,6 +172,7 @@ function conversationReader(scope: AppLayoutScope, thread: Thread, conversation:
       startAt={startAt?.thread === thread.id ? startAt.message : undefined}
       thread={thread}
       conversation={conversation}
+      trashed={scope.trashed}
       sending={(m) => outgoingOf(m)?.state}
       isOwn={isOwn}
       bodies={bodies}

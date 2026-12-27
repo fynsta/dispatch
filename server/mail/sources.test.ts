@@ -430,6 +430,29 @@ describe('a conversation', () => {
   })
 })
 
+describe('the messages of a conversation in Trash', () => {
+  const of = { threadId: null, ids: ['<c@example.com>', '<a@example.com>'] }
+  const trashed = async (folder) => (await sourceOf(account.id).trashed(folder, of)).map((m) => m.messageId)
+
+  it('are found through the server, without drafts', async () => {
+    host.add('Trash', [
+      { subject: 'Budget', messageId: '<a@example.com>' },
+      { subject: 'Other', messageId: '<z@example.com>' },
+      { subject: 'Re: Budget', messageId: '<d@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>', flags: ['\\Draft'] },
+    ])
+    expect(await trashed('INBOX')).toEqual(['<a@example.com>'])
+    expect(await trashed('Trash')).toEqual([])
+  })
+
+  it('are found in a copy that keeps Trash whole', async () => {
+    cache.saveFolderList(account.id, [{ path: 'INBOX', role: 'inbox' }, { path: 'Trash', role: 'trash' }])
+    cache.saveFolder(account.id, 'Trash', { uidvalidity: '1', modseq: null, complete: true })
+    cache.put(account.id, 'Trash', [{ uid: 1, subject: 'Budget', messageId: '<a@example.com>', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [] }])
+    host.down = true
+    expect(await trashed('INBOX')).toEqual(['<a@example.com>'])
+  })
+})
+
 describe('the mail that books or calls off an event', () => {
   it('is looked for in the copy of an inbox it keeps whole', async () => {
     kept(1, { subject: 'Your flight QR124', messageId: '<qr124@example.com>' })

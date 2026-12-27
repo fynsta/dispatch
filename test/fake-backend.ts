@@ -766,6 +766,10 @@ export class FakeServer {
         .filter((m) => m.accountId === accountId && [folder, 'INBOX', 'Sent', 'Archive', 'Drafts'].includes(m.folder) && inThread(m, threadId, ids))
         .sort(oldestFirst)
     },
+    'POST conversation/trashed': ({ body }) => {
+      const { accountId, folder, threadId, ids } = body as { accountId: string; folder: string; threadId: string | null; ids: string[] }
+      return folder === 'Trash' ? [] : this.mail.filter((m) => m.accountId === accountId && m.folder === 'Trash' && !m.draft && inThread(m, threadId, ids))
+    },
     'POST sizes': ({ body }) => {
       const sizes: Record<string, number> = {}
       for (const { key, accountId, folder, threadId, ids } of body.conversations as { key: string; accountId: string; folder: string; threadId: string | null; ids: string[] }[]) {

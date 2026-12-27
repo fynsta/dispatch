@@ -1,6 +1,7 @@
 import type { JSX, RefObject } from 'react'
 import type { Answering, ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
+import type { Trashed } from '../mail/useTrashed'
 import type { Thread } from '../mail/threads'
 import type { Entry } from '../list/entries'
 import { useNavigation } from './useNavigation'
@@ -98,5 +99,6 @@ export type AppScope = {
   subtitle: string
   title: string
   together: boolean
+  trashed: Trashed
   images: Images
 }
