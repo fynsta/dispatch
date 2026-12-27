@@ -147,11 +147,12 @@
 }
 
 .settings-subpage > h2 {
-  margin: var(--s4) 0 var(--s4);
+  margin: 0 0 var(--s4);
 }
 
 .settings-page > div > h2:first-child,
-.settings-page > label.section-heading {
+.settings-page > label.section-heading,
+.settings-body .back-bar {
   position: sticky;
   top: calc(-1 * var(--s8));
   z-index: 2;
@@ -162,6 +163,10 @@
   animation: settings-stuck linear both;
   animation-timeline: scroll();
   animation-range: 0 var(--s4);
+}
+
+.settings-body .back-bar {
+  padding-block: var(--s5) var(--s2);
 }
 
 @keyframes settings-stuck {

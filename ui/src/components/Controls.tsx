@@ -168,7 +168,9 @@ export function Group({ title, action, busy, hint, children }: { title?: ReactNo
 export const CardEmpty = ({ children }: { children: ReactNode }) => <p className="settings-card-empty">{children}</p>
 
 export const Back = ({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) => (
-  <button type="button" className="back" disabled={disabled} onClick={onClick}>
-    <ArrowLeft size={16} /> {t('Back')}
-  </button>
+  <div className="back-bar">
+    <button type="button" className="back" disabled={disabled} onClick={onClick}>
+      <ArrowLeft size={16} /> {t('Back')}
+    </button>
+  </div>
 )
