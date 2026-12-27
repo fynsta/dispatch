@@ -11,6 +11,7 @@ import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
 import { hideCalendars, showCalendars } from '../allowed.ts'
 import { isOn } from '../settings.ts'
+import { hasDoneFolder } from '../mail/folders.ts'
 import { moveMail } from '../mail/moving.ts'
 import { cancellationOf } from '../mail/cancellations.ts'
 import { meetingIn } from '../mail/invitations.ts'
@@ -159,7 +160,7 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     const { id, which, done } = req.body
     const calling = done ? await cancellationOf(id) : null
     await writing.remove(id, { which })
-    if (calling) {
+    if (calling && (await hasDoneFolder(getAccount(calling.accountId), calling.folder))) {
       await moveMail([calling], 'archive')
       broadcast({ type: 'mail', accountId: calling.accountId })
     }

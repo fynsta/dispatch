@@ -83,6 +83,15 @@ describe('deleting a meeting called off', () => {
     expect(mail.move).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [{ uid: 3, messageId: '<3@x>' }], { path: 'Archive' })
   })
 
+  it('leaves the mail where it is without a Done folder', async () => {
+    const { id } = await withCancelled()
+    mail.hasDoneFolder.mockResolvedValue(false)
+    mail.destinationFor.mockResolvedValue(undefined)
+    expect(await api('event', { id, which: 'all', done: true }, 'DELETE')).toMatchObject({ status: 200, body: {} })
+    await settled()
+    expect(mail.move).not.toHaveBeenCalled()
+  })
+
   it('leaves the mail where it is when not asked to', async () => {
     const { id } = await withCancelled()
     expect(await api('event', { id, which: 'all' }, 'DELETE')).toMatchObject({ status: 200, body: {} })
