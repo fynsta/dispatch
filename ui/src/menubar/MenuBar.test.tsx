@@ -4,7 +4,7 @@ import { account, FakeServer } from '../../../test/fake-backend'
 import { MenuBar } from './MenuBar'
 import type { MenuBarMail as Mail } from '../../../server/api/desktop.ts'
 
-const row = (uid: number, from: string, subject: string, fields: Partial<Mail> = {}): Mail => ({ id: `a1:${uid}`, accountId: 'a1', folder: 'INBOX', uid, messageId: `<${uid}@test>`, parents: [], threadId: null, from, subject, preview: `About ${subject}`, date: '2026-10-20T10:00:00.000Z', ...fields })
+const row = (uid: number, from: string, subject: string, fields: Partial<Mail> = {}): Mail => ({ id: `a1:${uid}`, accountId: 'a1', folder: 'INBOX', uid, messageId: `<${uid}@test>`, parents: [], threadId: null, from, subject, preview: `About ${subject}`, date: '2026-10-20T10:00:00.000Z', hasDoneFolder: true, ...fields })
 
 function open(mail: Mail[], unread = mail.length) {
   const server = new FakeServer({ accounts: [account('a1', 'me@example.com')] }).install()
@@ -96,6 +96,43 @@ describe('the menu bar popover', () => {
     await waitFor(() => expect(screen.queryByText('Lunch?')).toBeNull())
     expect(screen.getByText('1 unread')).toBeInTheDocument()
     await waitFor(() => expect(server.requests('GET menubar')).toHaveLength(2), { timeout: 4000 })
+  })
+
+  it('asks for a Done folder before marking mail done without one', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?', { hasDoneFolder: false }), row(1, 'Ben', 'Numbers', { hasDoneFolder: false })])
+    await screen.findByText('Lunch?')
+    press('e')
+    expect(screen.getByText('Make a Done folder?')).toBeInTheDocument()
+    press('Escape')
+    expect(screen.queryByText('Make a Done folder?')).toBeNull()
+    expect(server.requests('POST move')).toHaveLength(0)
+    press('e')
+    press('Enter')
+    await waitFor(() => expect(screen.queryByText('Lunch?')).toBeNull())
+    expect(server.requests('POST folders/done').map((r) => r.body)).toEqual([{ accountId: 'a1' }])
+    press('e')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(2))
+  })
+
+  it('leaves ↵ to the Cancel button it is on', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?', { hasDoneFolder: false })])
+    await screen.findByText('Lunch?')
+    press('e')
+    const cancel = screen.getByRole('button', { name: /^Cancel/ })
+    cancel.focus()
+    expect(fireEvent.keyDown(cancel, { key: 'Enter' })).toBe(true)
+    expect(server.requests('POST folders/done')).toHaveLength(0)
+  })
+
+  it('keeps the mail when the Done folder can’t be made', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?', { hasDoneFolder: false })])
+    server.on('POST folders/done', () => Promise.reject(new Error('Not allowed')))
+    await screen.findByText('Lunch?')
+    fireEvent.click(screen.getByRole('button', { name: /^Done/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Make folder/ }))
+    await screen.findByText('Not allowed')
+    expect(screen.getByText('Lunch?')).toBeInTheDocument()
+    expect(server.requests('POST move')).toHaveLength(0)
   })
 
   it('opens the one it is on in the window', async () => {

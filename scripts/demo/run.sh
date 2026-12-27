@@ -36,9 +36,14 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 if [[ $fake != 1 ]]; then
+conf=$PWD/test/dovecot.conf
+if [[ -n $seed ]] && grep -q '"withoutDone": *true' "$seed"; then
+  awk '/mailbox Archive \{/ { skipping = 1 } !skipping { print } /^  \}/ { skipping = 0 }' "$conf" >"$work/dovecot.conf"
+  conf=$work/dovecot.conf
+fi
 echo "Starting Dovecot (IMAP $imap), Mailpit (SMTP $smtp, web $web), Radicale (CalDAV and CardDAV $dav) and OpenLDAP ($ldap)…"
 docker run -d --name $name-dovecot -p 127.0.0.1:$imap:31143 -e USER_PASSWORD=pass \
-  -v "$PWD/test/dovecot.conf:/etc/dovecot/conf.d/dispatch.conf:ro" "${DOVECOT_IMAGE:-dovecot/dovecot}" >/dev/null
+  -v "$conf:/etc/dovecot/conf.d/dispatch.conf:ro" "${DOVECOT_IMAGE:-dovecot/dovecot}" >/dev/null
 docker run -d --name $name-mailpit -p 127.0.0.1:$smtp:1025 -p 127.0.0.1:$web:8025 \
   -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 "${MAILPIT_IMAGE:-axllent/mailpit}" >/dev/null
 docker run -d --name $name-radicale -p 127.0.0.1:$dav:5232 \

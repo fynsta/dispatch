@@ -20,7 +20,7 @@ export function MenuBar() {
   const [settings, setSettings] = useState(DEFAULT_SHOWN_SETTINGS)
   const [failed, setFailed] = useState('')
   const [selected, setSelected] = useState(0)
-  const [replying, setReplying] = useState(false)
+  const [prompt, setPrompt] = useState<'reply' | 'folder' | null>(null)
   const [text, setText] = useState('')
   const reply = useRef<HTMLInputElement>(null)
   const page = useRef<HTMLDivElement>(null)
@@ -40,8 +40,8 @@ export function MenuBar() {
   }, [load])
   useWindowLooks(settings)
   useEffect(() => {
-    if (replying) reply.current?.focus()
-  }, [replying])
+    if (prompt === 'reply') reply.current?.focus()
+  }, [prompt])
   const loaded = Boolean(data || failed)
   useEffect(() => {
     if (!loaded || typeof ResizeObserver === 'undefined') return
@@ -52,27 +52,33 @@ export function MenuBar() {
 
   const mail = data?.mail ?? []
   const current = mail[selected]
-  useEffect(() => void document.querySelector('.menubar-row.current')?.scrollIntoView?.({ block: 'nearest' }), [selected, replying])
+  useEffect(() => void document.querySelector('.menubar-row.current')?.scrollIntoView?.({ block: 'nearest' }), [selected, prompt])
 
-  async function done(m: Mail) {
-    try {
-      await call('POST /api/move', { items: [itemOf(m)], conversations: [conversationOf([m])], to: 'archive' })
-      setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
-      setSelected((i) => clamp(i, 0, Math.max(mail.length - 2, 0)))
-      setTimeout(load, CAUGHT_UP)
-    } catch (e) {
-      setFailed((e as Error).message)
-    }
+  const endPrompt = () => (setPrompt(null), setText(''))
+  const attempt = (work: () => Promise<void>) => void work().catch((e: Error) => setFailed(e.message))
+
+  async function moveToDone(m: Mail) {
+    await call('POST /api/move', { items: [itemOf(m)], conversations: [conversationOf([m])], to: 'archive' })
+    setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
+    setSelected((i) => clamp(i, 0, Math.max(mail.length - 2, 0)))
+    setTimeout(load, CAUGHT_UP)
   }
 
-  async function act(action: 'open' | 'reply', m: Mail, words?: string) {
-    try {
+  const done = (m: Mail) => (m.hasDoneFolder ? attempt(() => moveToDone(m)) : setPrompt('folder'))
+
+  const makeFolder = (m: Mail) =>
+    attempt(async () => {
+      endPrompt()
+      await call('POST /api/folders/done', { accountId: m.accountId })
+      setData((d) => d && { ...d, mail: d.mail.map((other) => (other.accountId === m.accountId ? { ...other, hasDoneFolder: true } : other)) })
+      await moveToDone(m)
+    })
+
+  const act = (action: 'open' | 'reply', m: Mail, words?: string) =>
+    attempt(async () => {
       await call('POST /api/menubar', { action, mail: m, text: words })
-      if (action === 'reply') (setReplying(false), setText(''), load())
-    } catch (e) {
-      setFailed((e as Error).message)
-    }
-  }
+      if (action === 'reply') (endPrompt(), load())
+    })
 
   const keys = keymapOf(settings.keys)
   const hint = (id: string) => shown(keys[id]?.[0] ?? '')
@@ -80,10 +86,13 @@ export function MenuBar() {
   const on = (id: string, key: string | null) => Boolean(key && keys[id]?.includes(key))
   useWindowKeydown((e) => {
     const key = keyOf(e)
-    if (replying) {
-      if (key === 'Esc') (e.preventDefault(), setReplying(false), setText(''))
-      else if (key === '↵' && current && text.trim()) (e.preventDefault(), act('reply', current, text.trim()))
-      return
+    if (prompt) {
+      if (key === 'Esc') endPrompt()
+      else if (key !== '↵' || !current || e.target instanceof HTMLButtonElement) return
+      else if (prompt === 'folder') makeFolder(current)
+      else if (text.trim()) act('reply', current, text.trim())
+      else return
+      return e.preventDefault()
     }
     if (key === 'Esc') return window.close()
     if (key === '↓' || on('next', key)) setSelected((i) => stepped(i, 1, mail.length))
@@ -91,7 +100,7 @@ export function MenuBar() {
     else if (!current) return
     else if (on('done', key)) done(current)
     else if (key === '↵' || on('open', key)) act('open', current)
-    else if (on('reply', key)) setReplying(true)
+    else if (on('reply', key)) setPrompt('reply')
     else return
     e.preventDefault()
   })
@@ -104,7 +113,7 @@ export function MenuBar() {
       {failed && <p className="menubar-note">{failed}</p>}
       <ul className="menubar-list">
         {mail.map((m, i) => (
-          <li key={m.id} className={`menubar-row${i === selected ? ' current' : ''}`} onMouseMove={() => i !== selected && !replying && setSelected(i)}>
+          <li key={m.id} className={`menubar-row${i === selected ? ' current' : ''}`} onMouseMove={() => i !== selected && !prompt && setSelected(i)}>
             <button className="menubar-open" onClick={() => act('open', m)}>
               <Avatar person={{ name: m.from, address: m.from.includes('@') ? m.from : undefined }} />
               <span className="menubar-text">
@@ -116,7 +125,7 @@ export function MenuBar() {
                 {m.preview && <span className="menubar-preview">{m.preview}</span>}
               </span>
             </button>
-            {i === selected && replying && (
+            {i === selected && prompt === 'reply' && (
               <TextBox
                 ref={reply}
                 className="menubar-reply"
@@ -124,15 +133,29 @@ export function MenuBar() {
                 placeholder={t('Reply to {name}', { name: m.from })}
                 aria-label={t('Reply')}
                 onChange={(e) => setText(e.target.value)}
-                onBlur={() => (setReplying(false), setText(''))}
+                onBlur={endPrompt}
               />
             )}
-            {i === selected && !replying && (
+            {i === selected && prompt === 'folder' && (
+              <div className="menubar-question" role="alertdialog" aria-label={t('Make a Done folder?')}>
+                <b>{t('Make a Done folder?')}</b>
+                <span>{t('It’s called “Archive” in other mail apps.')}</span>
+                <span className="menubar-actions">
+                  <button onClick={() => makeFolder(m)}>
+                    {t('Make folder')} <kbd>↵</kbd>
+                  </button>
+                  <button onClick={endPrompt}>
+                    {t('Cancel')} <kbd>Esc</kbd>
+                  </button>
+                </span>
+              </div>
+            )}
+            {i === selected && !prompt && (
               <span className="menubar-actions">
                 <button onClick={() => done(m)}>
                   {t('Done')} <kbd>{hint('done')}</kbd>
                 </button>
-                <button onClick={() => setReplying(true)}>
+                <button onClick={() => setPrompt('reply')}>
                   {t('Reply')} <kbd>{hint('reply')}</kbd>
                 </button>
               </span>

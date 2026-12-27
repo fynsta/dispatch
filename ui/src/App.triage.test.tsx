@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, emit, FakeServer, mail, Refusal } from '../../test/fake-backend'
+import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import { firstShown, runCommand } from '../../test/app'
 import { App } from './App'
 
@@ -197,6 +197,89 @@ describe('while the server does what was done', () => {
     release()
     await new Promise((r) => setTimeout(r, 100))
     expect(document.querySelectorAll('.list-row .star-slot .star')).toHaveLength(1)
+  })
+})
+
+describe('an account without a Done folder', () => {
+  async function startWithout() {
+    const server = inbox()
+    server.folders.a1 = FOLDERS.filter((f) => f.role !== 'archive')
+    await start(server)
+    press('j')
+    return server
+  }
+  const question = () => screen.queryByRole('alertdialog', { name: 'Make a Done folder for me@example.com?' })
+  const answer = (name: RegExp) => fireEvent.click(within(question()!).getByRole('button', { name }))
+
+  it('asks to make one, then marks done, which Z undoes', async () => {
+    const server = await startWithout()
+    press('e')
+    expect(question()).toBeInTheDocument()
+    expect(subjects()).toHaveLength(3)
+    answer(/^Make folder/)
+    await waitFor(() => expect(toast()).toHaveTextContent('Marked done'))
+    expect(server.requests('POST folders/done')).toHaveLength(1)
+    expect(subjects()).toHaveLength(2)
+    press('z')
+    await waitFor(() => expect(subjects()).toHaveLength(3))
+    press('e')
+    expect(question()).toBeNull()
+    await waitFor(() => expect(subjects()).toHaveLength(2))
+  })
+
+  it('leaves mail alone when told not to', async () => {
+    const server = await startWithout()
+    press('e')
+    answer(/^Cancel/)
+    expect(question()).toBeNull()
+    expect(subjects()).toHaveLength(3)
+    expect(server.requests('POST move')).toHaveLength(0)
+    press('z')
+    expect(toast()).toHaveTextContent('Nothing to undo')
+  })
+
+  it('asks before muting too', async () => {
+    const server = await startWithout()
+    press('M', { shiftKey: true })
+    expect(server.requests('POST mute')).toHaveLength(0)
+    answer(/^Make folder/)
+    await waitFor(() => expect(toast()).toHaveTextContent('Muted and marked done'))
+  })
+
+  it('says why when the folder can’t be made', async () => {
+    const server = await startWithout()
+    server.on('POST folders/done', () => {
+      throw new Refusal('The server refused the folder.')
+    })
+    press('e')
+    answer(/^Make folder/)
+    await waitFor(() => expect(toast()).toHaveTextContent('The server refused the folder.'))
+    expect(subjects()).toHaveLength(3)
+  })
+
+  it('unsubscribes without asking for one', async () => {
+    const server = await startWithout()
+    press('u', { metaKey: true })
+    await waitFor(() => expect(toast()).toHaveTextContent(/^Unsubscribed from [^,]+$/))
+    expect(question()).toBeNull()
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+})
+
+describe('a shared folder whose Done folder isn’t shared', () => {
+  it('greys Done out and says why', async () => {
+    const server = inbox()
+    const team = { path: 'Shared/team@example.com', name: 'team@example.com', role: null, parent: null, shared: { owner: 'team@example.com', inbox: true, role: 'inbox' }, rights: 'lrswite' }
+    server.folders.a1 = [...FOLDERS, team]
+    server.mail.push(mail({ subject: 'Refund', folder: team.path, from: anna, date: day(10) }))
+    await start(server)
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /team@example.com/ }))
+    await waitFor(() => expect(subjects()).toEqual(['Refund']))
+    press('j')
+    expect(within(firstShown('header.top')!).getByRole('button', { name: 'Done' })).toBeDisabled()
+    press('e')
+    expect(toast()).toHaveTextContent('Mail here can’t be marked done, as its Done folder isn’t shared with you.')
+    expect(server.requests('POST move')).toHaveLength(0)
   })
 })
 

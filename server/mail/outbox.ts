@@ -245,8 +245,12 @@ export async function colorFolder(account: Account, path: string, given: unknown
 
 export const folderColors = async (account: Account): Promise<Record<string, string | null>> => ({ ...(await folderPaths.folderColors(account)), ...colors(account.id) })
 
-export async function snoozeFolder(account: Account): Promise<string> {
-  return (await mailFolders.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...folderEdits.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))
+export const snoozeFolder = (account: Account) => folderWithRole(account, 'snoozed', 'Snoozed')
+
+export const doneFolder = (account: Account) => folderWithRole(account, 'archive', 'Archive')
+
+async function folderWithRole(account: Account, role: string, name: string) {
+  return (await mailFolders.folderFor(account, role)) || make(account, (tree) => ({ ...folderEdits.newFolder(account, tree, name), role }))
 }
 
 export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => folderEdits.newFolder(account, tree, name, parent))
@@ -256,7 +260,7 @@ async function make(account: Account, folderIn: (tree: Tree) => Folder) {
   const made = folderIn(tree)
   keep(() => {
     mailFolders.keepFolders(account, [...tree.list, made])
-    return { kind: 'make', accountId: account.id, path: made.path }
+    return { kind: 'make', accountId: account.id, path: made.path, role: made.role }
   })
   return made.path
 }
@@ -534,7 +538,7 @@ async function replay(account: Account, action: Action) {
     for (const m of messages) settle(account.id, to, m.stand, restored.find((r: { was: number; uid?: number | null }) => r.was === m.was)?.uid ?? null)
     void junkReport.reportMoved(account, from, to, messages.map((m) => m.messageId))
   } else if (action.kind === 'make') {
-    await folderEdits.makeFolderOnServer(account, action.path)
+    await folderEdits.makeFolderOnServer(account, action.path, action.role)
   } else if (action.kind === 'rename') {
     await folderEdits.renameFolderOnServer(account, action.from, action.to)
     await mailFolders.listFolders(account)

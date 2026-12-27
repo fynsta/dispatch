@@ -1,6 +1,8 @@
+import { encodePath, normalizePath } from 'imapflow/lib/tools.js'
+import type { ImapFlow } from 'imapflow'
 import * as cache from './cache.ts'
 import { cleaned, holdsFolders, refusal, within } from './foldernames.ts'
-import { folderFor, knownFolders, listFolders } from './folders.ts'
+import { folderFor, knownFolders, listFolders, specialUseOf } from './folders.ts'
 import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
@@ -59,11 +61,25 @@ export function newFolder(account: MailAccount, tree: Tree, name: string, parent
   return { path, name: clean, role: null, parent: inside }
 }
 
-export async function makeFolderOnServer(account: MailAccount, path: string) {
-  const made = await (await imap(account)).mailboxCreate(path)
+export async function makeFolderOnServer(account: MailAccount, path: string, role: string | null) {
+  const client = await imap(account)
+  if (!(await madeMarked(client, path, specialUseOf(role)))) await client.mailboxCreate(path)
   await listFolders(account)
   log.info('imap: made a folder', about(account))
-  return made?.path ?? path
+}
+
+async function madeMarked(client: ImapFlow, path: string, specialUse: string | undefined) {
+  if (!specialUse || !client.capabilities.has('CREATE-SPECIAL-USE')) return false
+  const name = normalizePath(client, path)
+  try {
+    // ImapFlow's mailboxCreate can't ask for a special use (RFC 6154); `exec` is missing from its types.
+    const response = await (client as any).exec('CREATE', [{ type: 'ATOM', value: encodePath(client, name) }, [{ type: 'ATOM', value: 'USE' }, [{ type: 'ATOM', value: specialUse }]]])
+    response.next()
+  } catch {
+    return false
+  }
+  await client.mailboxSubscribe(name)
+  return true
 }
 
 export function renamedFolder(account: MailAccount, tree: Tree, path: string, { name, parent }: { name?: string; parent?: string | null }) {

@@ -60,6 +60,7 @@ export const mocks = (() => {
       folderSize: fn(),
       folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
       emptyFolder: fn(async () => 0),
+      hasDoneFolder: fn(async () => true),
       destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
       noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
       uidFor: fn(async () => null),
@@ -152,7 +153,7 @@ export function standInMocks() {
   standIn(
     folders,
     some(mocks.mail, [
-      'listFolders', 'shownFolders', 'onFoldersChanged', 'folderFor', 'destinationFor', 'noFolder', 'keptFolders', 'keepFolders',
+      'listFolders', 'shownFolders', 'onFoldersChanged', 'folderFor', 'hasDoneFolder', 'destinationFor', 'noFolder', 'keptFolders', 'keepFolders',
     ]),
   )
   standIn(

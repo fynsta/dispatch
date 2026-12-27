@@ -105,7 +105,8 @@ export const Unread = v.object({
 export type Unread = v.InferOutput<typeof Unread>
 /**
  * An unread conversation in the menu bar popover, identified by its newest message, with the Message-IDs it answers
- * (`parents`) and the host's thread ID, which Done uses to find the rest; `account` names the account when there are several.
+ * (`parents`) and the host's thread ID, which Done uses to find the rest; `account` names the account when there are several, and
+ * `hasDoneFolder` says whether Done has a folder to move it to.
  */
 export const MenuBarMail = v.object({
   id: v.string(),
@@ -120,6 +121,7 @@ export const MenuBarMail = v.object({
   preview: v.string(),
   date: v.string(),
   account: v.optional(v.string()),
+  hasDoneFolder: v.boolean(),
 })
 export type MenuBarMail = v.InferOutput<typeof MenuBarMail>
 /**

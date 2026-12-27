@@ -47,8 +47,10 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   const isDrafts = (t: Thread) => roleOf(t) === 'drafts'
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
   const isDone = (t: Thread) => viewRole === 'archive' || roleOf(t) === 'archive'
+  const hasDoneFolder = (t: Thread) => isFeed(t) || !folders[t.accountId] || Boolean(folders[t.accountId].destinationFrom(t.folder, 'archive'))
+  const isDoneUnshared = (t: Thread) => isShared([t]) && !hasDoneFolder(t)
   const isDoneless = (t: Thread) =>
-    isDraft(t) || isDone(t) || viewRole === 'all' || ['sent', 'all', 'spam', 'trash'].includes(roleOf(t) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
+    isDraft(t) || isDone(t) || viewRole === 'all' || ['sent', 'all', 'spam', 'trash'].includes(roleOf(t) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move')) || isDoneUnshared(t)
 
   const hasDraft = (t: Thread) =>
     !isDrafts(t) &&
@@ -67,5 +69,5 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   }
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
-  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
+  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
 }

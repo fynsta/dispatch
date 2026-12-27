@@ -1,4 +1,4 @@
-import { token, base, port, shortcutsKey, api, events, withHost, account, summary, staticDir, server, broadcast, tell, close, settled, draftAt, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
+import { token, base, port, shortcutsKey, api, events, withHost, account, summary, staticDir, server, broadcast, tell, close, settled, draftAt, taskAction, mailAction, hasDoneFolder, makeDoneFolder, scheduleEvents, sendHeld } from '../test/backend.ts'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
@@ -727,7 +727,7 @@ describe('folders of the user’s own', () => {
     expect(event).toEqual({ type: 'folders', accountId: one.id })
     stream.close()
     await settled()
-    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Clients/Acme')
+    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Clients/Acme', null)
   })
 
   it('renames one, and the sidebar keeps its place', async () => {
@@ -1852,6 +1852,15 @@ describe('events', () => {
     await mailAction({ items: [item], ids: ['<5@x>', '<4@x>'], threadId: null }, 'done')
     await settled()
     expect(mail.move.mock.calls.at(-1)[2].map((m) => m.uid)).toEqual([5, 4])
+  })
+
+  it('makes the Done folder a notification asks for', async () => {
+    const one = account('one@example.com')
+    mail.hasDoneFolder.mockResolvedValueOnce(false)
+    expect(await hasDoneFolder({ accountId: one.id, folder: 'INBOX' })).toBe(false)
+    expect(await makeDoneFolder(one.id)).toBe('Archive')
+    await settled()
+    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Archive', 'archive')
   })
 
   it('takes a notification back once muting moves its conversation out', async () => {

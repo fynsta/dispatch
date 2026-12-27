@@ -126,6 +126,7 @@ const TELLS = {
     return [{ id: body.waiting[0].id }, 'mail']
   },
   'POST /api/folders': () => [{ accountId: one.id, name: 'Projects' }, 'folders'],
+  'POST /api/folders/done': () => [{ accountId: one.id }, 'folders'],
   'POST /api/folders/rename': () => [{ accountId: one.id, path: 'Work', name: 'Job' }, 'folders'],
   'POST /api/folders/delete': () => [{ accountId: one.id, path: 'Work' }, 'folders'],
   'POST /api/folders/empty': () => [{ accountId: one.id, path: 'Trash' }, 'mail'],

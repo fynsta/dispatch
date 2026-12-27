@@ -79,6 +79,21 @@ html:has(.menubar) body {
   padding: 0 var(--s3) var(--s2) var(--menubar-indent);
 }
 
+.menubar-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: 0 var(--s3) var(--s2) var(--menubar-indent);
+}
+
+.menubar-question > span:not(.menubar-actions) {
+  color: var(--muted);
+}
+
+.menubar-question > .menubar-actions {
+  padding: var(--s1) 0 0;
+}
+
 .menubar-actions button {
   all: unset;
   cursor: pointer;

@@ -159,7 +159,7 @@ describe('changing', () => {
     const me = account('me@example.com')
     mail.listFolders.mockResolvedValue([{ path: 'Archive', name: 'Archive', role: 'archive' }])
     expect((await dispatch(['move', `${me.id}:Archive:4`, '--to', 'To delete'])).code).toBe(0)
-    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'To delete')
+    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'To delete', null)
     expect(mail.move).toHaveBeenCalledWith(expect.anything(), 'Archive', [expect.objectContaining({ uid: 4 })], { path: 'To delete' })
   })
 

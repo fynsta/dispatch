@@ -1530,6 +1530,19 @@ describe('folders of the user’s own', () => {
     expect((await mailFolders.listFolders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
   })
 
+  it('marks an archive as one where the host can', async () => {
+    const account = imapAccount()
+    host.marksFolders = true
+    await folderEdits.makeFolderOnServer(account, 'Erledigtes', 'archive')
+    expect(host.mailboxes.get('Erledigtes').specialUse).toBe('\\Archive')
+  })
+
+  it('makes an archive by its name alone where the host can’t mark it', async () => {
+    const account = imapAccount()
+    await folderEdits.makeFolderOnServer(account, 'Old mail', 'archive')
+    expect(host.mailboxes.has('Old mail')).toBe(true)
+  })
+
   it('refuses a name that is empty, has the delimiter or is taken', async () => {
     const account = imapAccount()
     host.addFolder({ path: 'Clients' })

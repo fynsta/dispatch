@@ -4,6 +4,7 @@ import { Booked } from './bookings.ts'
 import { Invite, MeetingLookup } from './calendar.ts'
 import { made, nothing, type Contracts } from './contract.ts'
 import { MessageAt } from './files.ts'
+import { deletesForGood } from '../mail/foldernames.ts'
 import { Person } from './person.ts'
 
 /**
@@ -53,6 +54,13 @@ export class Folders {
 
   roleOf(path: string) {
     return this.at(path)?.role ?? null
+  }
+
+  destinationFrom(path: string, role: string) {
+    const from = this.at(path)
+    if (role === 'trash' && deletesForGood(from)) return from
+    if (from?.shared) return this.all.find((f) => f.shared && f.shared.owner === from.shared?.owner && f.shared.role === role)
+    return this.byRole(role) ?? (role === 'archive' ? this.byRole('all') : undefined)
   }
 }
 
@@ -371,6 +379,8 @@ export const routes = {
   // `color` is one of FOLDER_COLORS, or null for none.
   'POST /api/folders/color': { body: v.object({ accountId: v.string(), path: v.string(), color: v.optional(v.nullable(v.string())) }), answer: nothing },
   'POST /api/folders': { body: v.object({ accountId: v.string(), name: v.string(), parent: v.optional(v.nullable(v.string())) }), answer: v.object({ path: v.string() }) },
+  // Makes the folder mail marked done goes to, in an account that has none.
+  'POST /api/folders/done': { body: v.object({ accountId: v.string() }), answer: v.object({ path: v.string() }) },
   // `moved`: the paths of the folder and its subfolders, before and after.
   'POST /api/folders/rename': {
     body: v.object({ accountId: v.string(), path: v.string(), name: v.optional(v.string()), parent: v.optional(v.nullable(v.string())) }),

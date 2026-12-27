@@ -20,8 +20,10 @@ const mac = process.platform === 'darwin'
 export type Failure = { subject: string; error: string }
 export type MailAction = { text: () => string; action: string; failed: (words: Failure) => string }
 
+const DONE: MailAction = { text: () => t('Done'), action: 'done', failed: (words) => t('“{subject}” could not be marked done: {error}', words) }
+
 const MAIL_ACTIONS: MailAction[] = [
-  { text: () => t('Done'), action: 'done', failed: (words) => t('“{subject}” could not be marked done: {error}', words) },
+  DONE,
   { text: () => t('Snooze'), action: 'snooze', failed: (words) => t('“{subject}” could not be snoozed: {error}', words) },
   { text: () => t('Delete'), action: 'delete', failed: (words) => t('“{subject}” could not be deleted: {error}', words) },
 ]
@@ -113,7 +115,8 @@ export function notifier({
         notification.on('action', ({ actionIndex }) => {
           if (actionIndex < own.length) return own[actionIndex].run()
           const action = MAIL_ACTIONS[actionIndex - own.length]
-          if (action) mailAction(conversation, action, subject)
+          if (action === DONE) markDone(conversation, subject, account)
+          else if (action) mailAction(conversation, action, subject)
         })
         notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
         mailNotifications.set(keyOf(item), notification)
@@ -135,12 +138,34 @@ export function notifier({
     notification.close()
   }
 
-  async function mailAction(conversation: Conversation, { action, failed }: MailAction, subject: string) {
-    try {
-      await server().mailAction(conversation, action)
-    } catch (e) {
-      alert(failed({ subject, error: (e as Error).message }))
+  const attempt = (work: () => Promise<unknown>, { failed }: MailAction, subject: string) => work().catch((e: Error) => alert(failed({ subject, error: e.message })))
+
+  const mailAction = (conversation: Conversation, action: MailAction, subject: string) => attempt(() => server().mailAction(conversation, action.action), action, subject)
+
+  const markDone = (conversation: Conversation, subject: string, account: Account) =>
+    attempt(
+      async () => {
+        if (await server().hasDoneFolder(conversation.items[0])) await server().mailAction(conversation, DONE.action)
+        else askForDoneFolder(conversation, subject, account)
+      },
+      DONE,
+      subject,
+    )
+
+  function askForDoneFolder(conversation: Conversation, subject: string, account: Account) {
+    const makeAndMarkDone = async () => {
+      await server().makeDoneFolder(account.id)
+      await server().mailAction(conversation, DONE.action)
     }
+    put(
+      {
+        title: t('Make a Done folder for {accounts}?', { accounts: accountName(account) }),
+        body: t('It’s called “Archive” in other mail apps.'),
+        actions: [{ type: 'button', text: t('Make folder') }],
+      },
+      { sound: false },
+      () => show({ type: 'open', id: '', accountId: account.id, messageId: conversation.items[0].messageId }),
+    ).on('action', () => attempt(makeAndMarkDone, DONE, subject))
   }
 
   async function remind(occurrence: Reminder, { sound = true, tone }: Sound = {}) {

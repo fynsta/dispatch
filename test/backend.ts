@@ -24,6 +24,8 @@ export let server
 export let broadcast
 export let tell
 export let mailAction
+export let hasDoneFolder
+export let makeDoneFolder
 export let taskAction
 export let scheduleEvents
 export let shortcutsKey
@@ -41,6 +43,8 @@ beforeAll(async () => {
   broadcast = started.broadcast
   tell = started.tell
   mailAction = started.mailAction
+  hasDoneFolder = started.hasDoneFolder
+  makeDoneFolder = started.makeDoneFolder
   taskAction = started.taskAction
   shortcutsKey = started.shortcutsKey
   close = started.close

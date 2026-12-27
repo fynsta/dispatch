@@ -24,8 +24,16 @@ import { deletesForGood, mayIn, takesMail } from '../../../server/mail/foldernam
 import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
 import { SECOND_MS } from '../../../server/text/dates.ts'
+import { phrase } from '../../../server/text/i18n.ts'
 
 type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
+
+const UNSUBSCRIBED = {
+  page: { andDone: phrase('Opened {sender}’s unsubscribe page, marked done'), alone: phrase('Opened {sender}’s unsubscribe page') },
+  mail: { andDone: phrase('Unsubscribed from {sender} by mail, marked done'), alone: phrase('Unsubscribed from {sender} by mail') },
+  'one-click': { andDone: phrase('Unsubscribed from {sender}, marked done'), alone: phrase('Unsubscribed from {sender}') },
+}
+
 type Flag = 'seen' | 'starred'
 type FolderOf = ReturnType<typeof threadFacts>['folderOf']
 
@@ -69,7 +77,7 @@ export function useTriage({
   const { viewRole, viewKey, latestView } = useView()
   const { latest, hold, takeOut, settled, threads, all: bulk, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation, openThread, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
-  const { folderOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
+  const { folderOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, isDoneless, isMuted, isListMuted } = facts
   const { openPage, opensPage, openInBrowser } = usePages()
   const asked = useRef<Thread[] | null>(null)
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
@@ -154,10 +162,31 @@ export function useTriage({
     return call('POST /api/move', { items, conversations: list.map((t) => t.conversation()), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
   }
 
+  function askForDoneFolders(accountIds: string[], then: () => void) {
+    const making = async () => {
+      await Promise.all(accountIds.map((accountId) => call('POST /api/folders/done', { accountId })))
+      await refreshFolders()
+    }
+    setOverlay({
+      name: 'confirm',
+      title: t('Make a Done folder for {accounts}?', { accounts: accountIds.map(nameOf).join(', ') }),
+      detail: t('It’s called “Archive” in other mail apps.'),
+      confirm: t('Make folder'),
+      run: () => void making().then(then, (e: Error) => notify(e.message)),
+    })
+  }
+
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
     if (!mayMove(list) && !(isSnooze(to) && snoozesHere(list))) return sayReadOnly(list)
     if (asksFirst(list, ...moveQuestion(list, to, folderOf), () => move(list, to, done, undoneBy))) return
+    const send = () => sendMove(list, to, done, undoneBy)
+    const without = to === 'archive' || isMute(to) ? list.filter((t) => !hasDoneFolder(t)) : []
+    if (without.length) return askForDoneFolders([...new Set(without.map((t) => t.accountId))], send)
+    await send()
+  }
+
+  async function sendMove(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     const moved = list.flatMap((t) => t.messages)
     const staying = list.filter((t) => staysListed(t, to))
     const leaving = new Set(moved.filter((m) => !staying.some((t) => t.messages.includes(m))).map((m) => m.id))
@@ -253,7 +282,11 @@ export function useTriage({
   function markDone(list: Thread[], undoneBy?: (undo: Undo) => void) {
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     if (list.length && !list.some(isFeed) && !mayMove(list)) return sayReadOnly(list)
-    if (list.length && list.every(isDoneless)) return notify(list.every(isDone) ? t('That’s done already.') : t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
+    if (list.length && list.every(isDoneless)) {
+      if (list.every(isDone)) return notify(t('That’s done already.'))
+      if (list.every(isDoneUnshared)) return notify(t('Mail here can’t be marked done, as its Done folder isn’t shared with you.'))
+      return notify(t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
+    }
     if (asksFirst(list, ...moveQuestion(list, 'archive', folderOf), () => markDone(list, undoneBy))) return
     list = list.filter((t) => !isDoneless(t))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'), undoneBy)
@@ -353,8 +386,13 @@ export function useTriage({
     const [one] = results
     if (results.length > 1) {
       if (!done.length) return notify(t('None of the {n} could be unsubscribed from', { n: left }), false, 6 * SECOND_MS)
+      const unsubscribed = done.map((r) => r.thread)
+      if (!unsubscribed.every(hasDoneFolder)) {
+        const said = left ? t('Unsubscribed from {n}; {left} could not be unsubscribed from', { n: done.length, left }) : t('Unsubscribed from {n}', { n: done.length })
+        return notify(said)
+      }
       return move(
-        done.map((r) => r.thread),
+        unsubscribed,
         'archive',
         left
           ? tn(done.length, 'Unsubscribed from {n} and marked it done; {left} could not be unsubscribed from', 'Unsubscribed from {n} and marked them done; {left} could not be unsubscribed from', { left })
@@ -363,16 +401,9 @@ export function useTriage({
     }
     if (one.how === 'failed') return notify(t('Couldn’t unsubscribe: {error}', { error: one.error ?? '' }), false, 6 * SECOND_MS)
     if (one.how === 'none') return notify(t('{sender} offers no way to unsubscribe', { sender: one.sender }), false, 6 * SECOND_MS)
-    const vars = { sender: one.sender }
-    move(
-      [one.thread],
-      'archive',
-      one.how === 'page'
-        ? t('Opened {sender}’s unsubscribe page, marked done', vars)
-        : one.how === 'mail'
-          ? t('Unsubscribed from {sender} by mail, marked done', vars)
-          : t('Unsubscribed from {sender}, marked done', vars),
-    )
+    const said = UNSUBSCRIBED[one.how]
+    if (hasDoneFolder(one.thread)) move([one.thread], 'archive', t(said.andDone, { sender: one.sender }))
+    else notify(t(said.alone, { sender: one.sender }))
   }
 
   function unsubscribingThrough(thread: Thread) {

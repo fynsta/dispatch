@@ -1,10 +1,12 @@
 import express from 'express'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
-import { findAccount, listAccounts } from './accounts/accounts.ts'
+import { findAccount, getAccount, listAccounts } from './accounts/accounts.ts'
 import { windowsShown } from './onScreen.ts'
 import { onSettingsChanged, settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
+import * as mailFolders from './mail/folders.ts'
+import * as outbox from './mail/outbox.ts'
 import { bookingPages as servePages } from './calendar/bookingapp.ts'
 import * as link from './link.ts'
 import { eventStream } from './eventStream.ts'
@@ -207,5 +209,7 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), connections.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, snoozeReminder: running.snoozeReminder, taskAction: answerTaskReminder, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate, close, holding: schedule.holding }
+  const hasDoneFolder = ({ accountId, folder }: { accountId: string; folder: string }) => mailFolders.hasDoneFolder(getAccount(accountId), folder)
+  const makeDoneFolder = (accountId: string) => outbox.doneFolder(getAccount(accountId))
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, hasDoneFolder, makeDoneFolder, snoozeReminder: running.snoozeReminder, taskAction: answerTaskReminder, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate, close, holding: schedule.holding }
 }

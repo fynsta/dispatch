@@ -492,6 +492,14 @@ window.demo = (() => {
     await sleep(after * 1000)
   }
 
+  function menuBarPopover() {
+    const frame = Object.assign(document.createElement('iframe'), { src: '/?menubar=1' })
+    Object.assign(frame.style, { position: 'fixed', top: '16px', right: '16px', width: '380px', height: 0, maxHeight: '440px', border: 0, borderRadius: '10px', zIndex: 9999, boxShadow: '0 0 0 1px #8886, 0 12px 40px #0004' })
+    document.body.append(frame)
+    setInterval(() => (frame.style.height = `${Math.ceil(frame.contentDocument?.querySelector('.menubar')?.getBoundingClientRect().height ?? 0)}px`), 30)
+    return frame
+  }
+
   const guest = (action) => ask('guest', action)
 
   const savedContacts = () => provider('/created')
@@ -499,7 +507,7 @@ window.demo = (() => {
   const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {
-    ...{ sleep, until, $, shot, savedContacts, contactChanged, slowDown, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications },
+    ...{ sleep, until, $, shot, savedContacts, contactChanged, slowDown, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications, menuBarPopover },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

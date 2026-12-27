@@ -1,8 +1,6 @@
-async ({ sleep, until, $, say, press, shot }) => {
+async ({ sleep, until, $, say, press, shot, menuBarPopover }) => {
   const seen = []
-  const frame = Object.assign(document.createElement('iframe'), { src: '/?menubar=1' })
-  Object.assign(frame.style, { position: 'fixed', top: '16px', right: '16px', width: '380px', height: '440px', border: '1px solid #8886', borderRadius: '10px', zIndex: 9999, boxShadow: '0 12px 40px #0004' })
-  document.body.append(frame)
+  const frame = menuBarPopover()
   const inside = (selector) => frame.contentDocument?.querySelector(selector)
   const rows = () => [...(frame.contentDocument?.querySelectorAll('.menubar-row') ?? [])].map((r) => r.textContent.replace(/\s+/g, ' ').trim())
   const key = (k) => frame.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))

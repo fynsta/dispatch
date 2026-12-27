@@ -361,8 +361,22 @@ describe('new mail notifications', () => {
     await fake.options.onNewMail(account, [message({ threadId: 't1', parents: ['<0@test>'] })])
     fake.windows[0].show.mockClear()
     for (const actionIndex of [0, 1, 2]) fake.notifications[0].handlers.action({ actionIndex })
-    expect(fake.mailAction.mock.calls).toEqual(['done', 'snooze', 'delete'].map((action) => [{ items: [item], ids: ['<1@test>', '<0@test>'], threadId: 't1' }, action]))
+    await vi.waitFor(() => expect(fake.mailAction).toHaveBeenCalledTimes(3))
+    expect(fake.mailAction.mock.calls).toEqual(['snooze', 'delete', 'done'].map((action) => [{ items: [item], ids: ['<1@test>', '<0@test>'], threadId: 't1' }, action]))
     expect(fake.windows[0].show).not.toHaveBeenCalled()
+  })
+
+  it('asks for a Done folder before marking mail done without one', async () => {
+    await launch()
+    fake.hasDoneFolder.mockResolvedValueOnce(false)
+    await fake.options.onNewMail(account, [message()])
+    fake.notifications[0].handlers.action({ actionIndex: 0 })
+    await vi.waitFor(() => expect(fake.notifications).toHaveLength(2))
+    expect(fake.notifications[1].options).toMatchObject({ title: `Make a Done folder for ${account.email}?`, actions: [{ type: 'button', text: 'Make folder' }] })
+    expect(fake.mailAction).not.toHaveBeenCalled()
+    fake.notifications[1].handlers.action({ actionIndex: 0 })
+    await vi.waitFor(() => expect(fake.mailAction).toHaveBeenCalledWith(expect.objectContaining({ items: [item] }), 'done'))
+    expect(fake.makeDoneFolder.mock.calls).toEqual([['a']])
   })
 
   it('says so when a button’s action fails', async () => {
@@ -372,7 +386,7 @@ describe('new mail notifications', () => {
     fake.notifications[0].handlers.action({ actionIndex: 0 })
     fake.notifications[0].handlers.action({ actionIndex: 2 })
     await vi.waitFor(() =>
-      expect(fake.notifications.slice(1).map((n) => n.options.body)).toEqual(['“Lunch?” could not be marked done: Connection lost', '“Lunch?” could not be deleted: Connection lost']),
+      expect(fake.notifications.slice(1).map((n) => n.options.body).sort()).toEqual(['“Lunch?” could not be deleted: Connection lost', '“Lunch?” could not be marked done: Connection lost']),
     )
   })
 

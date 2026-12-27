@@ -720,7 +720,7 @@ describe('folders while it cannot be reached', () => {
     ])
     vi.mocked(connections.reconnect).mockResolvedValue()
     await expect(outbox.flush(account.id)).resolves.toBe(4)
-    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects', null)
     expect(folderEdits.renameFolderOnServer).toHaveBeenCalledWith(account, 'Clients', 'Customers')
     expect(folderEdits.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
     const order = [folderEdits.makeFolderOnServer, folderEdits.renameFolderOnServer, folderEdits.deleteFoldersOnServer].map((f) => vi.mocked(f).mock.invocationCallOrder[0])
@@ -778,6 +778,17 @@ describe('folders while it cannot be reached', () => {
     expect(outbox.list().waiting).toHaveLength(2)
   })
 
+  it('makes the Done folder once', async () => {
+    await goOffline()
+    vi.mocked(folders.folderFor).mockResolvedValueOnce(undefined)
+    keepFolders(account, [folder('INBOX', 'inbox')])
+    expect(await outbox.doneFolder(account)).toBe('Archive')
+    expect(keptFolders(account).find((f) => f.path === 'Archive')).toMatchObject({ role: 'archive', parent: null })
+    expect(await outbox.doneFolder(account)).toBe('Archive')
+    expect(outbox.list().waiting.at(-1).what).toBe('Make the folder “Archive”')
+    expect(outbox.list().waiting).toHaveLength(2)
+  })
+
   it('shows a folder at once and makes it behind', async () => {
     vi.mocked(connections.reconnect).mockResolvedValue()
     expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')
@@ -786,7 +797,7 @@ describe('folders while it cannot be reached', () => {
     expect(await outbox.deleteFolder(account, 'Projects')).toEqual(['Projects'])
     expect(paths()).not.toContain('Projects')
     await done()
-    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(folderEdits.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects', null)
     expect(folderEdits.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
     expect(outbox.list().waiting).toEqual([])
   })

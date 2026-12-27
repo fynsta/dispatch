@@ -62,6 +62,8 @@ export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withd
 
   app.post('/api/folders', async (req, res) => res.json({ path: await outbox.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
 
+  app.post('/api/folders/done', async (req, res) => res.json({ path: await outbox.doneFolder(getAccount(req.body.accountId)) }))
+
   app.post('/api/folders/rename', async (req, res) => {
     res.json(await outbox.renameFolder(getAccount(req.body.accountId), req.body.path, { name: req.body.name, parent: req.body.parent }))
   })

@@ -2,7 +2,7 @@ import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from './graphmail.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
-import { deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, placeOf, roleByName, ROLE_NAMES } from './foldernames.ts'
+import { EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, placeOf, roleByName, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
 import { about, imap, type MailAccount } from './imap.ts'
@@ -23,6 +23,8 @@ const SPECIAL_USE_ROLES: Record<string, string> = {
   '\\Junk': 'spam',
   '\\Trash': 'trash',
 }
+
+export const specialUseOf = (role: string | null) => Object.keys(SPECIAL_USE_ROLES).find((use) => SPECIAL_USE_ROLES[use] === role)
 
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 
@@ -230,14 +232,13 @@ const ROLE_WORDS: Record<string, string> = { inbox: phrase('inbox'), archive: ph
 
 export async function destinationFor(account: MailAccount, path: string, role: string) {
   const list = await knownFolders(account)
-  const from = list.at(path)
-  if (role === 'trash' && deletesForGood(from)) return path
-  if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
-  const shared = from.shared
-  const theirs = list.all.find((f) => f.shared && f.shared.owner === shared.owner && f.shared.role === role)?.path
-  if (!theirs) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
-  return theirs
+  const destination = list.destinationFrom(path, role)?.path
+  const shared = list.at(path)?.shared
+  if (shared && !destination) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
+  return destination
 }
+
+export const hasDoneFolder = async (account: MailAccount, path: string) => Boolean((await knownFolders(account)).destinationFrom(path, 'archive'))
 
 export const delimiterOf = (accountId: string) => cache.folderDelimiter(accountId) ?? '/'
 

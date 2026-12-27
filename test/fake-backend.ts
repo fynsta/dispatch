@@ -384,6 +384,10 @@ export class FakeServer {
       this.folders[body.accountId] = [...this.foldersOf(body.accountId), { path, name: body.name, role: null, parent: body.parent ?? null }]
       return { path }
     },
+    'POST folders/done': ({ body }) => {
+      this.folders[body.accountId] = [...this.foldersOf(body.accountId), { path: 'Archive', name: 'Archive', role: 'archive', parent: null }]
+      return { path: 'Archive' }
+    },
     'POST folders/color': ({ body }) => {
       this.folders[body.accountId] = this.foldersOf(body.accountId).map((f) => (f.path === body.path ? { ...f, color: body.color ?? undefined } : f))
       return {}

@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { standIn } from './stand-in.ts'
 
 export const fake = (() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), windowsShown: vi.fn(), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), hasDoneFolder: vi.fn(async () => true), makeDoneFolder: vi.fn(async () => 'Archive'), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), windowsShown: vi.fn(), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   fake.app = {
     setName: vi.fn(),
     commandLine: { appendSwitch: vi.fn() },
@@ -62,14 +62,14 @@ export const fake = (() => {
     for (const fn of [fake.app.setBadgeCount, fake.app.setAppUserModelId, fake.app.requestSingleInstanceLock, fake.app.setLoginItemSettings]) fn.mockClear()
     fake.newPrinting()
     fake.app.isPackaged = true
-    const { broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell, app, Menu } = fake
-    for (const fn of [broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
+    const { broadcast, tell, toWindow, move, mailAction, hasDoneFolder, makeDoneFolder, snoozeReminder, shell, app, Menu } = fake
+    for (const fn of [broadcast, tell, toWindow, move, mailAction, hasDoneFolder, makeDoneFolder, snoozeReminder, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
     fake.close = vi.fn(async () => {})
     fake.holding = vi.fn(async () => false)
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, mailAction: fake.mailAction, snoozeReminder: fake.snoozeReminder, taskAction: fake.taskAction, windowsShown: fake.windowsShown, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, mailAction: fake.mailAction, hasDoneFolder: fake.hasDoneFolder, makeDoneFolder: fake.makeDoneFolder, snoozeReminder: fake.snoozeReminder, taskAction: fake.taskAction, windowsShown: fake.windowsShown, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
   })
   return fake
 })()

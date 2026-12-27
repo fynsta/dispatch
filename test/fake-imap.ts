@@ -234,7 +234,7 @@ export class FakeImapFlow extends EventEmitter {
     if (refused) throw Object.assign(new Error('Command failed'), { responseText: refused, authenticationFailed: true })
     this.usable = true
     this.greeting = this.host.greeting
-    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : []), ...(this.host.rights ? [['ACL', true]] : []), ...(this.host.listStatus ? [['LIST-STATUS', true]] : [])])
+    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : []), ...(this.host.rights ? [['ACL', true]] : []), ...(this.host.listStatus ? [['LIST-STATUS', true]] : []), ...(this.host.marksFolders ? [['CREATE-SPECIAL-USE', true]] : [])])
     this.namespaces = this.host.namespaces
     this.host.clients.add(this)
   }
@@ -242,6 +242,10 @@ export class FakeImapFlow extends EventEmitter {
   async exec(command, attributes, options = {}) {
     this.record('exec', command, attributes)
     const name = attributes?.[0]?.value
+    if (command === 'CREATE' && this.host.marksFolders) {
+      this.host.addFolder({ path: name, specialUse: attributes[1][1][0].value })
+      return { next() {} }
+    }
     if (command !== 'MYRIGHTS' || !this.host.rights) throw Object.assign(new Error('Command failed'), { responseText: 'Unknown command' })
     if (!(name in this.host.rights)) throw Object.assign(new Error('Command failed'), { responseText: 'Mailbox doesn’t exist' })
     await options.untagged?.MYRIGHTS?.({ attributes: [{ value: name }, { value: this.host.rights[name] }] })
@@ -515,6 +519,11 @@ export class FakeImapFlow extends EventEmitter {
     if (this.host.mailboxes.has(path)) throw new Error(`Mailbox can't be created: ${path}`)
     this.host.addFolder({ path })
     return { path, created: true }
+  }
+
+  async mailboxSubscribe(path) {
+    this.record('mailboxSubscribe', path)
+    return true
   }
 
   async mailboxRename(path, newPath) {
