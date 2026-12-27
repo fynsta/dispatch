@@ -987,6 +987,19 @@ describe('templates', () => {
   })
 })
 
+describe('an account’s first download', () => {
+  it('shows by the account until it is done', async () => {
+    const server = inbox()
+    server.downloading = ['a1']
+    await start(server)
+    const sign = () => within(sidebar()!).queryByRole('img', { name: 'Downloading mail. Search may miss some until it’s done.' })
+    await waitFor(() => expect(sign()).toBeInTheDocument())
+    server.downloading = []
+    emit({ type: 'downloading' })
+    await waitFor(() => expect(sign()).toBeNull())
+  })
+})
+
 describe('offline', () => {
   function offline() {
     const server = inbox()

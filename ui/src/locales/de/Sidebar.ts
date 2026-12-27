@@ -5,6 +5,7 @@ export default {
   'Settings for {name}': 'Einstellungen für {name}',
   Labels: 'Labels',
   'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',
+  'Downloading mail. Search may miss some until it’s done.': 'E-Mails werden geladen. Bis dahin findet die Suche vielleicht nicht alle.',
   'Fold {folder}': '{folder} zuklappen',
   'Unfold {folder}': '{folder} aufklappen',
   'Shared': 'Geteilt',

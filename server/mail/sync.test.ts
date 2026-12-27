@@ -110,6 +110,37 @@ describe('drafts', () => {
   })
 })
 
+describe('an account’s first download', () => {
+  const told = vi.fn()
+  beforeEach(async () => {
+    await sync.stopAll()
+    sync.onDownloading(() => told(sync.downloadingAccounts()))
+    told.mockClear()
+    sync.start(() => {})
+  })
+  afterEach(() => sync.onDownloading(() => {}))
+
+  it('is told as it begins and once every folder is in, and not again', async () => {
+    await sync.everything(account)
+    expect(told.mock.calls).toEqual([[[account.id]], [[]]])
+    await sync.everything(account)
+    expect(told).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends where the server can’t be reached', async () => {
+    host.down = true
+    await sync.soon(account, 'INBOX')
+    expect(sync.downloadingAccounts()).toEqual([])
+  })
+
+  it('ends as the account goes', async () => {
+    void sync.soon(account, 'INBOX')
+    expect(sync.downloadingAccounts()).toEqual([account.id])
+    await sync.stop(account.id)
+    expect(told.mock.lastCall).toEqual([[]])
+  })
+})
+
 describe('new mail in the inbox', () => {
   it('has the watcher look for it, as the server may announce it late', async () => {
     await sync.soon(account, 'INBOX')

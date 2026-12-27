@@ -122,7 +122,11 @@ function mailSource(account: MailAccount): Source {
     message: (path: string, uid: number | string) => shownMessage(account, path, uid),
     async conversation(path: string, { threadId, ids }: ConversationOf) {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
-      return keptWhole(account.id, folders, { threadId, ids }) ?? finding.conversation(account, path, { threadId, ids })
+      const whole = keptWhole(account.id, folders, { threadId, ids })
+      if (whole) return whole
+      // IMAP answers one command at a time, so a search would hold up the message being opened.
+      if (sync.isDownloading(account.id, folders)) return cachePages.conversation(account.id, folders, { threadId, ids })
+      return finding.conversation(account, path, { threadId, ids })
     },
     async trashed(path: string, of: ConversationOf) {
       const trash = await mailFolders.folderFor(account, 'trash')

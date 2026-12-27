@@ -61,6 +61,7 @@ export async function stop(id: string) {
   const syncer = syncers.get(id)
   if (!syncer) return
   syncers.delete(id)
+  setDownloading(syncer, false)
   syncer.stopped = true
   syncer.idle?.stop()
   await syncer.queue.catch(() => {})
@@ -86,6 +87,29 @@ export async function everything(account: Account) {
   }
 }
 
+function foldersDownloading(accountId: string) {
+  const syncer = syncers.get(accountId)
+  if (!syncer) return []
+  return [...(syncer.syncing ? [syncer.syncing] : []), ...syncer.waiting.keys()].filter((path) => !cached.isCopied(accountId, path))
+}
+
+export const isDownloading = (accountId: string, paths: string[]) => foldersDownloading(accountId).some((path) => paths.includes(path))
+
+export const downloadingAccounts = () => [...syncers].flatMap(([id, syncer]) => (syncer.downloading ? [id] : []))
+
+let downloadingChanged = () => {}
+export const onDownloading = (changed: () => void) => void (downloadingChanged = changed)
+
+function setDownloading(syncer: Syncer, downloading: boolean) {
+  if (syncer.downloading === downloading) return
+  syncer.downloading = downloading
+  downloadingChanged()
+}
+
+function endDownloadingIfDone({ account, syncer }: Run) {
+  if (!foldersDownloading(account.id).length) setDownloading(syncer, false)
+}
+
 export async function refresh(account: Account) {
   await connections.reconnect(account)
   await everything(account)
@@ -105,6 +129,7 @@ export function soon(account: Account, path: string, { heard = false, listed }: 
     return syncer.stopped ? 0 : syncLogged({ account, syncer, path })
   })
   syncer.waiting.set(path, queued)
+  if (!cached.isCopied(account.id, path)) setDownloading(syncer, true)
   syncer.queue = queued
   queued.then(() => syncer.queue === queued && releaseWhenIdle(syncer))
   return queued
@@ -130,6 +155,7 @@ async function readLabels(account: Account) {
 
 async function syncLogged(run: Run) {
   const { account, syncer, path } = run
+  syncer.syncing = path
   try {
     await outbox.ready(account.id)
     syncer.touched = outbox.watch(account.id, path)
@@ -142,6 +168,8 @@ async function syncLogged(run: Run) {
     release(syncer)
     return 0
   } finally {
+    syncer.syncing = null
+    endDownloadingIfDone(run)
     syncer.touched?.stop()
     syncer.touched = null
   }
@@ -171,6 +199,10 @@ async function sync(run: Run) {
   await fetchHeaders(run, wanted, uidvalidity)
   alive(run)
   saveSynced(run, found, box)
+  if (!found.state?.complete) {
+    endDownloadingIfDone(run)
+    onChange?.(account.id)
+  }
   const { done, more } = await backfill(run)
   if (found.gone.length || !found.state) cache.sweep()
   const changes = found.gone.length + wanted.length + found.flags

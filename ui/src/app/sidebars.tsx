@@ -162,7 +162,7 @@ function searchesSide(scope: SidebarScope, query: string) {
 
 function mailSide(scope: SidebarScope) {
   const { folderOps, accounts, together } = scope
-  const { folders, labels, unread, outbox, draftCounts, sharedUnread } = scope.data
+  const { folders, labels, unread, outbox, downloading, draftCounts, sharedUnread } = scope.data
   const { openSettings } = scope.screen
   const { view, show } = scope.looking
   const { takesThreads, dropThreads, labelMenu } = scope.triage
@@ -179,6 +179,7 @@ function mailSide(scope: SidebarScope) {
       offline={outbox.offline}
       cutOff={outbox.cutOff}
       waiting={waitingAccounts()}
+      downloading={downloading}
       onOffline={showWaiting}
       drafts={draftCounts}
       sharedUnread={sharedUnread}

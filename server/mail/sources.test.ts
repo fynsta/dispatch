@@ -45,6 +45,35 @@ const kept = (uid, fields) => {
   cache.putHeaders(account.id, 'INBOX', new Map([[uid, 'From: anna@example.com\r\nSubject: Hello']]))
 }
 
+describe('a conversation opened while its account is first downloaded', () => {
+  beforeEach(() => {
+    host.add('INBOX', { messageId: '<1@x>', subject: 'Lunch?' })
+    host.add('Sent', { messageId: '<2@x>', references: '<1@x>', subject: 'Re: Lunch?' })
+  })
+  afterEach(() => sync.stopAll())
+  const lunch = () => sourceOf(account.id).conversation('INBOX', { threadId: null, ids: ['<1@x>'] })
+
+  it('searches the server for none of it, and is whole once downloaded', async () => {
+    const told = vi.fn()
+    sync.start(told)
+    await sync.soon(account, 'INBOX')
+    const rest = Promise.all(['Sent', 'Archive', 'Drafts'].map((path) => sync.soon(account, path)))
+    host.calls.length = 0
+    const searched = () => host.called('search').filter((c) => c.args[0].or || c.args[0].header)
+    expect((await lunch()).map((m) => m.messageId)).toEqual(['<1@x>'])
+    expect(searched()).toEqual([])
+    told.mockClear()
+    await rest
+    expect(told).toHaveBeenCalledWith(account.id)
+    expect((await lunch()).map((m) => m.messageId)).toEqual(['<1@x>', '<2@x>'])
+    expect(searched()).toEqual([])
+  })
+
+  it('is searched for on the server where nothing is being downloaded', async () => {
+    expect((await lunch()).map((m) => m.messageId)).toEqual(['<1@x>', '<2@x>'])
+  })
+})
+
 describe('mail in Spam', () => {
   it('says why it may be spam only there', async () => {
     const unsigned = { from: 'Shop <x@random.example>', headers: ['Authentication-Results: imap.example.com; spf=pass smtp.mailfrom=b@other.example'] }

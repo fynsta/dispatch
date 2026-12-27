@@ -128,6 +128,7 @@ export class FakeServer {
   reminders: Reminder[] = []
   muted: Muted[] = []
   outbox: Outbox = { offline: [], cutOff: false, waiting: [] }
+  downloading: string[] = []
   settings: v.InferInput<typeof ShownSettings> = {}
   desktop: Partial<Desktop> = {}
   templates: Template[] = []
@@ -914,6 +915,7 @@ export class FakeServer {
       if (!this.reminders.some((r) => r.id === body.id)) throw new Refusal('That reminder has gone already.', 404)
       this.reminders = this.reminders.filter((r) => r.id !== body.id)
     },
+    'GET downloading': () => this.downloading,
     'GET muted': () => this.muted,
     'POST mute': ({ body }) => {
       const threads = body.threads as { items: Item[]; ids: string[]; threadId: string | null; subject?: string }[]

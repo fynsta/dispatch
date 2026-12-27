@@ -134,6 +134,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
 
   function startMail() {
     if (keepCache) {
+      sync.onDownloading(() => broadcast({ type: 'downloading' }))
       sync.start((accountId) => {
         writtenChanged()
         groupsLearntAgain()

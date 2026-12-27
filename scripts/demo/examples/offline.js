@@ -1,7 +1,7 @@
 async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, field, top, network, compose }) => {
   const seen = []
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
-  const sign = () => $('.offline-sign')
+  const sign = () => $('.account-sign')
   const signSays = () => sign()?.getAttribute('aria-label') ?? 'no sign'
   const toast = () => $('.toast')?.textContent ?? 'no toast'
   const palette = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)

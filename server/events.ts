@@ -14,6 +14,8 @@ export const ServerEvent = v.variant('type', [
   v.object({ type: v.literal('open'), id: v.string(), accountId: v.optional(v.string()), messageId: v.optional(v.nullable(v.string())), split: v.optional(v.string()) }),
   v.object({ type: v.literal('scheduled') }),
   v.object({ type: v.literal('outbox') }),
+  // An account's first download began or ended.
+  v.object({ type: v.literal('downloading') }),
   // An account's folders were created, renamed, deleted or recolored, here or in another window.
   v.object({ type: v.literal('folders'), accountId: v.string() }),
   // An account changed on its own, e.g. a shared mailbox after sending from it was refused.

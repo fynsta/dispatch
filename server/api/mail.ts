@@ -427,6 +427,8 @@ export const routes = {
     }),
     answer: nothing,
   },
+  // The accounts with folders not in the local copy yet, while those are being downloaded.
+  'GET /api/downloading': { answer: v.array(v.string()) },
   'GET /api/muted': { answer: v.array(Muted) },
   'POST /api/mute': { body: v.object({ threads: v.array(v.object({ ...Conversation.entries, subject: v.optional(v.string()) })) }), answer: v.object({ undo: v.array(Moved) }) },
   // Marks `threads` done, and the list's other mail in the inbox.

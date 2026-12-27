@@ -54,6 +54,7 @@ type Props = {
   offline: string[]
   cutOff: boolean
   waiting: string[]
+  downloading: string[]
   onOffline: (accountId: string) => void
   view: View
   together: boolean
@@ -97,6 +98,7 @@ export function Sidebar({
   offline,
   cutOff,
   waiting,
+  downloading,
   onOffline,
   view,
   together,
@@ -240,6 +242,11 @@ export function Sidebar({
       return heading ? [<div key={heading} className="sidebar-heading">{t(heading)}</div>, row] : row
     })
 
+  const signOf = (a: Account) => {
+    if (offline.includes(a.id) || waiting.includes(a.id)) return <OfflineSign offline={offline.includes(a.id)} cutOff={cutOff} onClick={() => onOffline(a.id)} />
+    return downloading.includes(a.id) && <DownloadingSign />
+  }
+
   const accountGroup = (a: Account) => {
     const moving = reorder.headed({ group: ACCOUNTS, key: a.id })
     return (
@@ -252,7 +259,7 @@ export function Sidebar({
         count={unread[a.id]}
         title={a.label ? a.email : undefined}
         head={{ ...moving.head, onContextMenu: (e) => open(e, accountMenu(a.id)) }}
-        actions={(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} cutOff={cutOff} onClick={() => onOffline(a.id)} />}
+        actions={signOf(a)}
       >
         {folderRows(a)}
         {providerOf(a).labels === 'categories' && Boolean(labels[a.id]?.length) && (
@@ -315,8 +322,17 @@ function sharedTitle(f: Folder) {
 function OfflineSign({ offline, cutOff, onClick }: { offline: boolean; cutOff: boolean; onClick: () => void }) {
   const title = offline ? offlineHint(cutOff) : t('Catching up on what you did offline.')
   return (
-    <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
+    <button className={offline ? 'account-sign' : 'account-sign turning'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
     </button>
+  )
+}
+
+function DownloadingSign() {
+  const title = t('Downloading mail. Search may miss some until it’s done.')
+  return (
+    <span className="account-sign turning" role="img" title={title} aria-label={title}>
+      <RefreshCw size={12} />
+    </span>
   )
 }

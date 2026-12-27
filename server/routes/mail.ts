@@ -9,6 +9,7 @@ import { autoReply, setAutoReply } from '../mail/autoreply.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import { restOf, shownSources, sourceOf } from '../mail/sources.ts'
+import { downloadingAccounts } from '../mail/sync.ts'
 import { labelMail, moveMail } from '../mail/moving.ts'
 import { bookedIn } from '../bookings/kinds.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
@@ -183,6 +184,8 @@ export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withd
     await labelMail(getAccount(req.body.accountId), req.body.conversations, { add: req.body.add, remove: req.body.remove })
     res.json({})
   })
+
+  app.get('/api/downloading', (req, res) => res.json(downloadingAccounts()))
 
   app.get('/api/muted', (req, res) => res.json(mute.muted()))
 

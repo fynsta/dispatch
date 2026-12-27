@@ -75,6 +75,8 @@ export type Data = Counts & {
   refreshScheduled: () => void
   outbox: Outbox
   refreshOutbox: () => void
+  downloading: string[]
+  refreshDownloading: () => void
   muted: Muted[]
   refreshMuted: () => void
   addToSetting: (key: ListSetting, value: string, saved?: () => void) => void
@@ -110,6 +112,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [keptDrafts, setKeptDrafts] = useState<KeptDraft[]>([])
   const [outbox, setOutbox] = useState<Outbox>({ offline: [], cutOff: false, waiting: [] })
+  const [downloading, setDownloading] = useState<string[]>([])
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
@@ -235,6 +238,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [])
 
+  const refreshDownloading = useCallback(() => {
+    call('GET /api/downloading')
+      .then(setDownloading)
+      .catch(() => {})
+  }, [])
+
   const refreshMuted = useCallback(() => {
     call('GET /api/muted')
       .then(setMuted)
@@ -273,6 +282,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     refreshScheduled()
     refreshMuted()
     refreshOutbox()
+    refreshDownloading()
     call('GET /api/settings')
       .then(setSettings)
       .catch(() => {})
@@ -280,7 +290,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     call('GET /api/desktop')
       .then(setDesktop)
       .catch(() => {})
-  }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
+  }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox, refreshDownloading])
 
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   const sharingIds = Object.values(folders).flatMap((list) => list.all.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
@@ -293,13 +303,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, folderLabelOf, isOwn, inOwnOrganisation,
       bodies, conversations, settings, settingsLoaded, language, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts,
-      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
+      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, downloading, refreshDownloading, muted, refreshMuted, addToSetting, notifyEach, notify, notifySent, notifyAfter, clearToast,
     }),
     [
       accounts, accountIds, accountOf, defaultSendingAccount, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, folderLabelOf, isOwn, inOwnOrganisation, bodies, conversations, settings,
       settingsLoaded, language, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, uncountDrafts, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
-      refreshOutbox, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,
+      refreshOutbox, downloading, refreshDownloading, muted, refreshMuted, addToSetting, notifyEach, notify, clearToast,
     ],
   )
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>
