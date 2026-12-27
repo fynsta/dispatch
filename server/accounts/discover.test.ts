@@ -1,4 +1,5 @@
 import * as dns from 'node:dns/promises'
+import * as publicOnly from '../net/public-only.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 import { appPasswordNote, discover, googleServers, loginError, microsoftServers } from './discover.ts'
@@ -6,6 +7,7 @@ import { here } from '../text/system.ts'
 import { setLanguage } from '../text/words.ts'
 
 vi.mock('node:dns/promises', { spy: true })
+vi.mock('../net/public-only.ts', { spy: true })
 const { resolveMx, resolveSrv } = dns
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
@@ -27,6 +29,7 @@ const fetch = vi.fn()
 beforeEach(() => {
   providers = {}
   standIn(dns, { resolveMx: async () => [], resolveSrv: async () => [] })
+  standIn(publicOnly, { fetchPublic: async (url, init) => (publicOnly.pointsInside(url) ? Promise.reject(Object.assign(new Error(), { code: 'PRIVATE' })) : fetch(url, init)) })
   fetch.mockImplementation(providerDatabase)
   vi.stubGlobal('fetch', fetch)
 })
@@ -132,6 +135,18 @@ describe('discover', () => {
     it('signs in with Microsoft when the mailbox is in Microsoft 365', async () => {
       answering(JSON.stringify({ Protocol: 'EWS', Url: 'https://outlook.office365.com/EWS/Exchange.asmx' }))
       expect(await discover('me@uni.example')).toEqual(WORK)
+    })
+
+    it('does not follow it into your own network', async () => {
+      answering('')
+      fetch.mockImplementation(async (url) =>
+        url.startsWith('https://mail.uni.example')
+          ? new Response(null, { status: 302, headers: { location: 'https://192.168.1.1/' } })
+          : url.startsWith('https://192.168.1.1')
+            ? new Response(JSON.stringify({ Url: 'https://inside.uni.example/' }))
+            : new Response('', { status: 404 }),
+      )
+      expect(await discover('me@uni.example')).toMatchObject({ found: false, imap: { host: 'imap.uni.example', port: 993 } })
     })
 
     it('guesses when no Exchange answers', async () => {

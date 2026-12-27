@@ -2,6 +2,8 @@ import { resolveMx, resolveSrv } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
 import { fetchFrom, unreachable } from '../net/reach.ts'
 import { hostIn, siteOf } from '../net/hosts.ts'
+import { followed } from '../net/http.ts'
+import { fetchPublic } from '../net/public-only.ts'
 import { SECOND_MS } from '../text/dates.ts'
 import { computer } from '../text/system.ts'
 import { domainOf, GMAIL_DOMAINS, isAddress, PERSONAL_MICROSOFT_DOMAINS } from '../text/addresses.ts'
@@ -63,7 +65,9 @@ async function exchangeHost(address: string, domain: string): Promise<string | n
   if (!record) return null
   const url = `https://${record.name}:${record.port}/autodiscover/autodiscover.json/v1.0/${encodeURIComponent(address)}?Protocol=EWS`
   // Hosts without Exchange, such as cPanel's, publish this record too and answer with a web page.
-  const answer = await fetchFrom(record.name, url, {}, 10 * SECOND_MS).then((response) => response.json()).catch(() => null)
+  const answer: any = await followed(url, 5, (hop) => fetchPublic(hop, { signal: AbortSignal.timeout(10 * SECOND_MS) }))
+    .then((reached) => reached?.res.json())
+    .catch(() => null)
   return hostIn(answer?.Url)
 }
 
