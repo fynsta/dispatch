@@ -1,5 +1,5 @@
 import { settings } from '../settings.ts'
-import { MINUTE_MS, hereZone, msOf, nextDay } from '../text/dates.ts'
+import { MINUTE_MS, hereZone, later, msOf, nextDay } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
 import { dayIn } from '../text/zones.ts'
@@ -35,7 +35,12 @@ const span = (start: number, minutes: number) => ({ start: new Date(start).toISO
 
 export const thisOccurrence = (read: CalendarEvent) => ({ which: read.repeats ? ('one' as const) : ('all' as const) })
 
-export const takenIn = (calendar: string, from: number, to: number) => busyBetween(from, to, { calendars: counted().add(calendar) }).filter((busy) => !busy.allDay)
+export function takenIn(calendar: string, from: number, to: number, { uid }: { uid?: string } = {}) {
+  const gap = settings().planGap * MINUTE_MS
+  return busyBetween(from - gap, to + gap, { uid, calendars: counted().add(calendar) })
+    .filter((busy) => !busy.allDay)
+    .map(({ start, end }) => ({ start: later(start, -gap), end: later(end, gap) }))
+}
 
 function freeSpan(calendar: string, day: string, from: number, minutes: number) {
   const [start, end] = [midnight(day), midnight(nextDay(day))]

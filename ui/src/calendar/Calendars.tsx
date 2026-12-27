@@ -20,6 +20,7 @@ import { writableOf } from './eventDrafts'
 import { BATCH_TIMES, MOVE_HOURS } from '../../../server/calendar/plan.ts'
 import type { DaysOff } from '../../../server/calendar/availability.ts'
 import { DaysOffList } from './DaysOffList'
+import { GapChoice } from './GapChoice'
 import { WeekdayHours } from './WeekdayHours'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
@@ -32,7 +33,7 @@ export const calendarsSection: SectionEntry = {
   icon: CalendarDays,
   find: [
     { label: phrase('Calendar'), also: 'calendars subscriptions ics turn off' },
-    { label: phrase('Plan calendar'), also: 'to-do todo tasks tick done quick batch timeboxing time blocking' },
+    { label: phrase('Plan calendar'), also: 'to-do todo tasks tick done quick batch timeboxing time blocking gap buffer break' },
     { label: phrase('Move what is not done to the next free time'), also: 'reschedule automatic overdue habit free slot hours' },
     { label: phrase('Days without moving'), also: 'holidays christmas reschedule' },
     { label: phrase('Hide declined events'), also: 'rejected no invitations' },
@@ -76,6 +77,8 @@ export function CalendarSettings({
   onPlan,
   batches = BATCH_TIMES,
   onBatches,
+  gap = 0,
+  onGap,
   moves,
   onMoves,
   moveHours,
@@ -95,6 +98,8 @@ export function CalendarSettings({
   onPlan?: (calendar: string) => void
   batches?: string[]
   onBatches?: (times: string[]) => void
+  gap?: number
+  onGap?: (gap: number) => void
   moves?: boolean
   onMoves?: (moves: boolean) => void
   moveHours?: HoursByWeekday
@@ -237,6 +242,7 @@ export function CalendarSettings({
               </div>
             </div>
           )}
+          {planned && onGap && <GapChoice gap={gap} onChange={onGap} />}
           {planned && onMoves && <Switch label={t('Move what is not done to the next free time')} checked={Boolean(moves)} onChange={onMoves} />}
           {planned && moves && moveHours && onMoveHours && (
             <WeekdayHours hours={moveHours} weekStart={weekStart} begins={MOVE_HOURS} none={t('Nothing is moved')} onChange={onMoveHours} />

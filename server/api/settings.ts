@@ -204,6 +204,8 @@ export const Settings = v.object({
   planCalendar: v.optional(v.string()),
   /** The times of day (HH:MM) a day's batches of quick lines start at (Settings → Calendar). */
   planBatches: v.optional(v.array(v.string()), BATCH_TIMES),
+  /** Minutes kept free before and after what is taken when a free time is looked for, for something new or for what moves (Settings → Calendar). */
+  planGap: v.optional(v.pipe(v.number(), v.minValue(0)), 0),
   /** Whether what was not ticked in the plan calendar moves to the next free time once its own is over (Settings → Calendar). */
   planMoves: v.optional(v.boolean(), false),
   /** The day (YYYY-MM-DD) that began on, or the time (ISO) the plan calendar was picked at, whichever came last: what started before it stays where it is. */

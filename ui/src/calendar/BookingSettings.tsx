@@ -9,6 +9,7 @@ import { CardEmpty, Choice, ChoiceToggles, Group, Hint, Switch } from '../compon
 import { Select } from '../components/Select'
 import { TextBox } from '../components/TextBox'
 import { DaysOffList } from './DaysOffList'
+import { GapChoice } from './GapChoice'
 import { WeekdayHours } from './WeekdayHours'
 import { calendarName } from './calendar'
 import { useWeekStart } from '../weekStart'
@@ -127,7 +128,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
 
       <Group title={t('How long')}>
         <ChoiceToggles label={t('Lengths offered')} checked={s.lengths} options={LENGTHS.map((n) => [n, lengthText(n)])} onToggle={toggleLength} />
-        <Choice label={t('Kept free before and after')} value={s.gap} options={[0, 5, 10, 15, 30].map((n) => [n, n ? tn(n, '{n} minute', '{n} minutes') : t('None')])} onChange={(gap) => save({ gap })} />
+        <GapChoice gap={s.gap} onChange={(gap) => save({ gap })} />
       </Group>
 
       <Group title={t('Busy in')}>

@@ -82,6 +82,12 @@ describe('a quick line', () => {
     expect(await planned()).toMatchObject([{ start: at(7, 30) }])
   })
 
+  it('keeps the gap Settings gives after what is busy', async () => {
+    updateSettings({ planGap: 15 })
+    await plan({ title: 'Call grandma' })
+    expect(await planned()).toMatchObject([{ summary: 'Quick tasks · 1', start: at(10, 15), end: at(10, 20) }])
+  })
+
   it('is refused until a plan calendar is picked', async () => {
     updateSettings({ planCalendar: undefined })
     expect((await plan({ title: 'Call grandma' })).status).toBe(409)
@@ -256,6 +262,20 @@ describe('a to-do with a length', () => {
     await plan({ title: 'Study', minutes: 120 })
     expect(await planned()).toEqual([{ summary: 'Study', start: at(10), end: at(12), todo: 'open' }])
   })
+
+  it('takes the first time that leaves the gap after what is busy', async () => {
+    updateSettings({ planGap: 10 })
+    await plan({ title: 'Study', minutes: 120 })
+    expect(await planned()).toMatchObject([{ summary: 'Study', start: at(10, 15), end: at(12, 15) }])
+  })
+
+  it('leaves the gap after what ends at midnight', async () => {
+    updateSettings({ planGap: 15 })
+    stored['/work/party.ics'] = ics({ uid: 'party', summary: 'Party', start: at(22, 0, -1), end: at(0) })
+    await calendars.refreshNow()
+    await plan({ title: 'Study', minutes: 60, at: '00:00' })
+    expect(await planned()).toMatchObject([{ summary: 'Study', start: at(0, 15), end: at(1, 15) }])
+  })
 })
 
 describe('a to-do whose time is over', () => {
@@ -295,6 +315,20 @@ describe('a to-do whose time is over', () => {
     await kept('essay', 'Essay', at(10), at(11))
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }, { summary: 'Essay', start: at(13) }])
+  })
+
+  it('leaves the gap around what is busy in the other calendars and around the next to-do', async () => {
+    updateSettings({ planGap: 30 })
+    await kept('lunch', 'Lunch', at(12), at(12, 30), {}, 'work')
+    await kept('essay', 'Essay', at(14), at(15))
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(15, 30) }])
+  })
+
+  it('is not kept from its first free time by the gap after its own old one', async () => {
+    updateSettings({ planGap: 30 })
+    await kept('study', 'Study', at(10, 45), at(11, 45))
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
   })
 
   it('stays for ten minutes after its end', async () => {

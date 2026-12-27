@@ -25,6 +25,9 @@ phone's calendar shows the plan without Dispatch on it.
 - **Where a batch goes.** A day's batches start at 09:00 and 13:30 unless Settings says otherwise (`planBatches`). A
   new line joins the day's first batch that has not ended; without one, a batch is made at the first free time from
   the first batch time still ahead, or, once both have passed, from the next quarter hour (`batchStart`, `firstFree`).
+- **The gap.** Settings can keep some minutes free before and after everything taken, events and other to-dos alike
+  (`planGap`, none unless set). It counts wherever a free time is looked for, for something new and for what moves
+  (`takenIn`); a to-do that moves is not in its own way. A time typed or dragged to is kept as it is.
 - **What one line makes** (`B`, or `C` in the calendar), with a plan calendar picked:
 
   | Typed | Makes |
@@ -58,7 +61,7 @@ phone's calendar shows the plan without Dispatch on it.
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
 | Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours) |
-| Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `WeekdayHours.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |
+| Settings | `planCalendar`, `planBatches`, `planGap`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `GapChoice.tsx`, `WeekdayHours.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |
 
 ## Steps
 
@@ -88,9 +91,9 @@ phone's calendar shows the plan without Dispatch on it.
    its list, as long as its open lines. Dispatch says what it moved, once a day for each to-do however often it moves,
    in a notification when its window is not in front; the to-do's card says where it was first and puts it back, after
    which it stays until it is planned elsewhere, as it does where it is once its calendar refuses a move (`moved.json`
-   keeps where it was and where it went for two weeks; planned anew by hand, both are forgotten). Left: hours of its own
-   for a to-do that does not repeat, days off that come back each year, a gap between blocks, the daily review, travel
-   time before and after an event.
+   keeps where it was and where it went for two weeks; planned anew by hand, both are forgotten). A gap between blocks is
+   kept when Settings gives one (`planGap`). Left: hours of its own for a to-do that does not repeat, days off that come
+   back each year, the daily review, travel time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
    in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
@@ -124,6 +127,8 @@ phone's calendar shows the plan without Dispatch on it.
 - **Booking's hours keep their order now.** Its pairs of hours go through the same editor, so a start picked at or
   after the end moves the end to the end of the day, and an end at or before the start moves the start to midnight,
   where before the pair was saved out of order and offered nothing until put right.
+- **The gap around what is over.** The old place of another to-do that is over still counts, with its gap, until that
+  one has moved, so of two that ended just now the first to move may go a little later than it needs to.
 - **A to-do never ticked.** It moves on each time its new time is over, for as long as it is open and its hours have
   room, and is written to its calendar each time.
 - **A long streak.** It stops counting at six to seven months, and starts anew when a habit is changed from one day
