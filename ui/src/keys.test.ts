@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clashes, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
-import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown } from './keys'
+import { clashes, globalKeyOf, keymap, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
+import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, refusedGlobally, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
 
@@ -60,6 +60,20 @@ describe('the keymap', () => {
 
   it('gives no shortcut a key it refuses', () => {
     expect(SHORTCUTS.flatMap((s) => s.keys).filter((key) => refused(key))).toEqual([])
+  })
+
+  it('has one key that works from any app, which holds ⌘, ⌃ or ⌥ and is no sequence', () => {
+    expect(globalKeyOf(DEFAULT_KEYMAP)).toBe('⌃⌥B')
+    expect(globalKeyOf(keymap({}, false))).toBe('⌥⌘B')
+    expect(globalKeyOf(keymapOf({ capture: ['⇧B', 'G ⌘B', '⌥N', '⌘Y'] }))).toBe('⌥N')
+    expect(globalKeyOf(keymapOf({ capture: ['B', 'G B', '⇧F5'] }))).toBeNull()
+    expect(globalKeyOf(keymapOf({ capture: [] }))).toBeNull()
+  })
+
+  it('refuses a key that can’t work from any app', () => {
+    expect(refusedGlobally('⌃⌥B')).toBeUndefined()
+    expect(refusedGlobally('⇧B')).toBe('⇧B needs ⌘, ⌃ or ⌥ to work from any app')
+    expect(refusedGlobally('⌘Q')).toBe('⌘Q is the Mac’s')
   })
 
   it('finds the shortcut a key runs where it is pressed', () => {
@@ -160,6 +174,7 @@ describe('off the Mac', () => {
     expect(shown('No folders yet; ⌘K → New folder makes one.', 'linux')).toBe('No folders yet; Ctrl+K → New folder makes one.')
     expect(shown('G I', 'windows')).toBe('G I')
     expect(shown('⌘K', 'mac')).toBe('⌘K')
+    expect(shown('⌘', 'windows')).toBe('Ctrl')
   })
 
   it('hides the sidebar with Ctrl+Shift+S, and refuses Alt+F4', async () => {
@@ -173,6 +188,8 @@ describe('off the Mac', () => {
       for (const [id, ks] of defaults) for (const key of ks) expect(clashes(keys.DEFAULT_KEYMAP, id, key)).toEqual([])
       expect(keys.refused('⌥F4')).toBe('Alt+F4 is the system’s')
       expect(keys.refused('⌘Q')).toBe('Ctrl+Q is the system’s')
+      expect(keys.DEFAULT_KEYMAP.capture.map((key) => keys.refusedGlobally(key))).toEqual([undefined])
+      expect(keys.refusedGlobally('⇧B')).toBe('Shift+B needs Ctrl, Win or Alt to work from any app')
     } finally {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       vi.resetModules()

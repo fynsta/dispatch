@@ -37,6 +37,8 @@ export type Abilities = {
   theme?: (theme: Appearance['theme']) => unknown
   updates?: { state(): Answer<Updates>; check(options?: { manual?: boolean }): Promise<Updates>; install(): Answer<boolean>; start(): void; stop(): void } | null
   keys?: (changed: Record<string, string[]> | undefined) => unknown
+  // The key, as a keymap writes it, that opens the line for a new event from any app; null for none.
+  globalKey?: (key: string | null) => unknown
   // Whether the unread count shows in the menu bar (the tray off the Mac), with its popover.
   menuBar?: (on: boolean) => unknown
   // Makes the menu bar popover as tall as its page, `height` points.

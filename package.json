@@ -96,7 +96,7 @@
     "fsevents": false,
     "electron-winstaller": false
   },
-  "desktopName": "dispatch.desktop",
+  "desktopName": "com.fynsta.dispatch.desktop",
   "homepage": "https://dispatch.fynnstarke.com",
   "author": {
     "name": "Fynn Starke",

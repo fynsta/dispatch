@@ -851,6 +851,26 @@ describe('the menu bar', () => {
     expect(fake.toldTo).toBe(idOf(first))
   })
 
+  it('comes forward with the line for a new event at a key pressed in any app, until it quits', async () => {
+    await launch()
+    fake.options.desktop.globalKey('⌃⌥B')
+    const [key, pressed] = fake.globalShortcut.register.mock.lastCall
+    expect(key).toBe('Ctrl+Alt+B')
+    const [window] = fake.windows
+    window.hide()
+    pressed()
+    expect(fake.app.focus).toHaveBeenCalledWith({ steal: true })
+    expect(window.visible).toBe(true)
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'command', id: 'capture' })
+    fake.appHandlers['will-quit']({ preventDefault() {} })
+    expect(fake.globalShortcut.unregister).toHaveBeenCalledWith('Ctrl+Alt+B')
+  })
+
+  it('takes no key from other apps when headless', async () => {
+    await launch({ headless: true })
+    expect(fake.options.desktop.globalKey).toBeUndefined()
+  })
+
   it('opens Settings from the app menu, as the palette’s Settings does', async () => {
     await launch()
     items().Settings.click(null, fake.windows[0], { triggeredByAccelerator: false })

@@ -64,6 +64,45 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual(['I will come at six.']))
   })
 
+  describe('the key that works from any app', () => {
+    const capture = () => emit({ type: 'command', id: 'capture' })
+    const line = () => screen.queryByRole('textbox', { name: 'New event' })
+    const withCalendar = () => {
+      const server = inbox()
+      server.calendars = [{ id: 'c1', source: 'a1', name: 'Work', color: '#0088ff', writable: true, hidden: false, error: null, checked: null }]
+      return server
+    }
+
+    it('opens the line for a new event while a conversation is read', async () => {
+      const server = await start(withCalendar())
+      await waitFor(() => expect(server.requests('GET calendars')).not.toHaveLength(0))
+      press('Enter')
+      await waitFor(() => expect(firstShown('.reader')).toBeTruthy())
+      capture()
+      await waitFor(() => expect(line()).toHaveFocus())
+      expect(line()).toHaveValue('')
+    })
+
+    it('opens nothing while a message is written', async () => {
+      const server = await start(withCalendar())
+      await waitFor(() => expect(server.requests('GET calendars')).not.toHaveLength(0))
+      press('c')
+      await waitFor(() => expect(field('Subject')).toBeTruthy())
+      capture()
+      expect(line()).toBeNull()
+      expect(field('Subject')).toBeInTheDocument()
+    })
+
+    it('opens nothing with the calendar off', async () => {
+      const server = withCalendar()
+      server.settings = { calendar: false }
+      await start(server)
+      capture()
+      expect(line()).toBeNull()
+      expect(document.querySelector('.toast')).toBeNull()
+    })
+  })
+
   it('keeps the message being written when a mail link comes', async () => {
     await start()
     press('c')

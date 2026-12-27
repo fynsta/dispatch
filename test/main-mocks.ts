@@ -3,6 +3,7 @@ import { standIn } from './stand-in.ts'
 
 export const fake = (() => {
   const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), windowsShown: vi.fn(), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  fake.globalShortcut = { register: vi.fn(() => true), unregister: vi.fn() }
   fake.app = {
     setName: vi.fn(),
     commandLine: { appendSwitch: vi.fn() },
@@ -63,7 +64,7 @@ export const fake = (() => {
     fake.newPrinting()
     fake.app.isPackaged = true
     const { broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell, app, Menu } = fake
-    for (const fn of [broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
+    for (const fn of [broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, app.focus, fake.globalShortcut.register, fake.globalShortcut.unregister, Menu.setApplicationMenu]) fn.mockClear()
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
@@ -162,7 +163,7 @@ vi.mock('electron', () => {
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
   const safeStorage = { getSelectedStorageBackend: () => fake.keyring, setUsePlainTextEncryption: (on) => (fake.plainText = on) }
   const screen = { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint:() => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, screen, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
+  return { app: fake.app, BrowserWindow, globalShortcut: fake.globalShortcut, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, screen, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../desktop/server.ts', { spy: true })
 vi.mock('../desktop/icons.ts', { spy: true })

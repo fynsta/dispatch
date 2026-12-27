@@ -54,6 +54,8 @@ export default {
   'Export this folder as mbox': 'Diesen Ordner als mbox exportieren',
   '{key} always does what it does': '{key} hat immer seine feste Funktion',
   '{key} is the Mac’s': '{key} ist für macOS reserviert',
+  '{key} needs {command}, {control} or {option} to work from any app': '{key} braucht {command}, {control} oder {option}, um aus jeder App zu funktionieren',
+  'New event, from any app': 'Neues Ereignis, aus jeder App',
   'Duplicate an event': 'Ereignis duplizieren',
   'Move an event to another calendar': 'Ereignis in einen anderen Kalender verschieben',
   'Color an event': 'Ereignis färben',

@@ -152,6 +152,23 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it('refuses a key without ⌘, ⌃ or ⌥ for the shortcut that works from any app, and gives it to another', () => {
+    const onSave = setup()
+    fireEvent.click(button('Change ⌃⌥B for New event, from any app'))
+    press('y')
+    expect(said()).toBe('Y needs ⌘, ⌃ or ⌥ to work from any app')
+    expect(keysOf('New event, from any app')).toEqual(['⌃⌥B'])
+    expect(onSave).not.toHaveBeenCalled()
+    vi.useFakeTimers()
+    fireEvent.click(button('Add a key to Star'))
+    press('y')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(onSave).toHaveBeenLastCalledWith({ star: ['S', 'Y'] })
+    fireEvent.click(button('Change ⌃⌥B for New event, from any app'))
+    press('n', { altKey: true, code: 'KeyN' })
+    expect(onSave).toHaveBeenLastCalledWith({ star: ['S', 'Y'], capture: ['⌥N'], 'calendar-no-quietly': [] })
+  })
+
   it('saves nothing when a click comes between the keys', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Show original'))

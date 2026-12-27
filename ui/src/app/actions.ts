@@ -240,6 +240,7 @@ const ACTION_BY_ID: Record<string, Action> = {
       else s.calendar.dialogs.actions.create()
     },
   },
+  capture: { group: CALENDAR, label: () => labelOf('capture'), available: (s) => s.calendar.calendarOn, run: (s) => s.calendar.dialogs.actions.create() },
   'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar…'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
   'new-task': { group: TASKS, label: () => t('New task…'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
   task: onTargets('task', TASKS),
