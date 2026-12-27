@@ -2,7 +2,7 @@
 
 Dispatch keeps a copy of every account's mail on the Mac, so that lists and conversations open at once, mail reads without a network, and search looks through every folder of every account. The mail servers stay the source of truth: whatever the user does changes the copy at once and goes to IMAP behind it ([COPY-FIRST.md](COPY-FIRST.md)), and the copy follows what the servers say.
 
-`server/mail/cache.ts` is the store, `server/mail/sync.ts` fills it, and `server/mail/mail.ts` changes it as it changes the servers.
+`server/mail/cache.ts` is the store, `server/mail/sync.ts` fills it (a folder at a time, `syncFolder.ts`), and `server/mail/mail.ts` changes it as it changes the servers.
 
 ## Storage
 

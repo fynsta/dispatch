@@ -104,7 +104,7 @@ export function startArrivals({
 
   const watchAll = () =>
     listAccounts().forEach((account: Account) => {
-      if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
+      if (!synced.has(account.id)) (synced.add(account.id), sync.everyFolder(account))
       showWhatIsAllowed(account)
       const changed = (account: Account) => sync.soon(account, 'INBOX', { heard: true })
       mailWatch.watch(account, async (account, arrived, { uidvalidity, late }: { uidvalidity: string; late?: boolean }) => {

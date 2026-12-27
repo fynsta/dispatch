@@ -108,7 +108,7 @@ beforeAll(async () => {
       for (const line of decoder.decode(value).split('\n')) if (line.startsWith('data: ')) events.push(JSON.parse(line.slice(6)))
     }
   })()
-  await sync.everything(account)
+  await sync.everyFolder(account)
 })
 
 afterAll(async () => {
@@ -386,7 +386,7 @@ describe('the copy of mail against Dovecot', () => {
       body: ['--mixed', 'Content-Type: text/plain', '', 'The slides.', '--mixed', 'Content-Type: application/pdf; name="slides.pdf"', 'Content-Disposition: attachment; filename="slides.pdf"', '', '%PDF-1.4', '--mixed--'].join('\r\n'),
     }, [])
     await put('Copy first', { subject: 'Unread' }, [])
-    await sync.everything(account)
+    await sync.everyFolder(account)
     expect(cache.keptSource(account.id, 'Copy first', uid)).toBeTruthy()
     await expunge('Copy first', uid)
     const at = query({ account: account.id, folder: 'Copy first', uid: String(uid) })
@@ -411,7 +411,7 @@ describe('the copy of mail against Dovecot', () => {
   it('finds how to unsubscribe from a list in the copy', async () => {
     await client.mailboxCreate('Lists')
     const uid = await put('Lists', { subject: 'Weekly news', headers: ['List-Unsubscribe: <https://news.example/u>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'] })
-    await sync.everything(account)
+    await sync.everyFolder(account)
     await expunge('Lists', uid)
     const headers = await finding.listHeaders(account, 'Lists', uid)
     expect(headers).toContain('List-Unsubscribe: <https://news.example/u>')
@@ -423,7 +423,7 @@ describe('the copy of mail against Dovecot', () => {
     const asking = { headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }
     const open = await put('Receipts', { subject: 'Read me', ...asking }, [])
     const answered = await put('Receipts', { subject: 'Read elsewhere', ...asking }, ['$MDNSent'])
-    await sync.everything(account)
+    await sync.everyFolder(account)
     expect(cache.keptSource(account.id, 'Receipts', open)).toBeTruthy()
     const read = (uid) => api(`message?${query({ account: account.id, folder: 'Receipts', uid: String(uid) })}`)
     expect((await read(open)).asksReceipt).toMatchObject({ address: 'anna@example.com' })
@@ -432,7 +432,7 @@ describe('the copy of mail against Dovecot', () => {
 
   it('forgets an account’s mail with the account', async () => {
     const other = testAccount('Other')
-    await sync.everything(other)
+    await sync.everyFolder(other)
     expect(cached.folder(other.id, 'INBOX')).not.toBeNull()
     await fetch(`${base}/api/accounts/${other.id}`, { method: 'DELETE', headers: { 'x-dispatch-token': TOKEN } })
     await vi.waitFor(() => expect(cached.folder(other.id, 'INBOX')).toBeNull())

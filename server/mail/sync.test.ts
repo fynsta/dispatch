@@ -122,9 +122,9 @@ describe('an account’s first download', () => {
   afterEach(() => onDownloading(() => {}))
 
   it('is told as it begins and once every folder is in, and not again', async () => {
-    await sync.everything(account)
+    await sync.everyFolder(account)
     expect(told.mock.calls).toEqual([[[account.id]], [[]]])
-    await sync.everything(account)
+    await sync.everyFolder(account)
     expect(told).toHaveBeenCalledTimes(2)
   })
 
@@ -301,7 +301,7 @@ describe('how long mail is kept', () => {
   })
 
   describe('as mail grows older', () => {
-    const keptOfIt = () => ({ text: Boolean(kept(1).body), html: Boolean(kept(1).html), original: Boolean(cache.keptSource(account.id, 'INBOX', 1)) })
+    const piecesKept = () => ({ text: Boolean(kept(1).body), html: Boolean(kept(1).html), original: Boolean(cache.keptSource(account.id, 'INBOX', 1)) })
     const ALL = { text: true, html: true, original: true }
     const NONE = { text: false, html: false, original: false }
 
@@ -311,19 +311,19 @@ describe('how long mail is kept', () => {
       host.add('INBOX', { subject: 'Last quarter', date: new Date(Date.now() - 89.5 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Report.</p>' })
       sync.start(() => {})
       await sync.soon(account, 'INBOX')
-      expect(keptOfIt()).toEqual(ALL)
+      expect(piecesKept()).toEqual(ALL)
     })
 
     it('lets go of it within a day', () => {
       vi.advanceTimersByTime(DAY)
-      expect(keptOfIt()).toEqual(NONE)
+      expect(piecesKept()).toEqual(NONE)
     })
 
     it('lets go of it at start', () => {
       vi.setSystemTime(Date.now() + DAY)
-      expect(keptOfIt()).toEqual(ALL)
+      expect(piecesKept()).toEqual(ALL)
       sync.start(() => {})
-      expect(keptOfIt()).toEqual(NONE)
+      expect(piecesKept()).toEqual(NONE)
     })
   })
 
@@ -504,15 +504,15 @@ describe('a message the server fails on', () => {
     sync.timing.idle = 20
     try {
       host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
-      await sync.everything(account)
+      await sync.everyFolder(account)
       await vi.waitFor(() => expect(host.connections.filter((c) => !c.loggedOut).length).toBe(1))
       const connections = host.connections.length
       const statuses = host.called('status').length
-      await sync.everything(account)
+      await sync.everyFolder(account)
       expect(host.connections.length).toBe(connections)
       expect(host.called('status')).toHaveLength(statuses)
       host.add('INBOX', [{ subject: 'Again', date: recent(1) }])
-      await sync.everything(account)
+      await sync.everyFolder(account)
       expect(cache.count(account.id, 'INBOX')).toBe(2)
       host.add('INBOX', [{ subject: 'Once more', date: recent(2) }])
       await sync.soon(account, 'INBOX')
@@ -537,7 +537,7 @@ describe('a message the server fails on', () => {
 describe('a server reachable again', () => {
   it('syncs every folder, not only the inbox', async () => {
     host = new FakeHost('outlook.example.com', { folders: IMAP_FOLDERS })
-    await sync.everything(account)
+    await sync.everyFolder(account)
     reach.wentDown(account.id)
     host.add('Sent', { subject: 'Sent from my phone' })
     reach.cameBack(account.id)
