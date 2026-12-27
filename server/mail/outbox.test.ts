@@ -68,7 +68,7 @@ const moved = (was, uid) => ({ accountId: account.id, from: 'Archive', to: 'INBO
 async function goOffline(who = account) {
   vi.mocked(connections.reconnect).mockRejectedValueOnce(offline())
   await outbox.flag(who, 'INBOX', [1], '\\Seen', true)
-  await outbox.flush(who.id).catch(() => {})
+  await vi.waitFor(() => expect(reach.isDown(who.id)).toBe(true))
 }
 
 const done = () => outbox.flush(account.id)
@@ -292,8 +292,7 @@ describe('while the server answers', () => {
   it('says the account can’t be reached once it finds it so', async () => {
     vi.mocked(connections.reconnect).mockRejectedValueOnce(offline())
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
-    await done().catch(() => {})
-    expect(reach.isDown(account.id)).toBe(true)
+    await vi.waitFor(() => expect(reach.isDown(account.id)).toBe(true))
     expect(notices()).toEqual(['me@example.com is offline. Your changes wait until it’s back.'])
     await done()
     expect(changes.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
@@ -613,6 +612,18 @@ describe('once the server answers again', () => {
     await goOffline()
     await expect(outbox.flush(account.id)).rejects.toThrow('ENOTFOUND')
     expect(outbox.list().waiting).toHaveLength(1)
+  })
+
+  it('tries anew when the attempt under way began before the server was back', async () => {
+    await goOffline()
+    const { promise: cutOff, reject: cut } = Promise.withResolvers()
+    vi.mocked(connections.reconnect).mockReturnValueOnce(cutOff)
+    const underWay = outbox.flush(account.id)
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    const asked = outbox.flush(account.id)
+    cut(offline())
+    await expect(underWay).rejects.toThrow('ENOTFOUND')
+    await expect(asked).resolves.toBe(1)
   })
 
   it('goes on by itself once the account is back', async () => {

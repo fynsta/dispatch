@@ -96,7 +96,7 @@ export function start(onEvent: (event: OutboxEvent) => void) {
   emit = onEvent
   const unlisten = reach.onChange((accountId: string, up: boolean) => {
     changed()
-    if (up && waits(accountId)) flush(accountId).catch(() => {})
+    if (up && waits(accountId)) accounts.start(accountId)
   })
   const timer = scheduler.every(RETRY_WAITING_EVERY, probe)
   stop = () => (unlisten(), timer.stop())
@@ -441,11 +441,12 @@ const accounts = queue({
   },
 })
 
-export function flush(accountId: string): Promise<number> {
-  return accounts.start(accountId).then(({ done, stopped }: { done: Entry[]; stopped: { error: Error } | null }) => {
-    if (stopped) throw stopped.error
-    return done.length
-  })
+export async function flush(accountId: string): Promise<number> {
+  const joined = accounts.running(accountId)
+  let { done, stopped } = await accounts.start(accountId)
+  if (joined && stopped?.why === 'down') ({ done, stopped } = await accounts.start(accountId))
+  if (stopped) throw stopped.error
+  return done.length
 }
 
 let cutOff = false
@@ -490,7 +491,7 @@ function keep(change: () => Unkept<Action>) {
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
   if (first) emit({ type: 'notice', text: t(OFFLINE.down, { name: accountName(getAccount(action.accountId)) }) })
   copyChanged(action)
-  if (!down) flush(action.accountId).catch(() => {})
+  if (!down) accounts.start(action.accountId)
   return action.id
 }
 
