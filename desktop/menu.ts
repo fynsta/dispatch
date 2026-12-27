@@ -157,7 +157,11 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
       set()
     },
     takeKeysFrom(window: BrowserWindow) {
-      if (mac) window.webContents.on('before-input-event', (event, input) => window.webContents.setIgnoreMenuShortcuts(!input.meta && !input.control))
+      if (!mac) return
+      window.webContents.on('before-input-event', (event, { type, meta, control }) => {
+        // Electron reads this only once the page has answered a key's press, by when its release may have come.
+        if (type === 'keyDown') window.webContents.setIgnoreMenuShortcuts(!meta && !control)
+      })
     },
   }
 }

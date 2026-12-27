@@ -885,6 +885,15 @@ describe('the menu bar', () => {
     expect(fake.windows.at(-1).handlers['before-input-event']).toBeUndefined()
   })
 
+  // Flycut lets go of V without ⌘, which arrives before the page has answered its ⌘V.
+  it('still pastes when a clipboard manager presses ⌘V', async () => {
+    await launch()
+    const [window] = fake.windows
+    window.handlers['before-input-event']({}, { type: 'keyDown', key: 'v', meta: true })
+    window.handlers['before-input-event']({}, { type: 'keyUp', key: 'v', meta: false })
+    expect(window.webContents.setIgnoreMenuShortcuts.mock.lastCall[0]).toBe(false)
+  })
+
   it('shows the keys Settings → Shortcuts gave, and none for a sequence or for a shortcut without one', async () => {
     await launch()
     fake.options.desktop.keys({ compose: ['N'], mute: [], search: ['G S', '⌥⌘F'], refresh: ['⇧⌘R'] })
