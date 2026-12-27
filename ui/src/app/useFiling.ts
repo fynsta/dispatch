@@ -4,7 +4,7 @@ import { t, tn } from '../i18n'
 import { folderName, NO_FOLDERS } from '../mail/folders'
 import { feedsCannot, type ThreadFacts } from '../mail/threadFacts'
 import { many, type Thread } from '../mail/threads'
-import type { Folder, FolderPlace } from '../../../server/api/mail.ts'
+import type { Folder, FolderPlace, Moves } from '../../../server/api/mail.ts'
 import { takesMail, takesMailFromElsewhere } from '../../../server/mail/foldernames.ts'
 import { sameName } from '../../../server/text/fold.ts'
 import { useData } from './data'
@@ -15,9 +15,11 @@ import { useUndoably } from './useUndoably'
 
 export type Place = { accountId: string; folder: Folder }
 
+export const mailIn = (list: Thread[]) => ({ items: list.flatMap((t) => t.messages).map(itemOf), conversations: list.map((t) => t.conversation()) })
+
 const to = ({ accountId, folder }: Place): FolderPlace => ({ accountId, path: folder.path })
 
-export function useFiling({ facts, asksFirst, move, sayReadOnly }: { facts: ThreadFacts; asksFirst: AsksFirst; move: Move; sayReadOnly: (list: Thread[]) => void }) {
+export function useFiling({ facts, asksFirst, move, sayReadOnly, labelAs, sayLeft }: { facts: ThreadFacts; asksFirst: AsksFirst; move: Move; sayReadOnly: (list: Thread[]) => void; labelAs: (list: Thread[], name: string) => void; sayLeft: (moves: Moves) => void }) {
   const { accounts, folders, makeFolder, nameOf, notify } = useData()
   const { setOverlay } = useScreen()
   const sendUndoably = useUndoably()
@@ -28,17 +30,21 @@ export function useFiling({ facts, asksFirst, move, sayReadOnly }: { facts: Thre
   const takes = (list: Thread[], { accountId, folder }: Place) =>
     (isWithin(list, accountId) ? takesMail : takesMailFromElsewhere)(folder) && !list.some((t) => t.accountId === accountId && t.folder === folder.path)
 
-  // Gmail keeps a message once, whatever labels it has: a copy in another label would be the original.
-  const mayCopy = (list: Thread[], { accountId, folder }: Place) => takesMailFromElsewhere(folder) && (labelsOf(accountId) !== 'folders' || !list.some((t) => t.accountId === accountId))
-
   const fileInto = (list: Thread[], place: Place) =>
     move(list, to(place), tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: placeNameFor(list, to(place)) }))
 
   function copyInto(list: Thread[], place: Place) {
     const folder = placeNameFor(list, to(place))
     if (asksFirst(list, tn(list.length, 'Copy {n} conversation to {folder}?', 'Copy {n} conversations to {folder}?', { n: many(list), folder }), t('Copy'), () => copyInto(list, place))) return
-    const request = call('POST /api/copy', { items: list.flatMap((t) => t.messages).map(itemOf), conversations: list.map((t) => t.conversation()), to: to(place) })
+    const request = call('POST /api/copy', { ...mailIn(list), to: to(place) })
+    request.then(sayLeft, () => {})
     sendUndoably(request, tn(list.length, 'Copied to {folder}', '{n} copied to {folder}', { folder }), async () => call('POST /api/restore', { moves: (await request).undo }))
+  }
+
+  // Gmail keeps a message once, whatever labels it has: a copy in another label would be the original.
+  function besidesMoving(list: Thread[], place: Place) {
+    if (labelsOf(place.accountId) !== 'folders' || !list.some((t) => t.accountId === place.accountId)) return takesMailFromElsewhere(place.folder) ? { label: t('Copy'), run: () => copyInto(list, place) } : undefined
+    return isWithin(list, place.accountId) && !place.folder.role ? { label: t('Label'), run: () => labelAs(list, place.folder.path) } : undefined
   }
 
   function chooseFolder(list: Thread[]) {
@@ -53,7 +59,7 @@ export function useFiling({ facts, asksFirst, move, sayReadOnly }: { facts: Thre
         label: folderName(place.folder),
         group: nameOf(place.accountId),
         run: () => fileInto(list, place),
-        ...(mayCopy(list, place) && { other: { label: t('Copy'), run: () => copyInto(list, place) } }),
+        other: besidesMoving(list, place),
       }))
     setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed: own.length === 1 ? (name) => newFolderFor(list, own[0], name) : undefined })
   }
@@ -74,5 +80,5 @@ export function useFiling({ facts, asksFirst, move, sayReadOnly }: { facts: Thre
     }
   }
 
-  return { takes, mayCopy, fileInto, copyInto, chooseFolder }
+  return { takes, fileInto, besidesMoving, chooseFolder }
 }

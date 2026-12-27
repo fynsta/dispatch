@@ -120,6 +120,7 @@ export class FakeHost {
     this.calls = []
     this.refuseDelete = null
     this.refuseMove = false
+    this.refuseAppend = false
     this.refuseExpunge = false
     this.failConnect = 0
     this.failOpen = 0
@@ -555,6 +556,7 @@ export class FakeImapFlow extends EventEmitter {
 
   async append(path, content, flags = [], idate) {
     this.record('append', path, content, flags)
+    if (this.host.refuseAppend) return false
     const message = this.host.add(path, { source: content, flags, internalDate: idate })
     return this.host.uidplus ? { destination: path, uid: message.uid, uidValidity: this.host.box(path).uidValidity } : { destination: path }
   }

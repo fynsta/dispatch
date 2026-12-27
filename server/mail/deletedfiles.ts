@@ -6,7 +6,7 @@ import { refusal } from '../refusal.ts'
 import { messageIdIn } from '../text/mime.ts'
 import { size } from '../text/sizes.ts'
 import { locale, t } from '../text/words.ts'
-import { answered, toldOf, uidFor } from './changes.ts'
+import { answered, catchUpTo, uidFor } from './changes.ts'
 import { mayIn } from './foldernames.ts'
 import { destinationFor, folderFor, knownFolders, noFolder } from './folders.ts'
 import { fetchUid, inMailbox, type MailAccount } from './imap.ts'
@@ -149,7 +149,7 @@ async function keepLabels(account: MailAccount, { folder, uid }: Item, labels = 
   const others = [...labels].filter((label) => !['\\Sent', '\\Draft'].includes(label))
   if (!labelsAreFolders(account) || !others.length) return
   await inMailbox(account, folder, async (client) => {
-    await toldOf(client, folder, [uid])
+    await catchUpTo(client, folder, [uid])
     answered(client, await client.messageFlagsAdd(String(uid), others, { uid: true, useLabels: true }))
   })
 }

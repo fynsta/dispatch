@@ -731,6 +731,11 @@ describe('sent mail and drafts', () => {
     expect([...copy.flags]).toEqual(['\\Seen'])
   })
 
+  it('says so when the server refuses the copy of sent mail', async () => {
+    host.refuseAppend = true
+    await expect(drafts.saveToSent(imapAccount(), raw)).rejects.toThrow('The server refused to save the message.')
+  })
+
   it('files nothing without a Sent folder', async () => {
     host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
     await drafts.saveToSent(imapAccount(), raw)

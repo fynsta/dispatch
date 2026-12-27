@@ -614,6 +614,17 @@ describe('labels', () => {
     expect(subjects()).toEqual(['Offsite'])
   })
 
+  it('labels with ⌥↵ rather than copying within Gmail', async () => {
+    const server = await start(labelled())
+    press('v')
+    await userEvent.type(screen.getByPlaceholderText('Move to folder…'), 'Travel')
+    expect(document.querySelector('.palette-item[data-selected]')).toHaveTextContent('Label ⌥↵')
+    fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter', altKey: true })
+    await waitFor(() => expect(server.requests('POST labels')[0].body).toMatchObject({ add: ['Travel'], remove: [] }))
+    expect(server.requests('POST copy')).toHaveLength(0)
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+
   it('says where there are folders, not labels', async () => {
     await start()
     press('j')

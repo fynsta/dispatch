@@ -146,6 +146,8 @@ export default {
   '{n} moved to {folder}': '{n} nach {folder} bewegt',
   'Feed items can’t be moved to a folder.': 'Feed-Beiträge können nicht in einen Ordner bewegt werden.',
   '{folder} in {account}': '{folder} in {account}',
+  '{n} message was left out: {error}': '{n} Nachricht wurde ausgelassen: {error}',
+  '{n} messages were left out: {error}': '{n} Nachrichten wurden ausgelassen: {error}',
   'Copied to {folder}': 'Nach {folder} kopiert',
   '{n} copied to {folder}': '{n} nach {folder} kopiert',
   'New folder {name}': 'Neuer Ordner {name}',

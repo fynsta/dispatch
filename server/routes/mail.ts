@@ -12,7 +12,7 @@ import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import { restOf, shownSources, sourceOf } from '../mail/sources.ts'
 import { downloadingAccounts } from '../mail/downloading.ts'
-import { copyMail, labelMail, moveMail, moveToNamed } from '../mail/moving.ts'
+import { copyMail, labelMail, moveMail, moveToNamed, PartlyMoved } from '../mail/moving.ts'
 import { bookedIn } from '../bookings/kinds.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
@@ -21,7 +21,7 @@ import { misfit, withRest, type Context } from './shared.ts'
 import * as folderEdits from '../mail/folderedits.ts'
 import * as categories from '../mail/categories.ts'
 import * as finding from '../mail/finding.ts'
-import { routes } from '../api/mail.ts'
+import { routes, type Conversation, type Item, type Moved, type Moves } from '../api/mail.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
 
@@ -176,9 +176,21 @@ export function mailRoutes(server: Express, { withdrawRead, broadcast }: Context
     await sourceOf(accountId).refresh(folder)
     res.json({})
   })
-  app.post('/api/copy', async (req, res) => res.json({ undo: await copyMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to) }))
 
-  app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to, req.body.forGood) }))
+  const wholeOf = async ({ items, conversations = [] }: { items: Item[]; conversations?: Conversation[] }) => [...items, ...(await restOf(conversations))]
+
+  const movesOf = (moving: Promise<Moved[]>): Promise<Moves> =>
+    moving.then(
+      (undo) => ({ undo }),
+      (error) => {
+        if (error instanceof PartlyMoved) return { undo: error.undo, left: { messages: error.left, error: error.message } }
+        throw error
+      },
+    )
+
+  app.post('/api/copy', async (req, res) => res.json(await movesOf(copyMail(await wholeOf(req.body), req.body.to))))
+
+  app.post('/api/move', async (req, res) => res.json(await movesOf(moveMail(await wholeOf(req.body), req.body.to, req.body.forGood))))
 
   app.post('/api/files/delete', async (req, res) => {
     const { item, files } = req.body

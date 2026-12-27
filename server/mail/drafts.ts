@@ -4,12 +4,12 @@ import * as log from '../log.ts'
 import { folderFor, noFolder } from './folders.ts'
 import { about, imap, inMailbox, opened, type MailAccount } from './imap.ts'
 import { labelsAreFolders } from './providers.ts'
-import { saveInto } from './saving.ts'
+import { saveInto, upload } from './saving.ts'
 import { readMessage } from './reading.ts'
 import { formatPerson, peopleIn } from '../text/addresses.ts'
 import { isTime } from '../text/dates.ts'
 import type { Draft, Saved } from '../api/compose.ts'
-import { expunge, toldOf } from './changes.ts'
+import { catchUpTo, expunge } from './changes.ts'
 import { parseHtmlFragment } from '../text/html.ts'
 import { htmlToMarkdown } from '../text/htmlToMarkdown.ts'
 import { messageIdIn } from '../text/mime.ts'
@@ -36,7 +36,7 @@ export async function draftReplies(account: MailAccount) {
 
 export async function saveToSent(account: MailAccount, raw: Buffer) {
   const sent = await folderFor(account, 'sent')
-  if (sent) await (await imap(account)).append(sent, raw, ['\\Seen'])
+  if (sent) await upload(account, sent, raw, ['\\Seen'])
 }
 
 export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { folder: string; uid: number | null; uidvalidity?: number | string } | null): Promise<Omit<Saved, 'accountId'>> {
@@ -59,7 +59,7 @@ export async function discardDraft(account: MailAccount, { folder, uid, uidvalid
   if (!uid) return
   const anew = await inMailbox(account, folder, async (client) => {
     if (uidvalidity && String(opened(client).uidValidity) !== String(uidvalidity)) return true
-    await toldOf(client, folder, [uid])
+    await catchUpTo(client, folder, [uid])
     await expunge(client, [Number(uid)])
     return false
   })

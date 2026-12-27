@@ -44,20 +44,43 @@ export async function undoMove(move: Moved) {
 }
 
 export async function moveMail(items: Item[], to: MoveTo, forGood = false): Promise<Moved[]> {
-  if (typeof to === 'string') return moveWithin(items, { role: to, ...(forGood && { forGood }) })
+  if (typeof to === 'string') return inTurn(await stepsWithin(items, { role: to, ...(forGood && { forGood }) }))
   const { own = [], others = [] } = Object.groupBy(items, (item) => (item.accountId === to.accountId ? 'own' : 'others'))
   await refuseLeaving(others)
   if (others.length) await refuseArriving(to)
-  const within = await moveWithin(own, { path: to.path })
-  return [...(await bringEach(others, to, moveAcross)), ...within]
+  return inTurn([...(await stepsWithin(own, { path: to.path })), ...stepsInto(others, to, moveAcross)])
 }
 
-async function moveWithin(items: Item[], to: To) {
+type Step = { messages: number; take: () => Promise<Moved | null> }
+
+export class PartlyMoved extends Error {
+  readonly undo: Moved[]
+  readonly left: number
+  constructor(undo: Moved[], left: number, cause: Error) {
+    super(cause.message, { cause })
+    this.undo = undo
+    this.left = left
+  }
+}
+
+async function inTurn(steps: Step[]) {
+  const undo: Moved[] = []
+  for (const [i, step] of steps.entries()) {
+    try {
+      const moved = await step.take()
+      if (moved) undo.push(moved)
+    } catch (error) {
+      if (!undo.length) throw error
+      throw new PartlyMoved(undo, steps.slice(i).reduce((n, { messages }) => n + messages, 0), error as Error)
+    }
+  }
+  return undo
+}
+
+async function stepsWithin(items: Item[], to: To): Promise<Step[]> {
   const groups = byFolder(items)
   for (const { accountId, folder } of groups) await refuseUnallowed(sourceOf(accountId), folder, to)
-  const moves: (Moved | null)[] = []
-  for (const { accountId, folder, items } of groups) moves.push(await moveIn(sourceOf(accountId), folder, items, to))
-  return moves.filter((moved) => moved !== null)
+  return groups.map(({ accountId, folder, items }) => ({ messages: items.length, take: () => moveIn(sourceOf(accountId), folder, items, to) }))
 }
 
 export async function moveToNamed(items: Item[], name: string) {
@@ -76,14 +99,12 @@ async function makeMissingFolder(accountId: string, path: string) {
 
 export async function copyMail(items: Item[], to: FolderPlace) {
   await refuseArriving(to)
-  return bringEach(items, to, outbox.copyInto)
+  return inTurn(stepsInto(items, to, outbox.copyInto))
 }
 
-async function bringEach(items: Item[], { accountId, path }: FolderPlace, bring: typeof outbox.copyInto) {
+function stepsInto(items: Item[], { accountId, path }: FolderPlace, bring: typeof outbox.copyInto): Step[] {
   const into = { account: getAccount(accountId), path }
-  const brought: Moved[] = []
-  for (const item of items) brought.push(await bring({ account: getAccount(item.accountId), path: item.folder }, item, into))
-  return brought
+  return items.map((item) => ({ messages: 1, take: () => bring({ account: getAccount(item.accountId), path: item.folder }, item, into) }))
 }
 
 const moveAcross: typeof outbox.copyInto = async (from, original, into) => {

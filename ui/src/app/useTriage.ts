@@ -6,25 +6,26 @@ import { feedsCannot, isFeed, threadFacts, type Destination, type ThreadFacts } 
 import { many, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { useContextMenu } from '../components/ContextMenu'
-import { describe, snoozeChoices } from '../times'
+import { describe } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import type { Undo } from './screen'
-import { useFiling } from './useFiling'
+import { mailIn, useFiling } from './useFiling'
 import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
 import { useMarking } from './useMarking'
 import { useMuting } from './useMuting'
 import { usePages } from './usePages'
-import { useUndoably } from './useUndoably'
+import { useSnoozing } from './useSnoozing'
 import { useUnsubscribing } from './useUnsubscribing'
 import type { Answer } from '../../../server/api/routes.ts'
-import type { MailingList, Summary } from '../../../server/api/mail.ts'
+import type { MailingList, Moves, Summary } from '../../../server/api/mail.ts'
 import { onConversations, type ConversationActionId } from './actions'
 
 export type AsksFirst = (list: Thread[], title: string, confirm: string, run: () => void) => boolean
+export type AsksToMove = (list: Thread[], to: Destination, run: () => void) => boolean
 export type Move = (list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) => Promise<unknown>
 
 const isSnooze = (to: Destination): to is { until: Date } => typeof to === 'object' && 'until' in to
@@ -58,13 +59,12 @@ export function useTriage({
   taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => void
   unfollow: (ids: string[]) => void
 }) {
-  const { accounts, notify, k, folders, refreshFolders, refreshUnread, uncountDrafts, muted, draftReplies, scheduled, isOwn, nameOf } = useData()
+  const { accounts, notify, k, folders, refreshFolders, refreshUnread, uncountDrafts, muted, draftReplies, isOwn, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
-  const sendUndoably = useUndoably()
   const { viewRole, viewKey, latestView } = useView()
   const { latest, hold, takeOut, settled, threads, all: bulk, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn, nameOf })
-  const { folderNameOf, placeNameFor, goesForGood, mayMove, isShared, snoozesHere, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, mayMarkDone } = facts
+  const { folderNameOf, placeNameFor, goesForGood, mayMove, snoozesHere, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, mayMarkDone } = facts
   const { openPage, opensPage, openInBrowser } = usePages()
   const asked = useRef<Thread[] | null>(null)
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
@@ -77,13 +77,16 @@ export function useTriage({
     return true
   }
 
+  const asksToMove = (list: Thread[], to: Destination, run: () => void) => asksFirst(list, ...moveQuestion(list, to, placeNameFor), run)
+
   const { markRead, readOnOpen, star, readUndoably, toggleRead } = useMarking({ facts, asksFirst })
   const { mutingOf, toggleMute, mailingListOf, toggleMuteList, muteListLabel } = useMuting({ facts, asksFirst, move })
+  const { snoozeRequest, snooze, wakeOf } = useSnoozing({ facts, asksToMove, move })
   const { unsubscribe, unsubscribesInOneClick, unsubscribeFromAll } = useUnsubscribing({ facts, asksFirst, move, unfollow })
 
   function remove(list: Thread[], done: string) {
     if (!list.length) return
-    if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash', placeNameFor), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
+    if (list.every(isDrafts)) return asksToMove(list, 'trash', () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
     const doomed = list.filter(goesForGood)
     if (!doomed.length) return move(list, 'trash', done)
     const from = doomed.every((t) => facts.roleOf(t) === 'spam') ? 'spam' : 'trash'
@@ -114,13 +117,16 @@ export function useTriage({
 
   const sayReadOnly = (list: Thread[]) => notify(t('You may read mail in {folder}, but not move or delete it.', { folder: folderNameOf(list.find((t) => !mayMove([t]))!) }))
 
-  const snoozeRequest = (list: Thread[], at: Date) => call('POST /api/snooze', { threads: list.map((t) => t.conversation()), at: at.toISOString() })
+  function sayLeft({ left }: Partial<Moves>) {
+    if (!left) return
+    notify(tn(left.messages, '{n} message was left out: {error}', '{n} messages were left out: {error}', { error: left.error }), true)
+    latest.current.refresh()
+  }
 
   function moveRequest(list: Thread[], to: Destination) {
     if (isSnooze(to)) return snoozeRequest(list, to.until)
     if (isMute(to)) return mutingOf(list, to.list).mute()
-    const items = list.flatMap((t) => t.messages).map(itemOf)
-    return call('POST /api/move', { items, conversations: list.map((t) => t.conversation()), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
+    return call('POST /api/move', { ...mailIn(list), to, ...(to === 'trash' && list.some(goesForGood) && { forGood: true }) })
   }
 
   function askForDoneFolders(accountIds: string[], then: () => void) {
@@ -140,7 +146,7 @@ export function useTriage({
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
     if (!mayMove(list) && !(isSnooze(to) && snoozesHere(list))) return sayReadOnly(list)
-    if (asksFirst(list, ...moveQuestion(list, to, placeNameFor), () => move(list, to, done, undoneBy))) return
+    if (asksToMove(list, to, () => move(list, to, done, undoneBy))) return
     const send = () => sendMove(list, to, done, undoneBy)
     const without = to === 'archive' || isMute(to) ? list.filter((t) => !hasDoneFolder(t)) : []
     if (without.length) return askForDoneFolders([...new Set(without.map((t) => t.accountId))], send)
@@ -175,7 +181,7 @@ export function useTriage({
     if (to === 'trash' && list.every(goesForGood)) notify(done)
     else if (undoneBy) undoneBy(undo)
     else (remember(undo), notify(done, true))
-    await settled(request)
+    if (await settled(request)) sayLeft(await request)
     refreshUnread()
   }
 
@@ -189,7 +195,7 @@ export function useTriage({
       if (list.every(isDoneUnshared)) return notify(t('Mail here can’t be marked done, as its Done folder isn’t shared with you.'))
       return notify(t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
     }
-    if (asksFirst(list, ...moveQuestion(list, 'archive', placeNameFor), () => markDone(list, undoneBy))) return
+    if (asksToMove(list, 'archive', () => markDone(list, undoneBy))) return
     if (allowed.some(isFeed)) readUndoably(allowed)
     else move(allowed, 'archive', tn(allowed.length, 'Marked done', '{n} marked done'), undoneBy)
   }
@@ -210,37 +216,8 @@ export function useTriage({
     move(list, 'spam', done)
   }
 
-  function snooze(list: Thread[]) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'), notify)) return
-    if (list.some(goesForGood)) return notify(t('Mail in Spam or Trash isn’t snoozed.'))
-    if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
-    const pick = (at: Date) => {
-      const done = snoozesHere(list)
-        ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: describe(at, new Date(), { inSentence: true }) })
-        : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: describe(at, new Date(), { inSentence: true }) })
-      if (viewRole !== 'snoozed') return move(list, { until: at }, done)
-      if (asksFirst(list, ...moveQuestion(list, { until: at }, placeNameFor), () => pick(at))) return
-      setChecked(new Set())
-      const wokeAt = Map.groupBy(list, (thread) => snoozeJobOf(thread)?.at)
-      const request = snoozeRequest(list, at)
-      if (wokeAt.has(undefined)) return void settled(request).then((sent) => sent && notify(done))
-      sendUndoably(request, done, () => Promise.all([...wokeAt].map(([was, threads]) => snoozeRequest(threads, new Date(was as string)))))
-    }
-    setOverlay({ name: 'when', title: t('Snooze until'), choices: snoozeChoices(), onPick: pick })
-  }
-
-  function snoozeJobOf(thread: Thread) {
-    const inThread = (m: { uid?: number | null; messageId: string | null }) => thread.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
-    return scheduled.snoozed.find((j) => j.accountId === thread.accountId && j.folder === thread.folder && j.messages.some(inThread))
-  }
-
-  function wakeOf(thread: Thread) {
-    const job = snoozeJobOf(thread)
-    return job && describe(new Date(job.at))
-  }
-
-  const { chooseFolder, ...filing } = useFiling({ facts, asksFirst, move, sayReadOnly })
   const { shownLabels, chooseLabels, labelAs, labelMenu } = useLabels({ labelsOf: facts.labelsOf, asksFirst })
+  const { chooseFolder, ...filing } = useFiling({ facts, asksFirst, move, sayReadOnly, labelAs, sayLeft })
   const drag = useMailDrag({ mayMove, labelAs, ...filing })
 
   const { openAt, menu: rowMenu } = useContextMenu({ withKeys: true })

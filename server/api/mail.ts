@@ -274,6 +274,9 @@ export type FolderPlace = v.InferOutput<typeof FolderPlace>
 /** Where messages are moved: their account's folder with that role, or an account's folder. */
 export const MoveTo = v.union([MoveRole, FolderPlace])
 export type MoveTo = v.InferOutput<typeof MoveTo>
+/** How to undo moves or copies, and, where they stopped partway, how many messages are `left` where they were and why. */
+export const Moves = v.object({ undo: v.array(Moved), left: v.optional(v.object({ messages: v.number(), error: v.string() })) })
+export type Moves = v.InferOutput<typeof Moves>
 /** What undoing moves restored: each message's folder, its UID before (`was`) and its UID there now, where known. */
 export const Restored = v.object({ accountId: v.string(), folder: v.string(), was: v.nullable(v.number()), uid: v.optional(v.nullable(v.number())) })
 export type Restored = v.InferOutput<typeof Restored>
@@ -438,8 +441,8 @@ export const routes = {
   // can't be reached); feeds fetch those in `folder` (all feeds if omitted).
   'POST /api/refresh': { body: v.object({ accountId: v.string(), folder: v.optional(v.string()) }), answer: nothing },
   // `forGood` lets mail moved to Trash from Trash or Spam be deleted.
-  'POST /api/move': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: MoveTo, forGood: v.optional(v.boolean()) }), answer: v.object({ undo: v.array(Moved) }) },
-  'POST /api/copy': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: FolderPlace }), answer: v.object({ undo: v.array(Moved) }) },
+  'POST /api/move': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: MoveTo, forGood: v.optional(v.boolean()) }), answer: Moves },
+  'POST /api/copy': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: FolderPlace }), answer: Moves },
   // Swaps files of a message for small text files that say so: `files` are their places in its summary's `files`.
   'POST /api/files/delete': { body: v.object({ item: Item, files: v.array(v.number()) }), answer: Resaved },
   'POST /api/files/undelete': { body: Resaved, answer: nothing },

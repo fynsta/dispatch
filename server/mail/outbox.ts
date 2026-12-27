@@ -111,7 +111,7 @@ export function start(onEvent: (event: OutboxEvent) => void) {
 onWaiting(() => changed())
 
 export function list(): Outbox {
-  const mail = waiting.all().filter(({ action }) => !isAfter(action)).map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
+  const mail = waiting.all().filter(({ action }) => !awaitsUpload(action)).map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
   return { offline: reach.downList(), cutOff: reach.mailCutOff(), waiting: [...mail, ...waitingEverywhere().map(({ line, ...listed }) => listed)] }
 }
 
@@ -193,27 +193,27 @@ function uidNow(accountId: string, folder: string, uid: number) {
 export type Place = { account: Account; path: string }
 type Original = { uid: number; messageId?: string | null }
 
-function now({ account, path }: Place, { uid, messageId = null }: Original) {
+function current({ account, path }: Place, { uid, messageId = null }: Original) {
   const known = uidNow(account.id, path, uid) ?? cached.uidWith(account.id, path, messageId)
   if (known == null) throw refusal(404, t('This message is gone; it may have been moved.'))
   return { uid: known, messageId }
 }
 
 export async function copyInto(from: Place, original: Original, into: Place): Promise<Moved> {
-  const brought = await planBring(from, now(from, original), into, false)
+  const brought = await planBring(from, current(from, original), into, false)
   keepAll([brought.change])
   return brought.undo
 }
 
 export async function moveInto(from: Place, asked: Original, into: Place, bin: string): Promise<Moved> {
-  const original = now(from, asked)
+  const original = current(from, asked)
   const brought = await planBring(from, original, into, true)
   const { undo, change } = await planMove(from.account, from.path, [original], { path: bin }, bin)
   const [, queued] = keepAll([brought.change, () => ({ ...change(), after: brought.undo.queued })])
   return { ...undo, queued, copy: brought.undo }
 }
 
-async function planBring({ account, path }: Place, { uid, messageId }: ReturnType<typeof now>, into: Place, leaves: boolean) {
+async function planBring({ account, path }: Place, { uid, messageId }: ReturnType<typeof current>, into: Place, leaves: boolean) {
   const bin = await mailFolders.destinationFor(into.account, into.path, 'trash')
   if (!cached.kept(account.id, path, uid)) await fetchInto(account, path, uid)
   const m = cached.kept(account.id, path, uid)
@@ -364,7 +364,7 @@ function renameIn(list: Folder[], moved: { from: string; to: string }[], path: s
   return list.map((f) => (f.path === path ? { ...f, ...renamed } : { ...f, path: after(f.path) as string, parent: after(f.parent) }))
 }
 
-const isAfter = (action: Action) => action.kind === 'move' && Boolean(action.after)
+const awaitsUpload = (action: Action) => action.kind === 'move' && Boolean(action.after)
 
 const pairOf = (action: Action) => (action.kind === 'move' && action.after) || action.id
 
@@ -439,7 +439,7 @@ function putFoldersBack(action: Action) {
 
 export function forget(accountId: string) {
   if (!database() || !waits(accountId)) return
-  const left = keptFor(accountId).flatMap(withItsPair).filter(({ action }) => action.accountId !== accountId && isAfter(action))
+  const left = keptFor(accountId).flatMap(withItsPair).filter(({ action }) => action.accountId !== accountId && awaitsUpload(action))
   putBack(left)
   for (const { action } of left) calledOffWith(action)
   waiting.forget(accountId)
@@ -480,11 +480,11 @@ function nextOf(accountId: string): Entry | null {
 }
 
 function isHeld(action: Action) {
-  if (action.kind !== 'bring') return isAfter(action)
+  if (action.kind !== 'bring') return awaitsUpload(action)
   const { accountId, from } = action
   if (accountId === from.accountId || bringing.isKept(action) || !findAccount(from.accountId)) return false
   if (reach.isDown(from.accountId)) return true
-  return !bringing.originalsOf(action).length && keptFor(from.accountId).some((a) => !isAfter(a) && uidsIn(a, from.folder).includes(from.uid))
+  return !bringing.originalsOf(action).length && keptFor(from.accountId).some((a) => !awaitsUpload(a) && uidsIn(a, from.folder).includes(from.uid))
 }
 
 function startUnlessDown(accountId: string) {

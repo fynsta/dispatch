@@ -1315,6 +1315,16 @@ describe('folders', () => {
     expect(new Set(server.requests('POST move')[0].body.items.map((i: { accountId: string }) => i.accountId))).toEqual(new Set(['a1', 'a2']))
   })
 
+  it('says what stayed when a move stops partway, keeping Undo', async () => {
+    const server = await start(twoAccounts())
+    server.on('POST move', ({ body: { items: [{ accountId, folder, uid }] } }) => ({ undo: [{ accountId, from: 'Trash', to: folder, messages: [{ was: uid, uid, messageId: null }] }], left: { messages: 2, error: 'Mailbox is full' } }))
+    press('v')
+    typeInPalette('Move to folder…', 'Projects')
+    fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter' })
+    await toasted('2 messages were left out: Mailbox is full')
+    expect(within(toast()).getByRole('button', { name: /Undo/ })).toBeInTheDocument()
+  })
+
   it('goes to each folder by its role with G and a key', async () => {
     const server = inbox()
     server.folders.a1 = [...FOLDERS, { path: 'Starred', name: 'Starred', role: 'starred' }, { path: 'All Mail', name: 'All Mail', role: 'all' }]

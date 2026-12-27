@@ -253,6 +253,19 @@ describe('moving mail to another account', () => {
     expect(changes.move).toHaveBeenCalledOnce()
   })
 
+  it('says what stayed, and how to undo the rest, when it stops partway', async () => {
+    const gone = { ...item(9), messageId: '<m9@example.com>' }
+    vi.mocked(saving.fetchInto).mockResolvedValue()
+    const stopped = await moving.moveMail([item(1), gone, item(2)], intoHome()).catch((error) => error)
+    expect(stopped).toBeInstanceOf(moving.PartlyMoved)
+    expect(stopped).toMatchObject({ left: 2, message: 'This message is gone; it may have been moved.' })
+    expect(stopped.undo).toHaveLength(1)
+    await settled()
+    await schedule.undoMoves(stopped.undo)
+    await settled()
+    expect(inFolder(work, 'INBOX').toSorted()).toEqual(['Invoice', 'Lease'])
+  })
+
   it('refuses another account’s Trash', async () => {
     await expect(moving.moveMail([item(1)], { accountId: home.id, path: 'Trash' })).rejects.toThrow('Mail can’t be moved into Trash.')
   })

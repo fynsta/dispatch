@@ -20,7 +20,8 @@ export async function upload(account: MailAccount, folder: string, raw: Buffer, 
   const client = await imap(account)
   const saved = answered(client, await client.append(folder, raw, flags, date))
   if (!saved) throw new Error(t('The server refused to save the message.'))
-  return saved.uid ? saved : newestWithItsId(account, folder, raw)
+  if (saved.uid) return saved
+  return newestWithItsId(account, folder, raw).catch((error) => (log.warn('saving: could not find the message saved', { ...about(account), error }), {}))
 }
 
 // A host without UIDPLUS doesn't report the UID it assigned; the message is the newest with its Message-ID.

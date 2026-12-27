@@ -13,17 +13,15 @@ import type { Place } from './useFiling'
 
 export function useMailDrag({
   mayMove,
-  mayCopy,
   takes,
   fileInto,
-  copyInto,
+  besidesMoving,
   labelAs,
 }: {
   mayMove: (list: Thread[]) => boolean
-  mayCopy: (list: Thread[], place: Place) => boolean
   takes: (list: Thread[], place: Place) => boolean
   fileInto: (list: Thread[], place: Place) => void
-  copyInto: (list: Thread[], place: Place) => void
+  besidesMoving: (list: Thread[], place: Place) => { run: () => void } | undefined
   labelAs: (list: Thread[], name: string) => void
 }) {
   const { folders } = useData()
@@ -54,7 +52,7 @@ export function useMailDrag({
     if (list && to.label) return list.every((t) => t.accountId === to.account)
     const place = placeOf(to)
     if (!list || !place || !takes(list, place)) return false
-    return copying ? mayCopy(list, place) : mayMove(list)
+    return copying ? Boolean(besidesMoving(list, place)) : mayMove(list)
   }
 
   function dropThreads(to: View, copying: boolean) {
@@ -62,7 +60,7 @@ export function useMailDrag({
     dragged.current = null
     if (list && to.label) return labelAs(list, to.label)
     const place = placeOf(to)
-    if (list && place) (copying ? copyInto : fileInto)(list, place)
+    if (list && place) copying ? besidesMoving(list, place)?.run() : fileInto(list, place)
   }
 
   return {
