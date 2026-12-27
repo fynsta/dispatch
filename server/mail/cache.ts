@@ -200,22 +200,40 @@ export function remove(accountId: string, path: string, uids: number[]) {
   inTransaction(() => uids.forEach((uid) => drop.run(accountId, path, uid)))
 }
 
+type Place = { accountId: string; folder: string; uid: number }
+
+function cloning(db: DatabaseSync) {
+  const { columns } = db.prepare("SELECT group_concat(name, ', ') AS columns FROM pragma_table_info('messages') WHERE name NOT IN ('account', 'folder', 'uid')").get() as { columns: string }
+  const messages = db.prepare(`INSERT INTO messages (account, folder, uid, ${columns}) SELECT ?, ?, ?, ${columns} FROM messages WHERE rowid = ? RETURNING rowid`)
+  const refs = db.prepare('INSERT INTO refs (message, account, ref) SELECT ?, ?, ref FROM refs WHERE message = ?')
+  const pictures = db.prepare('INSERT INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')
+  return (rowid: number, { accountId, folder, uid }: Place) => {
+    const made = (messages.get(accountId, folder, uid, rowid) as { rowid: number }).rowid
+    refs.run(made, accountId, rowid)
+    pictures.run(made, rowid)
+    return made
+  }
+}
+
+export function bring(from: Place, to: Place) {
+  if (!db) return
+  const source = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(from.accountId, from.folder, from.uid) as { rowid: number } | undefined
+  if (!source) return
+  const made = cloning(db)(source.rowid, to)
+  db.prepare('UPDATE messages SET thread_id = NULL, email_id = NULL, labels = NULL, invite = NULL WHERE rowid = ?').run(made)
+}
+
 export function copy(accountId: string, from: string, to: string, pairs: { from: number; to?: number | null }[], { keep = false } = {}) {
   if (!db || !pairs.length) return
   const find = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?')
   const drop = db.prepare('DELETE FROM messages WHERE account = ? AND folder = ? AND uid = ?')
-  const { columns } = db.prepare("SELECT group_concat(name, ', ') AS columns FROM pragma_table_info('messages') WHERE name NOT IN ('account', 'folder', 'uid')").get() as { columns: string }
-  const clone = db.prepare(`INSERT INTO messages (account, folder, uid, ${columns}) SELECT account, ?, ?, ${columns} FROM messages WHERE rowid = ? RETURNING rowid`)
-  const refs = db.prepare('INSERT INTO refs (message, account, ref) SELECT ?, account, ref FROM refs WHERE message = ?')
-  const pictures = db.prepare('INSERT INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')
+  const clone = cloning(db)
   inTransaction(() => {
     for (const pair of pairs) {
       const source = (find.get(accountId, from, pair.from) as { rowid: number } | undefined)
       if (source && pair.to && (from !== to || pair.to !== pair.from)) {
         drop.run(accountId, to, pair.to)
-        const made = (clone.get(to, pair.to, source.rowid) as { rowid: number }).rowid
-        refs.run(made, source.rowid)
-        pictures.run(made, source.rowid)
+        clone(source.rowid, { accountId, folder: to, uid: pair.to })
       }
       if (!keep) drop.run(accountId, from, pair.from)
     }

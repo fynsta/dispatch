@@ -12,7 +12,7 @@ import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import { restOf, shownSources, sourceOf } from '../mail/sources.ts'
 import { downloadingAccounts } from '../mail/downloading.ts'
-import { labelMail, moveMail, moveToNamed } from '../mail/moving.ts'
+import { copyMail, labelMail, moveMail, moveToNamed } from '../mail/moving.ts'
 import { bookedIn } from '../bookings/kinds.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
@@ -176,6 +176,8 @@ export function mailRoutes(server: Express, { withdrawRead, broadcast }: Context
     await sourceOf(accountId).refresh(folder)
     res.json({})
   })
+  app.post('/api/copy', async (req, res) => res.json({ undo: await copyMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to) }))
+
   app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to, req.body.forGood) }))
 
   app.post('/api/files/delete', async (req, res) => {

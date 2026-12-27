@@ -26,9 +26,11 @@ import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder, Moved } from '../api/mail.ts'
 import type { ServerEvent } from '../events.ts'
 import type { ImapFlow } from 'imapflow'
-import { affectsWholeFolder, changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type DiscardAction, type Flag, type FlagAction, type MoveAction, type RestoreAction, type Thread, type To, type Unkept } from './outboxActions.ts'
+import { affectsWholeFolder, changesFolderList, changesFolders, describe, given, mustFollow, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type BringAction, type DiscardAction, type Flag, type FlagAction, type MoveAction, type RestoreAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
+import { fetchInto, keepInCopy } from './saving.ts'
+import * as bringing from './bringing.ts'
 import * as categories from './categories.ts'
 import * as mailFolders from './folders.ts'
 import * as connections from './connections.ts'
@@ -55,9 +57,9 @@ const waiting = waitingTable<Action, { seq: number; account: string; action: str
 const keptFor = (accountId: string): Action[] => waiting.of(accountId).map((row) => row.action)
 export const labelsWaiting = (accountId: string) => keptFor(accountId).some((a) => a.kind === 'label')
 const keptAs = (id: string) => waiting.all().find((row) => row.action.id === id)
-function rewrite(accountId: string, change: (action: Action) => Action) {
+function rewrite(rows: { seq: number; action: Action }[], change: (action: Action) => Action) {
   inTransaction(() => {
-    for (const { seq, action } of waiting.of(accountId)) {
+    for (const { seq, action } of rows) {
       const after = change(action)
       if (after !== action) waiting.set(seq, after)
     }
@@ -99,6 +101,7 @@ export function start(onEvent: (event: OutboxEvent) => void) {
   const unlisten = reach.onChange((accountId: string, up: boolean) => {
     changed()
     if (up && waits(accountId)) accounts.start(accountId)
+    if (up) startBringingFrom(accountId)
   })
   const timer = scheduler.every(RETRY_WAITING_EVERY, probe)
   stop = () => (unlisten(), timer.stop())
@@ -108,7 +111,7 @@ export function start(onEvent: (event: OutboxEvent) => void) {
 onWaiting(() => changed())
 
 export function list(): Outbox {
-  const mail = waiting.all().map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
+  const mail = waiting.all().filter(({ action }) => !isAfter(action)).map(({ action: a }) => ({ id: a.id, accountId: a.accountId, place: findAccount(a.accountId)?.email ?? a.accountId, what: describe(a), ...(a.wake && { wakes: true }) }))
   return { offline: reach.downList(), cutOff: reach.mailCutOff(), waiting: [...mail, ...waitingEverywhere().map(({ line, ...listed }) => listed)] }
 }
 
@@ -145,37 +148,97 @@ export async function move(account: Account, path: string, messages: { uid: numb
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
   const destination = to.path ?? (await mailFolders.destinationFor(account, path, to.role as string))
-  const uids = messages.map((m) => m.uid)
-  const subjects = subjectsOf(account, path, uids)
-  const uidvalidity = validity(account.id, path)
-  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: path, uids }), (state, roles) => gmailCopy.moved(state, roles, path, destination))
   if (destination === path) {
     if (to.role !== 'trash') return null
     if (!to.forGood) throw refusal(409, t('Mail in Trash or Spam would be deleted for good. Delete it in Dispatch.'))
-    const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
+    const uids = messages.map((m) => m.uid)
+    const about = await leaving(account, path, uids, destination)
     keep(() => {
       cache.remove(account.id, path, uids)
-      return { kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity, ...gmail() }
+      return { kind: 'move', to, messages: messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null })), ...about() }
     })
     return null
   }
+  const { undo, change } = await planMove(account, path, messages, to, destination)
+  return { ...undo, queued: keep(change) }
+}
+
+async function leaving(account: Account, path: string, uids: number[], destination: string) {
+  const about = { accountId: account.id, folder: path, destination, subjects: subjectsOf(account, path, uids), uidvalidity: validity(account.id, path) }
+  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: path, uids }), (state, roles) => gmailCopy.moved(state, roles, path, destination))
+  return () => ({ ...about, ...gmail() })
+}
+
+async function planMove(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To, destination: string) {
+  const about = await leaving(account, path, messages.map((m) => m.uid), destination)
   const moved = messages.map((m) => {
     const there = cached.uidWith(account.id, destination, m.messageId)
     return { was: m.uid, uid: there ?? standIn(), messageId: m.messageId ?? null, kept: there != null }
   })
-  const id = keep(() => {
-    cache.copy(account.id, path, destination, moved.filter((m) => !m.kept).map((m) => ({ from: m.was, to: m.uid })))
-    cache.remove(account.id, path, moved.filter((m) => m.kept).map((m) => m.was))
-    return { kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects, uidvalidity, ...gmail() }
-  })
-  return { accountId: account.id, from: destination, to: path, messages: moved.map(({ was, uid, messageId }) => ({ was, uid, messageId })), queued: id }
+  return {
+    undo: { accountId: account.id, from: destination, to: path, messages: moved.map(({ was, uid, messageId }) => ({ was, uid, messageId })) },
+    change(): Unkept<MoveAction> {
+      cache.copy(account.id, path, destination, moved.filter((m) => !m.kept).map((m) => ({ from: m.was, to: m.uid })))
+      cache.remove(account.id, path, moved.filter((m) => m.kept).map((m) => m.was))
+      return { kind: 'move', to, messages: moved, ...about() }
+    },
+  }
+}
+
+function uidNow(accountId: string, folder: string, uid: number) {
+  const now = replaced.get(key(accountId, folder, uid))
+  return now === undefined ? uid : now
+}
+
+export type Place = { account: Account; path: string }
+type Original = { uid: number; messageId?: string | null }
+
+function now({ account, path }: Place, { uid, messageId = null }: Original) {
+  const known = uidNow(account.id, path, uid) ?? cached.uidWith(account.id, path, messageId)
+  if (known == null) throw refusal(404, t('This message is gone; it may have been moved.'))
+  return { uid: known, messageId }
+}
+
+export async function copyInto(from: Place, original: Original, into: Place): Promise<Moved> {
+  const brought = await planBring(from, now(from, original), into, false)
+  keepAll([brought.change])
+  return brought.undo
+}
+
+export async function moveInto(from: Place, asked: Original, into: Place, bin: string): Promise<Moved> {
+  const original = now(from, asked)
+  const brought = await planBring(from, original, into, true)
+  const { undo, change } = await planMove(from.account, from.path, [original], { path: bin }, bin)
+  const [, queued] = keepAll([brought.change, () => ({ ...change(), after: brought.undo.queued })])
+  return { ...undo, queued, copy: brought.undo }
+}
+
+async function planBring({ account, path }: Place, { uid, messageId }: ReturnType<typeof now>, into: Place, leaves: boolean) {
+  const bin = await mailFolders.destinationFor(into.account, into.path, 'trash')
+  if (!cached.kept(account.id, path, uid)) await fetchInto(account, path, uid)
+  const m = cached.kept(account.id, path, uid)
+  if (!m) throw refusal(404, t('This message is gone; it may have been moved.'))
+  const id = randomUUID()
+  const stand = standIn()
+  return {
+    undo: { accountId: into.account.id, from: into.path, to: bin, messages: [{ was: uid, uid: stand, messageId }], queued: id },
+    change(): Unkept<BringAction> {
+      cache.bring({ accountId: account.id, folder: path, uid }, { accountId: into.account.id, folder: into.path, uid: stand })
+      const flags = Object.entries(cache.FLAG_FIELDS).flatMap(([flag, field]) => (field !== 'draft' && m[field] ? [flag] : []))
+      return { id, kind: 'bring', accountId: into.account.id, from: { accountId: account.id, folder: path, uid, uidvalidity: validity(account.id, path) }, folder: into.path, uid: stand, messageId, flags, date: m.date, leaves, subjects: [m.subject] }
+    },
+  }
 }
 
 export async function restore(account: Account, move: Moved, { wake = false } = {}): Promise<Back[] | null> {
-  const queued = move.queued && keptAs(move.queued)
-  if (queued && accounts.doing(account.id) === queued.seq) await doneWith(account.id, queued.action.id)
-  if (queued && keptAs(queued.action.id)) return cancel(queued.action.id)
-  const resolved: { from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[] } = { ...move, messages: move.messages.map((m) => (m.uid != null && m.uid < 0 && replaced.has(key(account.id, move.from, m.uid)) ? { ...m, uid: replaced.get(key(account.id, move.from, m.uid)) } : m)) }
+  if (move.copy) {
+    const together = await callOffWaiting(move.copy)
+    if (together !== undefined) return together
+    await restore(getAccount(move.copy.accountId), move.copy)
+  }
+  const calledOff = await callOffWaiting(move)
+  if (calledOff !== undefined) return calledOff
+  const resolved = { ...move, messages: move.messages.map((m) => ({ ...m, uid: m.uid == null ? m.uid : uidNow(account.id, move.from, m.uid) })) }
   if (wake && !holding(account.id)) {
     try {
       return await changes.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.uid != null && m.uid < 0 ? { ...m, uid: null } : m)) })
@@ -194,6 +257,13 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
     return { kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }), ...gmail() }
   })
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
+}
+
+async function callOffWaiting({ accountId, queued }: Pick<Moved, 'accountId' | 'queued'>) {
+  const row = queued && keptAs(queued)
+  if (!row) return undefined
+  if (accounts.doing(accountId) === row.seq) await doneWith(accountId, queued)
+  return keptAs(queued) ? cancel(queued) : undefined
 }
 
 export async function label(account: Account, conversations: Thread[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }, subjects: string[] = []) {
@@ -294,15 +364,26 @@ function renameIn(list: Folder[], moved: { from: string; to: string }[], path: s
   return list.map((f) => (f.path === path ? { ...f, ...renamed } : { ...f, path: after(f.path) as string, parent: after(f.parent) }))
 }
 
+const isAfter = (action: Action) => action.kind === 'move' && Boolean(action.after)
+
+const pairOf = (action: Action) => (action.kind === 'move' && action.after) || action.id
+
+const withItsPair = (action: Action) => waiting.all().filter((row) => pairOf(row.action) === pairOf(action))
+
+const putBack = (rows: ReturnType<typeof withItsPair>) => inTransaction(() => rows.flatMap(({ seq, action }) => (waiting.drop(seq), putBackInCopy(action))))
+
 export function cancel(id: string) {
   const queued = keptAs(id)
-  if (!queued || queued.action.wake || accounts.doing(queued.action.accountId) === queued.seq) return null
-  const { action } = queued
-  const back = inTransaction(() => (waiting.drop(queued.seq), putBackInCopy(action)))
-  const folders = takenOut(action)
-  if (folders.length) emit({ type: 'refused', accountId: action.accountId, folders })
-  log.info('outbox: called off', { account: action.accountId, kind: action.kind })
-  calledOffWith(action)
+  if (!queued) return null
+  const rows = withItsPair(queued.action)
+  if (rows.some(({ seq, action }) => action.wake || accounts.doing(action.accountId) === seq)) return null
+  const back = putBack(rows)
+  for (const { action } of rows) {
+    const folders = takenOut(action)
+    if (folders.length) emit({ type: 'refused', accountId: action.accountId, folders })
+    log.info('outbox: called off', { account: action.accountId, kind: action.kind })
+    calledOffWith(action)
+  }
   return back
 }
 
@@ -333,6 +414,7 @@ function putBackInCopy(action: Action) {
     cache.copy(accountId, action.destination, action.folder, pairs(true), { keep: true })
     back = action.messages.map((m) => ({ was: m.was, uid: m.was }))
   }
+  if (action.kind === 'bring') cache.remove(accountId, action.folder, [action.uid])
   if (action.kind === 'restore') {
     const { from, to, messages } = action.move
     cache.copy(accountId, to, from, messages.filter((m) => m.uid).map((m) => ({ from: m.stand, to: m.uid })))
@@ -357,6 +439,9 @@ function putFoldersBack(action: Action) {
 
 export function forget(accountId: string) {
   if (!database() || !waits(accountId)) return
+  const left = keptFor(accountId).flatMap(withItsPair).filter(({ action }) => action.accountId !== accountId && isAfter(action))
+  putBack(left)
+  for (const { action } of left) calledOffWith(action)
   waiting.forget(accountId)
   changed()
 }
@@ -376,7 +461,7 @@ export function watch(accountId: string, path: string) {
       const named = new Set([...watcher.settled, ...all.flatMap((a) => uidsIn(a, path))])
       return uids.filter((uid) => (uid < 0 ? !all.length : !named.has(uid)))
     },
-    whole: () => actions().some((a) => affectsWholeFolder(a) &&[...pathsOf(a), ...(a.kind === 'rename' ? a.moved : []).flatMap((m) => [m.from, m.to])].includes(path)),
+    whole: () => actions().some((a) => affectsWholeFolder(a) && pathsOf(a).includes(path)),
     stop: () => void watchers.delete(watcher),
   }
 }
@@ -385,16 +470,39 @@ async function doneWith(accountId: string, id: string) {
   while (keptAs(id) && accounts.running(accountId)) await accounts.running(accountId)!.catch(() => {})
 }
 
+function nextOf(accountId: string): Entry | null {
+  const held: Action[] = []
+  for (const { seq, action } of waiting.of(accountId)) {
+    if (!isHeld(action) && !held.some((earlier) => mustFollow(action, earlier))) return { id: seq, action }
+    held.push(action)
+  }
+  return null
+}
+
+function isHeld(action: Action) {
+  if (action.kind !== 'bring') return isAfter(action)
+  const { accountId, from } = action
+  if (accountId === from.accountId || bringing.isKept(action) || !findAccount(from.accountId)) return false
+  if (reach.isDown(from.accountId)) return true
+  return !bringing.originalsOf(action).length && keptFor(from.accountId).some((a) => !isAfter(a) && uidsIn(a, from.folder).includes(from.uid))
+}
+
+function startUnlessDown(accountId: string) {
+  if (!reach.isDown(accountId)) accounts.start(accountId)
+}
+
+function startBringingFrom(accountId: string) {
+  const into = waiting.all().flatMap(({ action: a }) => (a.kind === 'bring' && a.from.accountId === accountId && a.accountId !== accountId ? [a.accountId] : []))
+  new Set(into).forEach(startUnlessDown)
+}
+
 const wasOffline = (accountId: string) => reach.isDown(accountId) || keptFor(accountId).some((a) => a.offline)
 
 export type Entry = { id: number; action: Action }
 export type Run = { account: Account; check: ReturnType<typeof validities>; missing: string[] }
 const accounts = queue({
   name: 'outbox',
-  next(accountId: string) {
-    const first = waiting.first(accountId)
-    return first && { id: first.seq, action: first.action }
-  },
+  next: nextOf,
   lines: waiting.lines,
   drop: waiting.drop,
   async begin(accountId: string): Promise<Run | null> {
@@ -417,16 +525,18 @@ const accounts = queue({
   },
   did({ action }: Entry) {
     changed()
+    if (action.kind === 'bring' && action.leaves) startUnlessDown(action.from.accountId)
     if (changesFolderList(action)) emit({ type: 'folders', accountId: action.accountId })
   },
-  refuse({ id, action }: Entry, error: Error, { account, missing }: Run) {
+  refuse({ action }: Entry, error: Error, { missing }: Run) {
     if (action.kind === 'make') missing.push(action.path)
     if (action.kind === 'rename') missing.push(action.to, ...action.moved.map((m) => m.to))
-    refuse(account, id, action)
+    refuse(action)
   },
   async end(accountId: string, { done, refused, run }: { done: Entry[]; refused: Entry[]; run?: Run | null }) {
     await run?.check?.close()
     if (done.length || refused.length) emit({ type: 'mail', accountId })
+    if (done.length) startBringingFrom(accountId)
   },
   owner(accountId: string) {
     try {
@@ -440,7 +550,7 @@ const accounts = queue({
   reach: {
     isDown: wasOffline,
     wentDown(accountId: string) {
-      rewrite(accountId, (a) => (a.offline ? a : { ...a, offline: true }))
+      rewrite(waiting.of(accountId), (a) => (a.offline ? a : { ...a, offline: true }))
       reach.wentDown(accountId)
     },
     cameBack: (accountId: string) => reach.cameBack(accountId),
@@ -475,33 +585,40 @@ export async function retryNow() {
 const offline = () => (listAccounts() as Account[]).filter((account) => holding(account.id))
 const retry = (account: Account) => (waits(account.id) ? flush(account.id) : connections.reconnect(account))
 
-function refuse(account: Account, seq: number, action: Action) {
-  inTransaction(() => (waiting.drop(seq), putBackInCopy(action)))
-  const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
-  const relist = changesFolderList(action)
-  const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !relist || cached.folder(account.id, p))
-  emit({ type: 'refused', accountId: account.id, folders, relist })
-  calledOffWith(action)
+function refuse(refused: Action) {
+  const rows = withItsPair(refused)
+  putBack(rows)
+  for (const { action } of rows) {
+    const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
+    const relist = changesFolderList(action)
+    const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !relist || cached.folder(action.accountId, p))
+    emit({ type: 'refused', accountId: action.accountId, folders, relist })
+    calledOffWith(action)
+  }
 }
 
-function keep(change: () => Unkept<Action>) {
-  const { action, down, first } = inTransaction(() => {
-    const unkept = change()
-    const down = reach.isDown(unkept.accountId)
-    const first = down && !keptFor(unkept.accountId).some((a) => a.offline)
-    const action = ({ ...unkept, id: randomUUID(), at: new Date().toISOString(), ...(down && { offline: true }) } as Action)
-    waiting.add(action.accountId, action)
-    return { action, down, first }
-  })
-  for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
-  log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
-  if (first) emit({ type: 'notice', text: t(OFFLINE.down, { name: accountName(getAccount(action.accountId)) }) })
-  copyChanged(action)
-  if (!down) accounts.start(action.accountId)
-  return action.id
-}
+const keep = (change: () => Unkept<Action>) => keepAll([change])[0]
 
-const given = (uid: number | null | undefined): uid is number => uid != null && uid > 0
+function keepAll(changes: (() => Unkept<Action>)[]) {
+  const kept = inTransaction(() =>
+    changes.map((change) => {
+      const unkept = change()
+      const down = reach.isDown(unkept.accountId)
+      const first = down && !keptFor(unkept.accountId).some((a) => a.offline)
+      const action = { id: randomUUID(), ...unkept, at: new Date().toISOString(), ...(down && { offline: true }) } as Action
+      waiting.add(action.accountId, action)
+      return { action, down, first }
+    }),
+  )
+  for (const { action, down, first } of kept) {
+    for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
+    log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
+    if (first) emit({ type: 'notice', text: t(OFFLINE.down, { name: accountName(getAccount(action.accountId)) }) })
+    copyChanged(action)
+  }
+  for (const { action } of kept) startUnlessDown(action.accountId)
+  return kept.map(({ action }) => action.id)
+}
 
 async function replay(account: Account, action: Action) {
   if (action.kind === 'flag') {
@@ -517,6 +634,8 @@ async function replay(account: Account, action: Action) {
     await folderPaths.setFolderColor(account, action.path, action.color)
   } else if (action.kind === 'move') {
     await moveOnServer(account, action)
+  } else if (action.kind === 'bring') {
+    await bringOnServer(account, action)
   } else if (action.kind === 'restore') {
     await restoreOnServer(account, action)
   } else if (action.kind === 'make') {
@@ -552,6 +671,14 @@ async function moveOnServer(account: Account, { folder, to, destination, message
     if (!m.kept) settle(account.id, destination, m.uid, uid ?? null)
   }
   void junkReport.reportMoved(account, folder, destination, present.map((m) => m.messageId))
+}
+
+async function bringOnServer(account: Account, action: BringAction) {
+  rewrite(waiting.of(account.id), (a) => (a.id === action.id ? { ...a, begun: true } : a))
+  const appended = await bringing.upload(account, action)
+  settle(account.id, action.folder, action.uid, appended.uid ?? null)
+  rewrite(waiting.of(action.from.accountId), (a) => (a.kind === 'move' && a.after === action.id ? { ...a, after: undefined } : a))
+  await keepInCopy(account, action.folder, appended)
 }
 
 async function restoreOnServer(account: Account, { move: { from, to, messages } }: RestoreAction) {
@@ -594,7 +721,9 @@ function settle(accountId: string, folder: string, stand: number, uid: number | 
   inTransaction(() => {
     if (uid) cache.copy(accountId, folder, folder, [{ from: stand, to: uid }])
     else cache.remove(accountId, folder, [stand])
-    rewrite(accountId, (a) => {
+    rewrite(waiting.all(), (a) => {
+      if (a.kind === 'bring' && a.from.accountId === accountId && a.from.folder === folder) return { ...a, from: { ...a.from, uid: swap(a.from.uid) } }
+      if (a.accountId !== accountId) return a
       if (a.kind === 'flag' && a.folder === folder) return { ...a, uids: a.uids.map(swap) }
       if (a.kind === 'discard' && a.folder === folder) return { ...a, uid: swap(a.uid) }
       if (a.kind === 'move' && a.folder === folder) return { ...a, messages: a.messages.map((m) => ({ ...m, was: swap(m.was) })) }

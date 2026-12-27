@@ -109,7 +109,8 @@ export function openAccountSettings(name: string) {
   openAccountMenu(name)
   fireEvent.click(screen.getByRole('menuitem', { name: 'Account settings' }))
 }
-export const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientY }))
+export const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number, keys: { altKey?: boolean } = {}) =>
+  fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientY, ...keys }))
 export const openFolder = (name: string, folder = 'Inbox') => fireEvent.click(folderItems(name).find((item) => item.querySelector('.name')?.textContent === folder)!)
 
 export async function toasted(text: string | RegExp) {

@@ -33,7 +33,7 @@ export function Rail<Id extends string>({
   onMove: (from: Id, to: Id, after: boolean) => void
 }) {
   const { open: openMenu, menu } = useContextMenu()
-  const dropInto = useDropInto('copy')
+  const dropInto = useDropInto(() => 'copy')
   const reorder = useReorder<Spot & { id: Id }>((from, to, after) => onMove(from.id, to.id, after))
 
   const button = (item: RailItem, section?: Id) => {

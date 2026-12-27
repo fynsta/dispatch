@@ -290,7 +290,7 @@ describe('undoing a move out of Snoozed', () => {
   it('snoozes the conversation again, until the time it had', async () => {
     await begin([snoozeJob()])
     vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [{ was: 11, uid: 41, messageId: '<1@x>' }, { was: 12, uid: 42, messageId: '<2@x>' }] })
-    const [undo] = await moveMail([snoozed(11, '<1@x>'), snoozed(12, '<2@x>')], { path: 'Archive' })
+    const [undo] = await moveMail([snoozed(11, '<1@x>'), snoozed(12, '<2@x>')], { accountId: account.id, path: 'Archive' })
     await outbox.flush(account.id)
     expect(jobs()).toEqual([])
     vi.mocked(changes.restore).mockResolvedValue([{ was: 11, uid: 51 }, { was: 12, uid: 52 }])
@@ -302,7 +302,7 @@ describe('undoing a move out of Snoozed', () => {
   it('snoozes again only the messages that left', async () => {
     await begin([snoozeJob()])
     vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [{ was: 11, uid: 41, messageId: '<1@x>' }] })
-    const [undo] = await moveMail([snoozed(11, '<1@x>')], { path: 'Archive' })
+    const [undo] = await moveMail([snoozed(11, '<1@x>')], { accountId: account.id, path: 'Archive' })
     await outbox.flush(account.id)
     vi.mocked(changes.restore).mockResolvedValue([{ was: 11, uid: 51 }])
     await undoMove(undo)

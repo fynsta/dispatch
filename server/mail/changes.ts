@@ -147,6 +147,8 @@ export function answered<T>(client: ImapFlow, result: T) {
   return result
 }
 
+export const uidValidityOf = (account: MailAccount, path: string) => inMailbox(account, path, async (client) => String(opened(client).uidValidity))
+
 export const uidFor = (account: MailAccount, path: string, messageId: string) => inMailbox(account, path, (client) => uidOf(account, client, messageId))
 
 function gmailIdOf(account: MailAccount, messageId: string | null | undefined) {

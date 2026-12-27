@@ -1,9 +1,7 @@
 import { useRef } from 'react'
 import { call, itemOf } from '../api'
-import { sameName } from '../../../server/text/fold.ts'
-import { folderName, NO_FOLDERS } from '../mail/folders'
 import { t, tn } from '../i18n'
-import { named, type Command } from '../components/Palette'
+import type { Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts, type Destination, type ThreadFacts } from '../mail/threadFacts'
 import { many, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
@@ -14,6 +12,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import type { Undo } from './screen'
+import { useFiling } from './useFiling'
 import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
 import { useMarking } from './useMarking'
@@ -23,8 +22,6 @@ import { useUndoably } from './useUndoably'
 import { useUnsubscribing } from './useUnsubscribing'
 import type { Answer } from '../../../server/api/routes.ts'
 import type { MailingList, Summary } from '../../../server/api/mail.ts'
-import { takesMail } from '../../../server/mail/foldernames.ts'
-import { folderRefuses } from './folders'
 import { onConversations, type ConversationActionId } from './actions'
 
 export type AsksFirst = (list: Thread[], title: string, confirm: string, run: () => void) => boolean
@@ -33,15 +30,12 @@ export type Move = (list: Thread[], to: Destination, done: string, undoneBy?: (u
 const isSnooze = (to: Destination): to is { until: Date } => typeof to === 'object' && 'until' in to
 const isMute = (to: Destination): to is { mute: true; list?: MailingList } => typeof to === 'object' && 'mute' in to
 
-function moveQuestion(list: Thread[], to: Destination, folderNameOf: ThreadFacts['folderNameOf']): [string, string] {
+function moveQuestion(list: Thread[], to: Destination, placeNameFor: ThreadFacts['placeNameFor']): [string, string] {
   const n = many(list)
   const count = list.length
   if (isSnooze(to)) return [tn(count, 'Snooze {n} conversation until {time}?', 'Snooze {n} conversations until {time}?', { n, time: describe(to.until, new Date(), { inSentence: true }) }), t('Snooze')]
   if (isMute(to)) return [tn(count, 'Mute {n} conversation?', 'Mute {n} conversations?', { n }), t('Mute')]
-  if (typeof to === 'object') {
-    const folder = folderNameOf({ accountId: list[0].accountId, folder: to.path })
-    return [tn(count, 'Move {n} conversation to {folder}?', 'Move {n} conversations to {folder}?', { n, folder }), t('Move')]
-  }
+  if (typeof to === 'object') return [tn(count, 'Move {n} conversation to {folder}?', 'Move {n} conversations to {folder}?', { n, folder: placeNameFor(list, to) }), t('Move')]
   if (to === 'trash') return [tn(count, 'Delete {n} conversation?', 'Delete {n} conversations?', { n }), t('Delete')]
   if (to === 'spam') return [tn(count, 'Mark {n} conversation as spam?', 'Mark {n} conversations as spam?', { n }), t('Mark as spam')]
   if (to === 'inbox') return [tn(count, 'Move {n} conversation to Inbox?', 'Move {n} conversations to Inbox?', { n }), t('Move')]
@@ -64,13 +58,13 @@ export function useTriage({
   taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => void
   unfollow: (ids: string[]) => void
 }) {
-  const { accounts, notify, k, folders, refreshFolders, makeFolder, refreshUnread, uncountDrafts, muted, draftReplies, scheduled, isOwn, nameOf } = useData()
+  const { accounts, notify, k, folders, refreshFolders, refreshUnread, uncountDrafts, muted, draftReplies, scheduled, isOwn, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
   const sendUndoably = useUndoably()
   const { viewRole, viewKey, latestView } = useView()
   const { latest, hold, takeOut, settled, threads, all: bulk, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation } = useList()
-  const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
-  const { folderNameOf, goesForGood, mayMove, isShared, snoozesHere, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, mayMarkDone } = facts
+  const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn, nameOf })
+  const { folderNameOf, placeNameFor, goesForGood, mayMove, isShared, snoozesHere, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, mayMarkDone } = facts
   const { openPage, opensPage, openInBrowser } = usePages()
   const asked = useRef<Thread[] | null>(null)
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
@@ -89,7 +83,7 @@ export function useTriage({
 
   function remove(list: Thread[], done: string) {
     if (!list.length) return
-    if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash', folderNameOf), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
+    if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash', placeNameFor), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
     const doomed = list.filter(goesForGood)
     if (!doomed.length) return move(list, 'trash', done)
     const from = doomed.every((t) => facts.roleOf(t) === 'spam') ? 'spam' : 'trash'
@@ -146,7 +140,7 @@ export function useTriage({
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
     if (!mayMove(list) && !(isSnooze(to) && snoozesHere(list))) return sayReadOnly(list)
-    if (asksFirst(list, ...moveQuestion(list, to, folderNameOf), () => move(list, to, done, undoneBy))) return
+    if (asksFirst(list, ...moveQuestion(list, to, placeNameFor), () => move(list, to, done, undoneBy))) return
     const send = () => sendMove(list, to, done, undoneBy)
     const without = to === 'archive' || isMute(to) ? list.filter((t) => !hasDoneFolder(t)) : []
     if (without.length) return askForDoneFolders([...new Set(without.map((t) => t.accountId))], send)
@@ -195,7 +189,7 @@ export function useTriage({
       if (list.every(isDoneUnshared)) return notify(t('Mail here can’t be marked done, as its Done folder isn’t shared with you.'))
       return notify(t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
     }
-    if (asksFirst(list, ...moveQuestion(list, 'archive', folderNameOf), () => markDone(list, undoneBy))) return
+    if (asksFirst(list, ...moveQuestion(list, 'archive', placeNameFor), () => markDone(list, undoneBy))) return
     if (allowed.some(isFeed)) readUndoably(allowed)
     else move(allowed, 'archive', tn(allowed.length, 'Marked done', '{n} marked done'), undoneBy)
   }
@@ -225,7 +219,7 @@ export function useTriage({
         ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: describe(at, new Date(), { inSentence: true }) })
         : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: describe(at, new Date(), { inSentence: true }) })
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
-      if (asksFirst(list, ...moveQuestion(list, { until: at }, folderNameOf), () => pick(at))) return
+      if (asksFirst(list, ...moveQuestion(list, { until: at }, placeNameFor), () => pick(at))) return
       setChecked(new Set())
       const wokeAt = Map.groupBy(list, (thread) => snoozeJobOf(thread)?.at)
       const request = snoozeRequest(list, at)
@@ -245,41 +239,9 @@ export function useTriage({
     return job && describe(new Date(job.at))
   }
 
-  function chooseFolder(list: Thread[]) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'), notify)) return
-    if (!mayMove(list)) return sayReadOnly(list)
-    const accountIds = new Set(list.map((t) => t.accountId))
-    if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
-    const [accountId] = accountIds
-    const here = new Set(list.map((t) => t.folder))
-    const own = folders[accountId] ?? NO_FOLDERS
-    const commands = own.all
-      .filter((f) => !here.has(f.path) && takesMail(f))
-      .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
-    const account = accounts!.find((a) => a.id === accountId)!
-    function typed(name: string) {
-      if (own.all.some((f) => [f.name, f.path, folderName(f)].some((n) => sameName(n, name)))) return null
-      return (
-        folderRefuses(account, own.all, name, null) ?? {
-          id: 'new-folder',
-          ...named('New folder {name}', { name }),
-          group: nameOf(accountId),
-          run: async () => {
-            try {
-              const { path } = await makeFolder(accountId, name)
-              move(list, { path }, tn(list.length, 'Moved to the new folder {name}', '{n} moved to the new folder {name}', { name }))
-            } catch (e) {
-              notify((e as Error).message)
-            }
-          },
-        }
-      )
-    }
-    setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed })
-  }
-
+  const { chooseFolder, ...filing } = useFiling({ facts, asksFirst, move, sayReadOnly })
   const { shownLabels, chooseLabels, labelAs, labelMenu } = useLabels({ labelsOf: facts.labelsOf, asksFirst })
-  const drag = useMailDrag({ mayMove, move, labelAs })
+  const drag = useMailDrag({ mayMove, labelAs, ...filing })
 
   const { openAt, menu: rowMenu } = useContextMenu({ withKeys: true })
 

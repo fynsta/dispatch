@@ -50,6 +50,7 @@ const QUIET = {
   'POST /api/unsubscribe': 'writes to the list, not to the mail',
   'POST /api/unmute': 'the mutes are read when a conversation opens',
   'POST /api/unmute-list': 'the mutes are read when a conversation opens',
+  'POST /api/copy': 'copies through the outbox, which tells (bringing.test.ts)',
   'POST /api/snooze': 'moves through the outbox, which tells (schedule.test.js)',
   'POST /api/files/delete': 'moves through the outbox, which tells (deletedfiles.test.ts)',
   'POST /api/files/undelete': 'moves through the outbox, which tells (deletedfiles.test.ts)',

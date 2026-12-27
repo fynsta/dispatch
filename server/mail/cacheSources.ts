@@ -47,9 +47,14 @@ export function putSources(accountId: string, path: string, sources: Map<number,
   })
 }
 
+const sourceName = (accountId: string, path: string, uid: number) =>
+  (database()?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as { source: string | null } | undefined)?.source
+
+export const hasSource = (accountId: string, path: string, uid: number) => Boolean(sourceName(accountId, path, uid))
+
 export function keptSource(accountId: string, path: string, uid: number) {
-  const row = database()?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as { source: string | null } | undefined
-  return row?.source ? readSource(row.source) : null
+  const name = sourceName(accountId, path, uid)
+  return name ? readSource(name) : null
 }
 
 export const sourceBytes = () => counted(database()?.prepare("SELECT coalesce(sum(source_bytes), 0) AS n FROM (SELECT DISTINCT source, source_bytes FROM messages WHERE source <> '')").get())

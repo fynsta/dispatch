@@ -247,12 +247,14 @@ const MovedMessage = v.object({ was: v.number(), uid: v.optional(v.nullable(v.nu
 /** A conversation snoozed in Snoozed: when it wakes, the folder it then goes `to`, and what recognizes replies to it. */
 export const Snoozing = v.object({ at: v.string(), to: v.string(), messages: v.array(MovedMessage), ids: v.array(v.string()), threadId: v.nullable(v.string()) })
 export type Snoozing = v.InferOutput<typeof Snoozing>
+const MovedOnce = v.object({ accountId: v.string(), from: v.string(), to: v.string(), messages: v.array(MovedMessage), queued: v.optional(v.string()) })
 /**
  * How to undo a move: the messages, now in `from`, go back to `to`. `here` (a snooze job's ID) marks a snooze for the
  * user alone, which moved nothing. `snoozes` are those the move ended by taking mail out of Snoozed, which undoing it
- * puts back. `queued`: the outbox's job for a move that may still be waiting, which undoing it calls off.
+ * puts back. `queued`: the outbox's job for a move that may still be waiting, which undoing it calls off. `copy`: for a
+ * move to another account, the copy made there, which undoing it puts in that account's Trash.
  */
-export const Moved = v.object({ accountId: v.string(), from: v.string(), to: v.string(), messages: v.array(MovedMessage), here: v.optional(v.string()), snoozes: v.optional(v.array(Snoozing)), queued: v.optional(v.string()) })
+export const Moved = v.object({ ...MovedOnce.entries, here: v.optional(v.string()), snoozes: v.optional(v.array(Snoozing)), copy: v.optional(MovedOnce) })
 export type Moved = v.InferOutput<typeof Moved>
 /** A message by location. */
 export const Item = v.object({ accountId: v.string(), folder: v.string(), uid: v.number(), messageId: v.optional(v.nullable(v.string())) })
@@ -266,8 +268,11 @@ export type Conversation = v.InferOutput<typeof Conversation>
 /** The folder roles messages are moved to. */
 export const MoveRole = v.picklist(['archive', 'trash', 'spam', 'inbox'])
 export type MoveRole = v.InferOutput<typeof MoveRole>
-/** Where messages are moved: the account's folder with that role, or a folder by path. */
-export const MoveTo = v.union([MoveRole, v.object({ path: v.string() })])
+/** An account's folder by path. */
+export const FolderPlace = v.object({ accountId: v.string(), path: v.string() })
+export type FolderPlace = v.InferOutput<typeof FolderPlace>
+/** Where messages are moved: their account's folder with that role, or an account's folder. */
+export const MoveTo = v.union([MoveRole, FolderPlace])
 export type MoveTo = v.InferOutput<typeof MoveTo>
 /** What undoing moves restored: each message's folder, its UID before (`was`) and its UID there now, where known. */
 export const Restored = v.object({ accountId: v.string(), folder: v.string(), was: v.nullable(v.number()), uid: v.optional(v.nullable(v.number())) })
@@ -434,6 +439,7 @@ export const routes = {
   'POST /api/refresh': { body: v.object({ accountId: v.string(), folder: v.optional(v.string()) }), answer: nothing },
   // `forGood` lets mail moved to Trash from Trash or Spam be deleted.
   'POST /api/move': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: MoveTo, forGood: v.optional(v.boolean()) }), answer: v.object({ undo: v.array(Moved) }) },
+  'POST /api/copy': { body: v.object({ items: v.array(Item), conversations: v.optional(v.array(Conversation)), to: FolderPlace }), answer: v.object({ undo: v.array(Moved) }) },
   // Swaps files of a message for small text files that say so: `files` are their places in its summary's `files`.
   'POST /api/files/delete': { body: v.object({ item: Item, files: v.array(v.number()) }), answer: Resaved },
   'POST /api/files/undelete': { body: Resaved, answer: nothing },

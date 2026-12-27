@@ -125,6 +125,12 @@ copy-first shows the model's guess far more often than offline does.
 - `server/index.told.test.ts` is the route test: every `POST`, `PUT`, `PATCH` and `DELETE` route of mail's three route
   files either tells the windows, checked against the event stream, or is named with why it needn't.
 
+**Moving to another account.** IMAP can't move mail between servers, so a move there is two actions, a pair for each
+message: a `bring` in the other account's queue, which uploads the original (`bringing.ts`), and a move of the original
+to Trash in its own account's. The move waits (`after`) until the upload is done, so the original is never gone before
+the copy is there. Both are called off, or refused, together. What waits so doesn't hold up the rest of its account's
+queue, only what touches the same messages or folder (`mustFollow`). Copying is a `bring` alone.
+
 ## Calendar
 
 Calendars have a copy (`calendars.db`: `events`, `occurrences`) but no queue. Added, after tasks' `waiting.ts`:

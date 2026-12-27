@@ -9,7 +9,7 @@ import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
 import type { Account, Identity, Storage } from '../server/api/accounts.ts'
 import type { Booked } from '../server/api/bookings.ts'
-import type { AutoReply, Failed, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Resaved, SearchOrder, Summary } from '../server/api/mail.ts'
+import type { AutoReply, Failed, Filter, Folder, FolderPlace, Item, Label, Message, Moved, Muted, MutedList, Resaved, SearchOrder, Summary } from '../server/api/mail.ts'
 import { CalendarEvent, Occurrence, type Booking, type CalendarEventFields, type CalendarInfo, type EventColor, type OccurrenceFields } from '../server/api/calendar.ts'
 import type { Contact, ContactGroup } from '../server/api/people.ts'
 import type { Draft, Outbox, Template } from '../server/api/compose.ts'
@@ -347,6 +347,20 @@ export class FakeServer {
       const messages = items.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId ?? null }))
       return { accountId, from: to, to: folder, messages }
     })
+  }
+
+  private copy(items: Item[], { accountId, path }: FolderPlace): Moved[] {
+    return items.map((item) => {
+      const uid = this.nextUid++
+      const original = this.mail.find((m) => m.accountId === item.accountId && m.folder === item.folder && m.uid === item.uid)!
+      this.mail.push({ ...original, accountId, folder: path, uid, id: listedId({ accountId, folder: path, uid }) })
+      return { accountId, from: path, to: this.pathOf(accountId, 'trash')!, messages: [{ was: item.uid, uid, messageId: item.messageId ?? null }] }
+    })
+  }
+
+  private moveAcross(items: Item[], to: FolderPlace): Moved[] {
+    const copies = this.copy(items, to)
+    return items.map((item, i) => ({ ...this.move([item], (accountId) => this.pathOf(accountId, 'trash'))[0], copy: copies[i] }))
   }
 
   private markDone(threads: { items: Item[] }[]): Moved[] {
@@ -850,22 +864,26 @@ export class FakeServer {
         .filter((m) => !(inIt(m) && body.remove.includes(m.folder)))
         .map((m) => (inIt(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...body.add])].filter((l) => !body.remove.includes(l)).sort() } : m))
     },
+    'POST copy': ({ body }) => ({ undo: this.copy(body.items, body.to) }),
     'POST move': ({ body }) => {
       const to = typeof body.to === 'string' ? { role: body.to } : body.to
-      const items = (body.items as Item[]).flatMap((i) => {
+      const { stay = [], leave = [] } = Object.groupBy(body.items as Item[], (i) => (to.accountId && i.accountId !== to.accountId ? 'leave' : 'stay'))
+      const across = this.moveAcross(leave, to)
+      const items = stay.flatMap((i) => {
         const gmail = this.accounts.find((a) => a.id === i.accountId)?.kind === 'google'
         const role = this.foldersOf(i.accountId).find((f) => f.path === i.folder)?.role
         if (!gmail || to.role !== 'archive' || to.path || role === 'inbox' || role === 'snoozed') return [i]
         const copy = this.mail.find((m) => m.accountId === i.accountId && m.folder === 'INBOX' && m.messageId === i.messageId)
         return copy ? [{ ...i, folder: 'INBOX', uid: copy.uid }] : []
       })
-      return { undo: this.move(items, (accountId) => to.path ?? this.pathOf(accountId, to.role) ?? (to.role === 'archive' ? this.pathOf(accountId, 'all') : undefined)) }
+      return { undo: [...across, ...this.move(items, (accountId) => to.path ?? this.pathOf(accountId, to.role) ?? (to.role === 'archive' ? this.pathOf(accountId, 'all') : undefined))] }
     },
-    'POST restore': ({ body }) => ({
-      restored: (body.moves as Moved[]).flatMap((move) =>
-        move.messages.map((m) => ({ accountId: move.accountId, folder: move.to, was: m.was, uid: this.relocate(move.accountId, move.from, m.uid!, move.to) })),
-      ),
-    }),
+    'POST restore': ({ body }) => {
+      const back = (move: Omit<Moved, 'copy'>) => move.messages.map((m) => ({ accountId: move.accountId, folder: move.to, was: m.was, uid: this.relocate(move.accountId, move.from, m.uid!, move.to) }))
+      const moves = body.moves as Moved[]
+      for (const { copy } of moves) if (copy) back(copy)
+      return { restored: moves.flatMap(back) }
+    },
     'POST files/delete': ({ body }) => {
       const { item, files } = body as { item: Item; files: number[] }
       const whole = this.mail.find((m) => m.accountId === item.accountId && m.folder === item.folder && m.uid === item.uid)!

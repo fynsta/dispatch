@@ -1,0 +1,12 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "others": [{ "name": "Mila Krause", "email": "mila@studio.test" }],
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 240 },
+    { "from": "Tom Berger <tom@print.test>", "subject": "Quote for the posters", "text": "Hi Mila,\n\n500 posters are 340 euros, delivered by Friday.\n\nTom", "minutesAgo": 90 },
+    { "from": "Mara Klein <mara@client.test>", "subject": "Logo sketches", "text": "Hi Mila,\n\nthese went to your private address by mistake. Could you send the next round by Friday?\n\nMara", "minutesAgo": 30 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Studio rent", "text": "Hi Mila,\n\nthe rent goes up in January.\n\nJonas", "minutesAgo": 60 },
+    { "account": "mila@studio.test", "from": "Mara Klein <mara@client.test>", "folder": "Clients", "subject": "Brief for the rebrand", "text": "Here's the brief for the rebrand.", "minutesAgo": 2000 },
+    { "account": "mila@studio.test", "from": "Tom Berger <tom@print.test>", "subject": "Opening hours", "text": "We're open on Saturday, too.", "minutesAgo": 900 }
+  ]
+}

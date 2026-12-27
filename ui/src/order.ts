@@ -88,24 +88,24 @@ export function useReorder<S extends Spot>(onMove: (from: S, to: S, after: boole
   }
 }
 
-export function useDropInto(dropEffect: 'move' | 'copy' = 'move') {
+export function useDropInto(effect: (e: DragEvent<HTMLElement>) => 'move' | 'copy' = () => 'move') {
   const [into, setInto] = useState<string | null>(null)
-  return (key: string, fits: () => boolean, onDrop: () => void) => ({
+  return (key: string, fits: (e: DragEvent<HTMLElement>) => boolean, onDrop: (e: DragEvent<HTMLElement>) => void) => ({
     className: into === key ? 'drop-into' : undefined,
     onDragOver: (e: DragEvent<HTMLElement>) => {
-      if (!fits()) return setInto(null)
+      if (!fits(e)) return setInto(null)
       e.preventDefault()
       e.stopPropagation()
-      if (e.dataTransfer) e.dataTransfer.dropEffect = dropEffect
+      if (e.dataTransfer) e.dataTransfer.dropEffect = effect(e)
       if (into !== key) setInto(key)
     },
     onDragLeave: (e: DragEvent<HTMLElement>) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setInto((at) => (at === key ? null : at)),
     onDrop: (e: DragEvent<HTMLElement>) => {
-      if (!fits()) return
+      if (!fits(e)) return
       e.preventDefault()
       e.stopPropagation()
       setInto(null)
-      onDrop()
+      onDrop(e)
     },
   })
 }

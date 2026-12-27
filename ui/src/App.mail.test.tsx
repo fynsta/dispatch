@@ -1015,7 +1015,7 @@ describe('folders', () => {
     expect(screen.getByPlaceholderText('Move to folder…')).toBeInTheDocument()
     expect(paletteItems()).toEqual(['Sent', 'Done', 'Spam', 'Trash', 'Projects'])
     fireEvent.click(palette().getByText('Projects'))
-    expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
+    expect(server.requests('POST move')[0].body.to).toEqual({ accountId: 'a1', path: 'Projects' })
     await toasted('Moved to Projects')
     expect(subjects()).not.toContain('Quarterly numbers')
   })
@@ -1216,7 +1216,7 @@ describe('folders', () => {
     fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter' })
     await toasted('Moved to the new folder Receipts')
     expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
-    expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Receipts' })
+    expect(server.requests('POST move')[0].body.to).toEqual({ accountId: 'a1', path: 'Receipts' })
     press('v')
     typeInPalette('Move to folder…', 'projects')
     expect(paletteItems()).toEqual(['Projects'])
@@ -1237,8 +1237,8 @@ describe('folders', () => {
     const row = (subject: string) => screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.list-row')!
     const carrying = () => ({ dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' } })
     fireEvent.dragStart(row('Home news'), carrying())
-    dragTo('dragover', named('me@work.org', 'Sent'), 0)
-    expect(named('me@work.org', 'Sent')).not.toHaveClass('drop-into')
+    dragTo('dragover', named('me@work.org', 'Trash'), 0)
+    expect(named('me@work.org', 'Trash')).not.toHaveClass('drop-into')
     dragTo('dragover', named('me@example.com', 'Inbox'), 0)
     expect(named('me@example.com', 'Inbox')).not.toHaveClass('drop-into')
     dragTo('dragover', named('me@example.com', 'Projects'), 0)
@@ -1246,25 +1246,73 @@ describe('folders', () => {
     dragTo('drop', named('me@example.com', 'Projects'), 0)
     expect(named('me@example.com', 'Projects')).not.toHaveClass('drop-into')
     await toasted('Moved to Projects')
-    expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
+    expect(server.requests('POST move')[0].body.to).toEqual({ accountId: 'a1', path: 'Projects' })
     expect(screen.queryByText('Home news', { selector: '.subject' })).toBeNull()
     fireEvent.click(row('Home again'), { metaKey: true })
     fireEvent.click(row('Work news'), { metaKey: true })
     const dragged = carrying()
     fireEvent.dragStart(row('Home again'), dragged)
     expect(dragged.dataTransfer.setDragImage).toHaveBeenCalled()
-    dragTo('dragover', named('me@example.com', 'Projects'), 0)
-    expect(named('me@example.com', 'Projects')).not.toHaveClass('drop-into')
-    fireEvent.dragEnd(row('Home again'))
-    expect(server.requests('POST move')).toHaveLength(1)
+    dragTo('drop', named('me@example.com', 'Projects'), 0)
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(2))
+    expect(server.requests('POST move')[1].body.items).toHaveLength(2)
   })
 
-  it('moves conversations of one account only', async () => {
+  it('copies conversations dragged with ⌥', async () => {
+    const server = await start(twoAccounts())
+    const work = () => folderItems('me@work.org').find((item) => item.querySelector('.name')?.textContent === 'Sent')!
+    const row = screen.getByText('Home news', { selector: '.subject' }).closest<HTMLElement>('.list-row')!
+    fireEvent.dragStart(row, { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' } })
+    dragTo('dragover', work(), 0, { altKey: true })
+    expect(work()).toHaveClass('drop-into')
+    dragTo('drop', work(), 0, { altKey: true })
+    await toasted('Copied to Sent in me@work.org')
+    expect(server.requests('POST copy')[0].body.to).toEqual({ accountId: 'a2', path: 'Sent' })
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(subjects()).toContain('Home news')
+  })
+
+  it('moves to another account’s folder with V, and back with Z', async () => {
+    const server = await start(twoAccounts())
+    const first = subjects()[0]!
+    press('v')
+    const groups = () => [...document.querySelectorAll('.palette-item > .muted.small:last-child')].map((s) => s.textContent)
+    expect(new Set(groups())).toEqual(new Set(['me@example.com', 'me@work.org']))
+    const own = server.mail.find((m) => m.subject === first)!.accountId
+    const other = own === 'a1' ? { id: 'a2', name: 'me@work.org' } : { id: 'a1', name: 'me@example.com' }
+    typeInPalette('Move to folder…', 'Sent')
+    const row = [...document.querySelectorAll<HTMLElement>('.palette-item')].find((r) => r.textContent?.includes(other.name))!
+    fireEvent.click(row)
+    await toasted(`Moved to Sent in ${other.name}`)
+    expect(server.requests('POST move')[0].body.to).toEqual({ accountId: other.id, path: 'Sent' })
+    expect(subjects()).not.toContain(first)
+    press('z')
+    await toasted('Moved back')
+    expect(subjects()).toContain(first)
+  })
+
+  it('copies with ⌥↵, leaving the conversation listed', async () => {
+    const server = await start(twoAccounts())
+    const listed = subjects()
+    press('v')
+    typeInPalette('Move to folder…', 'Projects')
+    expect(document.querySelector('.palette-item[data-selected]')).toHaveTextContent('Copy ⌥↵')
+    fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter', altKey: true })
+    await toasted(/^Copied to Projects/)
+    expect(server.requests('POST copy')).toHaveLength(1)
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(subjects()).toEqual(listed)
+  })
+
+  it('moves conversations of several accounts together', async () => {
     const server = await start(twoAccounts())
     press('a', { metaKey: true })
     press('v')
-    await toasted('Pick conversations from one account to move them to a folder.')
-    expect(server.requests('POST move')).toHaveLength(0)
+    typeInPalette('Move to folder…', 'Projects')
+    fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter' })
+    await toasted('3 moved to Projects in me@work.org')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(new Set(server.requests('POST move')[0].body.items.map((i: { accountId: string }) => i.accountId))).toEqual(new Set(['a1', 'a2']))
   })
 
   it('goes to each folder by its role with G and a key', async () => {

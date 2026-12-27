@@ -1527,7 +1527,7 @@ describe('triage', () => {
   })
 
   it('moves messages to a folder by its path', async () => {
-    await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: { path: 'Projects' } })
+    await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: { accountId: one.id, path: 'Projects' } })
     await settled()
     expect(mail.move.mock.calls[0][3]).toEqual({ path: 'Projects' })
   })
@@ -1539,7 +1539,7 @@ describe('triage', () => {
       { path: 'Support', name: 'Support', role: null, shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' },
     ])
     expect((await api('move', { items: [{ accountId: one.id, folder: 'Support', uid: 1 }], to: 'archive' })).body.error).toBe('You may read mail in Support, but not move or delete it.')
-    expect((await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: { path: 'Drafts' } })).body.error).toBe('Mail can’t be moved into Drafts.')
+    expect((await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: { accountId: one.id, path: 'Drafts' } })).body.error).toBe('Mail can’t be moved into Drafts.')
     await settled()
     expect(mail.move).not.toHaveBeenCalled()
   })

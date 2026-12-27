@@ -66,7 +66,7 @@ type Props = {
   labelMenu?: (accountId: string, name: string) => Command[]
   onAdd: () => void
   onManage: () => void
-  conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
+  conversations?: { fits: (to: View, copying: boolean) => boolean; onDrop: (to: View, copying: boolean) => void }
   inWindow: (to: View) => (() => void) | undefined
   splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
   inboxUnread?: (inbox: View) => number | undefined
@@ -126,12 +126,12 @@ export function Sidebar({
     else if (account) onOrderFolders(account.id, moved(listed(account).map(({ folder }) => folder.path), from.key, to.key, after))
     else onMoveSplit(from.key, to.key, after)
   })
-  const dropInto = useDropInto()
+  const dropInto = useDropInto((e) => (e.altKey ? 'copy' : 'move'))
   const total = totalOf(unread)
   const here = accounts.length === 1 && !view.account ? { ...view, account: accounts[0].id } : view
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, { count = 0, depth = 0, title, spot, color, own, after }: Row = {}) => {
     const on = samePlace(to, here)
-    const take = dropInto(placeKey(to), () => !reorder.dragging.current && Boolean(conversations?.fits(to)), () => conversations!.onDrop(to))
+    const take = dropInto(placeKey(to), (e) => !reorder.dragging.current && Boolean(conversations?.fits(to, e.altKey)), (e) => conversations!.onDrop(to, e.altKey))
     const base = classes(own && 'own', take.className)
     const moving = spot && reorder.row(spot, base)
     return (

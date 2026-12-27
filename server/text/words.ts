@@ -257,6 +257,7 @@ export const GERMAN = {
   'Move {which} back': '{which} zurückbewegen',
   'Delete {which} for good': '{which} endgültig löschen',
   'Move {which} to {folder}': '{which} nach {folder} bewegen',
+  'Copy {which} to {folder}': '{which} nach {folder} kopieren',
   'your message': 'deine Nachricht',
   'A message without a subject': 'Eine Nachricht ohne Betreff',
   'No reply yet to {name}.': 'Noch keine Antwort auf {name}.',

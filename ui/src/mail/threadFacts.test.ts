@@ -43,6 +43,7 @@ const known = (more: Partial<Known> = {}): Known => ({
   draftReplies: {},
   muted: [],
   isOwn: (p) => p.address === 'me@example.com',
+  nameOf: (accountId) => accountId,
   ...more,
 })
 

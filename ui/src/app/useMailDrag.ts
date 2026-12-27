@@ -2,22 +2,28 @@ import { useRef, type DragEvent } from 'react'
 import { handOver } from '../api'
 import { downloadUrl } from '../components/FileCard'
 import { t, tn } from '../i18n'
-import { folderName, viewedFolder } from '../mail/folders'
-import { takesMail } from '../../../server/mail/foldernames.ts'
+import { viewedFolder } from '../mail/folders'
 import { messageFileName } from '../../../server/text/filenames.ts'
 import type { View } from '../mail/view'
-import { isFeed, type Destination } from '../mail/threadFacts'
+import { isFeed } from '../mail/threadFacts'
 import { conversationsName, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
+import type { Place } from './useFiling'
 
 export function useMailDrag({
   mayMove,
-  move,
+  mayCopy,
+  takes,
+  fileInto,
+  copyInto,
   labelAs,
 }: {
   mayMove: (list: Thread[]) => boolean
-  move: (list: Thread[], to: Destination, done: string) => void
+  mayCopy: (list: Thread[], place: Place) => boolean
+  takes: (list: Thread[], place: Place) => boolean
+  fileInto: (list: Thread[], place: Place) => void
+  copyInto: (list: Thread[], place: Place) => void
   labelAs: (list: Thread[], name: string) => void
 }) {
   const { folders } = useData()
@@ -38,20 +44,25 @@ export function useMailDrag({
     setTimeout(() => badge.remove())
   }
 
-  function takesThreads(to: View) {
-    const list = dragged.current
-    if (list && to.label) return list.every((t) => t.accountId === to.account)
+  function placeOf(to: View): Place | null {
     const folder = viewedFolder(folders, to)
-    if (!list || !folder || !takesMail(folder)) return false
-    return mayMove(list) && list.every((t) => t.accountId === to.account && t.folder !== folder.path)
+    return folder && to.account ? { accountId: to.account, folder } : null
   }
 
-  function dropThreads(to: View) {
+  function takesThreads(to: View, copying: boolean) {
+    const list = dragged.current
+    if (list && to.label) return list.every((t) => t.accountId === to.account)
+    const place = placeOf(to)
+    if (!list || !place || !takes(list, place)) return false
+    return copying ? mayCopy(list, place) : mayMove(list)
+  }
+
+  function dropThreads(to: View, copying: boolean) {
     const list = dragged.current
     dragged.current = null
     if (list && to.label) return labelAs(list, to.label)
-    const folder = viewedFolder(folders, to)
-    if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
+    const place = placeOf(to)
+    if (list && place) (copying ? copyInto : fileInto)(list, place)
   }
 
   return {

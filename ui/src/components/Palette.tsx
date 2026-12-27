@@ -10,7 +10,7 @@ import { fold } from '../../../server/text/fold.ts'
 import { Dialog } from './Dialog'
 import { store, stored } from '../stored'
 
-export type Command = { id: string; label: string; shown?: ReactNode; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
+export type Command = { id: string; label: string; shown?: ReactNode; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void; other?: { label: string; run: () => void } }
 
 export function named(text: string, names: Record<string, string>, rest: Record<string, string> = {}): Pick<Command, 'label' | 'shown'> {
   const parts = { ...rest, ...Object.fromEntries(Object.entries(names).map(([key, name]) => [key, <em key={key}>{name}</em>])) }
@@ -72,12 +72,13 @@ export function Palette({
   }, [])
   const move = useListKeys({ count: matches.length, index, onIndex: setIndex, list })
 
-  function run(command?: Command) {
-    if (!command) return
+  function run(command: Command | undefined, { altKey }: { altKey: boolean }) {
+    const chosen = altKey ? command?.other : command
+    if (!command || !chosen) return
     if (query && command !== own) remember(palette, query, command.id)
     commandRan(list.current)
     onClose()
-    command.run()
+    chosen.run()
   }
 
   return (
@@ -96,7 +97,7 @@ export function Palette({
         placeholder,
       }}
       move={move}
-      onKey={(e) => e.key === 'Enter' && (run(matches[index]), true)}
+      onKey={(e) => e.key === 'Enter' && (run(matches[index], e), true)}
       onClose={onClose}
     >
       <div className="palette-list" ref={list} id={`${id}list`} role="listbox" aria-label={placeholder}>
@@ -110,7 +111,7 @@ export function Palette({
             aria-checked={c.checked === undefined ? undefined : c.checked === 'some' ? 'mixed' : c.checked}
             data-selected={i === index || undefined}
             onMouseEnter={() => setIndex(i)}
-            onClick={() => run(c)}
+            onClick={(e) => run(c, e)}
           >
             {c.checked !== undefined && (
               <span className="check" data-on={c.checked || undefined}>
@@ -119,6 +120,11 @@ export function Palette({
             )}
             {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
             <span>{c.shown ?? c.label}</span>
+            {c.other && i === index && (
+              <span className="muted small">
+                {c.other.label} <Kbd keys="⌥↵" />
+              </span>
+            )}
             <span className="muted small">{via.get(c.id) ? `${c.group} · ${via.get(c.id)}` : c.group}</span>
             {c.keys && <Kbd keys={c.keys} />}
           </div>

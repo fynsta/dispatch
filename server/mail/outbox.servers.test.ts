@@ -14,6 +14,8 @@ import * as sync from './sync.ts'
 import * as cachePages from './cachePages.ts'
 import * as connections from './connections.ts'
 import * as mailFolders from './folders.ts'
+import * as moving from './moving.ts'
+import * as schedule from './schedule.ts'
 
 let account
 let own
@@ -218,5 +220,40 @@ describe('the outbox against Dovecot', () => {
     await outbox.flush(account.id)
     expect((await onServer('INBOX')).map((m) => m.subject)).not.toContain('Just in')
     expect((await onServer('Archive')).map((m) => m.subject)).toContain('Just in')
+  })
+
+  it('moves mail to another account and back', async () => {
+    const other = saveAccount(testAccount())
+    setSecret(other.id, PASSWORD)
+    const theirs = await seeder(other)
+    const allDone = () => vi.waitFor(() => expect(outbox.list().waiting).toEqual([]), 20_000)
+    const subjectsAt = async (server, folder) => {
+      const lock = await server.getMailboxLock(folder)
+      try {
+        await server.noop()
+        return server.mailbox.exists ? (await server.fetchAll('1:*', { envelope: true, flags: true })).map((m) => [m.envelope.subject, m.flags.has('\\Seen'), m.flags.has('\\Flagged')]) : []
+      } finally {
+        lock.release()
+      }
+    }
+    await client.append('INBOX', raw({ to: account.email, subject: 'Lease' }), ['\\Seen', '\\Flagged'])
+    await sync.soon(account, 'INBOX')
+    await sync.soon(other, 'INBOX')
+    const lease = inbox().find((m) => m.subject === 'Lease')
+    const undo = await moving.moveMail([{ accountId: account.id, folder: 'INBOX', uid: lease.uid, messageId: lease.messageId }], { accountId: other.id, path: 'INBOX' })
+    await allDone()
+    expect(await subjectsAt(theirs, 'INBOX')).toEqual([['Lease', true, true]])
+    expect((await subjectsAt(client, 'INBOX')).map(([subject]) => subject)).not.toContain('Lease')
+    expect((await subjectsAt(client, 'Trash')).map(([subject]) => subject)).toContain('Lease')
+    expect(cachePages.page(other.id, 'INBOX', 0, 50).map((m) => m.subject)).toEqual(['Lease'])
+    expect(await sync.soon(other, 'INBOX')).toBe(0)
+
+    await schedule.undoMoves(undo)
+    await allDone()
+    expect((await subjectsAt(client, 'INBOX')).map(([subject]) => subject)).toContain('Lease')
+    expect(await subjectsAt(theirs, 'INBOX')).toEqual([])
+    expect((await subjectsAt(theirs, 'Trash')).map(([subject]) => subject)).toEqual(['Lease'])
+    await connections.forget(other.id)
+    await theirs.logout()
   })
 })
