@@ -34,10 +34,22 @@
 
 .window-bar .compose {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
   height: 28px;
   margin-left: var(--s2);
   padding: 0 var(--s3);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-fg);
   font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: normal;
+}
+
+.window-bar .compose:hover {
+  filter: brightness(1.08);
 }
 
 .search-scope {

@@ -39,7 +39,9 @@ import { SECOND_MS } from '../text/dates.ts'
 
 const RETRY_WAITING_EVERY = 30 * SECOND_MS
 
-type OutboxEvent = ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
+export type FoldersMoved = { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] }
+export type Refused = { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
+type OutboxEvent = ServerEvent | FoldersMoved | Refused
 let emit: (event: OutboxEvent) => void = (): void => {}
 let stop = () => {}
 export type Settled = (accountId: string, folder: string, stand: number, uid: number | null) => void

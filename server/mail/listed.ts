@@ -9,6 +9,9 @@ export function listedAt(id: string): { accountId: string; folder: string; uid: 
   return uid ? { accountId, folder, uid: Number(uid) } : null
 }
 
+export const byFolder = <I extends { accountId: string; folder: string }>(items: I[]) =>
+  [...Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values()].map((group) => ({ accountId: group[0].accountId, folder: group[0].folder, items: group }))
+
 export const accountOfListed = (id: string): string => listedAt(id)?.accountId ?? ''
 
 export const EVERY = 10_000

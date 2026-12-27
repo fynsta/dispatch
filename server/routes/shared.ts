@@ -1,7 +1,7 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as identities from '../mail/identities.ts'
 import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
-import { restOf, sourceOf } from '../mail/sources.ts'
+import { restOf } from '../mail/sources.ts'
 import { attachmentName, readMessage } from '../mail/reading.ts'
 import { refusal } from '../refusal.ts'
 import * as log from '../log.ts'
@@ -100,13 +100,4 @@ export const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, 
   }
 }
 
-
 export const withRest = (threads: Conversation[]) => Promise.all(threads.map(async (thread) => ({ ...thread, items: [...thread.items, ...(await restOf([thread], () => [thread.items[0].folder]))] })))
-
-export async function byFolder<I extends { accountId: string; folder: string }, R>(items: I[], work: (source: ReturnType<typeof sourceOf>, folder: string, items: I[]) => Promise<R>) {
-  const results: R[] = []
-  for (const group of Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values()) {
-    results.push(await work(sourceOf(group[0].accountId), group[0].folder, group))
-  }
-  return results
-}

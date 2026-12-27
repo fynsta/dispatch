@@ -43,6 +43,20 @@ export function useServerEvents(scope: UseServerEventsScope) {
     if (reading) setConversationAsked((n) => n + 1)
     if (!search) refresh()
   }
+  function updateChanged(update: EventOf<'update'>['update']) {
+    setDesktop((d) => ({ ...d, updates: update }))
+    if (update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: update.next ?? '' })), false, 8 * SECOND_MS)
+    else if (update.status === 'current') notify(t('Dispatch is up to date.'))
+    else if (update.status === 'error') notify(t('Couldn’t look for a new version: {error}', { error: update.error ?? '' }), false, 6 * SECOND_MS)
+  }
+  function openNotified({ id, messageId, accountId = accountOfListed(id), split }: EventOf<'open'>) {
+    setOverlay(null)
+    lists.mail.setReading(false)
+    if (messageId) return openMail(messageId, accountId, split)
+    const where = inboxFor(accountId)
+    lists.mail.pendingOpen.current = { id, where: listKey(where, '') }
+    show(where)
+  }
   const catchUp = useRef(() => {})
   catchUp.current = () => {
     refreshAccounts()
@@ -76,26 +90,15 @@ export function useServerEvents(scope: UseServerEventsScope) {
       case 'drafts':
         return draftsChanged()
       case 'update':
-        setDesktop((d) => ({ ...d, updates: event.update }))
-        if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8 * SECOND_MS)
-        else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
-        else if (event.update.status === 'error') notify(t('Couldn’t look for a new version: {error}', { error: event.update.error ?? '' }), false, 6 * SECOND_MS)
-        return
+        return updateChanged(event.update)
       case 'link-safety':
         return recheckSafety()
       case 'mail':
         mailArrived()
         people.mailChanged()
         return mailChanged()
-      case 'open': {
-        setOverlay(null)
-        lists.mail.setReading(false)
-        const accountId = event.accountId ?? accountOfListed(event.id)
-        if (event.messageId) return openMail(event.messageId, accountId, event.split)
-        const where = inboxFor(accountId)
-        lists.mail.pendingOpen.current = { id: event.id, where: listKey(where, '') }
-        return show(where)
-      }
+      case 'open':
+        return openNotified(event)
       case 'calendar':
         bodies.outdateCalendared()
         return calendar.refreshCalendars(event.renamed)
@@ -155,6 +158,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
 
 const fromTheDesktop = (event: ServerEvent) => ['mailto', 'link', 'files', 'reply', 'command', 'send'].includes(event.type)
 
+type EventOf<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>
+
 type UseServerEventsScope = {
   writeTo: ReturnType<typeof useCompose>['writeTo']
   openLink: (url: string) => void
@@ -167,7 +172,7 @@ type UseServerEventsScope = {
   recheckSafety: () => void
   mailArrived: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
-  calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent' | 'importEvents'>
+  calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent'>
   tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>
   inboxFor: (accountId?: string) => View
   people: Pick<ReturnType<typeof usePeople>, 'peopleChanged' | 'addressBooksChanged' | 'mailChanged'>

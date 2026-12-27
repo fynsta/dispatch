@@ -1,10 +1,11 @@
-import type { Account } from '../accounts/accounts.ts'
+import { getAccount, type Account } from '../accounts/accounts.ts'
 import { sourceOf, type Source } from './sources.ts'
 import * as cached from './cacheReading.ts'
+import { byFolder } from './listed.ts'
 import * as outbox from './outbox.ts'
 import { labelsAreFolders } from './providers.ts'
 import * as sync from './sync.ts'
-import { Folders, type Item, type Moved, type MoveTo, type Snoozing } from '../api/mail.ts'
+import { Folders, MoveRole, type Item, type Moved, type MoveTo, type Snoozing } from '../api/mail.ts'
 import type { Back, To } from './outboxActions.ts'
 import { mayIn, takesMail } from './foldernames.ts'
 import { refusal } from '../refusal.ts'
@@ -40,11 +41,22 @@ export async function undoMove(move: Moved) {
 
 export async function moveMail(items: Item[], given: MoveTo, forGood = false): Promise<Moved[]> {
   const to = { ...(typeof given === 'string' ? { role: given } : given), ...(forGood && { forGood }) }
-  const groups = [...Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values()]
-  for (const group of groups) await refuseUnallowed(sourceOf(group[0].accountId), group[0].folder, to)
+  const groups = byFolder(items)
+  for (const { accountId, folder } of groups) await refuseUnallowed(sourceOf(accountId), folder, to)
   const moves: (Moved | null)[] = []
-  for (const group of groups) moves.push(await moveIn(sourceOf(group[0].accountId), group[0].folder, group, to))
+  for (const { accountId, folder, items } of groups) moves.push(await moveIn(sourceOf(accountId), folder, items, to))
   return moves.filter((moved) => moved !== null)
+}
+
+export async function moveToNamed(items: Item[], name: string) {
+  const role = MoveRole.options.find((r) => r === name)
+  if (!role) for (const accountId of new Set(items.map((item) => item.accountId))) await makeMissingFolder(accountId, name)
+  await moveMail(items, role ?? { path: name })
+}
+
+async function makeMissingFolder(accountId: string, path: string) {
+  const folders = new Folders(await sourceOf(accountId).folders())
+  if (!folders.at(path)) await outbox.makeFolder(getAccount(accountId), path)
 }
 
 export async function labelMail(account: Account, conversations: { threadId?: string | null; ids?: string[]; subject?: string }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {

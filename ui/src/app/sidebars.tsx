@@ -1,5 +1,6 @@
 import { FEEDS } from '../../../server/mail/listed.ts'
 import { CalendarSidebar } from '../calendar/CalendarSidebar'
+import { AccountSign } from '../mail/AccountSign'
 import { FeedsSidebar } from '../mail/FeedsSidebar'
 import { Sidebar } from '../mail/Sidebar'
 import { PeopleSidebar } from '../people/PeopleSidebar'
@@ -171,16 +172,15 @@ function mailSide(scope: SidebarScope) {
   const { waitingAccounts, showWaiting } = scope.outboxOps
   const { sidebar, saveSidebar, favorites, orderFavorites, favoriteItem } = scope.side
   const { collapsed, onCollapse, onOrder } = arranged(scope)
+  const waiting = waitingAccounts()
   return (
     <Sidebar
       accounts={accounts}
       folders={folders}
       unread={unread}
-      offline={outbox.offline}
-      cutOff={outbox.cutOff}
-      waiting={waitingAccounts()}
-      downloading={downloading}
-      onOffline={showWaiting}
+      accountSign={(id) => (
+        <AccountSign offline={outbox.offline.includes(id)} cutOff={outbox.cutOff} waiting={waiting.includes(id)} downloading={downloading.includes(id)} onWaiting={() => showWaiting(id)} />
+      )}
       drafts={draftCounts}
       sharedUnread={sharedUnread}
       view={splitsShown === 'sidebar' ? view : inboxView}

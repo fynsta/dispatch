@@ -19,6 +19,7 @@ import { FEEDS } from './mail/listed.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
 import * as blocking from './mail/block.ts'
+import { onDownloading } from './mail/downloading.ts'
 import * as mailFolders from './mail/folders.ts'
 import { handable } from './mail/handedJobs.ts'
 import * as kept from './mail/kept.ts'
@@ -99,8 +100,8 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
 
   const restart = (changes: SettingsChange) => {
-    if ('keepMail' in changes) (trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
-    if ('keepOriginals' in changes) (trimOriginals(), listAccounts().forEach(sync.everything))
+    if ('keepMail' in changes) (trimMail(), sync.everyAccount(), spotlight.soon())
+    if ('keepOriginals' in changes) (trimOriginals(), sync.everyAccount())
     if ('spotlight' in changes) spotlight.update()
     if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
     if ('linkSafety' in changes) fetchReputation()
@@ -132,15 +133,32 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     fetchTasks()
   }
 
+  function mailSynced(accountId: string) {
+    writtenChanged()
+    groupsLearntAgain()
+    mailChanged(accountId)
+    spotlight.soon()
+  }
+
+  async function followMoved({ accountId, moved }: outbox.FoldersMoved) {
+    try {
+      await foldersChanged(getAccount(accountId), moved)
+    } catch (error) {
+      log.warn('mailbox: could not follow a folder changed offline', { account: accountId, error })
+    }
+  }
+
+  function fetchRefused({ accountId, folders, relist }: outbox.Refused) {
+    const account = findAccount(accountId)
+    if (!account) return
+    if (relist) mailFolders.listFolders(account).catch(() => {})
+    for (const path of folders) sync.soon(account, path, { heard: true })
+  }
+
   function startMail() {
     if (keepCache) {
-      sync.onDownloading(() => broadcast({ type: 'downloading' }))
-      sync.start((accountId) => {
-        writtenChanged()
-        groupsLearntAgain()
-        mailChanged(accountId)
-        spotlight.soon()
-      })
+      onDownloading(() => broadcast({ type: 'downloading' }))
+      sync.start(mailSynced)
       onOriginals((account, path, uids) => isOn('calendar') && void readBookings(account, path, uids))
       spotlight.soon(5 * SECOND_MS)
     }
@@ -160,21 +178,9 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     link.start((event) => (relay(event), event.type === 'notice' && event.booking && calendarNews()))
 
     outbox.start((event) => {
-      if (event.type === 'folders' && 'moved' in event) {
-        const { moved } = event
-        Promise.resolve()
-          .then(() => foldersChanged(getAccount(event.accountId), moved))
-          .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
-        return
-      }
-      if (event.type === 'refused') {
-        const account = findAccount(event.accountId)
-        if (!account) return
-        if (event.relist) mailFolders.listFolders(account).catch(() => {})
-        for (const path of event.folders) sync.soon(account, path, { heard: true })
-        return
-      }
-      relay(event)
+      if (event.type === 'folders' && 'moved' in event) void followMoved(event)
+      else if (event.type === 'refused') fetchRefused(event)
+      else relay(event)
     })
     reach.onChange((accountId, up) => up && (schedule.resume(accountId), resumeEvery()))
   }

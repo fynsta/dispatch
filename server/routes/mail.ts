@@ -1,5 +1,5 @@
 import { getAccount } from '../accounts/accounts.ts'
-import { listedAt } from '../mail/listed.ts'
+import { byFolder, listedAt } from '../mail/listed.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import { answerReceipt } from '../mail/outgoing.ts'
@@ -9,21 +9,19 @@ import { autoReply, setAutoReply } from '../mail/autoreply.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import { restOf, shownSources, sourceOf } from '../mail/sources.ts'
-import { downloadingAccounts } from '../mail/sync.ts'
-import { labelMail, moveMail } from '../mail/moving.ts'
+import { downloadingAccounts } from '../mail/downloading.ts'
+import { labelMail, moveMail, moveToNamed } from '../mail/moving.ts'
 import { bookedIn } from '../bookings/kinds.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
-import { byFolder, misfit, withRest, type Context } from './shared.ts'
+import { misfit, withRest, type Context } from './shared.ts'
 import * as folderEdits from '../mail/folderedits.ts'
 import * as categories from '../mail/categories.ts'
 import * as finding from '../mail/finding.ts'
-import { routes, MoveRole } from '../api/mail.ts'
+import { routes } from '../api/mail.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
-
-const ROLES = MoveRole.options
 
 export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withdrawRead, broadcast }: Context) {
   const app = serving(server, routes)
@@ -118,13 +116,8 @@ export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withd
   app.post('/api/cli/move', async (req, res) => {
     const { ids, to } = req.body
     if (!ids.length || !to) throw misfit()
-    const items = ids.map(itemOf)
-    const role = ROLES.find((r) => r === to)
-    if (!role)
-      for (const accountId of new Set(items.map((item) => item.accountId)))
-        if (!(await sourceOf(accountId).folders()).some((folder) => folder.path === to)) await outbox.makeFolder(getAccount(accountId), to)
-    await moveMail(items, role ?? { path: to }, false)
-    res.json({ moved: items.length })
+    await moveToNamed(ids.map(itemOf), to)
+    res.json({ moved: ids.length })
   })
 
   app.get('/api/where', (req, res) => res.json(cached.placeOf(req.query.messageId, req.query.account)))
@@ -159,8 +152,9 @@ export function mailRoutes(server: Express, { withSplitMail, withTaskMail, withd
   })
 
   app.post('/api/flag', async (req, res) => {
-    await byFolder(req.body.items, (source, folder, items) => source.setFlag(folder, items.map((item) => item.uid), req.body.flag, req.body.value))
-    if (req.body.flag === 'seen' && req.body.value) withdrawRead(req.body.items)
+    const { items: flagged, flag, value } = req.body
+    for (const { accountId, folder, items } of byFolder(flagged)) await sourceOf(accountId).setFlag(folder, items.map((item) => item.uid), flag, value)
+    if (flag === 'seen' && value) withdrawRead(flagged)
     res.json({})
   })
   app.post('/api/read-all', async (req, res) => {

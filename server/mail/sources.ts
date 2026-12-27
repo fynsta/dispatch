@@ -16,7 +16,8 @@ import * as cachePages from './cachePages.ts'
 import { byRelevanceTo } from './relevant.ts'
 import * as mailFolders from './folders.ts'
 import * as finding from './finding.ts'
-import { cursorAt, EVERY, oncePerMessage, positionAt } from './listed.ts'
+import { cursorAt, EVERY, listedId, oncePerMessage, positionAt } from './listed.ts'
+import { isDownloading } from './downloading.ts'
 import { answeringMissing } from './answering.ts'
 import { answerableSplit } from './splitQueries.ts'
 
@@ -46,7 +47,7 @@ export type Source = {
   move(folder: string, items: Item[], to: To): Promise<Moved | null>
   restore(move: Moved): Promise<Back[] | null>
   refresh(path?: string): Promise<unknown>
-} &({ kind: 'mail'; account: MailAccount } | { kind: 'feeds' })
+} & ({ kind: 'mail'; account: MailAccount } | { kind: 'feeds' })
 
 const added: Map<string, { source: Source; shown: () => boolean }> = new Map()
 
@@ -68,15 +69,14 @@ export async function everyFound(search: Source['search'], path: string, q: stri
 export async function restOf(threads: Conversation[], only = (t: Conversation) => t.items.map((i) => i.folder)) {
   const found: Item[] = []
   for (const thread of threads) {
-    const known = new Set(thread.items.map((i) => `${i.accountId}\n${i.folder}\n${i.uid}`))
+    const known = new Set(thread.items.map(listedId))
     for (const folder of new Set(only(thread))) {
-      const accountId = thread.items[0].accountId
+      const { accountId } = thread.items[0]
       const messages = await sourceOf(accountId)
         .inFolder(folder, { threadId: thread.threadId, ids: thread.ids ?? [] })
         .catch(() => [])
-      for (const m of messages)
-        if (!known.has(`${accountId}\n${folder}\n${m.uid}`) && !m.draft)
-          found.push({ accountId, folder, uid: m.uid, messageId: m.messageId })
+      const items = messages.filter((m) => !m.draft).map(({ uid, messageId }) => ({ accountId, folder, uid, messageId }))
+      found.push(...items.filter((item) => !known.has(listedId(item))))
     }
   }
   return found
@@ -120,13 +120,13 @@ function mailSource(account: MailAccount): Source {
     search,
     best: (path: string, q: string) => bestIn(account, path, q),
     message: (path: string, uid: number | string) => shownMessage(account, path, uid),
-    async conversation(path: string, { threadId, ids }: ConversationOf) {
+    async conversation(path: string, of: ConversationOf) {
       const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
-      const whole = keptWhole(account.id, folders, { threadId, ids })
+      const whole = keptWhole(account.id, folders, of)
       if (whole) return whole
       // IMAP answers one command at a time, so a search would hold up the message being opened.
-      if (sync.isDownloading(account.id, folders)) return cachePages.conversation(account.id, folders, { threadId, ids })
-      return finding.conversation(account, path, { threadId, ids })
+      if (isDownloading(account.id, folders)) return cachePages.conversation(account.id, folders, of)
+      return finding.conversation(account, path, of)
     },
     async trashed(path: string, of: ConversationOf) {
       const trash = await mailFolders.folderFor(account, 'trash')
@@ -150,7 +150,7 @@ async function splitFromServer(account: MailAccount, path: string, split: Split,
   return { messages: at == null ? await finding.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size) : [], next: null }
 }
 
-function pageFromCopy(account: MailAccount, path: string, at: string | number | null | undefined, split: Split | null | undefined, oldest: boolean, size = PAGE) {
+function pageFromCopy(account: MailAccount, path: string, at: string | number | null | undefined, split: Split | null | undefined, oldest: boolean, size: number) {
   const key = copyCursor(at)
   const after = key ? positionAt(key) : null
   const { messages, left } = cachePages.pageAfter(account.id, path, after, size, split, oldest)

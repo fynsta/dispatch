@@ -10,8 +10,6 @@ export type Syncer = {
   client: Promise<ImapFlow> | null
   queue: Promise<unknown>
   waiting: Map<string, Promise<number>>
-  syncing: string | null
-  downloading: boolean
   seen: Map<string, { status: Status; at: number }>
   skipped: Map<string, Set<number>>
   suspect: Map<string, Set<number>>
@@ -29,8 +27,6 @@ export const newSyncer = (): Syncer => ({
   client: null,
   queue: Promise.resolve(),
   waiting: new Map(),
-  syncing: null,
-  downloading: false,
   seen: new Map(),
   skipped: new Map(),
   suspect: new Map(),

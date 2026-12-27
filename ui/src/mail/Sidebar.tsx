@@ -1,9 +1,8 @@
 import { classes } from '../classes'
-import { Bookmark, Check, Clock, CloudOff,FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
+import { Bookmark, Check, Clock, FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, Send, Settings2, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { Fragment, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { AccountMark } from '../components/AccountMark'
 import type { View } from './view'
-import { offlineHint } from './offline'
 import { openHereOrInWindow, windowItem } from '../components/inWindow'
 import { accountName } from '../../../server/accounts/names.ts'
 import { shownColor } from '../../../server/mail/foldercolors.ts'
@@ -51,11 +50,7 @@ type Props = {
   unread: Record<string, number>
   drafts?: Record<string, number>
   sharedUnread?: Record<string, Record<string, number>>
-  offline: string[]
-  cutOff: boolean
-  waiting: string[]
-  downloading: string[]
-  onOffline: (accountId: string) => void
+  accountSign: (accountId: string) => ReactNode
   view: View
   together: boolean
   collapsed: string[]
@@ -95,11 +90,7 @@ export function Sidebar({
   unread,
   drafts = {},
   sharedUnread = {},
-  offline,
-  cutOff,
-  waiting,
-  downloading,
-  onOffline,
+  accountSign,
   view,
   together,
   collapsed,
@@ -242,11 +233,6 @@ export function Sidebar({
       return heading ? [<div key={heading} className="sidebar-heading">{t(heading)}</div>, row] : row
     })
 
-  const signOf = (a: Account) => {
-    if (offline.includes(a.id) || waiting.includes(a.id)) return <OfflineSign offline={offline.includes(a.id)} cutOff={cutOff} onClick={() => onOffline(a.id)} />
-    return downloading.includes(a.id) && <DownloadingSign />
-  }
-
   const accountGroup = (a: Account) => {
     const moving = reorder.headed({ group: ACCOUNTS, key: a.id })
     return (
@@ -259,7 +245,7 @@ export function Sidebar({
         count={unread[a.id]}
         title={a.label ? a.email : undefined}
         head={{ ...moving.head, onContextMenu: (e) => open(e, accountMenu(a.id)) }}
-        actions={signOf(a)}
+        actions={accountSign(a.id)}
       >
         {folderRows(a)}
         {providerOf(a).labels === 'categories' && Boolean(labels[a.id]?.length) && (
@@ -301,7 +287,6 @@ export function Sidebar({
   )
 }
 
-
 function headingBefore(a: Account, folders: Folder[], i: number) {
   const f = folders[i]
   if (isGmailLabel(a, f) && !folders.slice(0, i).some(isLabelFolder)) return phrase('Labels')
@@ -317,22 +302,4 @@ const labelIcon = (color?: string | null) => <Tag size={15} className="label-ico
 function sharedTitle(f: Folder) {
   const whose = f.shared?.owner ? t('Shared by {owner}', { owner: f.shared.owner }) : t('Public folder')
   return mayIn(f, 'move') ? whose : `${whose} · ${t('Read only')}`
-}
-
-function OfflineSign({ offline, cutOff, onClick }: { offline: boolean; cutOff: boolean; onClick: () => void }) {
-  const title = offline ? offlineHint(cutOff) : t('Catching up on what you did offline.')
-  return (
-    <button className={offline ? 'account-sign' : 'account-sign turning'} title={title} aria-label={title} onClick={onClick}>
-      {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
-    </button>
-  )
-}
-
-function DownloadingSign() {
-  const title = t('Downloading mail. Search may miss some until it’s done.')
-  return (
-    <span className="account-sign turning" role="img" title={title} aria-label={title}>
-      <RefreshCw size={12} />
-    </span>
-  )
 }

@@ -364,6 +364,32 @@ a {
   container-type: inline-size;
 }
 
+main {
+  flex: 1;
+  overflow: auto;
+}
+
+.icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.icon:hover,
+.icon:focus-visible {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.icon.small {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+}
+
 .spacer {
   flex: 1;
 }

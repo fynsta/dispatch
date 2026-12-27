@@ -12,6 +12,7 @@ import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
 import * as outbox from './outbox.ts'
 import * as sync from './sync.ts'
+import { downloadingAccounts, onDownloading } from './downloading.ts'
 import * as cachePages from './cachePages.ts'
 import { database } from './cacheDb.ts'
 import * as mailConnections from './connections.ts'
@@ -114,11 +115,11 @@ describe('an account’s first download', () => {
   const told = vi.fn()
   beforeEach(async () => {
     await sync.stopAll()
-    sync.onDownloading(() => told(sync.downloadingAccounts()))
+    onDownloading(() => told(downloadingAccounts()))
     told.mockClear()
     sync.start(() => {})
   })
-  afterEach(() => sync.onDownloading(() => {}))
+  afterEach(() => onDownloading(() => {}))
 
   it('is told as it begins and once every folder is in, and not again', async () => {
     await sync.everything(account)
@@ -130,14 +131,23 @@ describe('an account’s first download', () => {
   it('ends where the server can’t be reached', async () => {
     host.down = true
     await sync.soon(account, 'INBOX')
-    expect(sync.downloadingAccounts()).toEqual([])
+    expect(downloadingAccounts()).toEqual([])
   })
 
   it('ends as the account goes', async () => {
     void sync.soon(account, 'INBOX')
-    expect(sync.downloadingAccounts()).toEqual([account.id])
+    expect(downloadingAccounts()).toEqual([account.id])
     await sync.stop(account.id)
     expect(told.mock.lastCall).toEqual([[]])
+  })
+
+  it('is told again where the server renumbers a folder', async () => {
+    host.add('INBOX', { subject: 'Lunch' })
+    await sync.soon(account, 'INBOX')
+    told.mockClear()
+    host.box('INBOX').uidValidity = 2n
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(told.mock.calls).toEqual([[[account.id]], [[]]])
   })
 })
 

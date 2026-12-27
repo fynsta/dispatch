@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import * as v from 'valibot'
 import { vi } from 'vitest'
 import { formatPerson } from '../server/text/addresses.ts'
-import { FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
+import { byFolder, FEEDS, listedId, newestFirst } from '../server/mail/listed.ts'
 import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
 import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
 import { snippetName } from '../server/mail/snippetnames.ts'
@@ -108,7 +108,7 @@ export function mail(fields: Partial<Summary> = {}): Summary {
 const answer = (status: number, data: unknown) =>
   ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data, blob: async () => (data instanceof Blob ? data : new Blob([JSON.stringify(data)])) }) as unknown as Response
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
-const inThread =(m: Summary, threadId: string | null, ids: string[]) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))
+const inThread = (m: Summary, threadId: string | null, ids: string[]) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))
 
 const noDesktop: Desktop = { quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true }
 
@@ -339,11 +339,10 @@ export class FakeServer {
   }
 
   private move(items: Item[], destination: (accountId: string) => string | undefined): Moved[] {
-    return [...Map.groupBy(items, (i) => `${i.accountId}\n${i.folder}`).values()].map((group) => {
-      const { accountId, folder } = group[0]
+    return byFolder(items).map(({ accountId, folder, items }) => {
       const to = destination(accountId)
       if (!to) throw new Refusal('There is no such folder.')
-      const messages = group.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId ?? null }))
+      const messages = items.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId ?? null }))
       return { accountId, from: to, to: folder, messages }
     })
   }
