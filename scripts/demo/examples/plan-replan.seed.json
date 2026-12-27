@@ -1,0 +1,29 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila Krause",
+  "settings": { "language": "en" },
+  "calendars": {
+    "mila@gmail.test": [
+      {
+        "name": "Mila Krause",
+        "color": "#4285f4",
+        "events": [
+          { "summary": "Signals lecture", "day": 0, "at": "09:00", "minutes": 90 },
+          { "summary": "Dinner with Anna", "day": 0, "at": "18:30", "minutes": 60 }
+        ]
+      },
+      {
+        "name": "Plan",
+        "color": "#34a853",
+        "events": [
+          { "summary": "Call the bank", "day": 0, "at": "00:05", "minutes": 20 },
+          { "summary": "Read the paper", "day": 0, "at": "00:30", "minutes": 45 },
+          { "summary": "Essay", "day": 0, "at": "21:00", "minutes": 60 }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Dinner tonight?", "text": "Hi Mila,\n\n18:30 at the usual place?\n\nAnna", "minutesAgo": 35 }
+  ]
+}

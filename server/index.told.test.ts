@@ -105,6 +105,13 @@ async function withPlanCalendar() {
   updateSettings({ planCalendar: home() })
 }
 
+async function withTodoOver() {
+  await withPlanCalendar()
+  const midnight = new Date().setHours(0, 0, 0, 0)
+  await api('event', { id: occurrence(), start: new Date(midnight).toISOString(), end: new Date(midnight + 60_000).toISOString(), allDay: false }, 'PATCH')
+  await writing.settled()
+}
+
 let one
 const item = { folder: 'INBOX', uid: 1, messageId: '<1@x>' }
 const TELLS = {
@@ -149,6 +156,8 @@ const TELLS = {
   'POST /api/plan': async () => (await withPlanCalendar(), [{ title: 'Call grandma', day: soon.toISOString().slice(0, 10) }, 'calendar']),
   'POST /api/plan/done': async () => (await withPlanCalendar(), [{ id: occurrence(), done: true }, 'calendar']),
   'POST /api/plan/back': async () => (await withPlanCalendar(), updateSettings({ planMoves: true }), await reschedule(+soon + 3 * HOUR), await writing.settled(), [{ id: occurrence() }, 'calendar']),
+  'POST /api/plan/replan': async () => (await withTodoOver(), [{}, 'calendar']),
+  'POST /api/plan/replan/back': async () => (await withTodoOver(), await api('plan/replan', {}), await writing.settled(), [{}, 'calendar']),
   'DELETE /api/event': async () => (await withCalendar(), [{ id: occurrence() }, 'calendar']),
   'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
   'POST /api/rsvp': () => {

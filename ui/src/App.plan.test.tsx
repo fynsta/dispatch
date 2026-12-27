@@ -147,6 +147,48 @@ describe('the line that makes an event, with a plan calendar', () => {
   })
 })
 
+describe('Replan my day', () => {
+  const commands = async () => {
+    press('k', { metaKey: true })
+    await screen.findByText('Manage calendars')
+  }
+  const replan = async (server: FakeServer) => {
+    await start(server)
+    await commands()
+    fireEvent.click(screen.getByText('Replan my day'))
+    return screen.findByRole('status')
+  }
+
+  it('is offered only with a plan calendar', async () => {
+    const server = withPlan()
+    server.settings = {}
+    await start(server)
+    await commands()
+    expect(screen.queryByText('Replan my day')).toBeNull()
+  })
+
+  it('says how many were replanned, and puts them back when undone', async () => {
+    const server = withPlan()
+    server.replans = 3
+    const toast = await replan(server)
+    expect(toast).toHaveTextContent('Replanned 3 to-dos')
+    expect(server.changed).toEqual([{ replanned: 3 }])
+    fireEvent.click(within(toast).getByRole('button', { name: /Undo/ }))
+    expect(await screen.findByText('Put 3 to-dos back')).toBeTruthy()
+    expect(server.changed).toEqual([{ replanned: 3 }, { replannedBack: 3 }])
+  })
+
+  it('says so when there is nothing to replan, and leaves nothing to undo', async () => {
+    const server = withPlan()
+    const toast = await replan(server)
+    expect(toast).toHaveTextContent('Nothing to replan')
+    expect(within(toast).queryByRole('button')).toBeNull()
+    press('z', { metaKey: true })
+    expect(await screen.findByText('Nothing to undo')).toBeTruthy()
+    expect(server.changed).toEqual([{ replanned: 0 }])
+  })
+})
+
 describe('what there is to do, in the calendar', () => {
   function withTodos() {
     const server = withPlan()

@@ -154,6 +154,7 @@ export class FakeServer {
   eventDetails: Record<string, Partial<CalendarEventFields>> = {}
   streaks: Record<string, number> = {}
   movedFrom: Record<string, string> = {}
+  replans = 0
   moveHours: Record<string, Hours[]> = {}
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
@@ -762,6 +763,14 @@ export class FakeServer {
     'POST plan/back': ({ body }) => {
       this.changed.push({ back: body.id })
       return {}
+    },
+    'POST plan/replan': () => {
+      this.changed.push({ replanned: this.replans })
+      return { moved: this.replans }
+    },
+    'POST plan/replan/back': () => {
+      this.changed.push({ replannedBack: this.replans })
+      return { back: this.replans }
     },
     'POST event/answer': ({ body }) => {
       this.changed.push({ answered: body.id, answer: body.answer, ...(body.which === 'one' && { which: 'one' }) })

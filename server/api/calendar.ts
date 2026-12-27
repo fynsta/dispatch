@@ -468,4 +468,8 @@ export const routes = {
   'PUT /api/plan/hours': { body: v.object({ id: v.string(), hours: v.nullable(PairsOfHours) }), answer: nothing },
   // Puts an event moved for not being done back where it was, to stay there.
   'POST /api/plan/back': { body: v.object({ id: v.string() }), answer: nothing },
+  // Lays out what is open today at free times from now on; `moved` counts what got another time.
+  'POST /api/plan/replan': { answer: v.object({ moved: v.number() }) },
+  // Puts what the last replanning moved back to where it was right before; `back` counts those still where it put them.
+  'POST /api/plan/replan/back': { answer: v.object({ back: v.number() }) },
 } satisfies Contracts

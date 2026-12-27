@@ -6,10 +6,11 @@ import type { Mode } from '../calendar/calendar'
 import { SECOND_MS, startOfDay } from '../../../server/text/dates.ts'
 import type { CalendarHandle, CalendarShown } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import type { AppLink } from './links'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { failed } from '../toast'
 import { usePlace } from './places'
 import { useView } from './view'
 import { sectionOn } from '../../../server/sections.ts'
@@ -26,7 +27,7 @@ import type { Thread } from '../mail/threads'
 export function useCalendar() {
   const { section, showSection } = useView()
   const { accounts, settings, saveSettings, notify } = useData()
-  const { setOverlay, openSettings } = useScreen()
+  const { setOverlay, openSettings, remember } = useScreen()
   const calendarOpen = section === 'calendar'
   const [fetched, setCalendars] = useState<CalendarInfo[]>([])
   const calendarOrder = settings.sidebar.order.calendars
@@ -130,9 +131,20 @@ export function useCalendar() {
   const showCalendars = (among: CalendarInfo[], shown: boolean) => refreshAfter(Promise.all(among.filter((c) => c.hidden === shown).map((c) => patch(c, { hidden: !shown }))))
   const showCalendar = (calendar: CalendarInfo, shown: boolean) => showCalendars([calendar], shown)
 
+  const putReplannedBack = () => call('POST /api/plan/replan/back').then(({ back }) => notify(tn(back, 'Put {n} to-do back', 'Put {n} to-dos back')))
+  const replanDay = () =>
+    void call('POST /api/plan/replan')
+      .then(({ moved }) => {
+        if (!moved) return notify(t('Nothing to replan'))
+        remember({ run: putReplannedBack })
+        notify(tn(moved, 'Replanned {n} to-do', 'Replanned {n} to-dos'), true)
+      })
+      .catch(failed(notify))
+
   const calendarCommands = (): Command[] => [
     { id: 'new-event-editor', label: t('New event in the editor…'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
     { id: 'import-events', label: t('Import events…'), group: t('Calendar'), run: pickEvents },
+    ...(settings.planCalendar ? [{ id: 'replan-day', label: t('Replan my day'), group: t('Calendar'), run: replanDay }] : []),
     { id: 'calendar-statistics', label: t('Calendar statistics…'), group: t('Calendar'), run: () => setOverlay({ name: 'calendar-statistics' }) },
     { id: 'calendar-declined', label: declinedHidden ? t('Show declined events') : t('Hide declined events'), group: t('Calendar'), run: () => saveSettings({ calendarDeclinedHidden: !declinedHidden }) },
     ...(showsTasks ? [{ id: 'calendar-done', label: doneHidden ? t('Show done tasks') : t('Hide done tasks'), group: t('Calendar'), run: () => saveSettings({ calendarDoneHidden: !doneHidden }) }] : []),
