@@ -243,8 +243,8 @@ export function Editor(props: Props) {
               if (wanted && viewRef.current === view) view.dispatch(view.state.tr.setSelection(wanted))
             }, 30)
           restoring = waiting ?? restoring
-          waiting = null
           latest.current.onFocus?.(area)
+          waiting = null
           return false
         },
         blur: () => (latest.current.onBlur?.(), false),

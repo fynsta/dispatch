@@ -87,6 +87,21 @@ describe('Editor', () => {
     expect(text().value).toBe('Changed')
   })
 
+  it('keeps the caret when focus comes back, after focus first placed it', async () => {
+    let placed = false
+    const place = (area: RichText) => {
+      if (!placed) area.setSelectionRange(0, 0)
+      placed = true
+    }
+    render(<><Editor value="one two" onChange={() => {}} placeholder="Write" onFocus={place} /><button>Elsewhere</button></>)
+    text().focus()
+    text().setSelectionRange(3, 3)
+    screen.getByText('Elsewhere').focus()
+    text().focus()
+    await new Promise((done) => setTimeout(done, 60))
+    expect(text().selectionStart).toBe(3)
+  })
+
   it('keeps a selection made before focus came', () => {
     vi.useFakeTimers()
     render(<Host start="Hello Anna. See you on Thursday." />)
