@@ -28,7 +28,14 @@ export function trimMail() {
   }
 }
 
-export function textSince(now = new Date()) {
-  const since = new Date(keptSince(now.getTime()))
-  return `${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}`
+function before(date: string) {
+  const since = new Date(date)
+  return `before:${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}`
+}
+
+export const beforeText = () => before(keptSince())
+
+export function beforeTextOrFiles() {
+  const originals = originalsSince()
+  return `{${beforeText()} ${originals ? `(has:attachment ${before(originals)})` : 'has:attachment'}}`
 }

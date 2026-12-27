@@ -16,7 +16,7 @@ export function putEmailIds(accountId: string, path: string, ids: Map<number, st
   })
 }
 
-const SHARED = ['body', 'headers', 'files', 'zone', 'meeting', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
+const SHARED = ['body', 'headers', 'files', 'zone', 'meeting', 'reply_to', 'file_text', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
 
 export function share(accountId: string, path: string, uids: number[]) {
   const db = database()

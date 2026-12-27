@@ -1,0 +1,53 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila",
+  "messages": [
+    {
+      "from": "Hofmann Immobilien <office@hofmann.test>",
+      "subject": "Your documents",
+      "text": "Dear Mila Krause,\n\nplease find the signed papers attached.\n\nHofmann Immobilien",
+      "attachments": [
+        {
+          "filename": "Rental agreement.pdf",
+          "type": "application/pdf",
+          "base64": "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"
+        }
+      ],
+      "minutesAgo": 30000
+    },
+    {
+      "from": "Tom Berger <tom@test.local>",
+      "subject": "Tuesday evening",
+      "text": "Hi all,\n\nthe minutes are attached. Thanks for coming!\n\nTom",
+      "attachments": [
+        {
+          "filename": "Minutes.docx",
+          "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "base64": "UEsDBBQACAAIAHSwm10AAAAAAAAAAAAAAAARAAkAd29yZC9kb2N1bWVudC54bWxVVAUAASt9MWttjkEKwzAMBL+yDyj1PZj8ILd+wFFEbOrIwZYx+X1RoVBKL7OHZZfxY9oK9YNFZz+mtWyX5WmoBp2XJF253RBLb4yDWZPs3llnrG+ev7NHZKyJLsoM4pxDxc7aECA8kAs9kQRLqBTvf87cR8Z9Gb4AUEsHCHmaZJJwAAAArgAAAFBLAQIAAxQACAAIAHSwm115mmSScAAAAK4AAAARAAkAAAAAAAAAAACkgQAAAAB3b3JkL2RvY3VtZW50LnhtbFVUBQABK30xa1BLBQYAAAAAAQABAEgAAAC4AAAAAAA="
+        }
+      ],
+      "minutesAgo": 12000
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Bike",
+      "text": "Hi Mila,\n\nmy bicycle is in the cellar now, you can borrow it whenever you like.\n\nJonas",
+      "minutesAgo": 6000
+    },
+    {
+      "from": "Mira Klein <mira@test.local>",
+      "subject": "Lunch on Friday?",
+      "text": "Hi Mila,\n\nlunch on Friday at the usual place?\n\nMira",
+      "minutesAgo": 300
+    },
+    {
+      "from": "Ben Maier <ben@test.local>",
+      "subject": "Photos from Sunday",
+      "text": "Hi Mila,\n\nthe photos are great. I will send the rest tonight.\n\nBen",
+      "minutesAgo": 90
+    }
+  ]
+}

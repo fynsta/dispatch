@@ -1,23 +1,20 @@
 import { PDFDocument } from '@cantoo/pdf-lib'
-import { BlobReader, BlobWriter, TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
+import { BlobReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js'
 import { describe, expect, it } from 'vitest'
+import { zipOf } from '../../test/files.ts'
 import { coverNote, givesPassword, isLocked, protect, textPdf } from './protect.ts'
 import { setLanguage } from '../text/words.ts'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-async function zipOf(password) {
-  const zip = new ZipWriter(new BlobWriter('application/zip'), password ? { password, encryptionStrength: 3 } : {})
-  await zip.add('notes.txt', new TextReader('notes'))
-  return Buffer.from(await (await zip.close()).arrayBuffer())
-}
+const NOTES = { 'notes.txt': 'notes' }
 
 const plainPdf = async () => Buffer.from(await (await PDFDocument.create()).addPage().doc.save())
 
 describe('isLocked', () => {
   it('tells encrypted files from open ones', async () => {
-    expect(isLocked(await zipOf('secret'), 'a.zip')).toBe(true)
-    expect(isLocked(await zipOf(), 'a.zip')).toBe(false)
+    expect(isLocked(await zipOf(NOTES, 'secret'), 'a.zip')).toBe(true)
+    expect(isLocked(await zipOf(NOTES), 'a.zip')).toBe(false)
     expect(isLocked(await textPdf('Message', 'Hi', 'secret'))).toBe(true)
     expect(isLocked(await plainPdf())).toBe(false)
     const cfb = Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(100)])

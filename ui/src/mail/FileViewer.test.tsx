@@ -4,6 +4,7 @@ import { highlights } from '../../../test/highlights'
 import { standIn } from '../../../test/stand-in'
 import { FileViewer, shownFiles } from './FileViewer'
 import * as pdf from './pdf'
+import * as pdfPages from '../../../server/mail/pdfPages.ts'
 import * as saving from '../files'
 import * as toast from '../toast'
 import { mac } from '../platform'
@@ -29,6 +30,7 @@ function laidOut(img: HTMLElement) {
 }
 
 vi.mock('./pdf', { spy: true })
+vi.mock('../../../server/mail/pdfPages.ts', { spy: true })
 vi.mock('../files', { spy: true })
 vi.mock('../toast', { spy: true })
 
@@ -73,9 +75,9 @@ beforeEach(() => {
     openPdf: opened(),
     drawPage: (page, canvas, viewport) => page.render({ canvas, viewport }),
     writePageText: async (page, container) => void (container.textContent = texts[page.pageNumber - 1]),
-    pageText: async (page) => texts[page.pageNumber - 1],
     writePageAnnotations: async () => {},
   })
+  standIn(pdfPages, { pageText: async (page) => texts[page.pageNumber - 1] })
   vi.stubGlobal(
     'IntersectionObserver',
     class {

@@ -1,6 +1,6 @@
 export default [
   {
-    input: { main: 'main.ts', process: 'server/process.ts' },
+    input: { main: 'main.ts', process: 'server/process.ts', fileTextWorker: 'server/mail/fileTextWorker.ts' },
     platform: 'node',
     external: ['electron'],
     output: { dir: 'dist/main', format: 'esm', cleanDir: true },

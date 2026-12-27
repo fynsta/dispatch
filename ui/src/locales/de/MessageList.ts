@@ -8,6 +8,7 @@ export default {
   Answered: 'Beantwortet',
   Forwarded: 'Weitergeleitet',
   'Forwarded from {name}': 'Weitergeleitet von {name}',
+  'Found in {name}': 'Gefunden in {name}',
   me: 'ich',
   'To {names}': 'An {names}',
   '{n} messages': '{n} Nachrichten',

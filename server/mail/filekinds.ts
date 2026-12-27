@@ -93,5 +93,11 @@ const LOOKS: [Look, RegExp, RegExp][] = [
   ['video', /^video\/(mp4|webm)$/i, /^(mp4|m4v|webm)$/],
 ]
 
-export const lookOf = ({ filename, contentType }: { filename: string; contentType: string }) =>
+type Named = { filename: string; contentType: string }
+
+export const lookOf = ({ filename, contentType }: Named) =>
   LOOKS.find(([, type]) => type.test(contentType.trim()))?.[0] ?? LOOKS.find(([, , names]) => names.test(extensionOf(filename)))?.[0]
+
+const isOffice = ({ filename, contentType }: Named) => /^(docx|docm|xlsx|xlsm|pptx|pptm)$/.test(extensionOf(filename)) || /^application\/vnd\.openxmlformats-officedocument\./i.test(contentType)
+
+export const isSearchable = (file: Named) => ['pdf', 'text'].includes(lookOf(file) ?? '') || isOffice(file)

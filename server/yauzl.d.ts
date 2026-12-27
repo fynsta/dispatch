@@ -1,12 +1,13 @@
 declare module 'yauzl' {
-  import type { EventEmitter } from 'node:events'
-  export type ZipFile = EventEmitter & {
-    readEntry(): void
-    openReadStream(entry: unknown, done: (error: Error | null, stream: AsyncIterable<Buffer>) => void): void
+  export type ZipEntry = { fileName: string }
+  export type ZipFile = {
+    eachEntry(): AsyncIterable<ZipEntry>
+    openReadStreamPromise(entry: ZipEntry): Promise<AsyncIterable<Buffer>>
     close(): void
   }
   const yauzl: {
-    open(path: string, options: { lazyEntries?: boolean; autoClose?: boolean }, done: (error: Error | null, zip: ZipFile) => void): void
+    openPromise(path: string, options: { autoClose: boolean }): Promise<ZipFile>
+    fromBufferPromise(buffer: Buffer): Promise<ZipFile>
   }
   export default yauzl
 }

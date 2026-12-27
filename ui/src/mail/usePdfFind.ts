@@ -4,7 +4,7 @@ import { matchesIn } from '../find'
 import { Keys, keyOf } from '../keys'
 import { stepped } from '../listKeys'
 import { mark, reveal, unmark } from './findInPage'
-import { pageText } from './pdf'
+import { pageText } from '../../../server/mail/pdfPages.ts'
 
 type Found = { page: number; start: number; end: number }
 

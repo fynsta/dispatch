@@ -11,11 +11,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex: none;
   max-width: 170px;
   padding: 1px 8px 1px 2px;
   border: 1px solid var(--line);
   border-radius: var(--pill);
   color: var(--muted);
+  font-size: var(--text-xs);
   line-height: 18px;
 }
 

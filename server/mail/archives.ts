@@ -3,7 +3,7 @@ import MailComposer from 'nodemailer/lib/mail-composer/index.js'
 import pst from 'pst-extractor'
 import yauzl from 'yauzl'
 import type { PSTFolder, PSTMessage } from 'pst-extractor'
-import type { ZipFile } from 'yauzl'
+import type { ZipEntry } from 'yauzl'
 import { messageIdIn, withHeaders, withoutHeaders } from '../text/mime.ts'
 import type { FileMessage } from './mailfiles.ts'
 import { isZip } from './filekinds.ts'
@@ -134,16 +134,14 @@ const text = (value: any) => (value == null ? '' : typeof value === 'object' ? S
 
 // An .olm writes times in UTC without a zone marker.
 export async function* olmMessages(path: string): AsyncGenerator<FileMessage> {
-  const zip = await promised<ZipFile>((done) => yauzl.open(path, { lazyEntries: true, autoClose: false }, done))
+  const zip = await yauzl.openPromise(path, { autoClose: false })
   try {
-    const entries: Map<string, unknown> = new Map()
-    await new Promise((resolve, reject) => {
-      zip.on('entry', (entry: { fileName: string }) => (entries.set(entry.fileName, entry), zip.readEntry()))
-      zip.on('end', resolve)
-      zip.on('error', reject)
-      zip.readEntry()
-    })
-    const read: (name: string) => false | Promise<Buffer> = (name): false | Promise<Buffer> => entries.has(name) && promised<AsyncIterable<Buffer>>((done) => zip.openReadStream(entries.get(name), done)).then(collect)
+    const entries: Map<string, ZipEntry> = new Map()
+    for await (const entry of zip.eachEntry()) entries.set(entry.fileName, entry)
+    const read = (name: string) => {
+      const entry = entries.get(name)
+      return entry ? zip.openReadStreamPromise(entry).then(collect) : false
+    }
     const messages = [...entries.keys()]
       .map((name) => /^(.*?)\/?com\.microsoft\.__Messages\/(.*)\/[^/]*message[^/]*\.xml$/i.exec(name))
       .filter((m) => m !== null)
@@ -200,10 +198,6 @@ function compose(fields: { from?: Person | null; to?: Person[]; cc?: Person[]; b
     .compile()
     .build()
     .then((raw: Buffer) => withoutHeaders(raw, (name) => unsaid.includes(name)))
-}
-
-function promised<T>(start: (done: (error: Error | null, value: T) => void) => void): Promise<T> {
-  return new Promise((resolve, reject) => start((error, value) => (error ? reject(error) : resolve(value))))
 }
 
 const collect = async (stream: AsyncIterable<Buffer>) => {

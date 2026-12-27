@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import { FakeHost } from '../../test/fake-imap.ts'
+import { FakeHost, GMAIL_FOLDERS } from '../../test/fake-imap.ts'
 import { standInImapFlow } from '../../test/fake-imapflow.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
+import * as oauth from '../accounts/oauth.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as cache from './cache.ts'
@@ -22,6 +24,7 @@ import * as mailMessages from './messages.ts'
 import { unreadCounts } from '../unread.ts'
 
 vi.mock('imapflow', { spy: true })
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 let host
 let account
@@ -398,6 +401,30 @@ describe('searching an account', () => {
     const second = await source.search('INBOX', 'quarterly', { deep: true, at: first.next })
     expect(second).toMatchObject({ next: null, left: 0 })
     expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(60)
+  })
+})
+
+describe('searching the servers for what the copy doesn’t keep', () => {
+  const DAY = 86_400_000
+  const before = (days) => {
+    const date = new Date(Date.now() - days * DAY)
+    return `before:${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`
+  }
+  const asked = async (fake, id) => {
+    for (const { path } of GMAIL_FOLDERS) cache.saveFolder(id, path, { uidvalidity: '1', modseq: null, complete: true })
+    await sourceOf(id).search('INBOX', 'notice', true)
+    return fake.called('search').map((c) => c.args[0])
+  }
+
+  it('asks Gmail about mail with files older than the originals kept', async () => {
+    const gmail = new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
+    standIn(oauth, { accessToken: async () => 'token' })
+    const me = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com', imap: { host: 'imap.gmail.com', port: 993 } })
+    updateSettings({ keepMail: 365, keepOriginals: 90 })
+    expect(await asked(gmail, me.id)).toContainEqual({ gmraw: `notice {${before(365)} (has:attachment ${before(90)})}` })
+    updateSettings({ keepOriginals: 0 })
+    expect(await asked(gmail, me.id)).toContainEqual({ gmraw: `notice {${before(365)} has:attachment}` })
+    await connections.forget(me.id)
   })
 })
 

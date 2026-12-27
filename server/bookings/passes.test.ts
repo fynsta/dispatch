@@ -1,14 +1,9 @@
-import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it } from 'vitest'
+import { zipOf } from '../../test/files.ts'
 import { flightsOf } from './flights.ts'
 import { fromBcbp, fromPass, passesOf } from './passes.ts'
 
-async function pkpass(pass) {
-  const zip = new ZipWriter(new BlobWriter('application/vnd.apple.pkpass'))
-  await zip.add('pass.json', new TextReader(JSON.stringify(pass)))
-  await zip.add('manifest.json', new TextReader('{}'))
-  return Buffer.from(await (await zip.close()).arrayBuffer())
-}
+const pkpass = (pass) => zipOf({ 'pass.json': JSON.stringify(pass), 'manifest.json': '{}' })
 
 const BCBP = 'M1MORGAN/ALEX         EMWB4TD ZRHLHRLX 0282 095Y012A0045 100'
 const SENT = '2026-04-03T06:00:00Z'

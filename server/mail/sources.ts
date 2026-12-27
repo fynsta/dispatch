@@ -4,10 +4,10 @@ import { identities } from './identities.ts'
 import { shownMessage } from './reading.ts'
 import * as outbox from './outbox.ts'
 import * as categories from './categories.ts'
-import { providerOf } from './providers.ts'
+import { labelsAreFolders, providerOf } from './providers.ts'
 import { isMe, serversOnly, tokens } from '../query.ts'
 import * as sync from './sync.ts'
-import { textSince } from './mailKeptSince.ts'
+import { beforeText, beforeTextOrFiles } from './mailKeptSince.ts'
 import type { MailAccount } from './imap.ts'
 import type { Conversation, Folder, Item, Label, Message, Moved, SearchOrder, Summary } from '../api/mail.ts'
 import type { Back, Flag, To } from './outboxActions.ts'
@@ -176,7 +176,7 @@ async function bestIn(account: MailAccount, path: string, q: string) {
   if (!copyCanAnswer(account, q)) return []
   const { copied } = await copiedPlaces(account, path, q)
   const newest = cachePages.newestMatches(account.id, copied, q, { own: await addressesForMe(account, q), most: RANKED_NEWEST })
-  return byRelevanceTo(q, newest).slice(0, BEST)
+  return cachePages.withPassages(byRelevanceTo(q, newest).slice(0, BEST), q)
 }
 
 async function searchCopyFirst(account: MailAccount, path: string, q: string, { at, most, order }: PageOfFound): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
@@ -200,7 +200,9 @@ async function searchDeeper(account: MailAccount, path: string, q: string, { at,
   const own = await addressesForMe(account, q)
   if (!copyCanAnswer(account, q)) return finding.searchPage(account, path, q, at, own, most)
   const { places, copied } = await copiedPlaces(account, path, q)
-  return finding.searchPage(account, path, copied.length < places.length ? q : `${q} before:${textSince()}`, at, own, most)
+  // Gmail searches what attachments say; most IMAP servers don't.
+  const unkept = labelsAreFolders(account) ? beforeTextOrFiles() : beforeText()
+  return finding.searchPage(account, path, copied.length < places.length ? q : `${q} ${unkept}`, at, own, most)
 }
 
 export async function firstFound<T>(accounts: MailAccount[], query: string, read: (account: MailAccount, m: Summary) => Promise<T | null | undefined | false>) {

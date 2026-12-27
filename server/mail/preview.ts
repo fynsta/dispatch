@@ -1,4 +1,5 @@
 import { shownFirst } from './forwarded.ts'
+import { has, placesOf } from '../text/fold.ts'
 import { INVISIBLE } from '../text/patterns.ts'
 import { wordsOfHtml } from '../text/html.ts'
 import { soughtIn } from '../query.ts'
@@ -26,11 +27,27 @@ const LEAD = 40
 export const previewOf: (text: string, html?: string, subject?: string) => string = (text, html = '', subject = ''): string =>
   (preheaderOf(html) || shownIn(html, subject) || oneLine(plainOf(shownFirst(text, subject)))).slice(0, LONGEST)
 
-function passageAround(text: string, query: string) {
-  const [at] = soughtIn(text, query)[0] ?? []
-  if (at === undefined) return null
+function passageAt(text: string, at: number) {
   const begin = at > LEAD ? text.lastIndexOf(' ', at - LEAD) + 1 : 0
   return `${begin ? '…' : ''}${text.slice(begin, begin + LONGEST)}`
+}
+
+function passageAround(text: string, query: string) {
+  const [at] = soughtIn(text, query)[0] ?? []
+  return at === undefined ? null : passageAt(text, at)
+}
+
+const STRETCH = 4000
+const OVERLAP = 100
+
+export function filePassage(text: string, sought: string) {
+  const line = oneLine(text)
+  for (let from = 0; from < line.length; from += STRETCH) {
+    const stretch = line.slice(from, from + STRETCH + OVERLAP)
+    const [at] = has(stretch, sought) ? (placesOf(stretch, [sought], { wordStart: true })[0] ?? []) : []
+    if (at !== undefined) return passageAt(line, from + at)
+  }
+  return line.slice(0, LONGEST)
 }
 
 export function foundPreview({ from, subject, snippet }: Pick<Summary, 'from' | 'subject' | 'snippet'>, text: string | null, query: string) {

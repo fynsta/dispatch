@@ -94,6 +94,8 @@ export const Summary = v.object({
   /** On Gmail, the user's own labels on it, as their folder paths. */
   labels: v.optional(v.array(v.string())),
   snippet: v.string(),
+  /** In search results, the file whose text has words sought that the message itself doesn't; `snippet` is then from it. */
+  foundIn: v.optional(v.object({ name: v.string(), type: v.string() })),
   /** The files it holds, by name, from its structure; none until the server has said. */
   files: v.optional(v.array(v.object({ name: v.string(), size: v.number(), type: v.string() }))),
   /** For a forward, who the forwarded mail is from. */

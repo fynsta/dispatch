@@ -90,7 +90,9 @@ export const plainWords = (text: string) =>
     .map((token) => token.raw)
     .join(' ')
 
-const soughtWords = (query: string) => tokens(query).flatMap((t) => (t.key || t.negated || t.raw === 'OR' ? [] : (t.value.match(/[\p{L}\p{N}]+/gu) ?? [])))
+export const soughtTokens = (query: string) => tokens(query).filter((t) => !t.key && !t.negated && t.raw !== 'OR')
+
+const soughtWords = (query: string) => soughtTokens(query).flatMap((t) => t.value.match(/[\p{L}\p{N}]+/gu) ?? [])
 
 export const soughtIn = (text: string, query: string) => placesOf(text, soughtWords(query), { wordStart: true })
 

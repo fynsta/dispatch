@@ -23,6 +23,7 @@ import { onDownloading } from './mail/downloading.ts'
 import * as mailFolders from './mail/folders.ts'
 import { handable } from './mail/handedJobs.ts'
 import * as kept from './mail/kept.ts'
+import { readFileTexts } from './mail/fileTexts.ts'
 import { foldersChanged } from './mail/folderpaths.ts'
 import * as outbox from './mail/outbox.ts'
 import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
@@ -154,11 +155,17 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     for (const path of folders) sync.soon(account, path, { heard: true })
   }
 
+  const readAttachments = () => void readFileTexts().catch((error) => log.warn('search: could not read attachments', { error }))
+
   function startMail() {
     if (keepCache) {
       onDownloading(() => broadcast({ type: 'downloading' }))
       sync.start(mailSynced)
-      onOriginals((account, path, uids) => isOn('calendar') && void readBookings(account, path, uids))
+      onOriginals((account, path, uids) => {
+        if (isOn('calendar')) void readBookings(account, path, uids)
+        readAttachments()
+      })
+      readAttachments()
       spotlight.soon(5 * SECOND_MS)
     }
     watchAll()

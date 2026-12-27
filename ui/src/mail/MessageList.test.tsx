@@ -117,6 +117,19 @@ describe('MessageList', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it('names the file a search found its words in, before the passage', async () => {
+    const pdf = { name: 'Lease.pdf', size: 1000, type: 'application/pdf' }
+    const photo = { name: 'IMG_4821.jpg', size: 1000, type: 'image/jpeg' }
+    const found = message({ files: [pdf, photo], foundIn: { name: pdf.name, type: pdf.type }, snippet: 'The notice period is three months.' })
+    const { rows, user, onOpen, onOpenFile } = setup(threadsOf([found]))
+    const line = rows()[0].querySelector('.line')!
+    expect([...line.querySelectorAll('.row-file, .snippet')].map((e) => e.textContent)).toEqual(['PDFLease.pdf', 'The notice period is three months.', 'JPGIMG_4821.jpg'])
+    expect(rows()[0]).toHaveAccessibleName(expect.stringContaining('Found in Lease.pdf'))
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Lease.pdf' }))
+    expect(onOpenFile).toHaveBeenLastCalledWith(found, 'Lease.pdf')
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
   it('shows no files on a conversation without', () => {
     const { rows } = setup(threadsOf([message()]))
     expect(rows()[0].querySelector('.row-files')).toBeNull()

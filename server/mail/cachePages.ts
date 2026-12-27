@@ -6,7 +6,9 @@ import { withWoke, woken } from './woken.ts'
 import type { SearchOrder, Summary } from '../api/mail.ts'
 import type { Split } from './splits.ts'
 import { attachedBytes, listedId, oncePerMessage, withFiles } from './listed.ts'
-import { foundPreview } from './preview.ts'
+import { filePassage, foundPreview } from './preview.ts'
+import { foundInFiles } from './cacheFileTexts.ts'
+import { soughtTokens } from '../query.ts'
 
 export type MessageRow = {
 rowid?: number; account: string; folder: string; uid: number; message_id: string|null; thread_id: string|null
@@ -14,7 +16,7 @@ parents: string; sender: string; recipients: string; from_text: string; to_text:
 people: string; subject: string; date: string; seen: number; starred: number; draft: number; answered: number
 forwarded: number; bulk: number; attachment: number; snippet: string; body: string|null; headers: Uint8Array|null; files: string|null
 labels: string|null; html: Uint8Array|null; zone: string|null; action: string|null; images: number|null
-reply_to: string|null; source: string|null; source_bytes: number|null; email_id: string|null; origin: string|null
+reply_to: string|null; source: string|null; source_bytes: number|null; file_text: string|null; email_id: string|null; origin: string|null
 meeting: number|null; list: string|null
 }
 
@@ -169,7 +171,7 @@ export function newestMatches(accountId: string, places: Place[], text: string, 
   if (!db || !places.length) return []
   const { where, params } = matchingIn(accountId, places, text, now, own)
   const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, most) as MessageRow[]
-  return withWoke(accountId, once(rows.map(foundBy(text)), places.map((p) => p.path)))
+  return withWoke(accountId, once(rows.map(summary), places.map((p) => p.path)))
 }
 
 export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND, order }: { after?: After | null; own?: string[]; now?: Date; most?: number; order?: SearchOrder } = {}): { messages: Summary[]; left: number } {
@@ -185,11 +187,12 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   let messages
   for (let limit = most * folders.length; ; limit *= 4) {
     const rows = (select.all(...params, ...from.params, limit) as MessageRow[])
-    messages = withWoke(accountId, once(rows.map(foundBy(text)), folders))
+    messages = withWoke(accountId, once(rows.map(summary), folders))
       .sort(byFalling(falling))
       .slice(0, most)
     if (messages.length >= most || rows.length < limit) break
   }
+  messages = withPassages(messages, text)
   if (messages.length < most) return { messages, left: 0 }
   const rest = beyond(afterOf(messages.at(-1) as Summary))
   const left = counted(
@@ -198,9 +201,19 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   return { messages, left }
 }
 
-const foundBy = (query: string) => (row: MessageRow): Summary => {
-  const found = summary(row)
-  return { ...found, snippet: foundPreview(found, row.body, query) }
+export function withPassages(messages: Summary[], query: string): Summary[] {
+  const db = database()
+  if (!db) return messages
+  const sought = soughtTokens(query)
+  const select = db.prepare('SELECT rowid, body, file_text FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  return messages.map((message) => {
+    const row = select.get(message.accountId, message.folder, message.uid) as { rowid: number; body: string | null; file_text: string | null } | undefined
+    if (!row) return message
+    const found = foundInFiles(row, sought)
+    if (!found) return { ...message, snippet: foundPreview(message, row.body, query) }
+    const { file, token } = found
+    return { ...message, snippet: filePassage(file.text, token.value), foundIn: { name: file.name, type: file.type } }
+  })
 }
 
 export function summary(row: MessageRow): Summary {

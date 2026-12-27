@@ -37,13 +37,26 @@ export function ftsQuery(text: string, prefix: boolean) {
   return found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
 }
 
-export const fullTextIn = (table: string, key: string) => (raw: string): Condition => {
+export function fullTextMatch(raw: string) {
   const typed = raw.replace(/^-/, '')
-  const match = ftsQuery(typed, !typed.startsWith('"'))
+  return ftsQuery(typed, !typed.startsWith('"'))
+}
+
+export const fullTextIn = (table: string, key: string) => (raw: string): Condition => {
+  const match = fullTextMatch(raw)
   return match ? { sql: `${key} IN (SELECT rowid FROM ${table} WHERE ${table} MATCH ?)`, params: [match] } : NEVER
 }
 
-const words = fullTextIn('text', 'rowid')
+const inMessage = fullTextIn('text', 'rowid')
+const inFile = fullTextIn('file_words', 'id')
+
+function words(raw: string): Condition {
+  const [message, file] = [inMessage(raw), inFile(raw)]
+  return {
+    sql: `(${message.sql} OR rowid IN (SELECT rowid FROM messages WHERE file_text <> '' AND file_text IN (SELECT source FROM file_texts WHERE ${file.sql})))`,
+    params: [...message.params, ...file.params],
+  }
+}
 
 const whom = (headers: readonly string[], value: string, own: string[]): Condition =>
   containsAny(

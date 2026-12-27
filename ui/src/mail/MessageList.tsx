@@ -1,6 +1,6 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { classes } from '../classes'
-import type { DragEvent, ReactNode } from 'react'
+import type { DragEvent, MouseEvent, ReactNode } from 'react'
 import { isFeed } from './threadFacts'
 import { firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
@@ -77,7 +77,7 @@ type AccountTag = { label: string; account: Account }
 
 type Files = Thread['files']
 
-type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files; bytes?: string }
+type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; files: Files; bytes?: string; foundIn?: Summary['foundIn'] }
 
 export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, showsBytes, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
   const groups = useGroupAddresses()
@@ -98,12 +98,14 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
     task: task?.(thread),
     files: thread.files,
     bytes: showsBytes && thread.attachedBytes ? bytesText(thread.attachedBytes, { t, locale }) : undefined,
+    foundIn: thread.latest.foundIn,
   })
   const current = shown.find((e) => e.id === selectedId)
 
   function conversationRow(thread: Thread, id: string) {
     const i = indexOf.get(thread.id)!
     const marks = marksOf(thread)
+    const otherFiles = marks.files.filter((file) => file.name !== marks.foundIn?.name)
     const opens = listing === 'messages' && !!openedOut && thread.count(marks.size) > 1
     const open = opens && openedOut.isOpen(thread)
     const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
@@ -138,12 +140,13 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
               <Marked text={subjectOf(thread.subject)} />
             </span>
             {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
+            {marks.foundIn && <RowFile file={marks.foundIn} onOpen={() => onOpenFile(thread.latest, marks.foundIn!.name)} />}
             {tips.length < 2 && (
               <span className="snippet" title="">
                 <Marked text={thread.latest.snippet} />
               </span>
             )}
-            {roomy && marks.files.length > 0 && <RowFiles files={marks.files} onOpenFile={onOpenFile} />}
+            {roomy && otherFiles.length > 0 && <RowFiles files={otherFiles} onOpenFile={onOpenFile} />}
             <RowAction thread={thread} />
           </span>
           {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
@@ -307,7 +310,7 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActio
 
 const whoLine = (to: boolean, names: string) => (to ? t('To {names}', { names }) : names)
 
-function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files, bytes }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
+function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, files, bytes, foundIn }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
   const count = thread.count(size)
   const who = thread.who(isOwn, sent)
   return [
@@ -322,6 +325,7 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
     thread.starred && t('Starred'),
     files.length > 0 && attachmentCount(files.length),
     bytes,
+    foundIn && t('Found in {name}', { name: foundIn.name }),
     task && t('Task: {task}', { task }),
     wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
     thread.woke && t('Back from snoozing'),
@@ -330,16 +334,24 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
     .join(', ')
 }
 
+const fileOpener = (name: string, open: () => void) => ({ tabIndex: -1, title: name, 'aria-label': name, onClick: (e: MouseEvent) => (e.stopPropagation(), open()) })
+
+function RowFile({ file: { name, type }, onOpen }: { file: { name: string; type: string }; onOpen: () => void }) {
+  return (
+    <button className="row-file" {...fileOpener(name, onOpen)}>
+      <FileKind filename={name} contentType={type} />
+      <FileName filename={name} className="row-file-name" />
+    </button>
+  )
+}
+
 function RowFiles({ files: [first, ...more], onOpenFile }: { files: Files; onOpenFile: (message: Summary, name: string) => void }) {
-  const opener = (file: Files[number]) => ({ tabIndex: -1, title: file.name, 'aria-label': file.name, onClick: () => onOpenFile(file.message, file.name) })
+  const open = ({ message, name }: Files[number]) => onOpenFile(message, name)
   return (
     <span className="row-files" onClick={(e) => e.stopPropagation()}>
-      <button className="row-file" {...opener(first)}>
-        <FileKind filename={first.name} contentType={first.type} />
-        <FileName filename={first.name} className="row-file-name" />
-      </button>
+      <RowFile file={first} onOpen={() => open(first)} />
       {more.length > 0 && (
-        <button className="row-files-more" {...opener(more[0])}>
+        <button className="row-files-more" {...fileOpener(more[0].name, () => open(more[0]))}>
           +{more.length}
         </button>
       )}

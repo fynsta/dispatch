@@ -12,6 +12,7 @@ import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
 import { summary, type MessageRow } from './cachePages.ts'
 import { copiesOf, folderList, recipientsOf, recipientsText } from './cacheReading.ts'
 import { addWoken } from './woken.ts'
+import { FILE_TEXTS } from './cacheFileTexts.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
 import { linkKeptReplies, linkRepliesByQuote } from './cacheQuotes.ts'
@@ -23,7 +24,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder } from '../api/mail.ts'
 import type { Person } from '../api/person.ts'
 
-const VERSION = 30
+const VERSION = 31
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
   17: (db: DatabaseSync) => {
@@ -59,6 +60,10 @@ const ADDED = {
   28: linkKeptReplies,
   29: linkKeptReplies,
   30: searchedHtml,
+  31: (db: DatabaseSync) => {
+    addColumn(db, 'messages', 'file_text TEXT')
+    db.exec(FILE_TEXTS)
+  },
 }
 function addColumn(db: DatabaseSync, table: string, column: string) {
   const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all(table) as { name: string }[]
@@ -140,6 +145,8 @@ const SCHEMA = `
     -- bytes it takes; empty for one too large to keep, null until fetched.
     source TEXT,
     source_bytes INTEGER,
+    -- The source its attachments' text was read from, by which file_texts keeps it; empty for none, null until read.
+    file_text TEXT,
     -- Gmail's ID of the message, the same in every folder it is in, whose copies there share what is kept of it; empty
     -- where the host gives none, null until fetched.
     email_id TEXT,
@@ -171,6 +178,7 @@ const SCHEMA = `
   ${WAITING};
   ${TRANSLATIONS};
   ${TEXT_INDEX}
+  ${FILE_TEXTS}
 `
 
 export type File = { name: string; size: number; type: string }
@@ -388,7 +396,7 @@ export function dropOld(since: string) {
   if (!db) return
   inTransaction((db) => {
     db.prepare('DELETE FROM images WHERE message IN (SELECT rowid FROM messages WHERE date < ? AND images IS NOT NULL)').run(since)
-    db.prepare('UPDATE messages SET body = NULL, html = NULL, images = NULL WHERE date < ? AND (body IS NOT NULL OR html IS NOT NULL OR images IS NOT NULL)').run(since)
+    db.prepare('UPDATE messages SET body = NULL, html = NULL, images = NULL, file_text = NULL WHERE date < ? AND (body IS NOT NULL OR html IS NOT NULL OR images IS NOT NULL OR file_text IS NOT NULL)').run(since)
   })
 }
 
@@ -513,7 +521,7 @@ export function remove(accountId: string, path: string, uids: number[]) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, headers, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting, list'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, headers, files, labels, html, zone, action, images, reply_to, source, source_bytes, file_text, email_id, origin, meeting, list'
 
 export function copy(accountId: string, from: string, to: string, pairs: { from: number; to?: number | null }[], { keep = false } = {}) {
   if (!db || !pairs.length) return

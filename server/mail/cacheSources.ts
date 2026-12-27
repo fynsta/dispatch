@@ -13,16 +13,18 @@ export function openSources(cacheDir: string) {
 
 export const closeSources = () => (dir = null)
 
+export const sourcePath = (name: string) => join(dir as string, name)
+
 export function writeSource(bytes: Buffer) {
   const name = `${randomUUID()}.eml.gz`
   const data = gzipSync(bytes)
-  writeWhole(join((dir as string), name), data)
+  writeWhole(sourcePath(name), data)
   return { name, bytes: data.length }
 }
 
 export function readSource(name: string) {
   try {
-    return gunzipSync(readFileSync(join((dir as string), name)))
+    return gunzipSync(readFileSync(sourcePath(name)))
   } catch {
     return null
   }
