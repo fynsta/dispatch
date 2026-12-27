@@ -93,8 +93,10 @@ phone's calendar shows the plan without Dispatch on it.
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
    last days, the last months or between two dates: how many, the average a week and a month, a bar for each month and
    each weekday, and the events themselves. It reads the range once through `GET /api/occurrences` and counts in the
-   window, so typing costs no request. Not counted: canceled and declined events, hidden calendars, and what starts
-   before the range.
+   window, so typing costs no request. The titles are matched in a worker
+   ([matchingTitles.ts](../ui/src/calendar/matchingTitles.ts)), which is ended after a second: a pattern that
+   backtracks without end is said to take too long. A title is read to 300 characters. Not counted: canceled and
+   declined events, hidden calendars, and what starts before the range.
 5. **AI.** Plan my day, a weekly review, with the key Settings → AI already holds.
 
 ## Open questions
@@ -132,6 +134,4 @@ phone's calendar shows the plan without Dispatch on it.
   Each month back makes Outlook's monthly fetch of the whole view longer. A change to all of an Outlook series reaches
   its days older than the kept span (`BEHIND`, six to seven months) only once Outlook has answered, so until then the
   statistics still count them as they were.
-- **A pattern that never ends.** The search term is a regular expression run in the window; one that backtracks
-  without end (as `(a+)+$` on a long title) holds the window until it is quit. A title is read to 300 characters.
 - **Mail as a source.** `T` on a conversation makes a task; with a plan calendar it could make a to-do linked to the mail.

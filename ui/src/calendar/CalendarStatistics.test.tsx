@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnsweringWorker } from '../../../test/answering-worker'
 import { FakeServer, occurrence, Refusal } from '../../../test/fake-backend'
 import { CalendarStatistics } from './CalendarStatistics'
+import type { Search } from './statistics'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
 
@@ -16,8 +18,27 @@ const accounts = [
 ] as unknown as Account[]
 const calendars = [calendar('home', 'a1', 'Sport'), calendar('work', 'a2', 'Team'), calendar('old', 'a1', 'Archive', { hidden: true })]
 
-beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now }))
-afterEach(cleanup)
+const unanswered: { term: string; ended: boolean }[] = []
+class SilentWorker {
+  search = { term: '', ended: false }
+  postMessage({ term }: Search) {
+    this.search.term = term
+    unanswered.push(this.search)
+  }
+  terminate() {
+    this.search.ended = true
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now })
+  vi.stubGlobal('Worker', AnsweringWorker)
+  unanswered.length = 0
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function shown(change: (server: FakeServer) => void = () => {}) {
   const server = new FakeServer({ accounts: [] })
@@ -71,6 +92,55 @@ describe('the calendar statistics', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That is not a search pattern: try “gym” or “^gym$”.')
     expect(screen.getByRole('textbox', { name: 'Search term' })).toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByText(/\d match/)).toBeNull()
+  })
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const neverAnswering = () => {
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('Worker', SilentWorker)
+    shown()
+  }
+
+  it('say when a pattern takes too long, and end its search', async () => {
+    neverAnswering()
+    search('gym')
+    await pass(300)
+    await pass(900)
+    expect(document.querySelector('.spinner')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await pass(200)
+    expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long: try a simpler one.')
+    expect(document.querySelector('.spinner')).toBeNull()
+    expect(screen.queryByText(/\d match/)).toBeNull()
+    expect(unanswered).toEqual([{ term: 'gym', ended: true }])
+  })
+
+  it('count again once a term that took too long is changed', async () => {
+    neverAnswering()
+    search('gym')
+    await pass(300)
+    await pass(1000)
+    expect(screen.getByRole('alert')).toBeTruthy()
+    vi.stubGlobal('Worker', AnsweringWorker)
+    search('tom')
+    await pass(0)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('1 match')).toBeTruthy()
+  })
+
+  it('end the search before when the term changes', async () => {
+    neverAnswering()
+    search('gym')
+    await pass(400)
+    search('tom')
+    expect(unanswered).toEqual([{ term: 'gym', ended: true }, { term: 'tom', ended: false }])
+  })
+
+  it('start no search for a term that is no pattern', async () => {
+    neverAnswering()
+    search('gym(')
+    await pass(400)
+    expect(unanswered).toEqual([])
   })
 
   it('show the range and no more when nothing matches', async () => {
