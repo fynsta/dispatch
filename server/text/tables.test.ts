@@ -50,24 +50,27 @@ describe('hasHeader', () => {
 })
 
 describe('tables in Markdown', () => {
+  const line = (text: string) => ({ text, align: null })
+  const rows = (...written: string[][][]) => written.map((row) => row.map((cell) => cell.map(line)))
+
   it('reads one with a header', () => {
     expect(markdownBlocks('Hi\n| Item | Price |\n| :--- | ---: |\n| Chairs | 12 |\nBye')).toEqual([
-      { kind: 'line', text: 'Hi' },
-      { kind: 'table', header: true, rows: [[['Item'], ['Price']], [['Chairs'], ['12']]] },
-      { kind: 'line', text: 'Bye' },
+      { kind: 'line', ...line('Hi') },
+      { kind: 'table', header: true, rows: rows([['Item'], ['Price']], [['Chairs'], ['12']]) },
+      { kind: 'line', ...line('Bye') },
     ])
   })
 
   it('reads one without a header, starting with its rule', () => {
-    expect(markdownBlocks('| --- | --- |\n| a | b |')).toEqual([{ kind: 'table', header: false, rows: [[['a'], ['b']]] }])
+    expect(markdownBlocks('| --- | --- |\n| a | b |')).toEqual([{ kind: 'table', header: false, rows: rows([['a'], ['b']]) }])
   })
 
   it('reads lines in a cell, and what is escaped as text', () => {
-    expect(markdownBlocks('| --- |\n| a <br>b \\| c \\<br> d |')).toEqual([{ kind: 'table', header: false, rows: [[['a', 'b | c <br> d']]] }])
+    expect(markdownBlocks('| --- |\n| a <br>b \\| c \\<br> d |')).toEqual([{ kind: 'table', header: false, rows: rows([['a', 'b | c <br> d']]) }])
   })
 
   it('evens out rows without dropping a cell', () => {
-    expect(markdownBlocks('| a |\n| --- |\n| b | c |')).toEqual([{ kind: 'table', header: true, rows: [[['a'], ['']], [['b'], ['c']]] }])
+    expect(markdownBlocks('| a |\n| --- |\n| b | c |')).toEqual([{ kind: 'table', header: true, rows: rows([['a'], ['']], [['b'], ['c']]) }])
   })
 
   it('leaves lines with pipes but no rule as text', () => {

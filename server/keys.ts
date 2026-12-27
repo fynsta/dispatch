@@ -238,6 +238,7 @@ export const COMPOSING = {
 export const EDITING = {
   bold: '⌘B',
   italic: '⌘I',
+  underline: '⌘U',
   strike: '⇧⌘X',
   code: '⌘E',
   link: '⌘K',

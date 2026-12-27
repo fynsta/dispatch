@@ -1,18 +1,21 @@
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node, type NodeType } from 'prosemirror-model'
 import {
-  CELL_LINE, endsInCell, ESCAPABLE, fromCell, HEADING, inline as inlineHtml, LIST_ITEM, markdownBlocks, markdownHref, pictureMarkdown, QUOTED, TABLE_ROW, tableRule, type MarkdownBlock,
+  alignTag, CELL_LINE, closing, colorTag, endsInCell, ESCAPABLE, fromCell, HEADING, inline as inlineHtml, LIST_ITEM, markdownBlocks, markdownHref, pictureMarkdown, QUOTED, startsTag, TABLE_ROW, tableRule,
+  type Line, type MarkdownBlock,
 } from '../../../server/mail/markdown.ts'
-import { isBold, isItalic } from '../../../server/text/emphasis.ts'
+import { shownTextColor, textColorIn } from '../../../server/mail/textcolors.ts'
+import { alignOf, isBold, isItalic, isUnderlined } from '../../../server/text/formatting.ts'
 import { URL_PATTERN } from '../../../server/text/links.ts'
 
 export type Edit = { from: number; to: number; insert: string }
 
 // Pasted pages (Google Docs) express some formatting by inline style instead of tags.
 const styled = (property: string, test: (value: string) => boolean) => ({ style: property, getAttrs: (value: string) => (test(value) ? null : false) })
-const tagged = (tags: string, test: (tag: string, value: string) => boolean, property: 'fontWeight' | 'fontStyle') => ({
+const tagged = (tags: string, test: (tag: string, value: string) => boolean, property: 'fontWeight' | 'fontStyle' | 'textDecoration') => ({
   tag: tags,
   getAttrs: (dom: HTMLElement | string) => (test((dom as HTMLElement).tagName, (dom as HTMLElement).style[property]) ? null : false),
 })
+const aligned = (node: Node) => (node.attrs.align ? { style: `text-align:${node.attrs.align}` } : {})
 
 export const schema = new Schema({
   nodes: {
@@ -20,17 +23,17 @@ export const schema = new Schema({
     paragraph: {
       group: 'block',
       content: 'inline*',
-      attrs: { spaced: { default: false } },
-      parseDOM: [{ tag: 'p', getAttrs: (dom) => ({ spaced: !(dom as HTMLElement).hasAttribute('data-line') }) }],
-      toDOM: () => ['p', { 'data-line': '' }, 0],
+      attrs: { spaced: { default: false }, align: { default: null } },
+      parseDOM: [{ tag: 'p', getAttrs: (dom) => ({ spaced: !(dom as HTMLElement).hasAttribute('data-line'), align: alignOf(dom as HTMLElement) }) }],
+      toDOM: (node) => ['p', { 'data-line': '', ...aligned(node) }, 0],
     },
     heading: {
       group: 'block',
       content: 'inline*',
-      attrs: { level: { default: 1 } },
+      attrs: { level: { default: 1 }, align: { default: null } },
       defining: true,
-      parseDOM: [1, 2, 3, 4, 5, 6].map((n) => ({ tag: `h${n}`, getAttrs: () => ({ level: Math.min(n, 3) }) })),
-      toDOM: (node) => [`h${node.attrs.level}`, 0],
+      parseDOM: [1, 2, 3, 4, 5, 6].map((n) => ({ tag: `h${n}`, getAttrs: (dom) => ({ level: Math.min(n, 3), align: alignOf(dom as HTMLElement) }) })),
+      toDOM: (node) => [`h${node.attrs.level}`, aligned(node), 0],
     },
     blockquote: { group: 'block', content: 'block+', defining: true, parseDOM: [{ tag: 'blockquote' }], toDOM: () => ['blockquote', 0] },
     bullet_list: { group: 'block', content: 'list_item+', parseDOM: [{ tag: 'ul' }], toDOM: () => ['ul', 0] },
@@ -84,8 +87,26 @@ export const schema = new Schema({
     link: {
       attrs: { href: {} },
       inclusive: false,
+      excludes: 'link underline',
       parseDOM: [{ tag: 'a[href]', getAttrs: (dom) => ({ href: (dom as HTMLElement).getAttribute('href') }) }],
       toDOM: (mark) => ['a', { href: mark.attrs.href, title: mark.attrs.href }, 0],
+    },
+    color: {
+      attrs: { color: {} },
+      parseDOM: [
+        {
+          style: 'color',
+          getAttrs: (value) => {
+            const color = textColorIn(value)
+            return color ? { color } : false
+          },
+        },
+      ],
+      toDOM: (mark) => ['span', { style: `color:${shownTextColor(mark.attrs.color)}` }, 0],
+    },
+    underline: {
+      parseDOM: [tagged('u', isUnderlined, 'textDecoration'), { ...styled('text-decoration', (v) => isUnderlined('', v)), consuming: false }],
+      toDOM: () => ['u', 0],
     },
     strong: {
       parseDOM: [tagged('b, strong', isBold, 'fontWeight'), styled('font-weight', (v) => isBold('', v))],
@@ -103,7 +124,7 @@ export const parser = Parser.fromSchema(schema)
 // Browsers repair crossed tags inconsistently.
 function wellNested(html: string) {
   const open: string[] = []
-  for (const [, closing, tag] of html.matchAll(/<(\/?)(strong|em|s|code|a)\b/g)) {
+  for (const [, closing, tag] of html.matchAll(/<(\/?)(strong|em|s|u|span|code|a)\b/g)) {
     if (!closing) open.push(tag)
     else if (open.pop() !== tag) return false
   }
@@ -136,12 +157,14 @@ export function roomAt(parent: NodeType, blocks: readonly Node[]) {
 
 const withRoom = (parent: NodeType, blocks: Node[]) => roomAt(parent, blocks).reduceRight((roomy, i) => roomy.toSpliced(i, 0, paragraph.create()), blocks)
 
+const paragraphOf = ({ text, align }: Line) => paragraph.create({ align }, inline(text))
+
 function nodesOf(blocks: MarkdownBlock[]): Node[] {
   return blocks.map((block) => {
     if (block.kind === 'quote') return blockquote.create(null, withRoom(blockquote, nodesOf(block.blocks)))
-    if (block.kind === 'table') return tableOf(block.header, block.rows.map((row) => row.map((cell) => cell.map((line) => paragraph.create(null, inline(line))))))
-    if (block.kind === 'heading') return heading.create({ level: block.level }, inline(block.text))
-    if (block.kind === 'line') return paragraph.create(null, inline(block.text))
+    if (block.kind === 'table') return tableOf(block.header, block.rows.map((row) => row.map((cell) => cell.map(paragraphOf))))
+    if (block.kind === 'heading') return heading.create({ level: block.level, align: block.align }, inline(block.text))
+    if (block.kind === 'line') return paragraphOf(block)
     const content = block.items.map((blocks) => {
       const inside = withRoom(list_item, nodesOf(blocks))
       return list_item.create(null, inside[0]?.type === paragraph ? inside : [paragraph.create(), ...inside])
@@ -171,7 +194,7 @@ export function normalized(slice: Slice): Slice {
         const lines: Node[][] = [[]]
         node.forEach((child) => (child.type === schema.nodes.hard_break ? lines.push([]) : lines.at(-1)!.push(child)))
         if (lines.length > 1 && !lines.at(-1)!.length) lines.pop()
-        out.push(...lines.map((line) => paragraph.create(null, line)))
+        out.push(...lines.map((line) => paragraph.create({ align: node.attrs.align }, line)))
         if (node.attrs.spaced && index < fragment.childCount - 1) out.push(paragraph.create())
       } else if (node.isTextblock) {
         out.push(node.type.create(node.attrs, node.content.content.filter((child) => child.type !== schema.nodes.hard_break)))
@@ -194,7 +217,7 @@ type Anchor = { pm: number; at: number; len: number }
 
 export type Written = { markdown: string; text: string; anchors: Anchor[]; plain: Anchor[] }
 
-const RANK = ['link', 'strong', 'em', 'strike']
+const RANK = ['link', 'color', 'underline', 'strong', 'em', 'strike']
 const ranked = (marks: readonly Mark[]) => marks.filter((m) => m.type.name !== 'code').sort((a, b) => RANK.indexOf(a.type.name) - RANK.indexOf(b.type.name))
 // A `_` between two of these never formats (snake_case); next to another `_` it can (__init__).
 const WORD = /[\p{L}\p{N}]/u
@@ -210,6 +233,14 @@ const STYLES: Style[] = [
   { em: '_', strong: '__' },
 ]
 const styles = new WeakMap<Node, Style>()
+
+function openingOf({ type, attrs }: Mark, style: Style) {
+  if (type.name === 'link') return '['
+  if (type.name === 'color') return colorTag(attrs.color)
+  if (type.name === 'underline') return '<u>'
+  if (type.name === 'strike') return '~~'
+  return type.name === 'strong' ? style.strong : style.em
+}
 
 // Whitespace at a run's ends moves outside marks its neighbour lacks ("**this **" wouldn't be bold).
 function piecesOf(node: Node, start: number) {
@@ -276,12 +307,15 @@ export function serialize(doc: Node): Written {
   }
 
   function contentOf(node: Node, pos: number) {
+    const tag = node.attrs.align ? alignTag(node.attrs.align) : ''
+    markdown += tag
     const lineStart = markdown.length
     anchors.push({ pm: pos + 1, at: lineStart, len: 0 })
     plain.push({ pm: pos + 1, at: text.length, len: 0 })
     inlines(node, pos + 1)
     if (markdown.length === lineStart && markdown.endsWith('> ')) markdown = markdown.slice(0, -1)
     anchors.push({ pm: pos + node.nodeSize - 1, at: markdown.length, len: 0 })
+    markdown += closing(tag)
   }
 
   function rowsOf(node: Node, pos: number) {
@@ -339,7 +373,7 @@ export function serialize(doc: Node): Written {
     const closeTo = (depth: number) => {
       while (open.length > depth) {
         const mark = open.pop()!
-        markdown += mark.type.name === 'link' ? `](${markdownHref(mark.attrs.href)})` : opened.get(mark)
+        markdown += mark.type.name === 'link' ? `](${markdownHref(mark.attrs.href)})` : closing(opened.get(mark)!)
       }
     }
     pieces.forEach((piece, i) => {
@@ -359,10 +393,9 @@ export function serialize(doc: Node): Written {
         return
       }
       for (const mark of toOpen) {
-        const name = mark.type.name
-        const token = name === 'link' ? '[' : name === 'strong' ? style.strong : name === 'strike' ? '~~' : style.em
-        opened.set(mark, token)
-        markdown += token
+        const opening = openingOf(mark, style)
+        opened.set(mark, opening)
+        markdown += opening
         open.push(mark)
       }
       if (!piece.text) {
@@ -396,6 +429,7 @@ export function serialize(doc: Node): Written {
         if (at === leading) return true
         if (inAddress(at)) return false
         if (char === '*'|| char === '`') return true
+        if (char === '<') return startsTag(chars, at)
         if (char === '\\') return ESCAPED.test(next || '\\')
         if (char === '~') return prev === '~' || next === '~'
         if (char === '_') return !WORD.test(prev || ' ') || !WORD.test(next || ' ')

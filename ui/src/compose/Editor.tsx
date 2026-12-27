@@ -1,5 +1,5 @@
-import { Bold, Code, Heading, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered, Redo2, Strikethrough, Table, TextQuote, Undo2 } from 'lucide-react'
-import { baseKeymap, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands'
+import { AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Code, Heading, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered, Redo2, Strikethrough, Table, TextQuote, Underline, Undo2 } from 'lucide-react'
+import { baseKeymap, chainCommands, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemirror-history'
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
@@ -10,7 +10,8 @@ import { CellSelection, isInTable, tableEditing } from 'prosemirror-tables'
 import { liftTarget, ReplaceStep } from 'prosemirror-transform'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { fittingAt, linkTarget } from '../../../server/mail/markdown.ts'
+import { fittingAt, linkTarget, withoutTags } from '../../../server/mail/markdown.ts'
+import { shownTextColor, TEXT_COLORS } from '../../../server/mail/textcolors.ts'
 import { URL_PATTERN } from '../../../server/text/links.ts'
 import { t } from '../i18n'
 import { keyOf } from '../keys'
@@ -18,7 +19,9 @@ import { EDITING } from '../../../server/keys.ts'
 import { clamp } from '../../../server/numbers.ts'
 import { Action, type ActionProps } from '../components/Action'
 import { below, useContextMenu } from '../components/ContextMenu'
+import type { Command as MenuItem } from '../components/Palette'
 import { BARE, looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, tableOf, toOffset, toPosition, type Edit, type Written } from './rich'
+import { alignAt, aligning, ALIGNMENTS, colorAt, coloring, keepingAlignment, splitAligned } from './styling'
 import { fittingSelection, gridsIn, insertTable, roomAroundTables, TABLE_COMMANDS, TABLE_KEYS, tabbedRows, tableIn } from './tables'
 
 export type RichText = HTMLElement & {
@@ -54,7 +57,7 @@ type Props = {
   after?: ReactNode
 }
 
-const { strong, em, strike, code, link } = schema.marks
+const { strong, em, underline, strike, code, link } = schema.marks
 const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
 
 const writtenOf = new WeakMap<Node, Written>()
@@ -110,8 +113,10 @@ const toggleQuote: Command = (state, dispatch) => {
   return true
 }
 
-const toggleHeading: Command = (state, dispatch) =>
-  state.selection.$from.parent.type === heading ? setBlockType(paragraph)(state, dispatch) : setBlockType(heading, { level: 1 })(state, dispatch)
+const toggleHeading: Command = (state, dispatch) => {
+  const align = alignAt(state)
+  return state.selection.$from.parent.type === heading ? setBlockType(paragraph, { align })(state, dispatch) : setBlockType(heading, { level: 1, align })(state, dispatch)
+}
 
 function markRule(pattern: RegExp, type: MarkType) {
   return new InputRule(pattern, (state, match, start, end) => {
@@ -149,6 +154,7 @@ export const rules = inputRules({
 const FORMATS: Record<string, Command> = {
   [EDITING.bold]: toggleMark(strong),
   [EDITING.italic]: toggleMark(em),
+  [EDITING.underline]: toggleMark(underline),
   [EDITING.strike]: toggleMark(strike),
   [EDITING.code]: toggleMark(code),
   [EDITING.bullets]: toggleList(bullet_list),
@@ -161,8 +167,8 @@ const keys = keymap({
   'Shift-Mod-z': redo,
   'Mod-y': redo,
   Backspace: undoInputRule,
-  Enter: splitListItem(list_item),
-  'Shift-Enter': splitBlock,
+  Enter: chainCommands(splitListItem(list_item), splitAligned),
+  'Shift-Enter': splitAligned,
   Tab: sinkListItem(list_item),
   'Shift-Tab': liftListItem(list_item),
 })
@@ -234,13 +240,13 @@ export function Editor(props: Props) {
         const table = tableIn(slice)
         if (table) return serialize(schema.node('doc', null, table)).text
         try {
-          return serialize(schema.node('doc', null, slice.content.firstChild?.isInline ? paragraph.create(null, slice.content) : slice.content)).markdown
+          return withoutTags(serialize(schema.node('doc', null, slice.content.firstChild?.isInline ? paragraph.create(null, slice.content) : slice.content)).markdown)
         } catch {
           return slice.content.textBetween(0, slice.content.size, '\n')
         }
       },
       transformPastedHTML: gridsIn,
-      transformPasted: (slice, { state }) => fittingSelection(state, normalized(slice)),
+      transformPasted: (slice, { state }) => keepingAlignment(state, fittingSelection(state, normalized(slice))),
       nodeViews: {
         image(node) {
           const img = document.createElement('img')
@@ -512,11 +518,21 @@ export function Editor(props: Props) {
   }
   const state = view?.state
   const inTable = Boolean(state && isInTable(state))
-  const tableMenu = useContextMenu({ withKeys: true })
-  function openTableMenu(e: ReactMouseEvent) {
+  const color = state && colorAt(state)
+  const align = state && alignAt(state)
+  const toolMenu = useContextMenu({ withKeys: true })
+  const opening = (items: () => MenuItem[]) => (e: ReactMouseEvent) => {
+    if (props.readOnly) return
     const { x, y } = below(e.currentTarget)
-    tableMenu.openAt(x, y, TABLE_COMMANDS.map(({ label, keys, command }) => ({ id: label, label: t(label), keys, group: '', run: run(command) })))
+    toolMenu.openAt(x, y, items())
   }
+  const openTableMenu = opening(() => TABLE_COMMANDS.map(({ label, keys, command }) => ({ id: label, label: t(label), keys, group: '', run: run(command) })))
+  const openColors = opening(() => [
+    ...TEXT_COLORS.map(({ id, name, shown }) => ({ id, label: t(name), group: '', swatch: shown, checked: color === id, run: run(coloring(id)) })),
+    { id: 'none', label: t('No color'), group: '', swatch: null, checked: !color, run: run(coloring(null)) },
+  ])
+  const openAlignments = opening(() => ALIGNMENTS.map(({ align: to, label }) => ({ id: label, label: t(label), group: '', checked: align === to, run: run(aligning(to)) })))
+  const AlignIcon = align === 'center' ? AlignCenter : align === 'right' ? AlignRight : AlignLeft
   const inList = (type: NodeType) => {
     const depth = state ? around(state, bullet_list, ordered_list) : -1
     return depth >= 0 && state!.selection.$from.node(depth).type === type
@@ -528,7 +544,9 @@ export function Editor(props: Props) {
       <div className="rich-tools" role="toolbar" aria-label={t('Formatting')}>
         <Tool icon={<Bold size={15} />} label={t('Bold')} keys={EDITING.bold} active={state && markActive(state, strong)} onClick={run(FORMATS[EDITING.bold])} />
         <Tool icon={<Italic size={15} />} label={t('Italic')} keys={EDITING.italic} active={state && markActive(state, em)} onClick={run(FORMATS[EDITING.italic])} />
+        <Tool icon={<Underline size={15} />} label={t('Underline')} keys={EDITING.underline} active={state && markActive(state, underline)} onClick={run(FORMATS[EDITING.underline])} />
         <Tool icon={<Strikethrough size={15} />} label={t('Strikethrough')} keys={EDITING.strike} active={state && markActive(state, strike)} onClick={run(FORMATS[EDITING.strike])} />
+        <Tool icon={<Baseline size={15} color={color ? shownTextColor(color) : 'currentColor'} />} label={t('Text color')} active={Boolean(color)} aria-haspopup="menu" onClick={openColors} />
         <Tool icon={<Code size={15} />} label={t('Code')} keys={EDITING.code} active={state && markActive(state, code)} onClick={run(FORMATS[EDITING.code])} />
         <Tool icon={<Link size={15} />} label={t('Link')} keys={EDITING.link} active={state && markActive(state, link)} onClick={() => !props.readOnly && openLink()} />
         <span className="rich-gap" />
@@ -536,7 +554,8 @@ export function Editor(props: Props) {
         <Tool icon={<TextQuote size={15} />} label={t('Quote')} keys={EDITING.quote} active={state && around(state, blockquote) >= 0} onClick={run(FORMATS[EDITING.quote])} />
         <Tool icon={<List size={15} />} label={t('Bulleted list')} keys={EDITING.bullets} active={inList(bullet_list)} onClick={run(FORMATS[EDITING.bullets])} />
         <Tool icon={<ListOrdered size={15} />} label={t('Numbered list')} keys={EDITING.numbers} active={inList(ordered_list)} onClick={run(FORMATS[EDITING.numbers])} />
-        <Tool icon={<Table size={15} />} label={t('Table', undefined, 'writing')} active={inTable} aria-haspopup={inTable ? 'menu' : undefined} onClick={inTable && !props.readOnly ? openTableMenu : run(insertTable)} />
+        <Tool icon={<Table size={15} />} label={t('Table', undefined, 'writing')} active={inTable} aria-haspopup={inTable ? 'menu' : undefined} onClick={inTable ? openTableMenu : run(insertTable)} />
+        <Tool icon={<AlignIcon size={15} />} label={t('Alignment')} active={Boolean(align)} aria-haspopup="menu" onClick={openAlignments} />
         <Tool icon={<IndentDecrease size={15} />} label={t('Less indented')} keys="⇧Tab" disabled={!state || !liftListItem(list_item)(state)} onClick={run(liftListItem(list_item))} />
         <Tool icon={<IndentIncrease size={15} />} label={t('More indented')} keys="Tab" disabled={!state || !sinkListItem(list_item)(state)} onClick={run(sinkListItem(list_item))} />
         <span className="rich-gap" />
@@ -548,7 +567,7 @@ export function Editor(props: Props) {
         <div className="rich-mount" ref={mount} />
         {props.after}
       </div>
-      {tableMenu.menu}
+      {toolMenu.menu}
       {linking && (
         <form
           className="rich-link"

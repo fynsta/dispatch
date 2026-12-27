@@ -1,8 +1,9 @@
 import { convert } from 'html-to-text'
 import { parseHtmlFragment, type Formatter } from './html.ts'
-import { isBold, isItalic } from './emphasis.ts'
+import { alignOf, isBold, isItalic, isUnderlined, styleOf } from './formatting.ts'
 import { asLine, gridOf, hasHeader } from './tables.ts'
-import { tableMarkdown } from '../mail/markdown.ts'
+import { alignTag, closing, colorTag, tableMarkdown } from '../mail/markdown.ts'
+import { TEXT_COLORS, textColorIn } from '../mail/textcolors.ts'
 
 const MARK_OPENS = ''
 const MARK_CLOSES = ''
@@ -12,6 +13,7 @@ const MARKUP = ''
 
 export function htmlToMarkdown(html: string | null | undefined): string {
   const { body } = parseHtmlFragment(html ?? '')
+  alignmentAsTags(body)
   tablesAsMarkdown(body)
   emphasisAsTags(body)
   return withMarksPlaced(convert(body.innerHTML, { wordwrap: false, selectors: MARKDOWN_SELECTORS, formatters: MARKDOWN_FORMATTERS }))
@@ -44,25 +46,39 @@ export function notesToMarkdown(notes: string) {
 const EMPHASIS = [
   { tags: /^(b|strong)$/i, shows: isBold, property: 'font-weight', tag: 'b' },
   { tags: /^(i|em)$/i, shows: isItalic, property: 'font-style', tag: 'i' },
+  { tags: /^u$/i, shows: isUnderlined, property: 'text-decoration', tag: 'u' },
 ]
 
+function wrapInside(element: Element, tag: string, attributes: Record<string, string> = {}) {
+  const mark = element.ownerDocument.createElement(tag)
+  for (const [name, value] of Object.entries(attributes)) mark.setAttribute(name, value)
+  mark.append(...element.childNodes)
+  element.append(mark)
+}
+
+const BLOCKS = 'p, div, h1, h2, h3, h4, h5, h6, td, th'
+
+function alignmentAsTags(body: Element) {
+  for (const element of body.querySelectorAll(BLOCKS)) {
+    const to = alignOf(element)
+    if (to && !element.querySelector(`${BLOCKS}, ul, ol, table, blockquote`)) wrapInside(element, 'aligned', { to })
+  }
+}
+
 function emphasisAsTags(body: Element) {
-  for (const element of [...body.querySelectorAll('*')])
+  for (const element of [...body.querySelectorAll('*')]) {
+    const color = textColorIn(styleOf(element, 'color'))
+    if (color) wrapInside(element, 'font', { color })
     for (const { tags, shows, property, tag } of EMPHASIS) {
       const shown = shows(element.tagName, styleOf(element, property))
       if (tags.test(element.tagName) && !shown) {
         element.replaceWith(...element.childNodes)
         break
       }
-      if (!tags.test(element.tagName) && shown) {
-        const mark = element.ownerDocument.createElement(tag)
-        mark.append(...element.childNodes)
-        element.append(mark)
-      }
+      if (!tags.test(element.tagName) && shown) wrapInside(element, tag)
     }
+  }
 }
-
-const styleOf = (element: Element, property: string) => element.getAttribute('style')?.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i'))?.[1] ?? ''
 
 const markedBy = (mark: string, ...tags: string[]) => tags.map((selector) => ({ selector, format: 'markdownMark', options: { mark } }))
 
@@ -72,6 +88,9 @@ const MARKDOWN_SELECTORS = [
   ...markedBy('**', 'b', 'strong'),
   ...markedBy('*', 'i', 'em'),
   ...markedBy('~~', 's', 'del', 'strike'),
+  ...markedBy('<u>', 'u'),
+  ...TEXT_COLORS.flatMap(({ id }) => markedBy(colorTag(id), `font[color="${id}"]`)),
+  ...(['center', 'right'] as const).flatMap((to) => markedBy(alignTag(to), `aligned[to="${to}"]`)),
   ...markedBy('`', 'code', 'tt'),
   ...[1, 2, 3, 4, 5, 6].map((level) => ({ selector: `h${level}`, format: 'markdownBlock', options: { prefix: `${'#'.repeat(Math.min(level, 3))} ` } })),
   { selector: 'blockquote', format: 'markdownQuote' },
@@ -121,13 +140,18 @@ const MARKDOWN_FORMATTERS: Record<string, Formatter> = {
 
 const textOf = (node: any): string => (node.type === 'text' ? node.data : (node.children ?? []).map(textOf).join(''))
 
+const MARK = `([^${MARK_ENDS}]+)${MARK_ENDS}`
+const MARKED = new RegExp(`${MARK_OPENS}${MARK}(\\s*)([\\s\\S]*?)(\\s*)${MARK_CLOSES}\\1${MARK_ENDS}`, 'g')
+const LEFT_OPEN = new RegExp(`${MARK_OPENS}${MARK}`, 'g')
+const LEFT_CLOSED = new RegExp(`${MARK_CLOSES}${MARK}`, 'g')
+
+const placed = (mark: string, inside: string) => (mark.startsWith('<div') ? inside.replace(/^.+$/gm, `${mark}$&</div>`) : `${mark}${inside}${closing(mark)}`)
+
 const withMarksPlaced = (converted: string) =>
   converted
-    .replace(
-      new RegExp(`${MARK_OPENS}(\\*+|~~|\`)${MARK_ENDS}(\\s*)([\\s\\S]*?)(\\s*)${MARK_CLOSES}\\1${MARK_ENDS}`, 'g'),
-      (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`),
-    )
-    .replace(new RegExp(`[${MARK_OPENS}${MARK_CLOSES}](\\*+|~~|\`)${MARK_ENDS}`, 'g'), '$1')
+    .replace(MARKED, (_, mark, lead, inside, trail) => (inside ? `${lead}${placed(mark, inside)}${trail}` : `${lead}${trail}`))
+    .replace(LEFT_OPEN, '$1')
+    .replace(LEFT_CLOSED, (_, mark) => closing(mark))
     .replace(/^( {0,3})(?=>|\||#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
     .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
     .replaceAll(BULLET, '- ')

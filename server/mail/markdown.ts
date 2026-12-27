@@ -1,5 +1,7 @@
 import { escapeHtml } from '../text/escape.ts'
+import type { Align } from '../text/formatting.ts'
 import { URL_PATTERN } from '../text/links.ts'
+import { shownTextColor, TEXT_COLORS } from './textcolors.ts'
 
 export const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 export const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
@@ -7,11 +9,31 @@ export const QUOTED = /^ {0,3}>/
 export const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
 export const TABLE_ROW = /^ {0,3}\|/
 const TABLE_RULE = /^ {0,3}\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/
-export const ESCAPABLE = String.raw`[\\\x60*_[\]()#+\-.!>~|]`
+export const ESCAPABLE = String.raw`[\\\x60*_[\]()#+\-.!<>~|]`
 const HEADING_STYLE: Record<number, string> = { 1: 'font-size:1.4em', 2: 'font-size:1.2em', 3: 'font-size:1.05em' }
 const FONT = "font-family:'DM Sans Variable',-apple-system,'Helvetica Neue',Arial,sans-serif"
 // Outlook gives a table's cells no font from around the table.
-const CELL_STYLE = `border:1px solid #ccc;padding:4px 10px;text-align:left;vertical-align:top;${FONT}`
+const cellStyle = (align: Align | null) => `border:1px solid #ccc;padding:4px 10px;text-align:${align ?? 'left'};vertical-align:top;${FONT}`
+
+const TAG = String.raw`<(?:/?u|font color="\w+"|/font|div align="\w+"|/div)>`
+const STARTS_TAG = new RegExp(`^${TAG}`)
+const TAGS = new RegExp(String.raw`(?<!\\)${TAG}`, 'g')
+const UNDERLINED = /&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g
+const COLORED = new RegExp(`&lt;font color=&quot;(${TEXT_COLORS.map((c) => c.id).join('|')})&quot;&gt;([\\s\\S]*?)&lt;/font&gt;`, 'g')
+const ALIGNED = /^(?:<div align="(center|right)">)?([\s\S]*?)(?:(?<!\\)<\/div>)?$/
+
+export const startsTag = (text: string, at: number) => STARTS_TAG.test(text.slice(at, at + 40))
+export const withoutTags = (markdown: string) => markdown.replace(TAGS, '')
+export const colorTag = (color: string) => `<font color="${color}">`
+export const alignTag = (align: Align) => `<div align="${align}">`
+export const closing = (mark: string) => mark.replace(/^<(\w+).*>$/, '</$1>')
+
+export type Line = { text: string; align: Align | null }
+
+function lineOf(written: string): Line {
+  const [, align, text] = written.match(ALIGNED)!
+  return { text, align: (align as Align | undefined) ?? null }
+}
 
 const unquoted = (line: string) => line.replace(/^ {0,3}> ?/, '')
 
@@ -57,16 +79,18 @@ export function inline(text: string, inLink = false): string {
     .replace(/\*(?=[^\s*])([^*]*?[^\s*])\*/g, '<em>$1</em>')
     .replace(/(^|[^\p{L}\p{N}_])_(?=[^\s_])([^_]*?[^\s_])_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>')
     .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<s>$1</s>')
+    .replace(UNDERLINED, '<u>$1</u>')
+    .replace(COLORED, (_, color, words) => `<span style="color:${shownTextColor(color)}">${words}</span>`)
     .replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)])
 }
 
 function inlineText(text: string): string {
-  return text
+  return withoutTags(text)
     .replace(TOKENS, (whole, ticks, code, escaped, alt, src, label, href, bare) => code ?? escaped ?? alt ?? (label !== undefined ? inlineText(label) : bare))
     .replace(/(\*\*\*|\*\*|__|\*|~~)(?=\S)(.*?\S)\1/g, '$2')
 }
 
-const rowText = (line: string) => (TABLE_RULE.test(line) ? '' : cellsOf(line).flat().join(' '))
+const rowText = (line: string) => (TABLE_RULE.test(line) ? '' : cellsOf(line).flat().map((part) => part.text).join(' '))
 
 export const firstLineOf = (markdown: string) =>
   markdown
@@ -75,7 +99,7 @@ export const firstLineOf = (markdown: string) =>
     .map((line) => inlineText(TABLE_ROW.test(line) ? rowText(line) : line.replace(HEADING, '$2').replace(LIST_ITEM, '')).trim())
     .find(Boolean) ?? ''
 
-type Cell = string[]
+type Cell = Line[]
 
 export const CELL_LINE = ' <br>'
 const CELL_SYNTAX = String.raw`\||<br\s*\/?>`
@@ -89,11 +113,11 @@ const cellsOf = (row: string): Cell[] =>
     .trim()
     .replace(/^\||(?<!\\)\|$/g, '')
     .split(/(?<!\\)\|/)
-    .map((cell) => cell.split(/(?<!\\)<br\s*\/?>/i).map((line) => fromCell(line.trim())))
+    .map((cell) => cell.split(/(?<!\\)<br\s*\/?>/i).map((line) => lineOf(fromCell(line.trim()))))
 
 export const tableRule = (columns: number) => `|${' --- |'.repeat(columns)}`
 
-export function tableMarkdown(rows: Cell[][], header: boolean) {
+export function tableMarkdown(rows: string[][][], header: boolean) {
   const lines = rows.map((row) => `| ${row.map((cell) => cell.map(toCell).join(CELL_LINE)).join(' | ')} |`)
   return lines.toSpliced(header ? 1 : 0, 0, tableRule(rows[0].length)).join('\n')
 }
@@ -104,10 +128,10 @@ export const fittingAt = (before: string, insert: string) => (IN_A_ROW.test(befo
 
 export type MarkdownBlock =
   | { kind: 'quote'; blocks: MarkdownBlock[] }
-  | { kind: 'heading'; level: number; text: string }
+  | ({ kind: 'heading'; level: number } & Line)
   | { kind: 'list'; ordered: boolean; start: number; items: MarkdownBlock[][] }
   | { kind: 'table'; header: boolean; rows: Cell[][] }
-  | { kind: 'line'; text: string }
+  | ({ kind: 'line' } & Line)
 
 export function markdownBlocks(markdown: string | null | undefined): MarkdownBlock[] {
   return blocksOf((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
@@ -122,7 +146,7 @@ function tableAt(lines: string[], from: number) {
   const rows = [...lines.slice(from, rule), ...lines.slice(rule + 1, end)].map(cellsOf)
   if (!rows.length) return null
   const width = Math.max(...rows.map((row) => row.length))
-  return { end, block: { kind: 'table' as const, header, rows: rows.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? [''])) } }
+  return { end, block: { kind: 'table' as const, header, rows: rows.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? [lineOf('')])) } }
 }
 
 function blocksOf(lines: string[]): MarkdownBlock[] {
@@ -141,7 +165,7 @@ function blocksOf(lines: string[]): MarkdownBlock[] {
       while (i < lines.length && QUOTED.test(lines[i])) quoted.push(unquoted(lines[i++]))
       out.push({ kind: 'quote', blocks: blocksOf(quoted) })
     } else if (heading) {
-      out.push({ kind: 'heading', level: heading[1].length, text: heading[2] })
+      out.push({ kind: 'heading', level: heading[1].length, ...lineOf(heading[2]) })
       i++
     } else if (listed) {
       const [, indent, marker] = listed
@@ -154,16 +178,46 @@ function blocksOf(lines: string[]): MarkdownBlock[] {
         else break
       }
       out.push({ kind: 'list', ordered, start: ordered ? parseInt(marker) : 1, items: items.map(blocksOf) })
-    } else out.push({ kind: 'line', text: lines[i++] })
+    } else out.push({ kind: 'line', ...lineOf(lines[i++]) })
   }
   return out
 }
 
 const isBlank = (block: MarkdownBlock) => block.kind === 'line' && !block.text.trim()
 
+function runsOf(lines: Line[]) {
+  const runs: Line[][] = []
+  for (const line of lines) {
+    const run = runs.at(-1)
+    if (run?.[0].align === line.align) run.push(line)
+    else runs.push([line])
+  }
+  return runs
+}
+
+const styled = (...rules: (string | false | null)[]) => (rules.some(Boolean) ? ` style="${rules.filter(Boolean).join(';')}"` : '')
+const alignStyle = (align: Align | null) => align && `text-align:${align}`
+
+function cellHtml(cell: Cell, tag: 'th' | 'td') {
+  const runs = runsOf(cell)
+  const written = runs.map((run) => run.map((line) => inline(line.text)).join('<br>'))
+  const only = runs.length === 1
+  const inside = only ? written[0] : written.map((lines, i) => `<div${styled(alignStyle(runs[i][0].align))}>${lines}</div>`).join('')
+  return `<${tag} style="${cellStyle(only ? runs[0][0].align : null)}">${inside}</${tag}>`
+}
+
 function tableHtml(rows: Cell[][], header: boolean) {
-  const row = (cells: Cell[], tag: 'th' | 'td') => `<tr>${cells.map((cell) => `<${tag} style="${CELL_STYLE}">${cell.map((line) => inline(line)).join('<br>')}</${tag}>`).join('')}</tr>`
+  const row = (cells: Cell[], tag: 'th' | 'td') => `<tr>${cells.map((cell) => cellHtml(cell, tag)).join('')}</tr>`
   return `<table role="table" style="border-collapse:collapse;margin:.6em 0">${rows.map((cells, y) => row(cells, header && !y ? 'th' : 'td')).join('')}</table>`
+}
+
+function paragraphHtml(lines: Line[]) {
+  const runs = runsOf(lines)
+  // HTML collapses leading indentation, so it becomes &nbsp;.
+  const written = (line: Line) => inline(line.text).replace(/^[ \t]+/, (space) => space.replace(/\t/g, '    ').replace(/ /g, '&nbsp;'))
+  return runs
+    .map((run, i) => `<p${styled(alignStyle(run[0].align), i > 0 && 'margin-top:0', i < runs.length - 1 && 'margin-bottom:0')}>${run.map(written).join('<br>\n')}</p>`)
+    .join('\n')
 }
 
 function htmlOf(blocks: MarkdownBlock[]): string {
@@ -175,12 +229,12 @@ function htmlOf(blocks: MarkdownBlock[]): string {
       html.push(`<blockquote style="${QUOTE_STYLE}">${htmlOf(block.blocks)}</blockquote>`)
       i++
     } else if (block.kind === 'heading') {
-      html.push(`<h${block.level} style="${HEADING_STYLE[block.level]};margin:.6em 0 .3em">${inline(block.text)}</h${block.level}>`)
+      html.push(`<h${block.level}${styled(HEADING_STYLE[block.level], 'margin:.6em 0 .3em', alignStyle(block.align))}>${inline(block.text)}</h${block.level}>`)
       i++
     } else if (block.kind === 'list') {
       const start = block.ordered && block.start !== 1 ? ` start="${block.start}"` : ''
       const tag = block.ordered ? 'ol' : 'ul'
-      const item = (blocks: MarkdownBlock[]) => htmlOf(blocks).replace(/^<p>([\s\S]*?)<\/p>(?=\n<|$)/, '$1')
+      const item = (blocks: MarkdownBlock[]) => htmlOf(blocks).replace(/^<p( style="[^"]*")?>([\s\S]*?)<\/p>(?=\n<|$)/, (_, style, words) => (style ? `<div${style}>${words}</div>` : words))
       html.push(`<${tag}${start}>${block.items.map((blocks) => `<li>${item(blocks)}</li>`).join('')}</${tag}>`)
       i++
     } else if (block.kind === 'table') {
@@ -192,10 +246,9 @@ function htmlOf(blocks: MarkdownBlock[]): string {
       if (html.length && end - i > 1 && end < blocks.length) html.push('<br>'.repeat(end - i - 1))
       i = end
     } else {
-      const paragraph: string[] = []
-      for (let line: MarkdownBlock | undefined = block; line?.kind === 'line' && !isBlank(line); line = blocks[++i]) paragraph.push(line.text)
-      // HTML collapses leading indentation, so it becomes &nbsp;.
-      html.push(`<p>${paragraph.map((line) => inline(line).replace(/^[ \t]+/, (space) => space.replace(/\t/g, '    ').replace(/ /g, '&nbsp;'))).join('<br>\n')}</p>`)
+      const paragraph: Line[] = []
+      for (let line: MarkdownBlock | undefined = block; line?.kind === 'line' && !isBlank(line); line = blocks[++i]) paragraph.push(line)
+      html.push(paragraphHtml(paragraph))
     }
   }
   return html.join('\n')
@@ -206,7 +259,7 @@ export const markdownToHtml = (markdown: string | null | undefined): string => h
 export function isFormatted(markdown: string | null | undefined, quote?: string | null) {
   if (quote) return true
   const html = markdownToHtml(markdown).replace(/<a href="([^"]*)">\1<\/a>/g, '')
-  return /<(?!\/?(?:p|br|blockquote)\b)/.test(html)
+  return /<(?!\/?(?:p|br|blockquote)\b)|<p style/.test(html)
 }
 
 export const formattedHtml = (markdown: string) => (isFormatted(markdown) ? markdownToHtml(markdown.trim()) : null)

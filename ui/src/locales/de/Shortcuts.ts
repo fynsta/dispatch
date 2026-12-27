@@ -32,7 +32,7 @@ export default {
   'Send signed / unsigned': 'Signiert / unsigniert senden',
   'Send encrypted / unencrypted': 'Verschlüsselt / unverschlüsselt senden',
   'Open the draft in its own window': 'Entwurf im eigenen Fenster öffnen',
-  'Bold / italic': 'Fett / kursiv',
+  'Bold / italic / underline': 'Fett / kursiv / unterstrichen',
   'Find / find and replace': 'Finden / finden und ersetzen',
   'Next / previous match': 'Nächster / vorheriger Treffer',
   'Bullets / numbers': 'Aufzählung / Nummerierung',

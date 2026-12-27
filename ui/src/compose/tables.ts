@@ -2,6 +2,7 @@ import { Fragment, Slice, type Node } from 'prosemirror-model'
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, CellSelection, deleteColumn, deleteRow, deleteTable, goToNextCell, isInTable, selectedRect, TableMap } from 'prosemirror-tables'
 import { EDITING } from '../../../server/keys.ts'
+import { alignOf } from '../../../server/text/formatting.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { asLine, gridOf, hasHeader } from '../../../server/text/tables.ts'
 import { roomAt, schema, tableOf } from './rich'
@@ -121,6 +122,14 @@ export function gridsIn(html: string) {
     }
     table.toggleAttribute('data-header', hasHeader(grid))
     own('tr').forEach((row, y) => row.replaceChildren(...grid[y]))
+    for (const cell of table.querySelectorAll('td, th')) {
+      const align = alignOf(cell)
+      if (!align || cell.querySelector('p, div')) continue
+      const line = doc.createElement('p')
+      line.align = align
+      line.append(...cell.childNodes)
+      cell.append(line)
+    }
     for (const block of table.querySelectorAll('ul, ol, li, blockquote, h1, h2, h3, h4, h5, h6')) block.replaceWith(asLine(block))
   }
   return [...doc.head.querySelectorAll('style')].map((style) => style.outerHTML).join('') + doc.body.innerHTML

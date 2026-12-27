@@ -83,7 +83,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
   [
     phrase('Write'),
     [
-      [`${EDITING.bold} / ${EDITING.italic}`, phrase('Bold / italic')],
+      [`${EDITING.bold} / ${EDITING.italic} / ${EDITING.underline}`, phrase('Bold / italic / underline')],
       [`${EDITING.strike} / ${EDITING.code}`, phrase('Strikethrough / code')],
       [EDITING.link, phrase('Link'), { where: phrase('in a message') }],
       [`${EDITING.bullets} / ${EDITING.numbers}`, phrase('Bullets / numbers')],
