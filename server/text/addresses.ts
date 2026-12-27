@@ -142,13 +142,20 @@ const ROLES = new Set('info kontakt contact hello hallo hi mail office team supp
 
 export const isRoleAddress = (address: string): boolean => ROLES.has(localOf(address).split('+')[0].toLowerCase()) || isRobot(address)
 
+const capitalized = (word: string) => word && word[0].toUpperCase() + word.slice(1)
+
 export function firstNameOf(p: { name?: string | null; address?: string | null }): string {
   if (!p.name?.trim() && p.address && isRoleAddress(p.address)) return p.address
   const name = p.name?.trim() ? firstNameFirst(p.name.trim(), p.address ?? undefined) : localOf(p.address ?? '').split(/[._-]/)[0]
   const words = name.split(/[\s,]+/).filter(Boolean)
   while (words.length > 1 && isTitle(words[0])) words.shift()
-  const word = words[0] ?? ''
-  return word && word[0].toUpperCase() + word.slice(1)
+  return capitalized(words[0] ?? '')
+}
+
+export function nameInAddress(address: string): string {
+  const words = localOf(address).split('+')[0].split(/[._]/)
+  const spelled = words.length > 1 && words.every((word) => /^\p{L}{2,}(?:-\p{L}{2,})*$/u.test(word) && !ROLES.has(word.toLowerCase()))
+  return spelled && !isRobot(address) ? words.map((word) => word.split('-').map(capitalized).join('-')).join(' ') : ''
 }
 
 export const givenAndFamily = (name: string) => {

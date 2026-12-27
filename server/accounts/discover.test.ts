@@ -6,7 +6,7 @@ import { here } from '../text/system.ts'
 import { setLanguage } from '../text/words.ts'
 
 vi.mock('node:dns/promises', { spy: true })
-const { resolveMx } = dns
+const { resolveMx, resolveSrv } = dns
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -18,14 +18,16 @@ const server = (tag, type, hostname, port, socketType = 'SSL') =>
   `<${tag} type="${type}"><hostname>${hostname}</hostname><port>${port}</port><socketType>${socketType}</socketType></${tag}>`
 
 let providers
-const fetch = vi.fn(async (url) => {
+const providerDatabase = async (url) => {
   const domain = url.split('/').at(-1)
   return providers[domain] ? { ok: true, text: async () => providers[domain] } : { ok: false, text: async () => '' }
-})
+}
+const fetch = vi.fn()
 
 beforeEach(() => {
   providers = {}
-  standIn(dns, { resolveMx: async () => [] })
+  standIn(dns, { resolveMx: async () => [], resolveSrv: async () => [] })
+  fetch.mockImplementation(providerDatabase)
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -109,6 +111,37 @@ describe('discover', () => {
     expect(await discover('me@example.org')).toMatchObject({ found: false, imap: { host: 'imap.example.org', port: 993 } })
   })
 
+  describe('with an Exchange record', () => {
+    const answering = (answer) => {
+      vi.mocked(resolveSrv).mockResolvedValue([{ name: 'mail.uni.example', port: 443, priority: 0, weight: 0 }])
+      fetch.mockImplementation(async (url) => (url.startsWith('https://mail.uni.example:443/') ? new Response(answer) : new Response('', { status: 404 })))
+    }
+
+    it('takes the IMAP server from the organization’s Exchange', async () => {
+      answering(JSON.stringify({ Protocol: 'EWS', Url: 'https://exchange.uni.example/EWS/Exchange.asmx' }))
+      expect(await discover('me@uni.example')).toEqual({
+        kind: 'password',
+        imap: { host: 'exchange.uni.example', port: 993 },
+        smtp: { host: 'smtp.uni.example', port: 465 },
+        found: false,
+      })
+      expect(resolveSrv).toHaveBeenCalledWith('_autodiscover._tcp.uni.example')
+      expect(fetch).toHaveBeenLastCalledWith('https://mail.uni.example:443/autodiscover/autodiscover.json/v1.0/me%40uni.example?Protocol=EWS', expect.anything())
+    })
+
+    it('signs in with Microsoft when the mailbox is in Microsoft 365', async () => {
+      answering(JSON.stringify({ Protocol: 'EWS', Url: 'https://outlook.office365.com/EWS/Exchange.asmx' }))
+      expect(await discover('me@uni.example')).toEqual(WORK)
+    })
+
+    it('guesses when no Exchange answers', async () => {
+      for (const answer of ['<html></html>', '{"ErrorCode":"UserNotFound"}', 'null']) {
+        answering(answer)
+        expect(await discover('me@uni.example')).toMatchObject({ found: false, imap: { host: 'imap.uni.example', port: 993 } })
+      }
+    })
+  })
+
   it('guesses imap. and smtp. of the domain', async () => {
     expect(await discover('me@Unknown.example')).toEqual({
       kind: 'password',
@@ -120,6 +153,7 @@ describe('discover', () => {
 
   it('guesses when the lookups fail', async () => {
     vi.mocked(resolveMx).mockRejectedValue(new Error('ENOTFOUND'))
+    vi.mocked(resolveSrv).mockRejectedValue(new Error('ENOTFOUND'))
     fetch.mockRejectedValueOnce(new Error('offline'))
     expect(await discover('me@offline.example')).toMatchObject({ kind: 'password', found: false })
   })

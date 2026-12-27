@@ -115,6 +115,24 @@ describe('adding the first account', () => {
     expect(container.querySelector('details')).toHaveAttribute('open')
   })
 
+  it('fills in the name the other accounts use', async () => {
+    serve({ 'POST /api/discover': () => ({ body: found }) })
+    const user = userEvent.setup()
+    const office: Account = { id: '3', kind: 'microsoft', name: 'Office', email: 'office@host.com', via: '1' }
+    render(<Accounts accounts={[office, ...accounts]} start={{ name: 'email' }} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'anna.meier@example.com{Enter}')
+    expect(await screen.findByLabelText('Your name, as recipients see it')).toHaveValue('Me')
+    expect(screen.getByLabelText('Password')).toHaveFocus()
+  })
+
+  it('reads the first account’s name from its address', async () => {
+    serve({ 'POST /api/discover': () => ({ body: found }) })
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'anna.meier@example.com{Enter}')
+    expect(await screen.findByLabelText('Your name, as recipients see it')).toHaveValue('Anna Meier')
+  })
+
   it('adds the account, then shows its settings', async () => {
     serve({ 'POST /api/discover': () => ({ body: found }), 'POST /api/accounts': () => ({ body: { id: '9', kind: 'password', name: 'Me Myself', email: 'me@example.com' } }) })
     const onChanged = vi.fn()

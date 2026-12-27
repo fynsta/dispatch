@@ -15,7 +15,7 @@ import { AccountMark } from '../components/AccountMark'
 import { WelcomeArt } from './Welcome'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
-import { isAddress } from '../../../server/text/addresses.ts'
+import { isAddress, mostOften, nameInAddress } from '../../../server/text/addresses.ts'
 import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.ts'
 
 export const accountsSection: SectionEntry = {
@@ -123,7 +123,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       )}
 
       {step.name === 'password' && (
-        <PasswordStep step={step} busy={busy} serversWrong={serversWrong} onBack={toEmail} onSubmit={(fields) => run(async () => finish((await call('POST /api/accounts', fields)).id))} />
+        <PasswordStep step={step} ownName={mostOften(accounts.filter((a) => !a.via).map((a) => a.name))} busy={busy} serversWrong={serversWrong} onBack={toEmail} onSubmit={(fields) => run(async () => finish((await call('POST /api/accounts', fields)).id))} />
       )}
 
       {step.name === 'settings' &&
@@ -270,10 +270,11 @@ function ServerFields({ protocol, server, onChange }: { protocol: string; server
   )
 }
 
-type PasswordProps = { step: Extract<Step, { name: 'password' }>; busy: boolean; serversWrong: boolean; onBack: () => void; onSubmit: (fields: NewAccount) => void }
+type PasswordProps = { step: Extract<Step, { name: 'password' }>; ownName: string; busy: boolean; serversWrong: boolean; onBack: () => void; onSubmit: (fields: NewAccount) => void }
 
-function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordProps) {
-  const [name, setName] = useState('')
+function PasswordStep({ step, ownName, busy, serversWrong, onBack, onSubmit }: PasswordProps) {
+  const prefilled = ownName || nameInAddress(step.email)
+  const [name, setName] = useState(prefilled)
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const [imap, setImap] = useState(step.discovery.imap)
@@ -299,7 +300,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
       <ServiceHead service={step.discovery.service?.id ?? 'other'} email={step.email} />
       <label className="stacked">
         <span>{t('Your name, as recipients see it')}</span>
-        <TextBox autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        <TextBox autoFocus={!prefilled} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {note && (
         <section className="app-password" aria-label={t('Which password')}>
@@ -325,6 +326,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
         <span>{app ? t(app.name) : note ? t('App password') : t('Password')}</span>
         <TextBox
           type="password"
+          autoFocus={Boolean(prefilled)}
           value={password}
           placeholder={app?.example.replace(/[a-z]/g, 'x')}
           aria-invalid={notAppPassword || undefined}

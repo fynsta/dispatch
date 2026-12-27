@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, answeringAs, ownAddressesOf, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameOf, typedRecipients, workDomain } from './addresses.ts'
+import { addressIn, answeringAs, ownAddressesOf, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameInAddress, nameOf, typedRecipients, workDomain } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -218,5 +218,16 @@ describe('whose an address is', () => {
     expect(isOwn({ address: 'me@example.com ' })).toBe(true)
     expect(isOwn({ address: 'anna@example.com' })).toBe(false)
     expect(isOwn({})).toBe(false)
+  })
+})
+
+describe('nameInAddress', () => {
+  it('reads a first and last name', () => {
+    expect(nameInAddress('anna.meier@uni.example')).toBe('Anna Meier')
+    expect(nameInAddress('Anna-Lena_Meier+news@uni.example')).toBe('Anna-Lena Meier')
+  })
+
+  it('reads none where the address does not spell one', () => {
+    for (const local of ['a.b', 'a.meier', 'anna', 'anna.meier2', 'support.team', 'no-reply.shop']) expect(nameInAddress(`${local}@uni.example`)).toBe('')
   })
 })

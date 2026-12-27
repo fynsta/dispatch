@@ -1,7 +1,8 @@
-import { resolveMx } from 'node:dns/promises'
+import { resolveMx, resolveSrv } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
 import { fetchFrom, unreachable } from '../net/reach.ts'
-import { siteOf } from '../net/hosts.ts'
+import { hostIn, siteOf } from '../net/hosts.ts'
+import { SECOND_MS } from '../text/dates.ts'
 import { computer } from '../text/system.ts'
 import { domainOf, GMAIL_DOMAINS, isAddress, PERSONAL_MICROSOFT_DOMAINS } from '../text/addresses.ts'
 import { t } from '../text/words.ts'
@@ -19,7 +20,8 @@ export const microsoftServers = (email: string) => (isPersonalMicrosoft(email) ?
 export const googleServers = () => GOOGLE
 
 export async function discover(email: string): Promise<Discovery> {
-  const domain = isAddress(email.trim()) && domainOf(email.trim())
+  const address = email.trim()
+  const domain = isAddress(address) && domainOf(address)
   if (!domain) throw new Error(t('Enter your full email address.'))
   if (GMAIL_DOMAINS.includes(domain)) return GOOGLE
   if (PERSONAL_MICROSOFT_DOMAINS.includes(domain)) return MICROSOFT_PERSONAL
@@ -28,7 +30,9 @@ export async function discover(email: string): Promise<Discovery> {
   if (mx.some((host) => host.endsWith('.protection.outlook.com'))) return MICROSOFT_WORK
   const mxDomain = siteOf(mx[0])
   const known = (await providerServers(domain)) ?? (mxDomain ? await providerServers(mxDomain) : null)
-  const imap = known?.imap ?? { host: `imap.${domain}`, port: 993 }
+  const exchange = known ? null : await exchangeHost(address, domain)
+  if (exchange === MICROSOFT_WORK.imap.host) return MICROSOFT_WORK
+  const imap = known?.imap ?? { host: exchange ?? `imap.${domain}`, port: 993 }
   const note = appPasswordNote(imap.host)
   const service = serviceOf(imap.host)
   return {
@@ -52,6 +56,15 @@ async function providerServers(domain: string): Promise<{ imap: Server; smtp: Se
   const imap = pick(provider?.incomingServer, 'imap')
   const smtp = pick(provider?.outgoingServer, 'smtp')
   return imap && smtp ? { imap, smtp } : null
+}
+
+async function exchangeHost(address: string, domain: string): Promise<string | null> {
+  const [record] = await resolveSrv(`_autodiscover._tcp.${domain}`).catch(() => [])
+  if (!record) return null
+  const url = `https://${record.name}:${record.port}/autodiscover/autodiscover.json/v1.0/${encodeURIComponent(address)}?Protocol=EWS`
+  // Hosts without Exchange, such as cPanel's, publish this record too and answer with a web page.
+  const answer = await fetchFrom(record.name, url, {}, 10 * SECOND_MS).then((response) => response.json()).catch(() => null)
+  return hostIn(answer?.Url)
 }
 
 const NOTES: Record<HostId, string> = {
