@@ -151,6 +151,7 @@ export class FakeServer {
   imported: Imported = { added: 0, known: 0, failed: [] }
   eventDetails: Record<string, Partial<CalendarEventFields>> = {}
   streaks: Record<string, number> = {}
+  movedFrom: Record<string, string> = {}
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
@@ -744,6 +745,11 @@ export class FakeServer {
       return {}
     },
     'GET plan/streak': ({ params }) => ({ streak: this.streaks[params.get('id') ?? ''] ?? 0 }),
+    'GET plan/moved': ({ params }) => ({ from: this.movedFrom[params.get('id') ?? ''] ?? null }),
+    'POST plan/back': ({ body }) => {
+      this.changed.push({ back: body.id })
+      return {}
+    },
     'POST event/answer': ({ body }) => {
       this.changed.push({ answered: body.id, answer: body.answer, ...(body.which === 'one' && { which: 'one' }) })
       this.occurrences = this.occurrences.map((o) => (o.id === body.id ? o.with({ answer: body.answer }) : o))

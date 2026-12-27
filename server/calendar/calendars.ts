@@ -193,6 +193,8 @@ const news = hookable({ changed: () => {} })
 export const onCalendarsChanged = news.onWrite
 const told = (changed: boolean) => (changed && news.hooks.changed(), changed)
 
+export const refreshAndTell = async (id: string) => told(await refresh(id))
+
 export async function fetchNow(id: string) {
   const source = calendarRow(id)?.source
   const listed = source && source !== SUBSCRIPTION ? await discover(source) : false

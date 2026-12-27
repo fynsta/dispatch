@@ -2,7 +2,7 @@
 
 A design for living from the calendar rather than a to-do list (timeboxing): everything there is to do takes time in
 the calendar, and small things take it together, in one block, rather than as a dozen three-minute events. Of five
-steps the first is built, and the second in part (see Steps). It builds on the calendar (see
+steps the first is built, and the second and third in part (see Steps). It builds on the calendar (see
 [CALENDAR.md](CALENDAR.md)): what there is to do is an event like any other, written through the same queue, so a
 phone's calendar shows the plan without Dispatch on it.
 
@@ -43,7 +43,7 @@ phone's calendar shows the plan without Dispatch on it.
   repeats, so it shows on every day ahead as any daily event does, on the phone too, and is moved, changed and deleted
   as one. Its time is the first free one of its first day, from the part of the day it names or the first batch time;
   without a day it starts today, though that time has passed. Each day is ticked on its own (the mark goes into that
-  day's title alone), and a day not ticked stays as it is, so nothing piles up. A title given to all of it keeps each
+  day's title alone), and a day not ticked stays on its day (moved within it at most, see step 3), so nothing piles up. A title given to all of it keeps each
   day's mark (`withMarkOf`). Its streak is the days ticked in a row up to today, which today, while open, does not end
   (`streak`, `GET /api/plan/streak`); the event's card says it from the second day on. It is counted from the events
   themselves, so a tick set on the phone counts, as far back as the copy keeps every day ready (`keptSpan`, six to
@@ -57,7 +57,8 @@ phone's calendar shows the plan without Dispatch on it.
 | Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`, `GET /api/plan/streak`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
-| Settings | `planCalendar`, `planBatches` | `Calendars.tsx` |
+| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moved`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back) |
+| Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours` | `Calendars.tsx` |
 
 ## Steps
 
@@ -65,8 +66,19 @@ phone's calendar shows the plan without Dispatch on it.
 2. **Habits, one line for everything, a global key.** Built: habits as repeating events with their streaks, and ⌘T in
    the line. Left: a key that opens the line from any app; the first run asking for Mail and Calendar or Mail alone; a
    series with another time on each weekday, changed and deleted as one.
-3. **Rescheduling, and the daily review.** What was not ticked moves to the next free time, proposed once a day rather
-   than done silently; working hours, gaps between blocks, travel time before and after an event.
+3. **Rescheduling, and the daily review.** Built: with Settings → Calendar → "Move what is not done to the next free
+   time" on (`planMoves`, off unless set), what was not ticked moves by itself, ten minutes after its end, to the first
+   free time from then on ([rescheduling.ts](../server/calendar/rescheduling.ts), looked at every five minutes and when
+   its settings change). Free is what no calendar that counts as busy and no other to-do takes, between the two times
+   beside the switch (08:00 and 22:00 unless set, `planMoveHours`). It moves once a day: one day of a habit within
+   that day, staying when the day has no room left; a to-do that does not repeat on to the next of seven days with
+   room, looked for a week back. Nothing moves that began before the day the switch was turned on, or before the moment
+   the plan calendar was picked (`planMovesFrom`), and nothing moves unless the plan calendar was just fetched, so a
+   tick set on the phone counts. A batch moves with its list, as long as its open lines. Dispatch says what it moved,
+   in a notification when its window is not in front; the to-do's card says
+   where it was and puts it back, after which it stays until it is planned elsewhere (`moved.json` keeps where it was
+   and where it went for two weeks; planned anew by hand, both are forgotten). Left: rules of a to-do's own (only in
+   the evening, never on a weekend), a gap between blocks, the daily review, travel time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
    in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
@@ -85,9 +97,15 @@ phone's calendar shows the plan without Dispatch on it.
 - **Events with other people.** An invitation in the plan calendar is no to-do, and an event with guests is never a
   batch: nothing is written into notes its guests are sent (`keepsList`). Ticking one's own event with guests changes
   its title, which its provider may tell the guests.
-- **A habit keeps the time of its first day.** On a later day that time may be taken; it overlaps until step 3.
+- **A habit keeps the time of its first day.** On a later day that time may be taken; it overlaps there, as moving
+  only looks at what is over.
 - **A habit is not in the batch.** Each is a block of its own, however short; several a day are several blocks.
-- **A habit not ticked.** It stays open on its day; the rescheduler (step 3) must leave what repeats where it is.
+- **Moving needs Dispatch running.** Nothing moves while this Mac sleeps or is offline. Two Macs with the same plan
+  calendar would both move.
+- **The first free time is not always the wanted one.** A morning habit moves to the next free quarter hour, which may
+  be noon and not the evening; rules of a to-do's own are left.
+- **A to-do never ticked.** Unless it repeats, it moves on once each day for as long as it is open, with a notice
+  each time.
 - **A long streak.** It stops counting at six to seven months, and starts anew when a habit is changed from one day
   on ("this and following"), which makes a new series.
 - **A title given to all of a habit, away from Dispatch.** Whether Google and Outlook then keep each day's mark is

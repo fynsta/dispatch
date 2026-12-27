@@ -7,6 +7,7 @@ import { dropReplacedByGmail } from './calendar/links.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as writing from './calendar/writing.ts'
+import { rescheduleSoon, startRescheduling } from './calendar/rescheduling.ts'
 import { contactGroups } from './contacts/groups.ts'
 import { mailChanged as groupsLearntAgain } from './contacts/groupAddresses.ts'
 import * as contactLinks from './contacts/links.ts'
@@ -32,7 +33,7 @@ import { onOriginals } from './mail/syncBeyondHeaders.ts'
 import { writtenChanged } from './mail/written.ts'
 import * as reach from './net/reach.ts'
 import { vipGroup, withGroups, withTasks } from './query.ts'
-import { isOn, settings } from './settings.ts'
+import { isOn, settings, updateSettings } from './settings.ts'
 import { startReminding } from './system/reminding.ts'
 import * as spotlight from './system/spotlight.ts'
 import * as reading from './tasks/reading.ts'
@@ -45,7 +46,8 @@ import { reputation } from './trust/reputation.ts'
 import { resumeEvery } from './queue.ts'
 import type { SavedSearch, SettingsChange } from './api/settings.ts'
 import type { Broadcast, ServerEvent, Tell } from './events.ts'
-import { SECOND_MS } from './text/dates.ts'
+import { SECOND_MS, hereZone } from './text/dates.ts'
+import { dayIn } from './text/zones.ts'
 
 type Arrivals = Parameters<typeof startArrivals>[0]
 type Reminders = Parameters<typeof startReminding>[0]
@@ -105,6 +107,9 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
     if ('linkSafety' in changes) fetchReputation()
     if ('calendar' in changes) fetchCalendars()
+    if ('planCalendar' in changes) updateSettings({ planMovesFrom: new Date().toISOString() })
+    else if ('planMoves' in changes) updateSettings({ planMovesFrom: dayIn(Date.now(), hereZone()) })
+    if (['calendar', 'planCalendar', 'planMoves', 'planMoveHours'].some((key) => key in changes)) rescheduleSoon()
     if ('tasks' in changes) fetchTasks()
     if ('badge' in changes || 'searches' in changes || 'notifications' in changes) arrivals.recount()
   }
@@ -117,6 +122,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     calendars.onCalendarsChanged({ changed: calendarChanged })
     fetchCalendars()
     writing.onWrite({ changed: broadcast, notice, mailGuests })
+    startRescheduling((text) => notice(text, true))
     startBooking({ broadcast })
   }
 

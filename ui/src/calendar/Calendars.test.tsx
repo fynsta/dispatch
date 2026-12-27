@@ -34,8 +34,8 @@ describe('the plan calendar in Settings', () => {
     { id: 'work:plan', source: 'work', name: 'Plan', color: null, writable: true, hidden: false },
     { id: 'team', source: 'subscription', name: 'Team', color: null, writable: false, hidden: false },
   ] as CalendarInfo[]
-  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches'>) =>
-    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} {...props} />)
+  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours'>) =>
+    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} moves moveHours={['08:00', '22:00']} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
 
   it('is picked among the calendars Dispatch can change', () => {
     const onPlan = vi.fn()
@@ -56,6 +56,44 @@ describe('the plan calendar in Settings', () => {
     fireEvent.change(second, { target: { value: '14:00' } })
     fireEvent.keyDown(second, { key: 'Enter' })
     expect(onBatches).toHaveBeenCalledWith(['09:00', '14:00'])
+  })
+
+  const pickTime = (name: string, time: string) => {
+    const picker = screen.getByRole('combobox', { name })
+    fireEvent.focus(picker)
+    fireEvent.change(picker, { target: { value: time } })
+    fireEvent.keyDown(picker, { key: 'Enter' })
+  }
+
+  it('moves what is not done when switched on, between the hours it is given', () => {
+    const [onMoves, onMoveHours] = [vi.fn(), vi.fn()]
+    shown({ plan: 'work:plan', onMoves, onMoveHours })
+    const moves = screen.getByRole('switch', { name: 'Move what is not done to the next free time' })
+    expect(moves).toBeChecked()
+    expect(screen.getByRole('combobox', { name: 'From' })).toHaveAttribute('data-value', '08:00')
+    expect(screen.getByRole('combobox', { name: 'Until' })).toHaveAttribute('data-value', '22:00')
+    pickTime('Until', '20:30')
+    expect(onMoveHours).toHaveBeenLastCalledWith(['08:00', '20:30'])
+    fireEvent.click(moves)
+    expect(onMoves).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps the hours’ start before their end', () => {
+    const onMoveHours = vi.fn()
+    shown({ plan: 'work:plan', onMoveHours })
+    pickTime('From', '22:30')
+    expect(onMoveHours).toHaveBeenLastCalledWith(['22:30', '23:45'])
+    pickTime('Until', '07:00')
+    expect(onMoveHours).toHaveBeenLastCalledWith(['00:00', '07:00'])
+  })
+
+  it('asks for no hours while nothing is moved, nor without a plan calendar', () => {
+    const { unmount } = shown({ plan: 'work:plan', moves: false })
+    expect(screen.getByRole('switch', { name: 'Move what is not done to the next free time' })).not.toBeChecked()
+    expect(screen.queryByRole('combobox', { name: 'From' })).toBeNull()
+    unmount()
+    shown({})
+    expect(screen.queryByRole('switch', { name: 'Move what is not done to the next free time' })).toBeNull()
   })
 })
 

@@ -74,7 +74,25 @@ export function batchTitle(summary: string, lines: Line[]) {
 
 export const BATCH_TIMES = ['09:00', '13:30']
 
-const QUARTER = 15 * 60_000
+export type Hours = [from: string, until: string]
+
+export const MOVE_HOURS: Hours = ['08:00', '22:00']
+
+const DAY = { first: '00:00', second: '00:15', beforeLast: '23:30', last: '23:45' }
+
+export function hoursFrom(picked: string, [, until]: Hours): Hours {
+  const from = picked < DAY.last ? picked : DAY.beforeLast
+  return [from, from < until ? until : DAY.last]
+}
+
+export function hoursUntil(picked: string, [from]: Hours): Hours {
+  const until = picked > DAY.first ? picked : DAY.second
+  return [from < until ? from : DAY.first, until]
+}
+
+export const STARTS_EVERY = 15
+
+const QUARTER = STARTS_EVERY * 60_000
 
 const nextQuarter = (ms: number) => Math.ceil(ms / QUARTER) * QUARTER
 

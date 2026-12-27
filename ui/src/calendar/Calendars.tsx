@@ -17,7 +17,7 @@ import { colorOf } from '../placing'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
 import { writableOf } from './eventDrafts'
-import { BATCH_TIMES } from '../../../server/calendar/plan.ts'
+import { BATCH_TIMES, hoursFrom, hoursUntil, type Hours } from '../../../server/calendar/plan.ts'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
@@ -30,6 +30,7 @@ export const calendarsSection: SectionEntry = {
   find: [
     { label: phrase('Calendar'), also: 'calendars subscriptions ics turn off' },
     { label: phrase('Plan calendar'), also: 'to-do todo tasks tick done quick batch timeboxing time blocking' },
+    { label: phrase('Move what is not done to the next free time'), also: 'reschedule automatic overdue habit free slot hours' },
     { label: phrase('Hide declined events'), also: 'rejected no invitations' },
     { label: phrase('Hide done tasks'), also: 'completed finished ticked' },
     { label: phrase('Second time zone'), also: 'world clock timezone hours' },
@@ -71,6 +72,10 @@ export function CalendarSettings({
   onPlan,
   batches = BATCH_TIMES,
   onBatches,
+  moves,
+  onMoves,
+  moveHours,
+  onMoveHours,
   onSubscribe,
   onChanged,
 }: {
@@ -84,6 +89,10 @@ export function CalendarSettings({
   onPlan?: (calendar: string) => void
   batches?: string[]
   onBatches?: (times: string[]) => void
+  moves?: boolean
+  onMoves?: (moves: boolean) => void
+  moveHours?: Hours
+  onMoveHours?: (hours: Hours) => void
   doneHidden: boolean
   onDoneHidden?: (hidden: boolean) => void
   declinedHidden: boolean
@@ -217,6 +226,17 @@ export function CalendarSettings({
                 {batches.map((time, i) => (
                   <TimePicker key={i} label={t('Batch {n}', { n: i + 1 })} value={time} onChange={(at) => onBatches(batches.with(i, at))} />
                 ))}
+              </div>
+            </div>
+          )}
+          {planned && onMoves && <Switch label={t('Move what is not done to the next free time')} checked={Boolean(moves)} onChange={onMoves} />}
+          {planned && moves && moveHours && onMoveHours && (
+            <div className="stacked inline">
+              <span>{t('Between')}</span>
+              <div className="plan-batches">
+                <TimePicker label={t('From')} value={moveHours[0]} onChange={(from) => onMoveHours(hoursFrom(from, moveHours))} />
+                <span aria-hidden>–</span>
+                <TimePicker label={t('Until')} value={moveHours[1]} onChange={(until) => onMoveHours(hoursUntil(until, moveHours))} />
               </div>
             </div>
           )}

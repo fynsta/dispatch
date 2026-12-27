@@ -456,4 +456,8 @@ export const routes = {
   'POST /api/plan/done': { body: v.object({ id: v.string(), done: v.boolean(), line: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) }), answer: nothing },
   // How many days in a row, up to today, the repeating event of the plan calendar that `id` is one day of was ticked.
   'GET /api/plan/streak': { query: v.object({ id: v.string() }), answer: v.object({ streak: v.number() }) },
+  // When the event of the plan calendar began before it was moved for not being done; null when it was not moved, or was put back.
+  'GET /api/plan/moved': { query: v.object({ id: v.string() }), answer: v.object({ from: v.nullable(v.string()) }) },
+  // Puts an event moved for not being done back where it was, to stay there.
+  'POST /api/plan/back': { body: v.object({ id: v.string() }), answer: nothing },
 } satisfies Contracts

@@ -4,6 +4,7 @@ import * as calendars from './calendar/calendars.ts'
 import * as sources from './calendar/sources.ts'
 import * as writing from './calendar/writing.ts'
 import { changeEvent, newEvent } from './calendar/events.ts'
+import { movedText, reschedule } from './calendar/rescheduling.ts'
 import { updateSettings } from './settings.ts'
 import { escapeText, foldLine } from './text/contentlines.ts'
 import { dayKey } from './text/dates.ts'
@@ -19,6 +20,8 @@ const ics = ({ uid, summary, description, start, end, people = [] }) =>
     .join('\r\n') + '\r\n'
 
 let stored
+let unreachable
+let refusing
 const resource = (href) => ({ href, etag: `"${stored[href].length}"`, ics: stored[href] })
 
 sources.addSource('planned', (a) => a?.email === 'one@example.com', {
@@ -26,13 +29,17 @@ sources.addSource('planned', (a) => a?.email === 'one@example.com', {
     { remote: '/plan/', name: 'Plan', writable: true },
     { remote: '/work/', name: 'Work', writable: true },
   ],
-  changes: async (owner, calendar) => ({ cursor: null, all: Object.keys(stored).filter((href) => href.startsWith(calendar.remote)).map(resource) }),
+  changes: async (owner, calendar) => {
+    if (unreachable) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+    return { cursor: null, all: Object.keys(stored).filter((href) => href.startsWith(calendar.remote)).map(resource) }
+  },
   create: async (owner, calendar, draft, { uid }) => {
     const href = `${calendar.remote}${uid}.ics`
     stored[href] = newEvent(draft, { uid }).ics
     return { uid, href, resource: resource(href) }
   },
   update: async (owner, calendar, target, patch, { which }) => {
+    if (refusing) throw new Error('Not allowed')
     stored[target.href] = changeEvent(stored[target.href], target, patch, { which }).ics
     return { etag: resource(target.href).etag }
   },
@@ -49,6 +56,7 @@ const plan = (body) => api('plan', { day, ...body })
 beforeEach(async () => {
   account('one@example.com')
   stored = { '/work/review.ics': ics({ uid: 'review', summary: 'Review', start: at(9), end: at(10) }) }
+  unreachable = refusing = false
   await calendars.refreshNow()
   updateSettings({ planCalendar: calendarNamed('Plan'), planBatches: undefined })
 })
@@ -247,5 +255,235 @@ describe('a to-do with a length', () => {
   it('takes the first time that long that is free from the first batch time on', async () => {
     await plan({ title: 'Study', minutes: 120 })
     expect(await planned()).toEqual([{ summary: 'Study', start: at(10), end: at(12), todo: 'open' }])
+  })
+})
+
+describe('a to-do whose time is over', () => {
+  const noon = Date.parse(at(12))
+  const kept = async (uid, summary, start, end, more = {}, calendar = 'plan') => {
+    stored[`/${calendar}/${uid}.ics`] = ics({ uid, summary, start, end, ...more })
+    await calendars.refreshNow()
+  }
+  const study = () => kept('study', 'Study', at(8), at(9))
+  const moved = async (now = noon) => (await writing.settled(), await reschedule(now))
+  const named = async (summary, from = 0, to = 1) => {
+    await writing.settled()
+    const { body } = await api(`occurrences?from=${encodeURIComponent(at(0, 0, from))}&to=${encodeURIComponent(at(0, 0, to))}`)
+    return body.filter((o) => o.summary === summary)
+  }
+  const timesOf = async (summary, from, to) => (await named(summary, from, to)).map(({ start, end }) => [start, end])
+  const dayOf = (days) => dayKey(new Date(Date.parse(at(0, 0, days))))
+
+  beforeEach(() => updateSettings({ planMoves: true }))
+
+  it('moves to the first free time from now on, and is still to do', async () => {
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
+    expect(await planned()).toEqual([{ summary: 'Study', start: at(12), end: at(13), todo: 'open' }])
+  })
+
+  it('goes around what is busy in the other calendars', async () => {
+    await kept('lunch', 'Lunch', at(12), at(13, 30), {}, 'work')
+    await study()
+    await moved()
+    expect(await timesOf('Study')).toEqual([[at(13, 30), at(14, 30)]])
+  })
+
+  it('makes room for the next one that moves', async () => {
+    await kept('essay', 'Essay', at(10), at(11))
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }, { summary: 'Essay', start: at(13) }])
+  })
+
+  it('stays for ten minutes after its end', async () => {
+    await kept('study', 'Study', at(11), at(11, 55))
+    expect(await moved()).toEqual([])
+    expect(await moved(Date.parse(at(12, 5)))).toEqual([{ summary: 'Study', start: at(12, 15) }])
+  })
+
+  it('stays when it is ticked, not over yet, all day, with other people or in another calendar', async () => {
+    await kept('essay', '✓ Essay', at(8), at(9))
+    await kept('later', 'Later', at(15), at(16))
+    await kept('kickoff', 'Kickoff', at(10), at(11), { people: ['ORGANIZER:mailto:one@example.com', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:anna@example.com'] })
+    stored['/plan/trip.ics'] = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:trip', `DTSTART;VALUE=DATE:${day.replace(/-/g, '')}`, 'SUMMARY:Trip', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+    await calendars.refreshNow()
+    expect(await moved()).toEqual([])
+    expect((await named('Review')).map(({ start }) => start)).toEqual([at(9)])
+  })
+
+  it('moves within the hours Settings gives', async () => {
+    updateSettings({ planMoveHours: ['14:00', '16:00'] })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(14) }])
+  })
+
+  it('goes to the next day with room when its day has none left', async () => {
+    updateSettings({ planMoveHours: ['08:00', '12:30'] })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 1) }])
+  })
+
+  it('moves from a day before as well, up to a week back', async () => {
+    updateSettings({ planMovesFrom: dayOf(-30) })
+    await kept('study', 'Study', at(8, 0, -6), at(9, 0, -6))
+    await kept('essay', 'Essay', at(8, 0, -8), at(9, 0, -8))
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
+  })
+
+  it('stays when it began before the day moving was turned on', async () => {
+    await kept('study', 'Study', at(8, 0, -2), at(9, 0, -2))
+    expect(await moved()).toEqual([])
+    updateSettings({ planMovesFrom: dayOf(-2) })
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
+  })
+
+  it('stays when it began before its calendar was picked as the plan calendar', async () => {
+    await study()
+    await kept('essay', 'Essay', at(10), at(11))
+    updateSettings({ planMovesFrom: at(9, 30) })
+    expect(await moved()).toEqual([{ summary: 'Essay', start: at(12) }])
+    expect(await timesOf('Study')).toEqual([[at(8), at(9)]])
+  })
+
+  it('counts from the moment another plan calendar is picked, and from the start of the day moving is turned on', async () => {
+    const from = () => api('settings').then(({ body }) => body.planMovesFrom)
+    updateSettings({ planCalendar: calendarNamed('Work') })
+    expect(Date.now() - Date.parse(await from())).toBeLessThan(5000)
+    updateSettings({ planMoves: false })
+    expect(await from()).toBe(dayKey(new Date()))
+  })
+
+  it('moves once a day', async () => {
+    await study()
+    await moved()
+    expect(await moved(Date.parse(at(13, 10)))).toEqual([])
+    expect(await moved(Date.parse(at(12, 0, 1)))).toEqual([{ summary: 'Study', start: at(12, 0, 1) }])
+  })
+
+  it('stays when it was ticked elsewhere meanwhile', async () => {
+    await study()
+    stored['/plan/study.ics'] = ics({ uid: 'study', summary: '✓ Study', start: at(8), end: at(9) })
+    expect(await moved()).toEqual([])
+    expect(await planned()).toEqual([{ summary: '✓ Study', start: at(8), end: at(9), todo: 'done' }])
+  })
+
+  it('stays while its calendar cannot be fetched', async () => {
+    await study()
+    unreachable = true
+    expect(await moved()).toEqual([])
+    unreachable = false
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
+  })
+
+  it('stays where it was once its calendar refuses the move', async () => {
+    await study()
+    refusing = true
+    await moved()
+    await writing.settled()
+    refusing = false
+    await calendars.refreshNow()
+    expect(await moved()).toEqual([])
+    expect(await timesOf('Study')).toEqual([[at(8), at(9)]])
+  })
+
+  it('moves a batch with its list, as long as its open lines', async () => {
+    await kept('quick', 'Quick tasks · 1', at(8), at(8, 10), { description: '- ☑ Call grandma\n- ☐ Pay rent' })
+    await moved()
+    const [batch] = await named('Quick tasks · 1')
+    expect([batch.start, batch.end]).toEqual([at(12), at(12, 5)])
+    expect(await notesOf(batch.id)).toBe('- ☑ Call grandma\n- ☐ Pay rent')
+  })
+
+  it('does not move while moving is off, or without a plan calendar', async () => {
+    await study()
+    updateSettings({ planMoves: false })
+    expect(await moved()).toEqual([])
+    updateSettings({ planMoves: true, planCalendar: undefined })
+    expect(await moved()).toEqual([])
+  })
+
+  describe('as one day of a habit', () => {
+    const stretch = { title: 'Stretch', repeat: 'FREQ=DAILY', at: '08:00' }
+
+    it('moves on its own day, and leaves the other days', async () => {
+      await plan(stretch)
+      expect(await moved()).toEqual([{ summary: 'Stretch', start: at(12) }])
+      expect(await timesOf('Stretch', 0, 2)).toEqual([[at(12), at(12, 5)], [at(8, 0, 1), at(8, 5, 1)]])
+    })
+
+    it('stays when its day has no room left', async () => {
+      updateSettings({ planMoveHours: ['08:00', '12:00'] })
+      await plan(stretch)
+      expect(await moved()).toEqual([])
+      expect(await timesOf('Stretch')).toEqual([[at(8), at(8, 5)]])
+    })
+
+    it('stays on a day before', async () => {
+      await plan({ ...stretch, day: dayKey(new Date(Date.parse(at(0, 0, -1)))) })
+      await moved()
+      expect(await timesOf('Stretch', -1, 1)).toEqual([[at(8, 0, -1), at(8, 5, -1)], [at(12), at(12, 5)]])
+    })
+  })
+
+  describe('once moved', () => {
+    const now = async (summary) => (await named(summary))[0]
+
+    it('says where it was', async () => {
+      await study()
+      expect((await api(`plan/moved?id=${encodeURIComponent((await now('Study')).id)}`)).body).toEqual({ from: null })
+      await moved()
+      expect((await api(`plan/moved?id=${encodeURIComponent((await now('Study')).id)}`)).body).toEqual({ from: at(8) })
+    })
+
+    it('keeps saying where it was first when it moves again the next day', async () => {
+      await study()
+      await moved()
+      await moved(Date.parse(at(12, 0, 1)))
+      expect((await api(`plan/moved?id=${encodeURIComponent((await named('Study', 1, 2))[0].id)}`)).body).toEqual({ from: at(8) })
+    })
+
+    it('forgets where it was once it is planned anew by hand, and moves again', async () => {
+      await study()
+      await moved()
+      await api('event', { id: (await now('Study')).id, start: at(15), end: at(16), allDay: false }, 'PATCH')
+      expect((await api(`plan/moved?id=${encodeURIComponent((await now('Study')).id)}`)).body).toEqual({ from: null })
+      expect(await moved(Date.parse(at(16, 15)))).toEqual([{ summary: 'Study', start: at(16, 15) }])
+      expect((await api(`plan/moved?id=${encodeURIComponent((await now('Study')).id)}`)).body).toEqual({ from: at(15) })
+    })
+
+    it('moves again once it was put back and then planned elsewhere', async () => {
+      await study()
+      await moved()
+      await api('plan/back', { id: (await now('Study')).id })
+      await api('event', { id: (await now('Study')).id, start: at(10), end: at(11), allDay: false }, 'PATCH')
+      expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
+    })
+
+    it('is put back when asked, and then left where it is', async () => {
+      await study()
+      await moved()
+      expect((await api('plan/back', { id: (await now('Study')).id })).status).toBe(200)
+      expect(await timesOf('Study')).toEqual([[at(8), at(9)]])
+      expect(await moved()).toEqual([])
+      expect((await api(`plan/moved?id=${encodeURIComponent((await now('Study')).id)}`)).body).toEqual({ from: null })
+    })
+
+    it('is put back as the one day of a habit it is', async () => {
+      await plan({ title: 'Stretch', repeat: 'FREQ=DAILY', at: '08:00' })
+      await moved()
+      await api('plan/back', { id: (await now('Stretch')).id })
+      expect(await timesOf('Stretch', 0, 2)).toEqual([[at(8), at(8, 5)], [at(8, 0, 1), at(8, 5, 1)]])
+      expect(await moved()).toEqual([])
+    })
+
+    it('cannot be put back when it was never moved', async () => {
+      await study()
+      expect((await api('plan/back', { id: (await now('Study')).id })).status).toBe(404)
+    })
+  })
+
+  it('tells in one sentence what it moved', async () => {
+    expect(movedText([{ summary: 'Stretch', start: at(18) }], noon)).toMatch(/^Moved Stretch to .*6:00 PM, as it was not done\.$/)
+    expect(movedText([{ summary: 'Stretch', start: at(18) }, { summary: 'Study', start: at(19) }], noon)).toBe('Moved 2 to-dos that were not done.')
   })
 })

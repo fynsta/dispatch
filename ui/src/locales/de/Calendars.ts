@@ -24,4 +24,6 @@ export default {
     'Ereignisse im Plan-Kalender lassen sich abhaken, und ein neues Ereignis ohne Uhrzeit kommt zu den kurzen Aufgaben des Tages.',
   'Quick tasks start at': 'Kurze Aufgaben beginnen um',
   'Batch {n}': 'Block {n}',
+  'Move what is not done to the next free time': 'Nicht Erledigtes auf die nächste freie Zeit verschieben',
+  Between: 'Zwischen',
 } satisfies Record<string, string>

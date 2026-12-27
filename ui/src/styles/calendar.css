@@ -666,7 +666,8 @@ button.event-detail-person:hover .event-detail-person-go {
   font-weight: 600;
 }
 
-.event-detail-time {
+.event-detail-time,
+.event-detail-moved {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

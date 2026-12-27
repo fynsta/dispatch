@@ -1,7 +1,7 @@
 // Settings' routes (server/routes/settings.ts): reading and changing settings, and settings as a file.
 import * as v from 'valibot'
 import { AI_OFF, AiState } from './ai.ts'
-import { BATCH_TIMES } from '../calendar/plan.ts'
+import { BATCH_TIMES, MOVE_HOURS } from '../calendar/plan.ts'
 import { elsewhere, type Contracts } from './contract.ts'
 import { ListOrder, SearchOrder } from './mail.ts'
 import { VoiceState } from './voice.ts'
@@ -200,6 +200,12 @@ export const Settings = v.object({
   planCalendar: v.optional(v.string()),
   /** The times of day (HH:MM) a day's batches of quick lines start at (Settings → Calendar). */
   planBatches: v.optional(v.array(v.string()), BATCH_TIMES),
+  /** Whether what was not ticked in the plan calendar moves to the next free time once its own is over (Settings → Calendar). */
+  planMoves: v.optional(v.boolean(), false),
+  /** The day (YYYY-MM-DD) that began on, or the time (ISO) the plan calendar was picked at, whichever came last: what started before it stays where it is. */
+  planMovesFrom: v.optional(v.string()),
+  /** The times of day (HH:MM), from and until, between which it is moved (Settings → Calendar). */
+  planMoveHours: v.optional(v.tuple([v.string(), v.string()]), MOVE_HOURS),
   /** The day weeks start on in the calendar and date pickers, 0 for Sunday to 6 for Saturday (Settings → Calendars). */
   weekStart: v.optional(v.number(), 1),
   /** The hour mornings start at: when “Tomorrow” and “Monday morning” snooze, send and remind, and the time of a typed day without one (Settings → General). */

@@ -18,7 +18,7 @@ import { EventFileCards } from './EventFiles'
 import { GoingButtons } from './GoingButtons'
 import { JoinMeeting } from './JoinMeeting'
 import { notesOf } from './eventDrafts'
-import { dayText, spanWithinDay } from '../times'
+import { dayText, describe, spanWithinDay } from '../times'
 import { type EventActions } from './Events'
 import { EVENT_ICONS, TICK, actionsOn, type EventActionId } from './EventMenu'
 import { t, tn } from '../i18n'
@@ -148,12 +148,13 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const [error, setError] = useState<string | null>(null)
   const [booking, setBooking] = useState<Booking | null>(null)
   const [streak, setStreak] = useState(0)
+  const [movedFrom, setMovedFrom] = useState<string | null>(null)
   const mail = booking?.mail
   const key = useKey()
   const [shown, setShown] = useState(id)
   if (shown !== id) {
     setShown(id)
-    if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null), setStreak(0))
+    if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null), setStreak(0), setMovedFrom(null))
   }
   useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
   useEvent(id, [id, version], (e) => (setEvent(e), setError(null)), (e) => setError(e.message))
@@ -167,6 +168,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const { lines, rest: notes } = todo && event && keepsList(event) ? checklist(written) : { lines: [], rest: written }
   const repeated = todo?.repeats ? todo : null
   useCalled('GET /api/plan/streak', repeated && [{ id }], [id, version, repeated?.todo], (counted) => setStreak(counted.streak))
+  useCalled('GET /api/plan/moved', todo && [{ id }], [id, version, Boolean(todo)], (moved) => setMovedFrom(moved.from))
   const dialIn = block && dialInOf(block)
   const birthday = occurrence?.kind === 'birthday' || Boolean(event?.birthday)
   const age = event?.birthday && turns(event.birthday.born, at.getFullYear())
@@ -207,6 +209,14 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
               </>
             )}
           </p>
+          {todo && movedFrom && (
+            <p className="event-detail-moved muted">
+              {t('Moved from {when}', { when: describe(new Date(movedFrom), new Date(), { inSentence: true }) })}
+              <button className="link" onClick={() => actions!.putBack(todo)}>
+                {t('Put back')}
+              </button>
+            </p>
+          )}
           {calendars.length > 0 && (
             <ul className="event-detail-calendars">
               {calendars.map(({ id, name, color }) => (

@@ -11,6 +11,8 @@ import { doer, settled as peopleSettled } from './contacts/writing.ts'
 import * as kept from './mail/kept.ts'
 import * as writing from './calendar/writing.ts'
 import * as sources from './calendar/sources.ts'
+import { changeEvent } from './calendar/events.ts'
+import { reschedule } from './calendar/rescheduling.ts'
 import { updateSettings } from './settings.ts'
 
 vi.mock('./mail/categories.ts', { spy: true })
@@ -83,11 +85,15 @@ const walk = lunch.replace('UID:lunch', 'UID:walk').replace(/\r\nORGANIZER.*\r\n
 const occurrence = (uid = 'walk') => calendars.occurrenceOf(home(), uid).id
 const home = () => sources.writableCalendars()[0].id
 async function withCalendar() {
+  let walked = walk
   sources.addSource('told', (a) => a?.email === 'one@example.com', {
     calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],
-    changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: lunch }, { href: '/home/walk.ics', ics: walk }] }),
+    changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: lunch }, { href: '/home/walk.ics', ics: walked }] }),
     create: async () => ({}),
-    update: async () => ({}),
+    update: async (owner, calendar, target, patch) => {
+      if (target.uid === 'walk' && patch.start) walked = changeEvent(walked, target, patch).ics
+      return {}
+    },
     remove: async () => ({}),
     respond: async () => ({}),
   })
@@ -141,6 +147,7 @@ const TELLS = {
   'PATCH /api/event': async () => (await withCalendar(), [{ id: occurrence(), summary: 'Brunch' }, 'calendar']),
   'POST /api/plan': async () => (await withPlanCalendar(), [{ title: 'Call grandma', day: soon.toISOString().slice(0, 10) }, 'calendar']),
   'POST /api/plan/done': async () => (await withPlanCalendar(), [{ id: occurrence(), done: true }, 'calendar']),
+  'POST /api/plan/back': async () => (await withPlanCalendar(), updateSettings({ planMoves: true }), await reschedule(+soon + 3 * HOUR), await writing.settled(), [{ id: occurrence() }, 'calendar']),
   'DELETE /api/event': async () => (await withCalendar(), [{ id: occurrence() }, 'calendar']),
   'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
   'POST /api/rsvp': () => {

@@ -3,7 +3,7 @@ import { call } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
 import type { Command } from '../components/Palette'
-import { calendarName } from './calendar'
+import { calendarName, shownSummary } from './calendar'
 import { number, t, tn } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
@@ -35,6 +35,7 @@ export type EventActions = {
   importEvents: (files: string[]) => void
   tick: (o: Pick<Occurrence, 'id' | 'todo'>) => void
   tickLine: (id: string, line: number, done: boolean) => void
+  putBack: (o: Pick<Occurrence, 'id' | 'summary' | 'todo'>) => void
 }
 
 export type Todo = All['POST /api/plan']['body']
@@ -286,6 +287,10 @@ export function useEventActions({ calendars, accounts, plan, notify, choose }: {
     },
     tick: (o) => void call('POST /api/plan/done', { id: o.id, done: o.todo !== 'done' }).catch(failed(t('It was not ticked'))),
     tickLine: (id, line, done) => void call('POST /api/plan/done', { id, line, done }).catch(failed(t('It was not ticked'))),
+    putBack: (o) =>
+      void call('POST /api/plan/back', { id: o.id })
+        .then(() => notify(t('Put {event} back', { event: named({ summary: shownSummary(o) }) })))
+        .catch(failed(t('It was not put back'))),
   }
 
   const element =

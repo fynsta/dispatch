@@ -4,7 +4,7 @@ import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
 import { dayIn } from '../text/zones.ts'
 import { instantAt, isWall } from './availability.ts'
-import { between, busyBetween } from './calendars.ts'
+import { between, busyBetween, counted } from './calendars.ts'
 import { keptSpan } from './copy.ts'
 import { BATCH_TIMES, QUICK_MINUTES, batchMinutes, batchStart, batchTitle, checklist, firstFree, isDone, joinsBatch, keepsList, marked, startOfSearch, streak, withLines, type Line } from './plan.ts'
 import { event } from './reading.ts'
@@ -29,15 +29,17 @@ function batchTimes(): string[] {
 
 const instantOn = (day: string, wall: string) => instantAt(day, wall, hereZone(), { forward: true }) as number
 
-const midnight = (day: string) => instantOn(day, '00:00')
+export const midnight = (day: string) => instantOn(day, '00:00')
 
 const span = (start: number, minutes: number) => ({ start: new Date(start).toISOString(), end: new Date(start + minutes * MINUTE_MS).toISOString(), allDay: false })
 
-const thisOccurrence = (read: CalendarEvent) => ({ which: read.repeats ? ('one' as const) : ('all' as const) })
+export const thisOccurrence = (read: CalendarEvent) => ({ which: read.repeats ? ('one' as const) : ('all' as const) })
 
-function freeSpan(day: string, from: number, minutes: number) {
+export const takenIn = (calendar: string, from: number, to: number) => busyBetween(from, to, { calendars: counted().add(calendar) }).filter((busy) => !busy.allDay)
+
+function freeSpan(calendar: string, day: string, from: number, minutes: number) {
   const [start, end] = [midnight(day), midnight(nextDay(day))]
-  const taken = busyBetween(start, end).filter((busy) => !busy.allDay).map((busy) => ({ start: msOf(busy.start), end: msOf(busy.end) }))
+  const taken = takenIn(calendar, start, end).map((busy) => ({ start: msOf(busy.start), end: msOf(busy.end) }))
   return span(firstFree(taken, from, end, minutes * MINUTE_MS), minutes)
 }
 
@@ -46,7 +48,7 @@ const rewritten = (batch: CalendarEvent, lines: Line[], rest: string) =>
 
 const NO_LIST = { lines: [], rest: '' }
 
-const listOf = (read: CalendarEvent) => (keepsList(read) ? checklist(read.description) : NO_LIST)
+export const listOf = (read: CalendarEvent) => (keepsList(read) ? checklist(read.description) : NO_LIST)
 
 function openBatch(calendar: string, day: string, now: number) {
   for (const o of between(midnight(day), midnight(nextDay(day)), { hidden: true })) {
@@ -74,24 +76,24 @@ async function addLine(calendar: string, day: string, line: Line, now: number) {
     return { id: open.batch.id }
   }
   const start = batchStart(slotsOn(day), now, midnight(nextDay(day)))
-  return writing.create(calendar, { summary: batchTitle(t('Quick tasks'), [line]), description: withLines([line], ''), ...freeSpan(day, start, batchMinutes([line])) })
+  return writing.create(calendar, { summary: batchTitle(t('Quick tasks'), [line]), description: withLines([line], ''), ...freeSpan(calendar, day, start, batchMinutes([line])) })
 }
 
 export async function plan({ title, day, minutes = QUICK_MINUTES, repeat, at }: { title: string; day: string; minutes?: number; repeat?: string; at?: string }, now = Date.now()) {
   const calendar = pickedCalendar()
   const wanted = at ? instantOn(day, at) : slotsOn(day)[0]
   if (joinsBatch({ minutes, repeat })) return addLine(calendar, day, { title, minutes, done: false }, at ? Math.max(now, wanted) : now)
-  return writing.create(calendar, { summary: title, ...(repeat && { repeat }), ...freeSpan(day, repeat ? wanted : startOfSearch(wanted, now), minutes) })
+  return writing.create(calendar, { summary: title, ...(repeat && { repeat }), ...freeSpan(calendar, day, repeat ? wanted : startOfSearch(wanted, now), minutes) })
 }
 
-function todo(id: string) {
+export function todoOf(id: string) {
   const read = event(id)
   if (!read || read.calendar !== planCalendar() || !read.mine) throw refusal(404, t('That event is not in the plan calendar.'))
   return read
 }
 
 export async function tick(id: string, done: boolean, line?: number) {
-  const read = todo(id)
+  const read = todoOf(id)
   const { lines, rest } = listOf(read)
   if (line !== undefined && !lines[line]) throw refusal(404, t('That line is no longer in the batch.'))
   if (!lines.length) return writing.change(id, { summary: marked(read.summary, done) }, thisOccurrence(read))
@@ -99,7 +101,7 @@ export async function tick(id: string, done: boolean, line?: number) {
 }
 
 export function streakOf(id: string, now = Date.now()) {
-  const { calendar, uid } = todo(id)
+  const { calendar, uid } = todoOf(id)
   const today = dayIn(now, hereZone())
   const [todayStarts, todayEnds] = [midnight(today), midnight(nextDay(today))]
   const days = between(keptSpan(now).from, todayEnds, { hidden: true }).filter((o) => o.calendar === calendar && o.uid === uid)

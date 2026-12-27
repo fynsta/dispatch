@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../mail/markdown.ts'
 import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
-import { batchMinutes, batchStart, batchTitle, checklist, firstFree, isAppointment, isDone, joinsBatch, marked, streak, unmarked, withLines } from './plan.ts'
+import { batchMinutes, batchStart, batchTitle, checklist, firstFree, hoursFrom, hoursUntil, isAppointment, isDone, joinsBatch, marked, streak, unmarked, withLines } from './plan.ts'
 
 const at = (hour, minute = 0) => Date.UTC(2026, 11, 14, hour, minute)
 const MINUTE = 60_000
@@ -9,6 +9,29 @@ const MINUTE = 60_000
 describe('what joins the day’s batch', () => {
   it('is up to five minutes long and does not repeat', () => {
     expect([{ minutes: 5 }, { minutes: 6 }, { minutes: 2, repeat: 'FREQ=DAILY' }, { minutes: 2, repeat: null }].map(joinsBatch)).toEqual([true, false, false, true])
+  })
+})
+
+describe('the hours to-dos may move to', () => {
+  it('keep their end when the start picked lies before it', () => {
+    expect(hoursFrom('09:30', ['08:00', '22:00'])).toEqual(['09:30', '22:00'])
+    expect(hoursUntil('20:30', ['08:00', '22:00'])).toEqual(['08:00', '20:30'])
+  })
+
+  it('go on to the end of the day when the start picked lies at or after their end', () => {
+    expect(hoursFrom('22:00', ['08:00', '22:00'])).toEqual(['22:00', '23:45'])
+    expect(hoursFrom('22:30', ['08:00', '22:00'])).toEqual(['22:30', '23:45'])
+  })
+
+  it('begin with the day when the end picked lies at or before their start', () => {
+    expect(hoursUntil('08:00', ['08:00', '22:00'])).toEqual(['00:00', '08:00'])
+    expect(hoursUntil('07:00', ['08:00', '22:00'])).toEqual(['00:00', '07:00'])
+  })
+
+  it('always leave some time, whatever is picked', () => {
+    expect(hoursFrom('23:45', ['08:00', '22:00'])).toEqual(['23:30', '23:45'])
+    expect(hoursFrom('23:50', ['08:00', '22:00'])).toEqual(['23:30', '23:45'])
+    expect(hoursUntil('00:00', ['08:00', '22:00'])).toEqual(['00:00', '00:15'])
   })
 })
 

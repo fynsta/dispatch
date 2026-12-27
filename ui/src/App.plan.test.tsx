@@ -231,4 +231,29 @@ describe('what there is to do, in the calendar', () => {
     await waitFor(() => expect(server.requests('GET plan/streak')[0]?.result).toBeDefined())
     expect(screen.queryByText(/in a row/)).toBeNull()
   })
+
+  it('says in its card when it was moved for not being done, and puts it back', async () => {
+    const server = withTodos()
+    server.movedFrom = { [server.occurrences[0].id]: at(0, 8) }
+    await start(server)
+    await showCalendar()
+    fireEvent.click(await screen.findByRole('button', { name: /^Study/ }))
+    const card = await screen.findByRole('complementary', { name: 'Event' })
+    expect(await within(card).findByText(/^Moved from .*8:00 AM/)).toBeTruthy()
+    fireEvent.click(within(card).getByRole('button', { name: 'Put back' }))
+    await waitFor(() => expect(server.changed).toEqual([{ back: server.occurrences[0].id }]))
+    expect(await screen.findByText('Put “Study” back')).toBeTruthy()
+  })
+
+  it('says nothing of moving in the card of what stayed where it was, or of an event', async () => {
+    const server = withTodos()
+    await start(server)
+    await showCalendar()
+    fireEvent.click(await screen.findByRole('button', { name: /^Study/ }))
+    await waitFor(() => expect(server.requests('GET plan/moved')[0]?.result).toBeDefined())
+    expect(screen.queryByText(/Moved from/)).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: /^Dentist/ }))
+    await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Event' })).getByRole('heading', { name: 'Dentist' })).toBeTruthy())
+    expect(server.requests('GET plan/moved')).toHaveLength(1)
+  })
 })
