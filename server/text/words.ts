@@ -330,6 +330,8 @@ export const GERMAN = {
   'That event is not in the plan calendar.': 'Dieses Ereignis ist nicht im Plan-Kalender.',
   'That line is no longer in the batch.': 'Diese Zeile ist nicht mehr im Block.',
   'Quick tasks': 'Kurze Aufgaben',
+  'The plan calendar could not be fetched. Try again later.': 'Der Plan-Kalender konnte nicht abgerufen werden. Versuche es später noch einmal.',
+  'There is nothing to put back.': 'Es gibt nichts zurückzuverschieben.',
   'That to-do was not moved.': 'Diese Aufgabe wurde nicht verschoben.',
   'Give hours that start before they end.': 'Gib Zeiten an, die vor ihrem Ende beginnen.',
   'Moved {n} to-dos that were not done.': '{n} nicht erledigte Aufgaben verschoben.',

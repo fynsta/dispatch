@@ -149,8 +149,8 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
 
 export const counted = (chosen: Record<string, boolean> = keptBooking().settings?.busy ?? {}) => new Set(list().filter((c) => countsAsBusy(chosen, c)).map((c) => c.id))
 
-const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
-  between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid)
+const busyIn = (from: number, to: number, { uid, except = [], calendars = counted() }: { uid?: string; except?: string[]; calendars?: Set<string> } = {}) =>
+  between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid && !except.includes(o.id))
 
 export const busyBetween = (from: number, to: number, given: Parameters<typeof busyIn>[2] = {}) => busyIn(from, to, given).map(({ start, end, allDay }) => ({ start, end, allDay }))
 

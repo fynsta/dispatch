@@ -60,7 +60,7 @@ phone's calendar shows the plan without Dispatch on it.
 | Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`, `GET /api/plan/streak`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
-| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours) |
+| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back`, `POST /api/plan/replan`, `POST /api/plan/replan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours), `useCalendar.tsx` (Replan my day) |
 | Settings | `planCalendar`, `planBatches`, `planGap`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `GapChoice.tsx`, `WeekdayHours.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |
 
 ## Steps
@@ -92,8 +92,19 @@ phone's calendar shows the plan without Dispatch on it.
    in a notification when its window is not in front; the to-do's card says where it was first and puts it back, after
    which it stays until it is planned elsewhere, as it does where it is once its calendar refuses a move (`moved.json`
    keeps where it was and where it went for two weeks; planned anew by hand, both are forgotten). A gap between blocks is
-   kept when Settings gives one (`planGap`). Left: hours of its own for a to-do that does not repeat, days off that come
-   back each year, the daily review, travel time before and after an event.
+   kept when Settings gives one (`planGap`).
+
+   Replan my day in ⌘K (`replan`), with the switch on or off, lays out everything still open that began today, what is
+   over and what is still ahead, in the order of the starts it has: each at the first free time from now on by the same
+   rules, those not placed yet not counting as taken. What is going on stays, and counts as taken. What finds no room
+   today goes on to the next days, or stays when it is one day of a habit. On a day without moving nothing moves. It
+   asks for the plan calendar anew first, and is refused when that cannot be fetched. It is planning anew by hand: a
+   mark to stay and `planMovesFrom` don't hold it, and `moved.json` keeps nothing of it, so no card says Moved from.
+   Undo (`replanBack`) puts back what the last one that moved anything moved, to where each was right before, unless it
+   was moved or ticked since; the server keeps that in memory, until it restarts.
+
+   Left: hours of its own for a to-do that does not repeat, days off that come back each year, the daily review, travel
+   time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
    in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
@@ -129,6 +140,8 @@ phone's calendar shows the plan without Dispatch on it.
   where before the pair was saved out of order and offered nothing until put right.
 - **The gap around what is over.** The old place of another to-do that is over still counts, with its gap, until that
   one has moved, so of two that ended just now the first to move may go a little later than it needs to.
+- **A habit's day without room when the day is replanned.** It stays where it is, and may then overlap a to-do placed
+  before its turn came, as those not placed yet don't count as taken.
 - **A to-do never ticked.** It moves on each time its new time is over, for as long as it is open and its hours have
   room, and is written to its calendar each time.
 - **A long streak.** It stops counting at six to seven months, and starts anew when a habit is changed from one day

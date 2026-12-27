@@ -25,7 +25,7 @@ import { routes } from '../api/calendar.ts'
 import { serving } from './serving.ts'
 import type { Express } from 'express'
 import { plan, streakOf, tick, withTodos } from '../calendar/planning.ts'
-import { moveBetween, movingOf, putBack } from '../calendar/rescheduling.ts'
+import { moveBetween, movingOf, putBack, replan, replanBack } from '../calendar/rescheduling.ts'
 
 export function calendarRoutes(server: Express, { broadcast, openExternal }: Context) {
   const app = serving(server, routes)
@@ -198,4 +198,8 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     await putBack(req.body.id)
     res.json({})
   })
+
+  app.post('/api/plan/replan', async (req, res) => res.json({ moved: (await replan()).length }))
+
+  app.post('/api/plan/replan/back', async (req, res) => res.json({ back: await replanBack() }))
 }

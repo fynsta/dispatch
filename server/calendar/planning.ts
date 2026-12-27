@@ -35,9 +35,9 @@ const span = (start: number, minutes: number) => ({ start: new Date(start).toISO
 
 export const thisOccurrence = (read: CalendarEvent) => ({ which: read.repeats ? ('one' as const) : ('all' as const) })
 
-export function takenIn(calendar: string, from: number, to: number, { uid }: { uid?: string } = {}) {
+export function takenIn(calendar: string, from: number, to: number, { except }: { except?: string[] } = {}) {
   const gap = settings().planGap * MINUTE_MS
-  return busyBetween(from - gap, to + gap, { uid, calendars: counted().add(calendar) })
+  return busyBetween(from - gap, to + gap, { except, calendars: counted().add(calendar) })
     .filter((busy) => !busy.allDay)
     .map(({ start, end }) => ({ start: later(start, -gap), end: later(end, gap) }))
 }
@@ -66,7 +66,7 @@ function openBatch(calendar: string, day: string, now: number) {
   return null
 }
 
-function pickedCalendar() {
+export function pickedCalendar() {
   const calendar = planCalendar()
   if (!calendar) throw refusal(409, t('Pick a plan calendar in Settings → Calendar first.'))
   return calendar
