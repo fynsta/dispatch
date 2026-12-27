@@ -98,9 +98,9 @@ export function tableMarkdown(rows: Cell[][], header: boolean) {
   return lines.toSpliced(header ? 1 : 0, 0, tableRule(rows[0].length)).join('\n')
 }
 
-const IN_A_ROW = /(?:^|\n)(?: *(?:>|[-*+]|\d{1,9}[.)]) ?)* {0,3}\|[^\n]*$/
+const IN_A_ROW = /^(?: *(?:>|[-*+]|\d{1,9}[.)]))* *\|/
 
-export const fittingAt = (before: string, insert: string) => (IN_A_ROW.test(before) ? insert.split('\n').map(toCell).join(CELL_LINE) : insert)
+export const fittingAt = (before: string, insert: string) => (IN_A_ROW.test(before.slice(before.lastIndexOf('\n') + 1)) ? insert.split('\n').map(toCell).join(CELL_LINE) : insert)
 
 export type MarkdownBlock =
   | { kind: 'quote'; blocks: MarkdownBlock[] }

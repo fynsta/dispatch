@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToText, parseHtmlFragment } from './html.ts'
+import { htmlToText, parseHtmlFragment, writtenToText } from './html.ts'
 import { htmlToMarkdown } from './htmlToMarkdown.ts'
 import { gridOf, hasHeader } from './tables.ts'
 import { fittingAt, firstLineOf, isFormatted, markdownBlocks, markdownToHtml, messageHtml } from '../mail/markdown.ts'
@@ -22,6 +22,13 @@ describe('gridOf', () => {
 
   it('adds no columns for a cell that spans more than there are', () => {
     expect(wordsOf('<table><tr><td colspan="1000">Title</td></tr><tr><td>a</td><td>b</td></tr></table>')).toEqual([['Title', ''], ['a', 'b']])
+  })
+
+  it('finds none in a table of far more empty places than cells', () => {
+    const wide = `<tr>${'<td colspan="1000" rowspan="1000">a</td>'.repeat(50)}</tr>`
+    expect(wordsOf(`<table>${wide.repeat(50)}</table>`)).toBeUndefined()
+    expect(wordsOf(`<table><tr>${'<td>a</td>'.repeat(1000)}</tr>${'<tr></tr>'.repeat(1000)}</table>`)).toBeUndefined()
+    expect(wordsOf('<table><tr><td colspan="99999999999">Title</td></tr><tr><td>a</td><td>b</td></tr></table>')).toEqual([['Title', ''], ['a', 'b']])
   })
 
   it('finds none in a table that lays out a page', () => {
@@ -83,7 +90,7 @@ describe('tables sent', () => {
   })
 
   it('line up in the plain text', () => {
-    expect(htmlToText(messageHtml(`Hi\n\n${markdown}\n\nBye`))).toBe('Hi\n\nItem     Price\nChairs   12\nred\n         3\n\nBye')
+    expect(writtenToText(markdownToHtml(`Hi\n\n${markdown}\n\nBye`))).toBe('Hi\n\nItem     Price\nChairs   12\nred\n         3\n\nBye')
   })
 
   it('come back from their HTML as they were', () => {
@@ -117,7 +124,18 @@ describe('firstLineOf', () => {
   })
 })
 
+describe('htmlToText', () => {
+  it('lays out no columns for a table in someone else’s mail', () => {
+    const row = '<tr><td colspan="3000" rowspan="3000">code</td></tr>'
+    expect(htmlToText(`<table role="table">${row.repeat(3)}</table>`)).toBe('codecodecode')
+  })
+})
+
 describe('fittingAt', () => {
+  it('is quick after a line of many markers', () => {
+    for (const markers of ['> '.repeat(5000), '- '.repeat(5000), ' '.repeat(5000)]) expect(fittingAt(`${markers}x`, 'one\ntwo')).toBe('one\ntwo')
+  })
+
   it('keeps what goes into a cell inside it', () => {
     expect(fittingAt('| a | b', 'one\n\ntwo | three')).toBe('one <br> <br>two \\| three')
     expect(fittingAt('> - | a', 'one\ntwo')).toBe('one <br>two')

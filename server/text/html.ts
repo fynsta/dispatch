@@ -23,6 +23,9 @@ const converted = (html: string, convert: (html: string) => string) => (deepestN
 
 export const htmlToText = (html: string | null | undefined): string => converted(String(html ?? ''), (html) => convertToText(preWrapLinesAsBreaks(html)))
 
+export const writtenToText = (html: string): string =>
+  converted(html, (html) => convertToText(html, [{ selector: 'table', format: 'dataTable', options: { uppercaseHeaderCells: false } }]))
+
 export const wordsOfHtml = (html: string): string =>
   converted(html, (html) =>
     convert(html, {
@@ -75,7 +78,7 @@ export function decodeEntities(text: string) {
 
 export type Formatter = (element: any, walk: (nodes: any[], builder: any) => void, builder: any, options: any) => void
 
-const convertToText = (html: string) =>
+const convertToText = (html: string, tables: { selector: string; format: string; options: object }[] = []) =>
   convert(html, {
     wordwrap: false,
     selectors: [
@@ -85,7 +88,7 @@ const convertToText = (html: string) =>
       { selector: 'h1', options: { uppercase: false } },
       { selector: 'h2', options: { uppercase: false } },
       { selector: 'h3', options: { uppercase: false } },
-      { selector: 'table[role="table"]', format: 'dataTable', options: { uppercaseHeaderCells: false } },
+      ...tables,
     ],
     formatters: ({
       image: (element, walk, builder) =>

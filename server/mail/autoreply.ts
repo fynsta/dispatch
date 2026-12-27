@@ -1,7 +1,7 @@
 import { gmail, graph } from '../accounts/apis.ts'
 import { fromGraph, toGraph } from '../accounts/graph.ts'
 import { addDays, DAY_MS, dayKey, dayOf, isDay } from '../text/dates.ts'
-import { htmlToText } from '../text/html.ts'
+import { writtenToText } from '../text/html.ts'
 import { htmlToMarkdown } from '../text/htmlToMarkdown.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
@@ -67,7 +67,7 @@ async function setGmailVacation(account: Account, reply: AutoReply) {
       enableAutoReply: reply.enabled,
       responseSubject: reply.subject,
       responseBodyHtml: html,
-      responseBodyPlainText: htmlToText(html),
+      responseBodyPlainText: writtenToText(html),
       restrictToContacts: reply.audience === 'contacts',
       restrictToDomain: reply.audience === 'organisation',
       ...(reply.start && { startTime: String(dayOf(reply.start).getTime()) }),

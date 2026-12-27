@@ -371,6 +371,12 @@ describe('compose', () => {
     expect(parsed.text.trim()).toBe('Yes!\n\nAnna wrote:\n\n> Lunch at noon?')
   })
 
+  it('lines up the columns of a table written, not of a quoted one', async () => {
+    const quote = '<table role="table"><tr><td>a</td><td>b</td></tr></table>'
+    const parsed = await simpleParser(await compose(account(), draft({ text: '| Item | Price |\n| --- | --- |\n| Chairs | 12 |', quote })))
+    expect(parsed.text.trim()).toBe('Item     Price\nChairs   12\n\nab')
+  })
+
   it('sends images as parts the HTML shows by cid:', async () => {
     const png = Buffer.from('89504e470d0a1a0a', 'hex')
     const image = (cid) => ({ filename: `${cid}.png`, contentType: 'image/png', content: png.toString('base64'), size: png.length, cid: `${cid}@dispatch` })

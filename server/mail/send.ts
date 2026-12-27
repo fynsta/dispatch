@@ -8,7 +8,7 @@ import { pgpIdentity, smimeIdentity, type PgpIdentity, type SmimeIdentity } from
 import { graphToken, needsAccess } from '../accounts/apis.ts'
 import { sendGmail } from './gmail.ts'
 import { addressedTo, addressIn, entriesIn, isRecipient, messageIdFor } from '../text/addresses.ts'
-import { htmlToText } from '../text/html.ts'
+import { htmlToText, writtenToText } from '../text/html.ts'
 import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE } from '../accounts/graph.ts'
 import { sendMime } from './graphmail.ts'
 import { sender } from './identities.ts'
@@ -26,7 +26,7 @@ import { providerOf, type MailProvider } from './providers.ts'
 import type { MailAccount } from './imap.ts'
 import type { Draft } from '../api/compose.ts'
 import type { Server } from '../api/accounts.ts'
-import { isFormatted, messageHtml, plainOf, sentFiles } from './markdown.ts'
+import { isFormatted, markdownToHtml, messageHtml, plainOf, sentFiles } from './markdown.ts'
 import { isLoopback } from '../net/public-only.ts'
 import { saveToSent } from './drafts.ts'
 import { phrase } from '../text/i18n.ts'
@@ -99,12 +99,13 @@ function withImageParts(html: string) {
 export async function compose(account: MailAccount, draft: Outgoing, { keepBcc = false, forDrafts = false, encryptTo }: { keepBcc?: boolean; forDrafts?: boolean; encryptTo?: string[] } = {}): Promise<Buffer> {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
+  const text = formatted ? [writtenToText(markdownToHtml(draft.text)), htmlToText(draft.quote)].filter(Boolean).join('\n\n') : plainOf(draft.text)
   const files = sentFiles(draft.attachments ?? [], html ?? '')
   const password = !forDrafts && !draft.encrypt ? draft.protect?.password : null
   const sealed = password
     ? await protect(
         {
-          text: formatted ? htmlToText(html) : plainOf(draft.text),
+          text,
           files: [...files.map((a) => ({ ...a, content: Buffer.from(a.content, 'base64') })), ...parts],
         },
         password,
@@ -121,7 +122,7 @@ export async function compose(account: MailAccount, draft: Outgoing, { keepBcc =
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    text: sealed ? coverNote(sealed) : forDrafts ? `${draft.text ?? ''}\n` : formatted ? htmlToText(html) : plainOf(draft.text),
+    text: sealed ? coverNote(sealed) : forDrafts ? `${draft.text ?? ''}\n` : text,
     html: sealed ? undefined : html,
     replyTo: draft.replyTo,
     inReplyTo: draft.inReplyTo,
