@@ -73,7 +73,7 @@ export async function discardDraft(account: MailAccount, { folder, uid, uidvalid
   if (!uid) return
   const anew = await inMailbox(account, folder, async (client) => {
     if (uidvalidity && String(opened(client).uidValidity) !== String(uidvalidity)) return true
-    await toldOf(account, client, folder, [uid])
+    await toldOf(client, folder, [uid])
     await expunge(client, [Number(uid)])
     return false
   })

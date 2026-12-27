@@ -2,11 +2,12 @@ import { mkdtempSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { IMAP, PASSWORD, raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
+import * as changes from './changes.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../net/reach.ts'
 import * as sync from './sync.ts'
@@ -200,5 +201,22 @@ describe('the outbox against Dovecot', () => {
     expect(outbox.list().waiting).toEqual([])
     await client.mailboxDelete('Old')
     await client.mailboxDelete('Taken')
+  })
+
+  it('moves mail that arrived since its connection last looked', async () => {
+    await fresh()
+    const arrives = async (subject) => {
+      await client.append('INBOX', raw({ to: account.email, subject }), [])
+      return vi.waitFor(async () => {
+        await sync.soon(account, 'INBOX')
+        return inbox().find((m) => m.subject === subject) ?? Promise.reject(new Error('Not synced yet'))
+      }, 10_000)
+    }
+    await changes.setFlag(account, 'INBOX', [(await arrives('Already there')).uid], '\\Seen', true)
+    const arrived = await arrives('Just in')
+    await outbox.move(account, 'INBOX', [{ uid: arrived.uid, messageId: arrived.messageId }], { role: 'archive' })
+    await outbox.flush(account.id)
+    expect((await onServer('INBOX')).map((m) => m.subject)).not.toContain('Just in')
+    expect((await onServer('Archive')).map((m) => m.subject)).toContain('Just in')
   })
 })

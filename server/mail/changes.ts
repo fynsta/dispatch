@@ -17,7 +17,7 @@ export const refresh = (account: MailAccount, path: string) => inMailbox(account
 
 export async function setFlag(account: MailAccount, path: string, uids: number[], flag: string, value: boolean) {
   await inMailbox(account, path, async (client) => {
-    await toldOf(account, client, path, uids)
+    await toldOf(client, path, uids)
     return answered(client, await (value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true })))
   })
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
@@ -28,7 +28,7 @@ export async function move(account: MailAccount, path: string, messages: { uid: 
   const destination = to.path ?? (await destinationFor(account, path, to.role as string))
   const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {
-    await toldOf(account, client, path, messages.map((m) => m.uid))
+    await toldOf(client, path, messages.map((m) => m.uid))
     if (destination === path) {
       if (to.role === 'trash') {
         await expunge(client, messages.map((m) => m.uid))
@@ -68,7 +68,7 @@ export async function label(account: MailAccount, conversations: { threadId?: st
       if (query) uids.push(...((await client.search(query, { uid: true })) || []))
     }
     if (!uids.length) return
-    await toldOf(account, client, all, uids)
+    await toldOf(client, all, uids)
     if (add.length) answered(client, await client.messageFlagsAdd(pack(uids), add, { uid: true, useLabels: true }))
     if (remove.length) answered(client, await client.messageFlagsRemove(pack(uids), remove, { uid: true, useLabels: true }))
   })
@@ -83,7 +83,7 @@ export async function restore(account: MailAccount, { from, to, messages }: Omit
     const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(account, client, m.messageId)) })))
     const present = located.filter((m): m is typeof m & { uid: number } => Boolean(m.uid))
     if (!present.length) return []
-    await toldOf(account, client, from, present.map((m) => m.uid))
+    await toldOf(client, from, present.map((m) => m.uid))
     const uids = pack(present.map((m) => m.uid))
     if (label) {
       answered(client, await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true }))
@@ -101,9 +101,9 @@ export async function restore(account: MailAccount, { from, to, messages }: Omit
   return restored.map(({ was, uid }) => ({ was, uid: uid ?? null }))
 }
 
-// For a message it hasn't announced to this connection, Gmail answers OK to an action and does nothing; selecting the folder again announces everything.
-export async function toldOf(account: MailAccount, client: ImapFlow, path: string, uids: (number | string)[]) {
-  if (!labelsAreFolders(account) || !uids.length) return
+// For a message it hasn't announced to this connection, a server (Gmail, Dovecot) answers OK to an action and does nothing; selecting the folder again announces everything.
+export async function toldOf(client: ImapFlow, path: string, uids: (number | string)[]) {
+  if (!uids.length) return
   if (Math.max(...uids.map(Number)) < opened(client).uidNext) return
   await client.mailboxClose()
   await client.mailboxOpen(path)
