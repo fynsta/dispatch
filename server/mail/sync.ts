@@ -22,7 +22,8 @@ import { changesIn, selected, statusOf, unchanged, type Found } from './syncFold
 import { headersOf, inTurn } from './syncFailSafeFetch.ts'
 import { backfill, wantingAny } from './syncBeyondHeaders.ts'
 import { syncLabels } from './syncLabels.ts'
-import { MINUTE_MS } from '../text/dates.ts'
+import { trimMail, trimOriginals } from './mailKeptSince.ts'
+import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 
 const FIRST = 200
 const BATCH = 1000
@@ -33,16 +34,28 @@ export const timing = { idle: MINUTE_MS }
 
 const syncers: Map<string, Syncer> = new Map()
 let onChange: ((accountId: string) => void) | null = null
-let timer: Loop | null = null
+let loops: Loop[] = []
 
 export function start(changed: (accountId: string) => void) {
   onChange = changed
-  timer?.stop()
+  stopLoops()
+  trim()
   const round = () => mayRead('mail') && everyAccount()
-  timer = scheduler.every(EVERY, round)
+  loops = [scheduler.every(EVERY, round), scheduler.every(DAY_MS, trim)]
   whenShownAgain('mail', round)
   reach.onChange(syncWhenBack)
   everyAccount()
+}
+
+const stopLoops = () => loops.forEach((loop) => loop.stop())
+
+function trim() {
+  try {
+    trimMail()
+    trimOriginals()
+  } catch (error) {
+    log.warn('sync: could not let go of old mail', { error })
+  }
 }
 
 function syncWhenBack(accountId: string, up: boolean) {
@@ -52,7 +65,7 @@ function syncWhenBack(accountId: string, up: boolean) {
 
 export async function stopAll() {
   onChange = null
-  timer?.stop()
+  stopLoops()
   await Promise.all([...syncers.keys()].map(stop))
 }
 

@@ -300,6 +300,33 @@ describe('how long mail is kept', () => {
     expect(kept(2).html).toBeNull()
   })
 
+  describe('as mail grows older', () => {
+    const keptOfIt = () => ({ text: Boolean(kept(1).body), html: Boolean(kept(1).html), original: Boolean(cache.keptSource(account.id, 'INBOX', 1)) })
+    const ALL = { text: true, html: true, original: true }
+    const NONE = { text: false, html: false, original: false }
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      updateSettings({ keepMail: 90, keepOriginals: 90 })
+      host.add('INBOX', { subject: 'Last quarter', date: new Date(Date.now() - 89.5 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Report.</p>' })
+      sync.start(() => {})
+      await sync.soon(account, 'INBOX')
+      expect(keptOfIt()).toEqual(ALL)
+    })
+
+    it('lets go of it within a day', () => {
+      vi.advanceTimersByTime(DAY)
+      expect(keptOfIt()).toEqual(NONE)
+    })
+
+    it('lets go of it at start', () => {
+      vi.setSystemTime(Date.now() + DAY)
+      expect(keptOfIt()).toEqual(ALL)
+      sync.start(() => {})
+      expect(keptOfIt()).toEqual(NONE)
+    })
+  })
+
   it('keeps all of it for a number of days too large for a date', () => {
     updateSettings({ keepMail: 1e9 })
     expect(keptSince()).toBe(new Date(0).toISOString())
