@@ -62,6 +62,8 @@ export default {
   'Moved from {when}': 'Verschoben von {when}',
   'Put back': 'Zurückverschieben',
   'Put {event} back': '{event} zurückverschoben',
+  'Move only at certain hours': 'Nur zu bestimmten Zeiten verschieben',
+  'Its hours were not saved': 'Die Zeiten wurden nicht gespeichert',
   'Mark not done': 'Als nicht erledigt markieren',
   'To do': 'Zu erledigen',
   '{n} in a row': '{n} in Folge',

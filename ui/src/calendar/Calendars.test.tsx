@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import { FOLDER_COLORS } from '../../../server/mail/foldercolors.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { calendarName } from './calendar'
 import { colorOf } from '../placing'
 import { CalendarSettings } from './Calendars'
@@ -34,8 +35,8 @@ describe('the plan calendar in Settings', () => {
     { id: 'work:plan', source: 'work', name: 'Plan', color: null, writable: true, hidden: false },
     { id: 'team', source: 'subscription', name: 'Team', color: null, writable: false, hidden: false },
   ] as CalendarInfo[]
-  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours'>) =>
-    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} moves moveHours={['08:00', '22:00']} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
+  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours' | 'daysOff' | 'onDaysOff'>) =>
+    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} moves moveHours={[['08:00', '22:00']]} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
 
   it('is picked among the calendars Dispatch can change', () => {
     const onPlan = vi.fn()
@@ -73,7 +74,7 @@ describe('the plan calendar in Settings', () => {
     expect(screen.getByRole('combobox', { name: 'From' })).toHaveAttribute('data-value', '08:00')
     expect(screen.getByRole('combobox', { name: 'Until' })).toHaveAttribute('data-value', '22:00')
     pickTime('Until', '20:30')
-    expect(onMoveHours).toHaveBeenLastCalledWith(['08:00', '20:30'])
+    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '20:30']])
     fireEvent.click(moves)
     expect(onMoves).toHaveBeenCalledWith(false)
   })
@@ -82,9 +83,75 @@ describe('the plan calendar in Settings', () => {
     const onMoveHours = vi.fn()
     shown({ plan: 'work:plan', onMoveHours })
     pickTime('From', '22:30')
-    expect(onMoveHours).toHaveBeenLastCalledWith(['22:30', '23:45'])
+    expect(onMoveHours).toHaveBeenLastCalledWith([['22:30', '23:45']])
     pickTime('Until', '07:00')
-    expect(onMoveHours).toHaveBeenLastCalledWith(['00:00', '07:00'])
+    expect(onMoveHours).toHaveBeenLastCalledWith([['00:00', '07:00']])
+  })
+
+  it('takes another pair of hours at a click, and keeps the only one it has', () => {
+    const onMoveHours = vi.fn()
+    shown({ plan: 'work:plan', onMoveHours })
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add hours' }))
+    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '22:00'], ['13:00', '17:00']])
+  })
+
+  it('changes and gives up the pair of hours it is asked to, and leaves the others', () => {
+    const onMoveHours = vi.fn()
+    shown({ plan: 'work:plan', onMoveHours, moveHours: [['08:00', '12:00'], ['18:00', '22:00']] })
+    const evening = within(screen.getByRole('group', { name: '18:00 – 22:00' }))
+    const pick = (picker: HTMLElement, time: string) => (fireEvent.focus(picker), fireEvent.change(picker, { target: { value: time } }), fireEvent.keyDown(picker, { key: 'Enter' }))
+    pick(evening.getByRole('combobox', { name: 'Until' }), '21:00')
+    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '12:00'], ['18:00', '21:00']])
+    pick(evening.getByRole('combobox', { name: 'From' }), '19:00')
+    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '12:00'], ['19:00', '22:00']])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove 18:00 – 22:00' }))
+    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '12:00']])
+  })
+
+  describe('days on which nothing is moved', () => {
+    const [christmas, easter] = [{ from: '2026-12-24', to: '2026-12-26' }, { from: '2027-03-26', to: '2027-03-29' }]
+
+    it('begin as today, after the ones there are', () => {
+      const onDaysOff = vi.fn()
+      const { unmount } = shown({ plan: 'work:plan', daysOff: [], onDaysOff })
+      expect(screen.getByText('No days off yet.')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: /Add days off/ }))
+      const today = dayKey(new Date())
+      expect(onDaysOff).toHaveBeenLastCalledWith([{ from: today, to: today }])
+      unmount()
+      shown({ plan: 'work:plan', daysOff: [christmas], onDaysOff })
+      fireEvent.click(screen.getByRole('button', { name: /Add days off/ }))
+      expect(onDaysOff).toHaveBeenLastCalledWith([christmas, { from: today, to: today }])
+    })
+
+    it('are changed where they are listed, so that they are never gone meanwhile', () => {
+      const onDaysOff = vi.fn()
+      shown({ plan: 'work:plan', daysOff: [christmas, easter], onDaysOff })
+      fireEvent.click(screen.getAllByRole('button', { name: 'Last day off' })[1])
+      fireEvent.click(screen.getByRole('gridcell', { name: 'Tuesday, March 30, 2027' }))
+      expect(onDaysOff).toHaveBeenLastCalledWith([christmas, { from: '2027-03-26', to: '2027-03-30' }])
+    })
+
+    it('end with their first day when that is set after their last', () => {
+      const onDaysOff = vi.fn()
+      shown({ plan: 'work:plan', daysOff: [christmas], onDaysOff })
+      fireEvent.click(screen.getByRole('button', { name: 'First day off' }))
+      fireEvent.click(screen.getByRole('gridcell', { name: 'Thursday, December 31, 2026' }))
+      expect(onDaysOff).toHaveBeenLastCalledWith([{ from: '2026-12-31', to: '2026-12-31' }])
+    })
+
+    it('are given up one range at a time', () => {
+      const onDaysOff = vi.fn()
+      shown({ plan: 'work:plan', daysOff: [christmas, easter], onDaysOff })
+      fireEvent.click(screen.getAllByRole('button', { name: /^Remove / })[1])
+      expect(onDaysOff).toHaveBeenLastCalledWith([christmas])
+    })
+  })
+
+  it('asks for no days off while nothing is moved', () => {
+    shown({ plan: 'work:plan', moves: false, daysOff: [], onDaysOff: () => {} })
+    expect(screen.queryByRole('button', { name: /Add days off/ })).toBeNull()
   })
 
   it('asks for no hours while nothing is moved, nor without a plan calendar', () => {

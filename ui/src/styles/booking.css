@@ -33,7 +33,6 @@
 
 .booking-ranges,
 .booking-range,
-.booking-day-off-add,
 .plan-batches {
   display: flex;
   flex-wrap: wrap;
@@ -49,10 +48,5 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.booking-day-off-add .settings-card-add {
-  width: auto;
-  margin-left: auto;
 }
 

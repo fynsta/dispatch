@@ -303,6 +303,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onMoves={(planMoves) => saveSettings({ planMoves })}
               moveHours={settings.planMoveHours}
               onMoveHours={(planMoveHours) => saveSettings({ planMoveHours })}
+              daysOff={settings.planDaysOff}
+              onDaysOff={(planDaysOff) => saveSettings({ planDaysOff })}
               doneHidden={calendar.doneHidden}
               onDoneHidden={calendar.showsTasks ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
               declinedHidden={calendar.declinedHidden}

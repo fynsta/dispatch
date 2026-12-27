@@ -26,4 +26,6 @@ export default {
   'Batch {n}': 'Block {n}',
   'Move what is not done to the next free time': 'Nicht Erledigtes auf die nächste freie Zeit verschieben',
   Between: 'Zwischen',
+  'Days without moving': 'Tage ohne Verschieben',
+  'What is planned on these days stays there, and nothing moves onto them.': 'Was an diesen Tagen geplant ist, bleibt dort, und nichts wird auf sie verschoben.',
 } satisfies Record<string, string>

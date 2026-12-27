@@ -29,6 +29,7 @@ const QUIET = {
   'POST /api/feeds/open': 'fetches in the background, whose round tells `mail` when the feeds brought anything',
   'POST /api/links/access': 'asks who may open a linked document',
   'POST /api/cloud/upload': 'uploads a file for the draft that asks',
+  'PUT /api/plan/hours': 'an event’s hours for moving are read when its card opens',
   'POST /api/templates': 'templates are read when a composer opens',
   'PATCH /api/templates/:id': 'templates are read when a composer opens',
   'DELETE /api/templates/:id': 'templates are read when a composer opens',

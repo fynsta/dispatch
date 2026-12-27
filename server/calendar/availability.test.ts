@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freeTimes, instantAt, isFree, withDefaults } from './availability.ts'
+import { freeTimes, hoursFrom, hoursUntil, instantAt, isDayOff, isFree, withDefaults } from './availability.ts'
 import { dayIn } from '../text/zones.ts'
 
 const NOW = Date.parse('2026-10-21T08:00:00Z')
@@ -114,5 +114,35 @@ describe('isFree', () => {
     expect(isFree(ZURICH, '2026-10-21T07:00:00Z', 60, context)).toBe(false)
     expect(isFree(ZURICH, '2026-11-20T08:00:00Z', 60, context)).toBe(false)
     expect(isFree(ZURICH, 'nonsense', 60, context)).toBe(false)
+  })
+})
+
+describe('a pair of hours', () => {
+  it('keeps its end when the start picked lies before it', () => {
+    expect(hoursFrom('09:30', ['08:00', '22:00'])).toEqual(['09:30', '22:00'])
+    expect(hoursUntil('20:30', ['08:00', '22:00'])).toEqual(['08:00', '20:30'])
+  })
+
+  it('goes on to the end of the day when the start picked lies at or after its end', () => {
+    expect(hoursFrom('22:00', ['08:00', '22:00'])).toEqual(['22:00', '23:45'])
+    expect(hoursFrom('22:30', ['08:00', '22:00'])).toEqual(['22:30', '23:45'])
+  })
+
+  it('begins with the day when the end picked lies at or before its start', () => {
+    expect(hoursUntil('08:00', ['08:00', '22:00'])).toEqual(['00:00', '08:00'])
+    expect(hoursUntil('07:00', ['08:00', '22:00'])).toEqual(['00:00', '07:00'])
+  })
+
+  it('always leaves some time, whatever is picked', () => {
+    expect(hoursFrom('23:45', ['08:00', '22:00'])).toEqual(['23:30', '23:45'])
+    expect(hoursFrom('23:50', ['08:00', '22:00'])).toEqual(['23:30', '23:45'])
+    expect(hoursUntil('00:00', ['08:00', '22:00'])).toEqual(['00:00', '00:15'])
+  })
+})
+
+describe('a day off', () => {
+  it('is any day from the first to the last of a range', () => {
+    const christmas = [{ from: '2026-12-24', to: '2026-12-26' }]
+    expect(['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'].map((day) => isDayOff(christmas, day))).toEqual([false, true, true, true, false])
   })
 })

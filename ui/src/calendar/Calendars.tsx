@@ -17,7 +17,10 @@ import { colorOf } from '../placing'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
 import { writableOf } from './eventDrafts'
-import { BATCH_TIMES, hoursFrom, hoursUntil, type Hours } from '../../../server/calendar/plan.ts'
+import { BATCH_TIMES } from '../../../server/calendar/plan.ts'
+import type { DaysOff, Hours } from '../../../server/calendar/availability.ts'
+import { DaysOffList } from './DaysOffList'
+import { HourPairs } from './HourPairs'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
@@ -31,6 +34,7 @@ export const calendarsSection: SectionEntry = {
     { label: phrase('Calendar'), also: 'calendars subscriptions ics turn off' },
     { label: phrase('Plan calendar'), also: 'to-do todo tasks tick done quick batch timeboxing time blocking' },
     { label: phrase('Move what is not done to the next free time'), also: 'reschedule automatic overdue habit free slot hours' },
+    { label: phrase('Days without moving'), also: 'holidays christmas reschedule' },
     { label: phrase('Hide declined events'), also: 'rejected no invitations' },
     { label: phrase('Hide done tasks'), also: 'completed finished ticked' },
     { label: phrase('Second time zone'), also: 'world clock timezone hours' },
@@ -76,6 +80,8 @@ export function CalendarSettings({
   onMoves,
   moveHours,
   onMoveHours,
+  daysOff,
+  onDaysOff,
   onSubscribe,
   onChanged,
 }: {
@@ -91,8 +97,10 @@ export function CalendarSettings({
   onBatches?: (times: string[]) => void
   moves?: boolean
   onMoves?: (moves: boolean) => void
-  moveHours?: Hours
-  onMoveHours?: (hours: Hours) => void
+  moveHours?: Hours[]
+  onMoveHours?: (hours: Hours[]) => void
+  daysOff?: DaysOff[]
+  onDaysOff?: (daysOff: DaysOff[]) => void
   doneHidden: boolean
   onDoneHidden?: (hidden: boolean) => void
   declinedHidden: boolean
@@ -233,13 +241,15 @@ export function CalendarSettings({
           {planned && moves && moveHours && onMoveHours && (
             <div className="stacked inline">
               <span>{t('Between')}</span>
-              <div className="plan-batches">
-                <TimePicker label={t('From')} value={moveHours[0]} onChange={(from) => onMoveHours(hoursFrom(from, moveHours))} />
-                <span aria-hidden>–</span>
-                <TimePicker label={t('Until')} value={moveHours[1]} onChange={(until) => onMoveHours(hoursUntil(until, moveHours))} />
-              </div>
+              <HourPairs pairs={moveHours} onChange={onMoveHours} />
             </div>
           )}
+        </Group>
+      )}
+
+      {planned && moves && daysOff && onDaysOff && (
+        <Group title={t('Days without moving')} hint={t('What is planned on these days stays there, and nothing moves onto them.')}>
+          <DaysOffList daysOff={daysOff} onChange={onDaysOff} />
         </Group>
       )}
 

@@ -331,6 +331,7 @@ export const GERMAN = {
   'That line is no longer in the batch.': 'Diese Zeile ist nicht mehr im Block.',
   'Quick tasks': 'Kurze Aufgaben',
   'That to-do was not moved.': 'Diese Aufgabe wurde nicht verschoben.',
+  'Give hours that start before they end.': 'Gib Zeiten an, die vor ihrem Ende beginnen.',
   'Moved {n} to-dos that were not done.': '{n} nicht erledigte Aufgaben verschoben.',
   'Moved {event} to {when}, as it was not done.': '{event} auf {when} verschoben, da nicht erledigt.',
   'Dispatch doesn’t know that model.': 'Dispatch kennt dieses Modell nicht.',

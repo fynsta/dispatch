@@ -57,8 +57,8 @@ phone's calendar shows the plan without Dispatch on it.
 | Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`, `GET /api/plan/streak`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
-| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moved`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back) |
-| Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours` | `Calendars.tsx` |
+| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours) |
+| Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |
 
 ## Steps
 
@@ -68,17 +68,26 @@ phone's calendar shows the plan without Dispatch on it.
    series with another time on each weekday, changed and deleted as one.
 3. **Rescheduling, and the daily review.** Built: with Settings → Calendar → "Move what is not done to the next free
    time" on (`planMoves`, off unless set), what was not ticked moves by itself, ten minutes after its end, to the first
-   free time from then on ([rescheduling.ts](../server/calendar/rescheduling.ts), looked at every five minutes and when
-   its settings change). Free is what no calendar that counts as busy and no other to-do takes, between the two times
-   beside the switch (08:00 and 22:00 unless set, `planMoveHours`). It moves once a day: one day of a habit within
-   that day, staying when the day has no room left; a to-do that does not repeat on to the next of seven days with
-   room, looked for a week back. Nothing moves that began before the day the switch was turned on, or before the moment
-   the plan calendar was picked (`planMovesFrom`), and nothing moves unless the plan calendar was just fetched, so a
-   tick set on the phone counts. A batch moves with its list, as long as its open lines. Dispatch says what it moved,
-   in a notification when its window is not in front; the to-do's card says
-   where it was and puts it back, after which it stays until it is planned elsewhere (`moved.json` keeps where it was
-   and where it went for two weeks; planned anew by hand, both are forgotten). Left: rules of a to-do's own (only in
-   the evening, never on a weekend), a gap between blocks, the daily review, travel time before and after an event.
+   free time from then on ([rescheduling.ts](../server/calendar/rescheduling.ts), looked at every five minutes, and at
+   once when the switch, the plan calendar or the hours change). Free is what no calendar that counts as busy and no
+   other to-do takes, within the pairs of hours beside the switch (08:00 to 22:00 unless set, `planMoveHours`; Add
+   hours gives another pair, the editor Booking's hours have, `HourPairs`; pairs that touch or overlap count as one
+   stretch). It moves again each time it is left undone: one day of a habit within that day, staying when the day has
+   no room left; a to-do that does not repeat on to the next of seven days with room, looked for a week back. A
+   habit's card gives it hours of its own (Move only at certain hours, beginning as the hours of Settings;
+   `planMoveHoursOf`, by the event's UID, `PUT /api/plan/hours`), so one of the morning stays in the morning. On the
+   days Settings lists as without moving (`planDaysOff`, first to last as Booking's days off, `DaysOffList`) what is
+   planned stays, later too, and nothing moves onto them; they are passed over when the seven days are counted, up to
+   sixty days ahead. A range is changed where it is listed, so it is never gone meanwhile. A habit's own hours and the
+   days off count from the next look, not at once, so nothing moves while they are being set. Nothing moves that began
+   before the day the switch was turned on, or before the moment the plan calendar was picked (`planMovesFrom`), and
+   nothing moves unless the plan calendar was just fetched, so a tick set on the phone counts. A batch moves with its
+   list, as long as its open lines. Dispatch says what it moved, once a day for each to-do however often it moves, in
+   a notification when its window is not in front; the to-do's card says where it was first and puts it back, after
+   which it stays until it is planned elsewhere, as it does where it is once its calendar refuses a move (`moved.json`
+   keeps where it was and where it went for two weeks; planned anew by hand, both are forgotten). Left: hours of its
+   own for a to-do that does not repeat, hours by weekday (never on a weekend), days off that come back each year, a
+   gap between blocks, the daily review, travel time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
    in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
@@ -100,12 +109,20 @@ phone's calendar shows the plan without Dispatch on it.
 - **A habit keeps the time of its first day.** On a later day that time may be taken; it overlaps there, as moving
   only looks at what is over.
 - **A habit is not in the batch.** Each is a block of its own, however short; several a day are several blocks.
-- **Moving needs Dispatch running.** Nothing moves while this Mac sleeps or is offline. Two Macs with the same plan
-  calendar would both move.
-- **The first free time is not always the wanted one.** A morning habit moves to the next free quarter hour, which may
-  be noon and not the evening; rules of a to-do's own are left.
-- **A to-do never ticked.** Unless it repeats, it moves on once each day for as long as it is open, with a notice
-  each time.
+- **Moving needs Dispatch running.** Nothing moves while this Mac sleeps or is offline. The installed app keeps
+  running with its window closed and can open at login (Settings → General); `npm start` ends with its terminal. Two
+  Macs with the same plan calendar would both move.
+- **A habit's own hours are kept on this Mac.** They are in Settings by the event's UID, so a habit changed from one
+  day on ("this and following"), which makes a new series, loses them, another Mac does not know them, and those of a
+  habit deleted stay behind. Whether every day of an Outlook habit has the same UID is not checked against a real
+  account (Graph documents `iCalUId` as differing by occurrence); if not, a day moved or ticked there would lose them.
+- **Days off taken away.** What was planned on them and is still open, up to a week back, then moves at the next
+  look.
+- **Booking's hours keep their order now.** Its pairs of hours go through the same editor, so a start picked at or
+  after the end moves the end to the end of the day, and an end at or before the start moves the start to midnight,
+  where before the pair was saved out of order and offered nothing until put right.
+- **A to-do never ticked.** It moves on each time its new time is over, for as long as it is open and its hours have
+  room, and is written to its calendar each time.
 - **A long streak.** It stops counting at six to seven months, and starts anew when a habit is changed from one day
   on ("this and following"), which makes a new series.
 - **A title given to all of a habit, away from Dispatch.** Whether Google and Outlook then keep each day's mark is

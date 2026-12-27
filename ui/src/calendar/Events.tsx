@@ -14,6 +14,7 @@ import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.ts'
 import type { All } from '../../../server/api/routes.ts'
+import type { Hours } from '../../../server/calendar/availability.ts'
 import { dayKey, SECOND_MS } from '../../../server/text/dates.ts'
 import { openEvent } from './openEvent'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -36,6 +37,7 @@ export type EventActions = {
   tick: (o: Pick<Occurrence, 'id' | 'todo'>) => void
   tickLine: (id: string, line: number, done: boolean) => void
   putBack: (o: Pick<Occurrence, 'id' | 'summary' | 'todo'>) => void
+  moveBetween: (id: string, hours: Hours[] | null) => Promise<boolean>
 }
 
 export type Todo = All['POST /api/plan']['body']
@@ -291,6 +293,11 @@ export function useEventActions({ calendars, accounts, plan, notify, choose }: {
       void call('POST /api/plan/back', { id: o.id })
         .then(() => notify(t('Put {event} back', { event: named({ summary: shownSummary(o) }) })))
         .catch(failed(t('It was not put back'))),
+    moveBetween: (id, hours) =>
+      call('PUT /api/plan/hours', { id, hours }).then(
+        () => true,
+        (e) => (failed(t('Its hours were not saved'))(e), false),
+      ),
   }
 
   const element =

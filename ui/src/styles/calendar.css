@@ -676,6 +676,12 @@ button.event-detail-person:hover .event-detail-person-go {
   font-variant-numeric: tabular-nums;
 }
 
+.event-detail-hours {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
 .event-detail-tag {
   display: inline-flex;
   align-items: center;

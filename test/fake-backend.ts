@@ -7,6 +7,8 @@ import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
 import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
 import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
+import { MOVE_HOURS } from '../server/calendar/plan.ts'
+import type { Hours } from '../server/calendar/availability.ts'
 import type { Account, Identity } from '../server/api/accounts.ts'
 import type { Booked } from '../server/api/bookings.ts'
 import type { AutoReply, Failed, Filter, Folder, Item, Label, Message, Moved, Muted, MutedList, Summary } from '../server/api/mail.ts'
@@ -152,6 +154,7 @@ export class FakeServer {
   eventDetails: Record<string, Partial<CalendarEventFields>> = {}
   streaks: Record<string, number> = {}
   movedFrom: Record<string, string> = {}
+  moveHours: Record<string, Hours[]> = {}
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
@@ -745,7 +748,15 @@ export class FakeServer {
       return {}
     },
     'GET plan/streak': ({ params }) => ({ streak: this.streaks[params.get('id') ?? ''] ?? 0 }),
-    'GET plan/moved': ({ params }) => ({ from: this.movedFrom[params.get('id') ?? ''] ?? null }),
+    'GET plan/moving': ({ params }) => {
+      const id = params.get('id') ?? ''
+      return { from: this.movedFrom[id] ?? null, moves: Boolean(this.settings.planMoves), hours: this.moveHours[id] ?? null, usual: this.settings.planMoveHours ?? MOVE_HOURS }
+    },
+    'PUT plan/hours': ({ body }) => {
+      if (!this.occurrences.some((o) => o.id === body.id)) throw new Refusal('That event is not in the plan calendar.', 404)
+      this.changed.push({ hours: body })
+      return {}
+    },
     'POST plan/back': ({ body }) => {
       this.changed.push({ back: body.id })
       return {}

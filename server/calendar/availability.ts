@@ -30,7 +30,7 @@ export function withDefaults(given: Settings = {}) {
   const hours: Record<number, [ string, string ][]> = {}
   for (let d = 0; d < 7; d++) {
     const ranges = Array.isArray(merged.hours?.[d]) ? merged.hours[d] : []
-    hours[d] = ranges.filter((r) => Array.isArray(r) && isWall(r[0]) && isWall(r[1]) && r[0] < r[1])
+    hours[d] = ranges.filter((r) => Array.isArray(r) && makeSense(r))
   }
   const minutes = (n: number, fallback: number, most: number) => (Number.isFinite(n) && n >= 0 ? Math.min(Math.round(n), most) : fallback)
   return {
@@ -47,6 +47,26 @@ export function withDefaults(given: Settings = {}) {
 }
 
 export const isWall = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v)
+
+export type Hours = [from: string, until: string]
+
+export const makeSense = ([from, until]: Hours) => isWall(from) && isWall(until) && from < until
+
+const DAY = { first: '00:00', second: '00:15', beforeLast: '23:30', last: '23:45' }
+
+export function hoursFrom(picked: string, [, until]: Hours): Hours {
+  const from = picked < DAY.last ? picked : DAY.beforeLast
+  return [from, from < until ? until : DAY.last]
+}
+
+export function hoursUntil(picked: string, [from]: Hours): Hours {
+  const until = picked > DAY.first ? picked : DAY.second
+  return [from < until ? from : DAY.first, until]
+}
+
+export type DaysOff = { from: string; to: string }
+
+export const isDayOff = (daysOff: DaysOff[], day: string) => daysOff.some(({ from, to }) => from <= day && day <= to)
 
 export function instantAt(day: string, wall: string, zone: string, { forward = false } = {}) {
   const wanted = `${day.replace(/-/g, '')}T${wall.replace(':', '')}00`
@@ -76,14 +96,13 @@ export function freeTimes(given: Settings, { busy = [], booked = [], now = Date.
   busyTimes.sort((a, b) => a[0] - b[0])
   const perDay: Map<string, number> = new Map()
   for (const at of booked) perDay.set(dayIn(Date.parse(at), zone), (perDay.get(dayIn(Date.parse(at), zone)) ?? 0) + 1)
-  const off = (day: string) => resolved.daysOff.some((d) => d.from <= day && day <= d.to)
   const only = days && new Set(days)
 
   const free: { start: string; end: string }[] = []
   let day = dayIn(now, zone)
   for (let i = 0; i < resolved.ahead; i++, day = nextDay(day)) {
     if (only && !only.has(day)) continue
-    if (off(day) || busyDays.has(day)) continue
+    if (isDayOff(resolved.daysOff, day) || busyDays.has(day)) continue
     if (resolved.perDay && (perDay.get(day) ?? 0) >= resolved.perDay) continue
     for (const [from, to] of resolved.hours[weekdayOf(day)]) {
       const opens = (instantAt(day, from, zone, { forward: true }) as number)
