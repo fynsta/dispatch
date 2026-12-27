@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, emit, mail } from '../../test/fake-backend'
+import { account, day, emit, mail, message, type Call } from '../../test/fake-backend'
 import { framed } from '../../test/frames'
 import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, body, header, palette, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
 
@@ -764,6 +764,26 @@ describe('feeds', () => {
     press('Enter')
     await waitFor(() => expect(shown()).toContain('What the feed sends'))
   }, 15_000)
+
+  it('shows a spinner while an item’s article is fetched', async () => {
+    const server = withFeed()
+    let arrive = () => {}
+    const arrived = new Promise<void>((resolve) => (arrive = resolve))
+    server.on('GET message', async ({ params }: Call) => {
+      if (!params.get('whole')) return message({ html: null, text: '', fetching: true })
+      await arrived
+      return message({ html: '<p>The article</p>', text: 'The article' })
+    })
+    await start(server)
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('Enter')
+    await waitFor(() => expect(reading()?.querySelector('.plain')).toBeInTheDocument())
+    expect(reading()?.querySelector('.spinner')).toBeInTheDocument()
+    arrive()
+    await waitFor(() => expect(framed(reading()?.querySelector('iframe'))).toContain('The article'))
+    expect(reading()?.querySelector('.spinner')).toBeNull()
+  })
 
   it('shows the correction of an item open while its feed puts it right', async () => {
     const server = withFeed()

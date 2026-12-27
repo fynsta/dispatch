@@ -119,12 +119,12 @@ export function MessageBody({
   }
 
   if (error) return <div className="error">{error}</div>
-  if (!message)
-    return (
-      <div className="empty empty-small">
-        <span className="spinner" />
-      </div>
-    )
+  const spinner = (
+    <div className="empty empty-small">
+      <span className="spinner" />
+    </div>
+  )
+  if (!message) return spinner
   const showsImages = images.shows(summary, message)
   const open = (url: string) => (/^mailto:/i.test(url) && onWriteTo ? (onWriteTo(url, summary.accountId, message), true) : askFirst(url))
   const held = showsImages || summary.draft || isOwn(message.from) ? null : heldBack(html, Boolean(thumbnails) && message.attachments.some(hasPreview))
@@ -182,6 +182,7 @@ export function MessageBody({
       {shownPart(own)}
       {parts?.folded != null && <WholeText repeated={repeated} whole={whole} onToggle={() => setWhole(!whole)} />}
       {shownPart(unfolded)}
+      {message.fetching && spinner}
       {menu}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} onClose={() => setPicked(null)} />}
