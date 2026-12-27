@@ -42,6 +42,15 @@ describe('a body', () => {
     expect((await bodies.get(item)).html).toBe('<p>The article</p>')
     expect(server.requests('GET message').map((c) => c.params.get('whole'))).toEqual([null, '1'])
   })
+  it('of a feed item is fetched again when its article failed', async () => {
+    const item = mail()
+    const server = new FakeServer({ accounts: [me], mail: [item] }).install()
+    server.on('GET message', () => message({ html: '<p>What the feed sent</p>', articleFailed: true }))
+    const bodies = bodyStore()
+    await bodies.get(item)
+    await bodies.get(item)
+    expect(server.requests('GET message')).toHaveLength(2)
+  })
   it('of a feed item is fetched again only once its feed corrects it', async () => {
     const item = { ...mail(), feed: 'f1' }
     const server = new FakeServer({ accounts: [me], mail: [item] }).install()

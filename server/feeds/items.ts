@@ -1,6 +1,10 @@
 import type { Item } from './rss.ts'
-import { data, type ItemRow } from './store.ts'
+import { data, inTransaction, type ItemRow } from './store.ts'
 import { DAY_MS } from '../text/dates.ts'
+import { t } from '../text/words.ts'
+import { FEEDS } from '../mail/listed.ts'
+import type { To } from '../mail/outboxActions.ts'
+import type { Moved } from '../api/mail.ts'
 
 const READ_ITEMS_KEPT_FOR = 30 * DAY_MS
 
@@ -62,4 +66,27 @@ export function forgetOldRead(now = Date.now()) {
   data()
     .prepare("UPDATE items SET forgotten = 1, html = NULL, text = '', article = NULL WHERE forgotten = 0 AND seen = 1 AND starred = 0 AND coalesce(read_at, date) < ?")
     .run(new Date(now - READ_ITEMS_KEPT_FOR).toISOString())
+}
+
+export function markSeen(uids: (number | string)[], value: boolean, now = new Date()) {
+  const update = data().prepare('UPDATE items SET seen = ?, read_at = CASE WHEN ? = 0 THEN NULL WHEN seen = 1 THEN read_at ELSE ? END WHERE uid = ?')
+  inTransaction(() => uids.forEach((uid) => update.run(value ? 1 : 0, value ? 1 : 0, now.toISOString(), Number(uid))))
+}
+
+export function star(uids: (number | string)[], value: boolean) {
+  const update = data().prepare('UPDATE items SET starred = ? WHERE uid = ?')
+  inTransaction(() => uids.forEach((uid) => update.run(value ? 1 : 0, Number(uid))))
+}
+
+export function move(path: string, items: { uid: number; messageId?: string | null }[], to: To): Moved {
+  if (to.role !== 'trash') throw new Error(t('Feed items can only be marked read or deleted.'))
+  const update = data().prepare('UPDATE items SET forgotten = 1 WHERE uid = ?')
+  inTransaction(() => items.forEach((item) => update.run(Number(item.uid))))
+  return { accountId: FEEDS, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
+}
+
+export function restore({ messages }: Moved) {
+  const update = data().prepare('UPDATE items SET forgotten = 0 WHERE uid = ?')
+  inTransaction(() => messages.forEach((m) => update.run(Number(m.was))))
+  return messages.map((m) => ({ was: m.was, uid: m.was }))
 }

@@ -7,16 +7,16 @@ const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
 const started = Date.now()
 const fetched = new Map()
-const listed = (n) => (item) => !item.later || (fetched.get(n) ?? 0) >= Number(item.later)
+const isListed = (n) => (item) => !item.later || (fetched.get(n) ?? 0) >= Number(item.later)
 const requested = []
 const here = `http://127.0.0.1:${port}`
 const siteOf = (feed) => (feed.portless ? 'http://feeds.test' : here)
 const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => `<p>${escape(p)}</p>`).join('\n')
 const articleOf = (item) => item.html ?? paragraphs(item.text)
-const last = new Map()
-function said(n, item) {
+const lastSent = new Map()
+function asFeedNowSends(n, item) {
   const now = item.corrected && fetched.get(n) ? { ...item, html: undefined, text: undefined, ...item.corrected } : item
-  last.set(item, now)
+  lastSent.set(item, now)
   return now
 }
 const dateOf = (item) => new Date(started - (item.minutesAgo ?? 0) * 60_000)
@@ -29,7 +29,7 @@ function rss(feed, n) {
   <link>${base}/${n}/</link>
   <description>${escape(feed.description ?? feed.title)}</description>
 ${feed.items
-  .filter(listed(n))
+  .filter(isListed(n))
   .map(
     (item) => `  <item>
     <title>${escape(item.title)}</title>
@@ -37,7 +37,7 @@ ${feed.items
     <guid isPermaLink="false">${base}/${n}/${feed.items.indexOf(item)}</guid>
     <pubDate>${dateOf(item).toUTCString()}</pubDate>
     ${item.author ? `<author>${escape(item.author)}</author>` : ''}
-    ${item.media ? '' : `<description>${escape(item.summary ?? articleOf(said(n, item)))}</description>`}
+    ${item.media ? '' : `<description>${escape(item.summary ?? articleOf(asFeedNowSends(n, item)))}</description>`}
     ${item.enclosure ? `<enclosure url="${escape(new URL(item.enclosure.url, base).href)}" type="${escape(item.enclosure.type)}" length="1"/>` : ''}
     ${
       item.media
@@ -53,7 +53,7 @@ ${feed.items
 
 function atom(feed, n) {
   const base = siteOf(feed)
-  const shown = feed.items.filter(listed(n))
+  const shown = feed.items.filter(isListed(n))
   return `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${escape(feed.title)}</title>
@@ -71,7 +71,7 @@ ${shown
     <id>${own}</id>
     <published>${dateOf(item).toISOString()}</published>
     ${item.author ? `<author><name>${escape(item.author)}</name></author>` : ''}
-    <content type="html">${escape(item.summary ?? articleOf(said(n, item)))}</content>
+    <content type="html">${escape(item.summary ?? articleOf(asFeedNowSends(n, item)))}</content>
   </entry>`
   })
   .join('\n')}
@@ -121,32 +121,41 @@ function icon(n) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
+const linkedPage = ({ title, ...linked }) =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>${escape(title)}</title></head><body><main><article><h1>${escape(title)}</h1>\n${articleOf(linked)}</article></main></body></html>`
+
+const itemPage = (item, n) => item.page ?? page(item.title, `<main><article><h1>${escape(item.title)}</h1>\n${articleOf(lastSent.get(item) ?? item)}</article></main>`, n)
+
+function sendFeed(send, feed, n) {
+  const linked = feed.items.some((item) => item.linked)
+  const body = linked ? atom(feed, n) : rss(feed, n)
+  fetched.set(n, (fetched.get(n) ?? 0) + 1)
+  send(linked ? 'application/atom+xml' : 'application/rss+xml', body)
+}
+
+function sendItem(send, refuse, item, n) {
+  if (item.refused > 0) return item.refused--, refuse(503)
+  setTimeout(() => send('text/html', itemPage(item, n)), item.slow ?? 0)
+}
+
 createServer((req, res) => {
+  const send = (type, body) => res.writeHead(200, { 'content-type': `${type}; charset=utf-8` }).end(body)
+  const refuse = (status) => res.writeHead(status).end()
   const path = new URL(req.url, here).pathname
-  if (path === '/web/requested') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(requested))
+  if (path === '/web/requested') return send('application/json', JSON.stringify(requested))
   if (path.startsWith('/web/')) {
     requested.push(path.slice(5))
-    return res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(picture(path.slice(5)))
+    return send('image/svg+xml', picture(path.slice(5)))
   }
   const [, n, rest] = path.match(/^\/(\d+)\/(.*)$/) ?? []
   const feed = feeds[Number(n)]
-  const send = (type, body) => (res.writeHead(200, { 'content-type': `${type}; charset=utf-8` }), res.end(body))
-  if (!feed) return res.writeHead(404).end()
-  if (rest === 'feed.xml') {
-    const linked = feed.items.some((item) => item.linked)
-    const body = linked ? atom(feed, n) : rss(feed, n)
-    fetched.set(n, (fetched.get(n) ?? 0) + 1)
-    return send(linked ? 'application/atom+xml' : 'application/rss+xml', body)
-  }
-  const [, i] = rest.match(/^(\d+)\/linked$/) ?? []
-  if (i && feed.items[Number(i)]?.linked) {
-    const { title, ...linked } = feed.items[Number(i)].linked
-    return send('text/html', `<!doctype html><html><head><meta charset="utf-8"><title>${escape(title)}</title></head><body><main><article><h1>${escape(title)}</h1>\n${articleOf(linked)}</article></main></body></html>`)
-  }
-  if (rest === 'icon.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(icon(n))
+  if (!feed) return refuse(404)
   if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))
-  const item = feed.items[Number(rest)]
-  if (!item) return res.writeHead(404).end()
-  const answer = () => send('text/html', item.page ?? page(item.title, `<main><article><h1>${escape(item.title)}</h1>\n${articleOf(last.get(item) ?? item)}</article></main>`, n))
-  item.slow ? setTimeout(answer, item.slow) : answer()
+  if (rest === 'feed.xml') return sendFeed(send, feed, n)
+  if (rest === 'icon.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(icon(n))
+  const [, i, linked] = rest.match(/^(\d+)(\/linked)?$/) ?? []
+  const item = feed.items[Number(i)]
+  if (!item || (linked && !item.linked)) return refuse(404)
+  if (linked) return send('text/html', linkedPage(item.linked))
+  sendItem(send, refuse, item, n)
 }).listen(Number(port), '127.0.0.1', () => console.log(`Feeds on ${port}: ${feeds.length}`))

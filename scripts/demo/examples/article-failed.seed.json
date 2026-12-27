@@ -1,0 +1,30 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you?\n\nLena",
+      "minutesAgo": 90
+    }
+  ],
+  "feeds": [
+    {
+      "title": "Field Notes",
+      "items": [
+        {
+          "title": "Walking the river",
+          "author": "Jana Roth",
+          "minutesAgo": 30,
+          "summary": "",
+          "text": "Walking the river takes a week if you stop as often as I do. The light was good, the ground was dry, and I would go again tomorrow if the ferry ran on time, which it has not done once this month.\n\nThe first path ends at a fence that was not there last spring, and the detour adds an hour. The light was good, the ground was dry, and I would go again tomorrow if the ferry ran on time, which it has not done once this month.\n\nI wrote most of these notes on a balcony, with the boats going by below. The light was good, the ground was dry, and I would go again tomorrow if the ferry ran on time, which it has not done once this month.\n\nThe second path is the one to take: it follows the water all the way. The light was good, the ground was dry, and I would go again tomorrow if the ferry ran on time, which it has not done once this month.",
+          "refused": 4
+        }
+      ]
+    }
+  ]
+}

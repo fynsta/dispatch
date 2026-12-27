@@ -46,42 +46,46 @@ export function bodyStore(limit = MAX_CACHED_CHARS): Bodies {
     if (currentFor(m)) return touched(kept, m.id)!.loading
     const outdated = keptFor(m)
     if (outdated) forget(m.id, outdated)
-    const loading = call('GET /api/message', messageAsked(m))
+    const whileKept = (loading: Promise<Message>, take: (message: Message) => void) =>
+      loading.then(
+        (message) => {
+          if (kept.get(m.id) === fresh) message.offline || message.articleFailed ? forget(m.id, fresh) : take(message)
+          return message
+        },
+        (error) => {
+          if (kept.get(m.id) === fresh) forget(m.id, fresh)
+          throw error
+        },
+      )
+    const loading = whileKept(call('GET /api/message', messageAsked(m)), (message) => {
+      hold(fresh, message)
+      if (!message.fetching) return
+      fresh.whole = whileKept(call('GET /api/message', { ...messageAsked(m), whole: '1' }), (article) => keep(m, article))
+      fresh.whole.catch(() => {})
+    })
     const fresh: Entry = { loading, message: outdated?.message, size: 0, feed: m.feed, version: m.version }
     kept.set(m.id, fresh)
-    loading.then(
-      (message) => {
-        if (kept.get(m.id) !== fresh) return
-        if (message.offline) return void (kept.get(m.id) === fresh && kept.delete(m.id))
-        fresh.message = message
-        if (message.fetching) {
-          fresh.whole = call('GET /api/message', { ...messageAsked(m), whole: '1' }).then(
-            (article) => {
-              if (kept.get(m.id) !== fresh) return article
-              const size = sizeOf(article)
-              kept.set(m.id, { loading: Promise.resolve(article), message: article, size, feed: m.feed, version: m.version })
-              used += size - fresh.size
-              return article
-            },
-            (error) => {
-              if (kept.get(m.id) === fresh) forget(m.id, fresh)
-              throw error
-            },
-          )
-          fresh.whole.catch(() => {})
-        }
-        fresh.size = sizeOf(message)
-        used += fresh.size
-        const moved = message.invite?.was?.mail && message.invite.uid
-        if (moved) outdateWhere((entry) => entry !== fresh && entry.message?.invite?.uid === moved)
-        for (const [id, e] of kept) {
-          if (used <= limit) break
-          if (e !== fresh && e.message) forget(id, e)
-        }
-      },
-      () => kept.get(m.id) === fresh && kept.delete(m.id),
-    )
     return loading
+  }
+
+  function keep(m: Summary, message: Message) {
+    const before = kept.get(m.id)
+    if (before) forget(m.id, before)
+    const entry: Entry = { loading: Promise.resolve(message), size: 0, feed: m.feed, version: m.version }
+    kept.set(m.id, entry)
+    hold(entry, message)
+  }
+
+  function hold(entry: Entry, message: Message) {
+    entry.message = message
+    entry.size = sizeOf(message)
+    used += entry.size
+    const moved = message.invite?.was?.mail && message.invite.uid
+    if (moved) outdateWhere((other) => other !== entry && other.message?.invite?.uid === moved)
+    for (const [id, other] of kept) {
+      if (used <= limit) break
+      if (other !== entry && other.message) forget(id, other)
+    }
   }
 
   function outdateWhere(outdated: (entry: Entry) => boolean) {
@@ -99,11 +103,7 @@ export function bodyStore(limit = MAX_CACHED_CHARS): Bodies {
     get,
     whole: (m) => (isQuoted(m) ? get(m) : (currentFor(m)?.whole ?? get(m))),
     ahead: queued(get, (m) => Boolean(currentFor(m))),
-    keep(m, message) {
-      const size = sizeOf(message)
-      kept.set(m.id, { loading: Promise.resolve(message), message, size })
-      used += size
-    },
+    keep,
     outdateFeed: (feed) => outdateWhere((entry) => entry.feed === feed),
     outdateSafety: () => outdateWhere((entry) => !entry.feed),
     outdateCalendared: () => outdateWhere(({ message }) => Boolean(message?.invite) || BOOKED.some((kind) => message?.[kind]?.length)),

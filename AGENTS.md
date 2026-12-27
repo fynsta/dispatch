@@ -258,6 +258,7 @@ To show your change:
    each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders;
    `"portless": true` serves a feed at `http://feeds.test`, as pictures in feed and mail pages load only from portless
    addresses, `{web}` in a message's html being that site too, `feed-pitfalls.seed.json`).
+   An item's `refused` is how many times its page answers 503 before it loads (`article-failed.seed.json`).
    `reminders` is what Apple's Reminders hold, `{ access, lists: [{ name, color, reminders: [{ title, day, at, repeat, important, done }] }] }`:
    every demo answers Reminders from a stand-in (`test/fake-reminders.ts`), never the user's own (`reminders.ts`).
    `translate` is what Apple's translation answers, `{ languages, missing, replies: [{ when, text }], cancels }`, from a

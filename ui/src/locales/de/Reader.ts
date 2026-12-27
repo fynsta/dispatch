@@ -15,6 +15,7 @@ export default {
   'This message is encrypted, and Dispatch can’t open it. {problem}': 'Diese Nachricht ist verschlüsselt, und Dispatch kann sie nicht öffnen. {problem}',
   'Signature and encryption': 'Signatur und Verschlüsselung',
   'Signed by {name}': 'Signiert von {name}',
+  'Couldn’t load the article.': 'Der Artikel konnte nicht geladen werden.',
   'Read on {site}': 'Auf {site} lesen',
   'View page on {site}': 'Seite auf {site} ansehen',
   'Reasons to be careful': 'Gründe zur Vorsicht',

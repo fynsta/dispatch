@@ -215,6 +215,8 @@ export const Message = v.object({
   external: v.optional(v.nullable(v.string())),
   /** For a feed item: its article is still being fetched; what the feed sent shows until `whole` is requested. */
   fetching: v.optional(v.boolean()),
+  /** For a feed item: its article could not be fetched, and is tried again when the item is next asked for. */
+  articleFailed: v.optional(v.boolean()),
   /** The page on its sender's site that it points to (like Gmail's buttons), with the sender's name for it (or ''). */
   action: v.optional(v.nullable(v.object({ name: v.string(), url: v.string() }))),
   /** The one-time code it carries (sign-in or verification), to copy. */
