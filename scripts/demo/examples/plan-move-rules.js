@@ -1,4 +1,4 @@
-async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette, reveal }) => {
+async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette, reveal, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const events = () => [...document.querySelectorAll('.week .event')]
@@ -7,6 +7,8 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
   const whenOf = (name) => named(name)?.title.split('\n')[1]
   const group = (title) => [...document.querySelectorAll('.setting-group')].find((g) => g.querySelector('h3')?.textContent === title)
   const moving = () => [...(group('Plan')?.querySelectorAll('label.switch') ?? [])].find((s) => s.textContent.includes('Move what is not done'))?.querySelector('input')
+  const dayRow = (day) => [...group('Plan').querySelectorAll('.booking-day')].find((row) => row.querySelector('label')?.textContent === day)
+  const hoursOn = (day) => pairsIn(dayRow(day)) || dayRow(day).querySelector('.muted').textContent
   const pairsIn = (el) => [...el.querySelectorAll('.booking-range')].map((pair) => [...pair.querySelectorAll('.time-picker-value')].map((time) => time.value).join(' – ')).join(', ')
   const times = (el, label) => [...el.querySelectorAll(`[aria-label="${label}"]`)]
 
@@ -34,17 +36,25 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
     menu.dispatchEvent(new Event('change', { bubbles: true }))
   }
   await click(await until('the switch that moves', moving, 10000))
-  await until('the hours it may move to', () => times(group('Plan'), 'From')[0], 10000)
-  seen.push(`hours to begin with: ${pairsIn(group('Plan'))}`)
+  await until('the hours it may move to', () => dayRow('Monday'), 10000)
+  seen.push(`Monday to begin with: ${hoursOn('Monday')}`)
 
-  await say('Add hours gives another pair of hours to move things to')
-  await click(group('Plan').querySelector('[aria-label="Add hours"]'))
-  await until('a second pair', () => times(group('Plan'), 'From').length === 2, 10000)
-  await pick(times(group('Plan'), 'Until')[0], '12:00')
-  await pick(times(group('Plan'), 'From')[1], '18:00')
-  await pick(times(group('Plan'), 'Until')[1], '22:00')
-  seen.push(`hours now: ${pairsIn(group('Plan'))}`)
-  await say('Mornings and evenings, with the afternoon left alone', 2600)
+  await reveal(dayRow('Sunday'))
+  await say('Each weekday has its own hours to move things to')
+  await click(dayRow('Monday').querySelector('[aria-label="Add hours on Monday"]'))
+  await until('a second pair', () => times(dayRow('Monday'), 'From').length === 2, 10000)
+  await pick(times(dayRow('Monday'), 'Until')[0], '12:00')
+  await pick(times(dayRow('Monday'), 'From')[1], '18:00')
+  await pick(times(dayRow('Monday'), 'Until')[1], '22:00')
+  await pick(times(dayRow('Friday'), 'Until')[0], '16:00')
+  await say('With Saturday and Sunday off, nothing is moved on a weekend')
+  for (const day of ['Saturday', 'Sunday']) {
+    await click(dayRow(day).querySelector('input[type="checkbox"]'))
+    await until(`${day} without hours`, () => !pairsIn(dayRow(day)), 10000)
+  }
+  for (const day of ['Monday', 'Tuesday', 'Friday', 'Saturday', 'Sunday']) seen.push(`${day}: ${hoursOn(day)}`)
+  await shot('plan-hours')
+  await sleep(2600)
 
   const off = await until('the days without moving', () => group('Days without moving'), 10000)
   await reveal(off)
@@ -57,7 +67,6 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
   await until('no day off', () => !off.querySelector('.booking-day-off'), 10000)
   await press('Esc', () => key('Escape'))
   await until('the week', () => $('.week'), 10000)
-  seen.push(`Call the bank: ${was} → ${whenOf('Call the bank')}`)
 
   await say('A habit can have hours of its own')
   await press('C', () => key('c'))
@@ -65,13 +74,17 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
   await typeIn(line, 'Stretch every day morning', 40)
   await sleep(1200)
   await press('↵', () => keydown(line, 'Enter'))
-  await click(await until('Stretch today', () => named('Stretch'), 10000))
+  await until('Stretch today', () => named('Stretch'), 10000)
+  const thisWeek = whenOf('Call the bank')
+  await press('→', () => key('ArrowRight'))
+  await until('Stretch on each day of next week', () => events().filter((e) => titleOf(e) === 'Stretch').length === 7, 10000)
+  seen.push(`Call the bank: ${was} → ${thisWeek ?? `next week, ${whenOf('Call the bank')}`}`)
+  await click(named('Stretch'))
   const card = await until('its card', () => $('.event-detail'), 10000)
   const own = await until('the hours of its own', () => card.querySelector('.event-detail-hours input[type="checkbox"]'), 10000)
-  const planned = whenOf('Stretch')
   await click(own)
   await until('its pairs of hours', () => times(card, 'Until').length === 2, 10000)
-  seen.push(`Stretch begins with the hours of Settings: ${pairsIn(card)}`)
+  seen.push(`Stretch begins with the hours Settings gives its Monday: ${pairsIn(card)}`)
   await sleep(1200)
   await click(card.querySelector('[aria-label^="Remove "][aria-label*="18:00"]'))
   await until('one pair of hours', () => times(card, 'Until').length === 1, 10000)
@@ -80,7 +93,6 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
   await pick(times(card, 'From')[0], '06:00')
   await pick(times(card, 'Until')[0], '11:00')
   seen.push(`Stretch moves only between: ${pairsIn(card)}`)
-  seen.push(`Stretch: ${planned} → ${whenOf('Stretch')}`)
   await say('This one moves only in the morning, never to the evening', 3200)
   return seen
 }

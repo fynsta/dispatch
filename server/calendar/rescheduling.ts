@@ -3,7 +3,7 @@ import * as log from '../log.ts'
 import { refusal } from '../refusal.ts'
 import { every, oneAtATime } from '../scheduler.ts'
 import { isOn, settings, updateSettings } from '../settings.ts'
-import { DAY_MS, MINUTE_MS, hereZone, isDay, isTime, later, msOf, nextDay } from '../text/dates.ts'
+import { DAY_MS, MINUTE_MS, hereZone, isDay, isTime, later, msOf, nextDay, weekdayOf, weekdaysFrom } from '../text/dates.ts'
 import { describe } from '../text/days.ts'
 import { locale, t } from '../text/words.ts'
 import { dayIn } from '../text/zones.ts'
@@ -22,7 +22,6 @@ const DAYS_LOOKED_AHEAD = 7
 const FURTHEST_DAY_AHEAD = 60
 const KEPT = 14 * DAY_MS
 const CHECKED_EVERY = 5 * MINUTE_MS
-const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]
 
 type Span = { start: string; end: string }
 type Move = { uid: string; key: string; was: Span; to: Span; at: string; stays?: true }
@@ -57,22 +56,24 @@ function stretches(hours: Hours[] = []) {
   return joined
 }
 
-function usualHours() {
-  const usual = stretches(settings().planMoveHours)
-  return usual.length ? usual : MOVE_HOURS
-}
+const usualHours = (weekday: number) => stretches(settings().planMoveHours[weekday])
 
 function hoursOf(uid: string) {
   const own = stretches(settings().planMoveHoursOf[uid])
-  return own.length ? own : usualHours()
+  const hoursOn = (weekday: number) => {
+    const usual = usualHours(weekday)
+    return usual.length && own.length ? own : usual
+  }
+  return Object.fromEntries(weekdaysFrom(0).map((weekday) => [weekday, hoursOn(weekday)]))
 }
 
 const daysOff = () => settings().planDaysOff.filter(({ from, to }) => isDay(from) && isDay(to))
 
+const movesOn = (day: string) => !isDayOff(daysOff(), day) && usualHours(weekdayOf(day)).length > 0
+
 function daysToLookAt(today: string, o: Occurrence) {
   if (o.repeats) return [today]
-  const off = daysOff()
-  const ahead = Array.from({ length: FURTHEST_DAY_AHEAD }, (_, i) => later(today, (i + 1) * DAY_MS)).filter((day) => !isDayOff(off, day))
+  const ahead = Array.from({ length: FURTHEST_DAY_AHEAD }, (_, i) => later(today, (i + 1) * DAY_MS)).filter(movesOn)
   return [today, ...ahead.slice(0, DAYS_LOOKED_AHEAD)]
 }
 
@@ -80,9 +81,8 @@ function freeFor(plan: string, o: Occurrence, read: CalendarEvent, now: number):
   const zone = hereZone()
   const days = daysToLookAt(dayIn(now, zone), o)
   const { lines } = listOf(read)
-  const hours = hoursOf(o.uid)
   return freeTimes(
-    { hours: Object.fromEntries(WEEKDAYS.map((weekday) => [weekday, hours])), zone, gap: 0, notice: 0, ahead: FURTHEST_DAY_AHEAD + 1, perDay: null, daysOff: daysOff() },
+    { hours: hoursOf(o.uid), zone, gap: 0, notice: 0, ahead: FURTHEST_DAY_AHEAD + 1, perDay: null, daysOff: daysOff() },
     {
       busy: takenIn(plan, midnight(days[0]), midnight(nextDay(days.at(-1) as string))),
       now,
@@ -101,7 +101,7 @@ function overdue(now: number) {
   return withTodos(between(from, now, { hidden: true })).flatMap((o) => {
     if (o.todo !== 'open' || !o.isLive || o.allDay || !o.reschedulable || o.startMs < from || o.endMs + STAYS_AFTER_ITS_END > now) return []
     const day = dayIn(o.startMs, zone)
-    if ((o.repeats && day !== today) || isDayOff(daysOff(), day)) return []
+    if ((o.repeats && day !== today) || !movesOn(day)) return []
     const moved = moveOf(o)
     if (moved?.stays) return []
     const read = event(o.id)
@@ -144,7 +144,8 @@ export async function reschedule(now?: number) {
 export function movingOf(id: string) {
   const read = todoOf(id)
   const move = moveOf(read)
-  return { from: move && isAway(move) ? move.was.start : null, moves: settings().planMoves, hours: settings().planMoveHoursOf[read.uid] ?? null, usual: usualHours() }
+  const usual = usualHours(weekdayOf(dayIn(msOf(read.start), hereZone())))
+  return { from: move && isAway(move) ? move.was.start : null, moves: settings().planMoves, hours: settings().planMoveHoursOf[read.uid] ?? null, usual: usual.length ? usual : MOVE_HOURS }
 }
 
 export function moveBetween(id: string, hours: Hours[] | null) {

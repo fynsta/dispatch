@@ -1,6 +1,7 @@
 // The Dispatch server's routes the window calls (server/routes/link.ts): linking to it from the Mac, and booking. What
 // the server receives from the Mac is in api/handing.ts.
 import * as v from 'valibot'
+import { HoursByWeekday } from './calendar.ts'
 import { nothing, type Contracts } from './contract.ts'
 import { Bounce } from './mail.ts'
 
@@ -23,7 +24,6 @@ export const ServerState = v.union([
   }),
 ])
 export type ServerState = v.InferOutput<typeof ServerState>
-const Hours = v.record(v.string(), v.array(v.tuple([v.string(), v.string()])))
 /**
  * Settings → Booking (AVAILABILITY.md): `hours` by weekday (0 is Sunday) as wall-clock times; `daysOff` ranges as
  * YYYY-MM-DD; `notice`, `lengths` and `gap` in minutes, `ahead` in days; `busy` records only calendars that differ from
@@ -32,7 +32,7 @@ const Hours = v.record(v.string(), v.array(v.tuple([v.string(), v.string()])))
  * link, else a location.
  */
 export const BookingSettings = v.object({
-  hours: Hours,
+  hours: HoursByWeekday,
   daysOff: v.array(v.object({ from: v.string(), to: v.string() })),
   notice: v.number(),
   ahead: v.number(),
@@ -65,7 +65,7 @@ export type BookingLink = v.InferOutput<typeof BookingLink>
 export const FreeTimes = v.object({
   free: v.array(v.object({ start: v.string(), end: v.string() })),
   busy: v.array(v.object({ start: v.string(), end: v.optional(v.string()), allDay: v.boolean() })),
-  hours: Hours,
+  hours: HoursByWeekday,
   zone: v.string(),
 })
 export type FreeTimes = v.InferOutput<typeof FreeTimes>

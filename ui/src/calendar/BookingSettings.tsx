@@ -2,19 +2,19 @@ import { CalendarClock, Copy, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { t, tn } from '../i18n'
-import { lengthText, weekdayName } from '../times'
+import { lengthText } from '../times'
 import { useCalled } from '../useCalled'
 import { Action } from '../components/Action'
-import { CardEmpty, Checkbox, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
+import { CardEmpty, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { Select } from '../components/Select'
 import { TextBox } from '../components/TextBox'
 import { DaysOffList } from './DaysOffList'
-import { HourPairs } from './HourPairs'
+import { WeekdayHours } from './WeekdayHours'
 import { calendarName } from './calendar'
 import { useWeekStart } from '../weekStart'
 import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
-import { countsAsBusy, DEFAULTS, type Hours } from '../../../server/calendar/availability.ts'
+import { countsAsBusy, DEFAULTS } from '../../../server/calendar/availability.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { BookingChange, BookingState } from '../../../server/api/link.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
@@ -38,19 +38,6 @@ const noticeText = (minutes: number) => (minutes === 0 ? t('None') : minutes < 1
 type Where = 'none' | 'meeting' | 'place'
 const whereOf = (place: string): Where => (place === 'meeting' ? 'meeting' : place ? 'place' : 'none')
 const placeFor = (where: Where, place: string) => (where === 'meeting' ? 'meeting' : where === 'none' ? '' : whereOf(place) === 'place' ? place : ' ')
-
-function WeekdayHours({ day, ranges, onChange }: { day: number; ranges: Hours[]; onChange: (ranges: Hours[]) => void }) {
-  return (
-    <div className="booking-day">
-      <Checkbox label={weekdayName(day)} checked={ranges.length > 0} onChange={(on) => onChange(on ? DEFAULTS.hours[1] : [])} />
-      {ranges.length ? (
-        <HourPairs pairs={ranges} addLabel={t('Add hours on {day}', { day: weekdayName(day) })} onChange={onChange} />
-      ) : (
-        <span className="muted small">{t('Not offered')}</span>
-      )}
-    </div>
-  )
-}
 
 export function BookingSettings({ calendars, accounts, onCopy }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void }) {
   const [state, setState] = useState<BookingState | null>(null)
@@ -123,9 +110,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       </Group>
 
       <Group title={t('When')}>
-        {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((day) => (
-          <WeekdayHours key={day} day={day} ranges={s.hours[day] ?? []} onChange={(ranges) => save({ hours: { ...s.hours, [day]: ranges } })} />
-        ))}
+        <WeekdayHours hours={s.hours} weekStart={weekStart} begins={DEFAULTS.hours[1]} none={t('Not offered')} onChange={(hours) => save({ hours })} />
         <Choice label={t('Notice')} value={s.notice} options={[0, 60, 120, 240, 1440, 2880].map((n) => [n, noticeText(n)])} onChange={(notice) => save({ notice })} />
         <Choice label={t('How far ahead')} value={s.ahead} options={[7, 14, 21, 28, 42, 63].map((n) => [n, tn(n / 7, '{n} week', '{n} weeks')])} onChange={(ahead) => save({ ahead })} />
         <Choice
