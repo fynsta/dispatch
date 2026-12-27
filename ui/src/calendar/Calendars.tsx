@@ -239,7 +239,7 @@ export function CalendarSettings({
           )}
           {planned && onMoves && <Switch label={t('Move what is not done to the next free time')} checked={Boolean(moves)} onChange={onMoves} />}
           {planned && moves && moveHours && onMoveHours && (
-            <div className="stacked inline">
+            <div className="stacked inline plan-hours">
               <span>{t('Between')}</span>
               <HourPairs pairs={moveHours} onChange={onMoveHours} />
             </div>
