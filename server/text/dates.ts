@@ -91,6 +91,12 @@ export function on(base: Date, days: number, hour: number, minute = 0) {
 
 export const startOfWeek = (date: Date, first = 1) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
+export const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
+
+export const weekendDay = (now: Date, hour: number) => on(now, now.getDay() % 6 === 0 ? 0 : ahead(now, 6), hour)
+
+export const nextWeek = (now: Date, first: number, hour: number) => on(startOfWeek(now, first), 7, hour)
+
 export function monthWeeks(anchor: Date, first: number): Date[] {
   const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
   const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)

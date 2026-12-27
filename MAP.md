@@ -79,6 +79,7 @@ Use these rather than writing another:
 | `scripts/` | What a person or `npm run` starts, and nothing else: packaging, data updates (`update-*.mjs`), `checks/` that `npm run typecheck` runs, and `demo/` for videos and screenshots (`run.sh` and its drivers) |
 | `tools/` | What those scripts use: at the top, the checks' (parsing, listing and resolving modules) and the data updates'; `demo/` the demos' (the driver helpers, seeding, the recorder, Google's and Microsoft's stand-ins) |
 | `native/` | Swift helpers for the Mac and the Shortcuts actions |
+| `ios/` | What the iPhone companion runs: the Mac's reading of a typed line, bundled for JavaScriptCore (`npm run bundle:ios`) |
 | `raycast/` | The Raycast extension |
 | `site/` | The website and the reference |
 | `deploy/`, `Dockerfile`, `compose.yaml` | Running the server on a machine of its own (`server/standalone.ts`) |

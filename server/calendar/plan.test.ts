@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../mail/markdown.ts'
 import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
-import { batchMinutes, batchStart, batchTitle, checklist, firstFree, isAppointment, isDone, joinsBatch, marked, streak, unmarked, withLines } from './plan.ts'
+import { batchMinutes, batchStart, batchTitle, checklist, firstFree, isAppointment, isDone, joinsBatch, marked, streak, unmarked, whatLineMakes, withLines } from './plan.ts'
+import { parseEvent } from '../text/typedTimes.ts'
 
 const at = (hour, minute = 0) => Date.UTC(2026, 11, 14, hour, minute)
 const MINUTE = 60_000
@@ -9,6 +10,52 @@ const MINUTE = 60_000
 describe('what joins the day’s batch', () => {
   it('is up to five minutes long and does not repeat', () => {
     expect([{ minutes: 5 }, { minutes: 6 }, { minutes: 2, repeat: 'FREQ=DAILY' }, { minutes: 2, repeat: null }].map(joinsBatch)).toEqual([true, false, false, true])
+  })
+})
+
+describe('what a line makes', () => {
+  const now = new Date(2026, 11, 14, 10, 15)
+  const on = (days, hour = 0, minute = 0) => new Date(2026, 11, 14 + days, hour, minute)
+  const conventions = { language: 'en', morning: 8, weekStart: 1, monthFirst: false }
+  const made = (text, where = {}) => whatLineMakes(parseEvent(text, conventions, now), { plan: 'plan', other: 'home', flipped: false, ...where }, now)
+
+  it('joins the quick tasks of its day when it is short and names no time', () => {
+    expect(made('Call grandma tomorrow')).toEqual({ todo: true, calendar: 'plan', placed: { day: on(1), from: null, minutes: 5, repeat: null, joinsBatch: true } })
+    expect(made('Vitamin D 2m').placed).toEqual({ day: now, from: null, minutes: 2, repeat: null, joinsBatch: true })
+  })
+
+  it('takes a free time when it is longer or repeats', () => {
+    expect(made('Study 2h tomorrow').placed).toEqual({ day: on(1), from: null, minutes: 120, repeat: null, joinsBatch: false })
+    expect(made('Stretch every day')).toEqual({ todo: true, calendar: 'plan', placed: { day: now, from: null, minutes: 5, repeat: 'FREQ=DAILY', joinsBatch: false } })
+  })
+
+  it('looks for the time of one that repeats from the part of the day it names', () => {
+    expect(made('Vitamin D every 3 days morning').placed).toMatchObject({ day: now, from: on(1, 8), repeat: 'FREQ=DAILY;INTERVAL=3' })
+  })
+
+  it('is a to-do as typed at a time, longer than twelve hours or at a place', () => {
+    const asTyped = { todo: true, calendar: 'plan', placed: null }
+    expect(made('Study tomorrow 9:00')).toEqual(asTyped)
+    expect(made('Dinner with Anna tomorrow evening')).toEqual(asTyped)
+    expect(made('Hike 13h tomorrow')).toEqual(asTyped)
+    expect(made('Yoga every week tomorrow morning at Studio Nord', { flipped: true })).toEqual(asTyped)
+  })
+
+  it('is an event in the other calendar when it repeats at a time or names a place', () => {
+    const event = { todo: false, calendar: 'home', placed: null }
+    expect(made('Football every tue 18:00')).toEqual(event)
+    expect(made('Lunch tomorrow 12:30 at Café Rosa')).toEqual(event)
+    expect(made('Lunch tomorrow 12:30 at Café Rosa', { other: undefined })).toEqual({ ...event, calendar: 'plan' })
+  })
+
+  it('turns into the other kind when flipped', () => {
+    expect(made('Call grandma tomorrow', { flipped: true })).toEqual({ todo: false, calendar: 'home', placed: null })
+    expect(made('Football every tue 18:00', { flipped: true })).toEqual({ todo: true, calendar: 'plan', placed: null })
+  })
+
+  it('is always an event without a plan calendar', () => {
+    expect(made('Call grandma tomorrow', { plan: undefined })).toEqual({ todo: false, calendar: 'home', placed: null })
+    expect(made('Football every tue 18:00', { plan: undefined, flipped: true })).toEqual({ todo: false, calendar: 'home', placed: null })
   })
 })
 

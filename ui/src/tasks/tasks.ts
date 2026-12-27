@@ -10,7 +10,7 @@ import { computer } from '../platform'
 import { store, stored } from '../stored'
 import { dayText, describe, fixedDay, monthText, nextWeek, thisEvening, thisWeekend } from '../times'
 import { morning } from '../morning'
-import type { TaskLine } from '../typedTimes'
+import type { TaskLine } from '../../../server/text/typedTimes.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import { Task, type TaskList } from '../../../server/api/tasks.ts'
 

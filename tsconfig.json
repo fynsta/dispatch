@@ -15,6 +15,6 @@
     "types": ["node"],
     "strict": true
   },
-  "include": ["main.ts", "desktop/**/*.ts", "server/**/*.ts"],
+  "include": ["main.ts", "desktop/**/*.ts", "server/**/*.ts", "ios/readLine.ts"],
   "exclude": ["**/*.test.ts"]
 }
