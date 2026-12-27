@@ -1,5 +1,5 @@
 import * as cached from './cacheReading.ts'
-import { afterOf, newestMatches, searchPage, withPassages } from './cacheSearch.ts'
+import { newestMatches, positionOf, searchPage, withPassages } from './cacheSearch.ts'
 import { copyCursor, serverCursor } from './cursors.ts'
 import * as finding from './finding.ts'
 import { identities } from './identities.ts'
@@ -32,16 +32,16 @@ export async function bestIn(account: MailAccount, path: string, q: string) {
 }
 
 export async function searchCopyFirst(account: MailAccount, path: string, q: string, { at, most, order }: PageOfFound): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
-  const cursor = copyCursor.read(at)
-  if (cursor != null && !cached.isCopied(account.id)) return { messages: [], next: null, left: 0 }
+  const after = copyCursor.read(at)
+  if (after && !cached.isCopied(account.id)) return { messages: [], next: null, left: 0 }
   const own = await addressesForMe(account, q)
-  if (!copyCanAnswer(account, q) || serverCursor.read(at) != null) return finding.searchPage(account, path, q, at, own, most)
+  if (!copyCanAnswer(account, q) || serverCursor.read(at)) return finding.searchPage(account, path, q, at, own, most)
   const { places, copied } = await copiedPlaces(account, path, q)
-  const { messages, left } = searchPage(account.id, copied, q, { after: cursor ? JSON.parse(cursor) : null, own, most, order })
+  const { messages, left } = searchPage(account.id, copied, q, { after, own, most, order })
   const last = messages.at(-1)
   return {
     messages,
-    next: left && last ? copyCursor.write(JSON.stringify(afterOf(last))) : null,
+    next: left && last ? copyCursor.write(positionOf(last)) : null,
     left,
     ...(!at && { deeper: copied.length < places.length || tokens(q).some((t) => !t.key) }),
   }

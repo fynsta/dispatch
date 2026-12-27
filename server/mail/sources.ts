@@ -14,7 +14,7 @@ import type { Split } from './splits.ts'
 import * as cachePages from './cachePages.ts'
 import * as mailFolders from './folders.ts'
 import * as finding from './finding.ts'
-import { cursorAt, EVERY, listedId, oncePerMessage, positionAt } from './listed.ts'
+import { EVERY, listedId, oncePerMessage } from './listed.ts'
 import { isDownloading } from './downloading.ts'
 import { answeringMissing } from './answering.ts'
 import { answerableSplit } from './splitQueries.ts'
@@ -148,10 +148,8 @@ async function splitFromServer(account: MailAccount, path: string, split: Split,
 }
 
 function pageFromCopy(account: MailAccount, path: string, at: string | number | null | undefined, split: Split | null | undefined, oldest: boolean, size: number) {
-  const key = copyCursor.read(at)
-  const after = key ? positionAt(key) : null
-  const { messages, left } = cachePages.pageAfter(account.id, path, after, size, split, oldest)
+  const { messages, left } = cachePages.pageAfter(account.id, path, copyCursor.read(at), size, split, oldest)
   const last = messages.at(-1)
-  return { messages, next: left && last ? copyCursor.write(cursorAt({ date: last.woke ?? last.date, uid: last.uid })) : null, left }
+  return { messages, next: left && last ? copyCursor.write({ date: last.woke ?? last.date, uid: last.uid }) : null, left }
 }
 

@@ -10,7 +10,8 @@ import { t } from '../text/words.ts'
 import { folderPath } from './spanning.ts'
 import { data, feedsWhere, itemOf, ITEMS_WITH_FEED, type ItemRow, type ListedRow } from './store.ts'
 import type { Message } from '../api/mail.ts'
-import { cursorAt, FEEDS, listedId, positionAt, type Position } from '../mail/listed.ts'
+import { feedCursor, type Position } from '../mail/cursors.ts'
+import { FEEDS, listedId } from '../mail/listed.ts'
 
 const PAGE = 50
 const FOUND = 200
@@ -41,11 +42,12 @@ const both = (a: Condition, b: Condition): Condition => ({ sql: `${a.sql} AND ${
 
 export function page(path: string, at?: string | number | null, oldest = false, size = PAGE) {
   const where = inFolder(path)
-  const after = at ? beyond(oldest, positionAt(String(at))) : ALWAYS
+  const position = feedCursor.read(at)
+  const after = position ? beyond(oldest, position) : ALWAYS
   const rows = itemsWhere(both(where, after), oldest ? 'date ASC, uid ASC' : 'date DESC, uid DESC', size)
   const last = rows[rows.length - 1]
   const left = rows.length === size ? countWhere(both(where, beyond(oldest, last))) : 0
-  return { messages: rows.map((row) => summary(row, path)), next: left ? cursorAt(last) : null, left }
+  return { messages: rows.map((row) => summary(row, path)), next: left ? feedCursor.write({ date: last.date, uid: last.uid }) : null, left }
 }
 
 export function search(path: string, text: string, now = new Date(), most = FOUND) {

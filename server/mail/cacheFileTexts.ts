@@ -8,15 +8,15 @@ const dropUnheld = `
   DELETE FROM file_texts WHERE source = old.file_text AND NOT EXISTS (SELECT 1 FROM messages WHERE file_text <> '' AND file_text = old.file_text);`
 
 export const FILE_TEXTS = `
-  CREATE TABLE IF NOT EXISTS file_texts (id INTEGER PRIMARY KEY, source TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, text BLOB NOT NULL);
-  CREATE INDEX IF NOT EXISTS file_texts_by_source ON file_texts (source);
-  CREATE INDEX IF NOT EXISTS messages_by_source ON messages (source) WHERE source <> '';
-  CREATE INDEX IF NOT EXISTS messages_by_file_text ON messages (file_text) WHERE file_text <> '';
-  CREATE INDEX IF NOT EXISTS messages_with_files_unread ON messages (date) WHERE source <> '' AND file_text IS NULL AND files <> '[]';
-  CREATE VIRTUAL TABLE IF NOT EXISTS file_words USING fts5 (text, content = '', contentless_delete = 1, tokenize = 'unicode61 remove_diacritics 2');
-  CREATE TRIGGER IF NOT EXISTS file_texts_removed AFTER DELETE ON file_texts BEGIN DELETE FROM file_words WHERE rowid = old.id; END;
-  CREATE TRIGGER IF NOT EXISTS messages_with_files_removed AFTER DELETE ON messages WHEN old.file_text <> '' BEGIN ${dropUnheld} END;
-  CREATE TRIGGER IF NOT EXISTS messages_files_dropped AFTER UPDATE OF file_text ON messages WHEN old.file_text <> '' AND new.file_text IS NOT old.file_text BEGIN ${dropUnheld} END;`
+  CREATE TABLE file_texts (id INTEGER PRIMARY KEY, source TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, text BLOB NOT NULL);
+  CREATE INDEX file_texts_by_source ON file_texts (source);
+  CREATE INDEX messages_by_source ON messages (source) WHERE source <> '';
+  CREATE INDEX messages_by_file_text ON messages (file_text) WHERE file_text <> '';
+  CREATE INDEX messages_with_files_unread ON messages (date) WHERE source <> '' AND file_text IS NULL AND files <> '[]';
+  CREATE VIRTUAL TABLE file_words USING fts5 (text, content = '', contentless_delete = 1, tokenize = 'unicode61 remove_diacritics 2');
+  CREATE TRIGGER file_texts_removed AFTER DELETE ON file_texts BEGIN DELETE FROM file_words WHERE rowid = old.id; END;
+  CREATE TRIGGER messages_with_files_removed AFTER DELETE ON messages WHEN old.file_text <> '' BEGIN ${dropUnheld} END;
+  CREATE TRIGGER messages_files_dropped AFTER UPDATE OF file_text ON messages WHEN old.file_text <> '' AND new.file_text IS NOT old.file_text BEGIN ${dropUnheld} END;`
 
 export type Unread = { source: string; files: number }
 

@@ -117,6 +117,13 @@ describe('MessageList', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it('opens the row between its files', async () => {
+    const { rows, user, onOpen, onOpenFile } = setup(threadsOf([message({ files: [{ name: 'Q3 Board Pack.pdf', size: 1000, type: 'application/pdf' }] })]))
+    await user.click(rows()[0].querySelector('.row-files')!)
+    expect(onOpen).toHaveBeenCalledOnce()
+    expect(onOpenFile).not.toHaveBeenCalled()
+  })
+
   it('names the file a search found its words in, before the passage', async () => {
     const pdf = { name: 'Lease.pdf', size: 1000, type: 'application/pdf' }
     const photo = { name: 'IMG_4821.jpg', size: 1000, type: 'image/jpeg' }

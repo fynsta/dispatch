@@ -62,7 +62,7 @@ export async function search(account: MailAccount, path: string, query: string, 
 export async function searchPage(account: MailAccount, path: string, query: string, at: string | null = null, own: string[] = [], most = PAGE) {
   const gmail = labelsAreFolders(account)
   const { text } = scope(query)
-  const below: Record<string, number | null> | null = JSON.parse(serverCursor.read(at) ?? 'null')
+  const below = serverCursor.read(at)
   const pages = []
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
     if (below && !(folder in below)) continue
@@ -88,7 +88,7 @@ export async function searchPage(account: MailAccount, path: string, query: stri
     if (rest) (next[folder] = these.length ? these[these.length - 1].uid : (below?.[folder] ?? null)), (left += rest)
   }
   const messages = oncePerMessage(shown, (m) => m.messageId).sort(newest)
-  return { messages, next: left ? serverCursor.write(JSON.stringify(next)) : null, left }
+  return { messages, next: left ? serverCursor.write(next) : null, left }
 }
 
 export async function searchFolders(account: MailAccount, path: string, query: string) {

@@ -204,7 +204,7 @@ export function copy(accountId: string, from: string, to: string, pairs: { from:
   if (!db || !pairs.length) return
   const find = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?')
   const drop = db.prepare('DELETE FROM messages WHERE account = ? AND folder = ? AND uid = ?')
-  const { columns } = db.prepare("SELECT group_concat(name, ', ') AS columns FROM pragma_table_info('messages') WHERE name NOT IN ('account', 'folder', 'uid', 'invite')").get() as { columns: string }
+  const { columns } = db.prepare("SELECT group_concat(name, ', ') AS columns FROM pragma_table_info('messages') WHERE name NOT IN ('account', 'folder', 'uid')").get() as { columns: string }
   const clone = db.prepare(`INSERT INTO messages (account, folder, uid, ${columns}) SELECT account, ?, ?, ${columns} FROM messages WHERE rowid = ? RETURNING rowid`)
   const refs = db.prepare('INSERT INTO refs (message, account, ref) SELECT ?, account, ref FROM refs WHERE message = ?')
   const pictures = db.prepare('INSERT INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')

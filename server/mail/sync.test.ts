@@ -294,7 +294,7 @@ describe('how long mail is kept', () => {
     updateSettings({ keepOriginals: 365 })
     host.add('INBOX', mails())
     await sync.soon(account, 'INBOX')
-    const original = (uid) => cache.keptSource(account.id, 'INBOX', uid)
+    const original = (uid) => cacheSources.keptSource(account.id, 'INBOX', uid)
     expect(original(2)).not.toBeNull()
     updateSettings({ keepMail: 90 })
     trimMail()
@@ -309,7 +309,7 @@ describe('how long mail is kept', () => {
   })
 
   describe('as mail grows older', () => {
-    const piecesKept = () => ({ text: Boolean(kept(1).body), html: Boolean(kept(1).html), original: Boolean(cache.keptSource(account.id, 'INBOX', 1)) })
+    const piecesKept = () => ({ text: Boolean(kept(1).body), html: Boolean(kept(1).html), original: Boolean(cacheSources.keptSource(account.id, 'INBOX', 1)) })
     const ALL = { text: true, html: true, original: true }
     const NONE = { text: false, html: false, original: false }
 

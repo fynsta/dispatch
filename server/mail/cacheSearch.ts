@@ -8,14 +8,13 @@ import { attachedBytes, oncePerMessage, oncePerMessageIn } from './listed.ts'
 import { passageInMessage, passageOfFile } from './passages.ts'
 import { withWoke } from './woken.ts'
 import type { SearchOrder, Summary } from '../api/mail.ts'
+import type { Position } from './cursors.ts'
 
 const FOUND = 200
 
 export type Place = { path: string; outOf?: string | null }
 
-export type After = { date: string; uid: number; folder?: string; id?: string | null; bytes?: number }
-
-export const afterOf = (last: Summary): After => ({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId, bytes: attachedBytes(last) })
+export const positionOf = (last: Summary): Position => ({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId, bytes: attachedBytes(last) })
 
 export function withAddress(accountId: string, address: string, skip: string[] = []) {
   const db = database()
@@ -44,7 +43,7 @@ function matchingIn(accountId: string, places: Place[], text: string, now: Date,
   return allOf([{ sql: 'account = ?', params: [accountId] }, anyOf(places.map(inPlace)), matching(text, now, own)])
 }
 
-type Falling = { keys: string[]; at: (after: After) => (string | number)[] }
+type Falling = { keys: string[]; at: (after: Position) => (string | number)[] }
 
 const NEWEST: Falling = { keys: ['date', 'uid', 'folder'], at: ({ date, uid, folder = '' }) => [date, uid, folder] }
 const LARGEST: Falling = {
@@ -53,13 +52,13 @@ const LARGEST: Falling = {
 }
 
 const byFalling = ({ at }: Falling) => (a: Summary, b: Summary) => {
-  const [first, second] = [at(afterOf(a)), at(afterOf(b))]
+  const [first, second] = [at(positionOf(a)), at(positionOf(b))]
   const differs = first.findIndex((value, i) => value !== second[i])
   if (differs < 0) return 0
   return first[differs] < second[differs] ? 1 : -1
 }
 
-const beyond = ({ keys, at }: Falling, after: After): Condition => ({
+const beyond = ({ keys, at }: Falling, after: Position): Condition => ({
   sql: `(${keys.join(', ')}) < (${marks(keys)}) AND (? = '' OR coalesce(message_id, '') != ?)`,
   params: [...at(after), after.id ?? '', after.id ?? ''],
 })
@@ -72,7 +71,7 @@ export function newestMatches(accountId: string, places: Place[], text: string, 
   return withWoke(accountId, oncePerMessageIn(places.map((p) => p.path), rows.map(summary)))
 }
 
-export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND, order }: { after?: After | null; own?: string[]; now?: Date; most?: number; order?: SearchOrder } = {}): { messages: Summary[]; left: number } {
+export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND, order }: { after?: Position | null; own?: string[]; now?: Date; most?: number; order?: SearchOrder } = {}): { messages: Summary[]; left: number } {
   const db = database()
   if (!db || !places.length) return { messages: [], left: 0 }
   const folders = places.map((p) => p.path)
@@ -92,7 +91,7 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
 }
 
 function countBeyond(falling: Falling, last: Summary, found: Condition) {
-  const rest = allOf([found, beyond(falling, afterOf(last))])
+  const rest = allOf([found, beyond(falling, positionOf(last))])
   return counted(database()!.prepare(`SELECT count(DISTINCT coalesce(message_id, folder || ' ' || uid)) AS n FROM messages WHERE ${rest.sql}`).get(...rest.params))
 }
 

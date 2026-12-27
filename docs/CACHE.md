@@ -21,7 +21,7 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 
 Beside the database, `cache/sources` holds recent mail as it came, a gzipped file each, which a message's `source` column names (`cacheSources.ts`): gigabytes of it, which a database wouldn't give back to the disk once let go of. Several rows may name one file, as a message moved keeps it; a file no row names goes when the copy opens and after a sync that saw messages go (`sweepSources`).
 
-The schema has a version (`PRAGMA user_version`). A copy of any other version is dropped, files and all, and synced again, since all of it can be fetched again, and a change to what is kept, or how it is worked out, counts the version up. The one exception is a change that only adds, which a copy of the version just before takes in place (`MIGRATIONS` in `cacheSchema.ts`), so that a year of mail is not fetched again for it: Gmail's IDs came so.
+The schema has a version (`PRAGMA user_version`). A copy of any other version is dropped, files and all, and synced again, since all of it can be fetched again, and a change to what is kept, or how it is worked out, counts the version up. Only what is waiting to reach the server (`waiting`) stays, as it is nowhere else.
 
 ## What is kept
 

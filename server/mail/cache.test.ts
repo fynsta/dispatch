@@ -12,7 +12,6 @@ import * as cacheAi from './cacheAi.ts'
 import * as cachedLabels from './cacheLabels.ts'
 import * as cached from './cacheReading.ts'
 import { database } from './cacheDb.ts'
-import { foldSql } from '../store.ts'
 import { keepSavedNames } from '../contacts/saved-names.ts'
 import * as cachePages from './cachePages.ts'
 import * as cacheSearch from './cacheSearch.ts'
@@ -299,6 +298,13 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'Archive', 0, 50)[0].action).toEqual({ name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' })
   })
 
+  it('does not read a moved invitation again', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, meeting: true }), record({ uid: 2, meeting: true })])
+    cache.putInvitesRead('a', 'INBOX', new Map([[1, true]]))
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }, { from: 2, to: 10 }])
+    expect(cache.wantingInvites('a', 'Archive', 10)).toEqual([10])
+  })
+
   it('remembers what separates folders on each account', () => {
     cache.saveFolderList('a', [{ path: 'INBOX' }], '.')
     expect(cached.folderDelimiter('a')).toBe('.')
@@ -335,7 +341,7 @@ describe('the copy of mail', () => {
   })
 
   it('starts again when the copy was made by another version', () => {
-    for (const version of [14, 999]) {
+    for (const version of [30, 999]) {
       cache.put('a', 'INBOX', [record({ uid: 1, attachment: true })])
       cacheSources.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Kept\r\n\r\nHi\r\n')]]))
       cache.close()
@@ -350,46 +356,9 @@ describe('the copy of mail', () => {
     expect(search('fresh')).toEqual(['Fresh'])
   })
 
-  it('finds mail an older copy kept with HTML alone by its words', () => {
-    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Boarding pass', body: '' }), record({ uid: 2, subject: 'Plain', body: 'budget' })])
-    cache.putHtml(account, 'INBOX', new Map([[1, '<p>AZ 641</p>']]))
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.function('fold', { deterministic: true }, foldSql)
-    db.exec("INSERT INTO text (text) VALUES ('delete-all'); INSERT INTO text (rowid, subject, people, body) SELECT rowid, fold(subject), fold(people), fold(body) FROM messages; PRAGMA user_version = 29")
-    db.close()
-    cache.open(dir)
-    expect(search('"AZ 641"')).toEqual(['Boarding pass'])
-    expect(search('budget')).toEqual(['Plain'])
-  })
-
   it('keeps whom a forward passes on mail from', () => {
-    const forward = '---------- Forwarded message ---------\nFrom: Anna Becker <anna@example.org>\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\nHi'
-    cache.put('a', 'INBOX', [record({ uid: 1, origin: { name: 'Anna Becker', address: 'anna@example.org' } }), record({ uid: 2, subject: 'Fwd: Kept', body: forward }), record({ uid: 3 })])
-    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 16')
-    db.close()
-    cache.open(dir)
-    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
-  })
-
-  it('gives people in an old copy their names as a person writes them', () => {
-    const weber = { name: 'Weber, Clara', address: 'clara@example.org' }
-    cache.put('a', 'INBOX', [record({ uid: 1, from: weber, to: [{ name: "An: 'Mila Krause'", address: 'mila@example.org' }], cc: [{ name: 'Haas-Lindner, Ida', address: 'ida@example.org' }, { name: 'Roth, Eva', address: 'eva@example.org' }] })])
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN headers; PRAGMA user_version = 23')
-    db.close()
-    cache.open(dir)
-    const m = cached.kept('a', 'INBOX', 1)!
-    expect([m.from, m.to, m.cc]).toEqual([
-      { name: 'Clara Weber', address: 'clara@example.org' },
-      [{ name: 'Mila Krause', address: 'mila@example.org' }],
-      [{ name: 'Ida Haas-Lindner', address: 'ida@example.org' }, { name: 'Eva Roth', address: 'eva@example.org' }],
-    ])
-    expect(search('from:"clara weber"')).toEqual(['Hello'])
+    cache.put('a', 'INBOX', [record({ uid: 1, origin: { name: 'Anna Becker', address: 'anna@example.org' } }), record({ uid: 2 })])
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
   })
 
   it('names people as they are saved now', () => {
@@ -402,12 +371,7 @@ describe('the copy of mail', () => {
   })
 
   it('keeps whether mail is about a meeting, and asks for older mail newest first', () => {
-    cache.put('a', 'INBOX', [record({ uid: 1, meeting: true }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z', meeting: false })])
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 19')
-    db.close()
-    cache.open(dir)
+    cache.put('a', 'INBOX', [record({ uid: 1 }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z' })])
     cache.put('a', 'INBOX', [record({ uid: 3, date: '2026-10-03T10:00:00.000Z', meeting: false })])
     expect(cache.wantingMeetings('a', 'INBOX', 10)).toEqual([2, 1])
     cache.putMeetings('a', 'INBOX', new Map([[1, true], [2, false]]))
@@ -416,14 +380,8 @@ describe('the copy of mail', () => {
     expect(cacheSearch.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.meeting])).toEqual([[3, false], [2, false], [1, true]])
   })
 
-  it('keeps a copy made before Gmail’s IDs', () => {
-    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept' })])
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN email_id; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 15')
-    db.close()
-    cache.open(dir)
-    expect(search('kept')).toEqual(['Kept'])
+  it('wants Gmail’s IDs of mail kept without one', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1 })])
     expect(cacheGmail.wantingEmailIds('a', 'INBOX', 10)).toEqual([1])
     cacheGmail.putEmailIds('a', 'INBOX', new Map([[1, '17']]))
     expect(cacheGmail.wantingEmailIds('a', 'INBOX', 10)).toEqual([])
@@ -1103,7 +1061,7 @@ describe('the largest first', () => {
       const page = largest({ after, most: 2 })
       uids.push(...page.messages.map((m) => m.uid))
       if (!page.left) break
-      after = cacheSearch.afterOf(page.messages.at(-1))
+      after = cacheSearch.positionOf(page.messages.at(-1))
     }
     expect(uids).toEqual([6, 4, 2, 3, 1, 5, 7])
   })

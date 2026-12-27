@@ -1,7 +1,6 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { docxOf, mailWith, pdfOf, type Attached } from '../../test/files.ts'
 import * as cache from './cache.ts'
@@ -50,19 +49,6 @@ describe('searching the text of attachments', () => {
     expect(found('notice')).toEqual([])
     await readFileTexts()
     expect([found('notice'), found('"notice period"'), found('"period notice"'), found('kundig')]).toEqual([[1], [1], [], [2]])
-  })
-
-  it('reads what an older copy kept', async () => {
-    keep(1, [await lease()])
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`DROP TRIGGER messages_with_files_removed; DROP TRIGGER messages_files_dropped; DROP TABLE file_texts; DROP TABLE file_words;
-      DROP INDEX messages_by_source; DROP INDEX messages_by_file_text; DROP INDEX messages_with_files_unread;
-      ALTER TABLE messages DROP COLUMN file_text; PRAGMA user_version = 30`)
-    db.close()
-    cache.open(dir)
-    await readFileTexts()
-    expect(found('notice')).toEqual([1])
   })
 
   it('joins words of the message with words of its files', async () => {

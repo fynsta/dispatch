@@ -349,7 +349,7 @@ function RowFile({ file: { name, type }, onOpen }: { file: { name: string; type:
 function RowFiles({ files: [first, ...more], onOpenFile }: { files: Files; onOpenFile: (message: Summary, name: string) => void }) {
   const open = ({ message, name }: Files[number]) => onOpenFile(message, name)
   return (
-    <span className="row-files" onClick={(e) => e.stopPropagation()}>
+    <span className="row-files">
       <RowFile file={first} onOpen={() => open(first)} />
       {more.length > 0 && (
         <button className="row-files-more" {...fileOpener(more[0].name, () => open(more[0]))}>

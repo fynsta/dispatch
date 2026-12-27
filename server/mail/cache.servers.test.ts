@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { ImapFlow } from 'imapflow'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eventually, raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
+import { copyCursor } from './cursors.ts'
 import * as cache from './cache.ts'
 import * as cacheSources from './cacheSources.ts'
 import * as cached from './cacheReading.ts'
@@ -306,7 +307,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(first.messages).toHaveLength(50)
     const last = first.messages.at(-1)
     expect(last.subject).toBe('Offer 49')
-    expect(first.cursor).toEqual({ [account.id]: `cache:${last.date} ${last.uid}` })
+    expect(first.cursor).toEqual({ [account.id]: copyCursor.write({ date: last.date, uid: last.uid }) })
     expect(first.left).toBe(5)
     const second = await api(`messages?${query({ account: account.id, folder: 'Junk', cursor: JSON.stringify(first.cursor) })}`)
     expect(second.messages.map((m) => m.subject)).toEqual(['Offer 50', 'Offer 51', 'Offer 52', 'Offer 53', 'Offer 54'])

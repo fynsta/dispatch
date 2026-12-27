@@ -304,7 +304,7 @@ export type Muted = v.InferOutput<typeof Muted>
 /** A conversation that a saved draft replies to: the Message-IDs it replies to, and the host's thread ID if any. */
 export const DraftReply = v.object({ threadId: v.nullable(v.string()), ids: v.array(v.string()) })
 export type DraftReply = v.InferOutput<typeof DraftReply>
-/** Where each account's next page starts: a message number on the server, or `cache:` plus the number loaded from the local copy. */
+/** Where each account's next page starts: a message number on the server, or a string from the page before, to send back as it came. */
 export const Cursor = v.record(v.string(), v.union([v.number(), v.string()]))
 export type Cursor = v.InferOutput<typeof Cursor>
 /**

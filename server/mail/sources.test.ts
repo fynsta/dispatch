@@ -11,6 +11,7 @@ import { saveAccount } from '../accounts/accounts.ts'
 import * as oauth from '../accounts/oauth.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
+import { copyCursor } from './cursors.ts'
 import * as cache from './cache.ts'
 import * as cacheSources from './cacheSources.ts'
 import * as reach from '../net/reach.ts'
@@ -349,8 +350,8 @@ describe('a page asked for by the copy’s cursor once the copy is gone', () => 
   it('is the end of the list, not an error', async () => {
     host.add('INBOX', { subject: 'Hello' })
     const source = sourceOf(account.id)
-    await expect(source.page('INBOX', 'cache:2026-10-01T10:00:00.000Z 3')).resolves.toMatchObject({ messages: [], next: null })
-    const at = `cache:${JSON.stringify({ date: '2026-10-01T10:00:00.000Z', uid: 3, folder: 'INBOX', id: null })}`
+    const at = copyCursor.write({ date: '2026-10-01T10:00:00.000Z', uid: 3, folder: 'INBOX', id: null })
+    await expect(source.page('INBOX', at)).resolves.toMatchObject({ messages: [], next: null })
     await expect(source.search('INBOX', 'hello', { at })).resolves.toMatchObject({ messages: [], next: null })
   })
 })
