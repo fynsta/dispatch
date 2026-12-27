@@ -43,6 +43,14 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   await replace(document.querySelectorAll('.account-server-port input')[1], String(servers.smtp))
   await click(button(/^Add account$/))
 
+  await until('the question', () => button(/^Mail only/))
+  const rail = () => [...document.querySelectorAll('.section-rail button')].map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()).join(', ')
+  seen.push(`asked: ${$('.confirm').innerText.replace(/\s+/g, ' ').trim()}; rail: ${rail()}`)
+  await say('Then it asks once whether to use the calendar too', 2600)
+  await click(button(/^Mail only/))
+  await until('the rail without Calendar', () => !/Calendar/.test(rail()))
+  seen.push(`mail only → rail: ${rail()}`)
+
   await until('the tour', () => $('.tour-card') && $('.list .list-row[data-selected]'))
   await sleep(900)
   seen.push(`tour: ${tour()} (${$('.tour-card .muted').textContent})`)

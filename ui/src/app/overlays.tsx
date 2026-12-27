@@ -17,7 +17,7 @@ import { AiSettings } from '../settings/Ai'
 import { AskMail } from '../ai/AskMail'
 import { IdentitySettings } from '../settings/Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from '../settings/Mailbox'
-import { Confirm } from '../components/Confirm'
+import { Ask, Confirm } from '../components/Confirm'
 import { Palette, type Command } from '../components/Palette'
 import { SectionHeading, SettingsWindow } from '../settings/Settings'
 import { AdvancedSettings } from '../settings/Advanced'
@@ -113,6 +113,8 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
   const { showResults } = scope.nav
   const { foundWhileTyping } = scope
+  const { turnSection } = scope.settingsOps
+  const { setTouring } = scope.tour
   const { bookable } = booking
   const { accounts, sections } = scope
   const accountsOf = (ids: string[]) => accounts.filter((a) => ids.includes(a.id))
@@ -182,6 +184,16 @@ function sheetOverlays(scope: AppOverlaysScope) {
         <NewContactSheet places={people.contactPlaces()} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={closeOverlay} />
       )}
       {overlay?.name === 'duplicates' && <DuplicateContacts accounts={accounts} version={people.peopleVersion} onMerged={people.merged} onClose={closeOverlay} />}
+      {overlay?.name === 'used-for' && (
+        <Ask
+          title={t('Use Dispatch for')}
+          answers={[
+            { label: t('Mail only'), key: 'M', run: () => turnSection('calendar', false) },
+            { label: t('Mail and Calendar'), key: 'C', main: true, run: calendar.calendarOn ? undefined : () => turnSection('calendar', true) },
+          ]}
+          onClose={() => (closeOverlay(), setTouring('window'))}
+        />
+      )}
       {calendar.dialogs.element}
       {calendar.eventsInput}
       {people.contactsInput}

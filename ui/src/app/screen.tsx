@@ -39,6 +39,7 @@ export type Overlay =
   | { name: 'save-contact'; account: Account; title: string; error: ServerError; retry: () => void }
   | { name: 'new-contact' }
   | { name: 'duplicates' }
+  | { name: 'used-for' }
   | null
 
 export type Undo = { run: () => Promise<void> | void }
