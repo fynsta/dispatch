@@ -5,7 +5,8 @@ import type { DraftReply, Folders, MailingList, Muted } from '../../../server/ap
 import type { Person } from '../../../server/api/person.ts'
 import { keepsLabelWhenDone, providerOf } from '../../../server/mail/providers.ts'
 import { mutes } from '../../../server/mail/muting.ts'
-import { mayIn, roleIn } from '../../../server/mail/foldernames.ts'
+import { deletesForGood, mayIn, roleIn } from '../../../server/mail/foldernames.ts'
+import { folderName } from './folders'
 
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 
@@ -18,6 +19,10 @@ export type Known = {
   isOwn: (p: Person) => boolean
 }
 
+export type Mark = 'seen' | 'starred'
+
+type Placed = { accountId: string; folder: string }
+
 export const isFeed = (x: { accountId: string }) => x.accountId === FEEDS
 
 export function feedsCannot(list: { accountId: string }[], saying: string, notify: (text: string) => void) {
@@ -27,10 +32,15 @@ export function feedsCannot(list: { accountId: string }[], saying: string, notif
 }
 
 export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn }: Known) {
-  const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.at(m.folder)
-  const roleOf = (m: { accountId: string; folder: string }) => roleIn(folderOf(m))
-  const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
-  const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
+  const folderOf = (m: Placed) => folders[m.accountId]?.at(m.folder)
+  const folderNameOf = (m: Placed) => {
+    const folder = folderOf(m)
+    return folder ? folderName(folder) : m.folder
+  }
+  const roleOf = (m: Placed) => roleIn(folderOf(m))
+  const goesForGood = (m: Placed) => deletesForGood(folderOf(m))
+  const mayMove = (list: Placed[]) => list.every((m) => mayIn(folderOf(m), 'move'))
+  const mayMark = (list: Placed[], name: Mark) => list.every((m) => mayIn(folderOf(m), name === 'seen' ? 'seen' : 'flag'))
   const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
   const accountOf = (accountId?: string) => accounts?.find((a) => a.id === accountId)
   const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accountOf(t.accountId)?.via))
@@ -49,8 +59,8 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   const isDone = (t: Thread) => viewRole === 'archive' || roleOf(t) === 'archive'
   const hasDoneFolder = (t: Thread) => isFeed(t) || !folders[t.accountId] || Boolean(folders[t.accountId].destinationFrom(t.folder, 'archive'))
   const isDoneUnshared = (t: Thread) => isShared([t]) && !hasDoneFolder(t)
-  const isDoneless = (t: Thread) =>
-    isDraft(t) || isDone(t) || viewRole === 'all' || ['sent', 'all', 'spam', 'trash'].includes(roleOf(t) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move')) || isDoneUnshared(t)
+  const mayMarkDone = (t: Thread) =>
+    !isDraft(t) && !isDone(t) && viewRole !== 'all' && !['sent', 'all', 'spam', 'trash'].includes(roleOf(t) ?? '') && (isFeed(t) || mayMove([t])) && !isDoneUnshared(t)
 
   const hasDraft = (t: Thread) =>
     !isDrafts(t) &&
@@ -69,5 +79,7 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   }
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
-  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
+  return { folderOf, folderNameOf, roleOf, goesForGood, mayMove, mayMark, mayMarkDone, isShared, snoozesHere, labelsOf, hasLabels, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
 }
+
+export type ThreadFacts = ReturnType<typeof threadFacts>

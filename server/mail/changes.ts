@@ -4,7 +4,7 @@ import * as log from '../log.ts'
 import { anyOf } from './criteria.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
-import { destinationFor, folderFor, noFolder, roleOf } from './folders.ts'
+import { destinationFor, folderFor, roleOf } from './folders.ts'
 import { about, expand, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import { labelsAreFolders } from './providers.ts'
 import type { ImapFlow, SearchObject } from 'imapflow'
@@ -25,9 +25,7 @@ export async function setFlag(account: MailAccount, path: string, uids: number[]
 
 export async function move(account: MailAccount, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
-  const role = (to.role as string)
-  const destination = to.path ?? (await destinationFor(account, path, role))
-  if (!destination) throw noFolder(account, role)
+  const destination = to.path ?? (await destinationFor(account, path, to.role as string))
   const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {
     await toldOf(account, client, path, messages.map((m) => m.uid))

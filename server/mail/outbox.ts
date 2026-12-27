@@ -26,7 +26,7 @@ import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder, Moved } from '../api/mail.ts'
 import type { ServerEvent } from '../events.ts'
 import type { ImapFlow } from 'imapflow'
-import { affectsWholeFolder, changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
+import { affectsWholeFolder, changesFolderList, changesFolders, describe, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type DiscardAction, type Flag, type FlagAction, type MoveAction, type RestoreAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
 import * as categories from './categories.ts'
@@ -144,8 +144,7 @@ export async function move(account: Account, path: string, messages: { uid: numb
     })
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
-  const destination = to.path ?? (await mailFolders.destinationFor(account, path, (to.role as string)))
-  if (!destination) throw mailFolders.noFolder(account, to.role as string)
+  const destination = to.path ?? (await mailFolders.destinationFor(account, path, to.role as string))
   const uids = messages.map((m) => m.uid)
   const subjects = subjectsOf(account, path, uids)
   const uidvalidity = validity(account.id, path)
@@ -153,7 +152,7 @@ export async function move(account: Account, path: string, messages: { uid: numb
   if (destination === path) {
     if (to.role !== 'trash') return null
     if (!to.forGood) throw refusal(409, t('Mail in Trash or Spam would be deleted for good. Delete it in Dispatch.'))
-    const gone =messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
+    const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
     keep(() => {
       cache.remove(account.id, path, uids)
       return { kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity, ...gmail() }
@@ -340,19 +339,20 @@ function putBackInCopy(action: Action) {
     if (action.keep) cache.remove(accountId, to, messages.map((m) => m.stand))
   }
   if (action.gmail) gmailCopy.putBack(getAccount(accountId), action.gmail)
-  if (changesFolders(action)) {
-    const account = getAccount(accountId)
-    const list = mailFolders.keptFolders(account)
-    if (action.kind === 'make') mailFolders.keepFolders(account, list.filter((f: Folder) => f.path !== action.path))
-    if (action.kind === 'delete') mailFolders.keepFolders(account, [...list, ...action.folders])
-    if (action.kind === 'rename') {
-      const delimiter = mailFolders.delimiterOf(accountId)
-      const back = { path: action.from, ...placeOf(action.from, delimiter) }
-      cache.renameFolder(accountId, action.to, action.from, delimiter)
-      mailFolders.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
-    }
-  }
+  if (changesFolders(action)) putFoldersBack(action)
   return back
+}
+
+function putFoldersBack(action: Action) {
+  const account = getAccount(action.accountId)
+  const list = mailFolders.keptFolders(account)
+  if (action.kind === 'make') mailFolders.keepFolders(account, list.filter((f) => f.path !== action.path))
+  if (action.kind === 'delete') mailFolders.keepFolders(account, [...list, ...action.folders])
+  if (action.kind === 'rename') {
+    const delimiter = mailFolders.delimiterOf(account.id)
+    cache.renameFolder(account.id, action.to, action.from, delimiter)
+    mailFolders.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, { path: action.from, ...placeOf(action.from, delimiter) }))
+  }
 }
 
 export function forget(accountId: string) {
@@ -510,33 +510,15 @@ async function replay(account: Account, action: Action) {
   } else if (action.kind === 'label') {
     await (providerOf(account).labels === 'categories' ? categories.label : changes.label)(account, action.conversations, action)
   } else if (action.kind === 'discard') {
-    if (!given(action.uid)) return
-    if (action.read) {
-      const raw = await mailMessages.original(account, action.folder, action.uid).catch((error) => (reach.unreachable(error) ? Promise.reject(error) : null))
-      if (raw) for (const listener of discarding) listener(action.id, raw)
-    }
-    await drafts.discardDraft(account, { folder: action.folder, uid: action.uid })
+    await discardOnServer(account, action)
   } else if (action.kind === 'empty') {
     await changes.emptyFolder(account, action.folder)
   } else if (action.kind === 'color') {
     await folderPaths.setFolderColor(account, action.path, action.color)
   } else if (action.kind === 'move') {
-    const present = action.messages.filter((m): m is MoveAction['messages'][number] & { was: number } => given(m.was))
-    if (!present.length) return
-    const items = present.map((m) => ({ uid: m.was, messageId: m.messageId }))
-    if (action.destination === action.folder) return void (await changes.move(account, action.folder, items, action.to))
-    const record = await changes.move(account, action.folder, items, { path: action.destination })
-    const find = (messageId: string) => changes.uidFor(account, action.destination, messageId).catch((error) => (log.warn('outbox: could not find a message moved', { account: account.id, error }), null))
-    for (const m of present) {
-      const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await find(m.messageId) : null)
-      if (!m.kept) settle(account.id, action.destination, m.uid, uid ?? null)
-    }
-    void junkReport.reportMoved(account, action.folder, action.destination, present.map((m) => m.messageId))
+    await moveOnServer(account, action)
   } else if (action.kind === 'restore') {
-    const { from, to, messages } = action.move
-    const restored = await changes.restore(account, { from, to, messages: messages.map(({ was, uid, messageId }) => ({ was, uid: given(uid) ? uid : null, messageId })) })
-    for (const m of messages) settle(account.id, to, m.stand, restored.find((r: { was: number; uid?: number | null }) => r.was === m.was)?.uid ?? null)
-    void junkReport.reportMoved(account, from, to, messages.map((m) => m.messageId))
+    await restoreOnServer(account, action)
   } else if (action.kind === 'make') {
     await folderEdits.makeFolderOnServer(account, action.path, action.role)
   } else if (action.kind === 'rename') {
@@ -547,6 +529,35 @@ async function replay(account: Account, action: Action) {
     await folderEdits.deleteFoldersOnServer(account, action.paths)
     emit({ type: 'folders', accountId: account.id, moved: action.paths.map((from) => ({ from, to: null })) })
   }
+}
+
+async function discardOnServer(account: Account, { id, folder, uid, read }: DiscardAction) {
+  if (!given(uid)) return
+  if (read) {
+    const raw = await mailMessages.original(account, folder, uid).catch((error) => (reach.unreachable(error) ? Promise.reject(error) : null))
+    if (raw) for (const listener of discarding) listener(id, raw)
+  }
+  await drafts.discardDraft(account, { folder, uid })
+}
+
+async function moveOnServer(account: Account, { folder, to, destination, messages }: MoveAction) {
+  const present = messages.filter((m): m is MoveAction['messages'][number] & { was: number } => given(m.was))
+  if (!present.length) return
+  const items = present.map((m) => ({ uid: m.was, messageId: m.messageId }))
+  if (destination === folder) return void (await changes.move(account, folder, items, to))
+  const record = await changes.move(account, folder, items, { path: destination })
+  const find = (messageId: string) => changes.uidFor(account, destination, messageId).catch((error) => (log.warn('outbox: could not find a message moved', { account: account.id, error }), null))
+  for (const m of present) {
+    const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await find(m.messageId) : null)
+    if (!m.kept) settle(account.id, destination, m.uid, uid ?? null)
+  }
+  void junkReport.reportMoved(account, folder, destination, present.map((m) => m.messageId))
+}
+
+async function restoreOnServer(account: Account, { move: { from, to, messages } }: RestoreAction) {
+  const restored = await changes.restore(account, { from, to, messages: messages.map(({ was, uid, messageId }) => ({ was, uid: given(uid) ? uid : null, messageId })) })
+  for (const m of messages) settle(account.id, to, m.stand, restored.find((r) => r.was === m.was)?.uid ?? null)
+  void junkReport.reportMoved(account, from, to, messages.map((m) => m.messageId))
 }
 
 const validity = (accountId: string, path: string) => cached.folder(accountId, path)?.uidvalidity ?? null

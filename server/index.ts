@@ -1,6 +1,7 @@
 import express from 'express'
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
+import { authorizing } from './authorizing.ts'
 import { findAccount, getAccount, listAccounts } from './accounts/accounts.ts'
 import { windowsShown } from './onScreen.ts'
 import { onSettingsChanged, settings } from './settings.ts'
@@ -14,7 +15,6 @@ import * as log from './log.ts'
 import { setPlatform, type Platform } from './platform.ts'
 import { pictureOf } from './contacts/pictures.ts'
 import * as reach from './net/reach.ts'
-import { isLoopback } from './net/public-only.ts'
 import { reputation } from './trust/reputation.ts'
 import { startRunning, type Running } from './running.ts'
 import * as schedule from './mail/schedule.ts'
@@ -29,7 +29,7 @@ import { routes as session } from './api/session.ts'
 import { trustRoutes } from './routes/trust.ts'
 import { composeRoutes } from './routes/compose.ts'
 import { mailRoutes } from './routes/mail.ts'
-import { filesRoutes, isHanded } from './routes/files.ts'
+import { filesRoutes } from './routes/files.ts'
 import { calendarRoutes } from './routes/calendar.ts'
 import { desktopRoutes } from './routes/desktop.ts'
 import { laterRoutes } from './routes/later.ts'
@@ -48,7 +48,6 @@ import type { NextFunction as Next, Request as Req, Response as Res } from 'expr
 import type { Abilities } from './api/desktop.ts'
 import type { AddressInfo } from 'node:net'
 import * as connections from './mail/connections.ts'
-import { MINUTE_MS } from './text/dates.ts'
 
 type Options = Omit<Running, 'broadcast' | 'tell' | 'bookingPages'> & {
   platform?: Platform
@@ -115,45 +114,10 @@ export async function startServer({
 
   if (bookingPages) servePages(app, { trustProxy })
 
-  const digest = (text: unknown) => createHash('sha256').update(String(text)).digest()
-  const matching = (secret: string) => {
-    const expected = digest(secret)
-    return (given: unknown) => typeof given === 'string' && timingSafeEqual(digest(given), expected)
-  }
-  const isToken = matching(token)
-  const asFile = (req: Req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && isHanded(String(req.query.selection))
-  const shortcutsKey = randomBytes(24).toString('base64url')
-  const isShortcutsKey = matching(shortcutsKey)
-  const SHORTCUTS_READ = ['/shortcuts/accounts', '/shortcuts/unread', '/shortcuts/find']
-  const fromShortcuts = (req: Req) => req.method === 'GET' && SHORTCUTS_READ.includes(req.path) && isShortcutsKey(req.get('x-dispatch-shortcuts'))
-  // Cookies are scoped by host only, so the name includes the port.
-  const cookieName = () => `dispatch-${listeningPort}`
-  const fromCookie = (req: Req) => {
-    if (req.method !== 'GET') return undefined
-    const found = (req.get('cookie') ?? '').split(/;\s*/).find((cookie: string) => cookie.startsWith(`${cookieName()}=`))
-    try {
-      return found && decodeURIComponent(found.slice(cookieName().length + 1))
-    } catch {
-      return undefined
-    }
-  }
-  const wrong: Map<string, number[]> = new Map()
-  const wrongLately = (ip: string) => (wrong.get(ip) ?? []).filter((at) => at > Date.now() - 10 * MINUTE_MS)
-  app.use('/api', (req: Req, res: Res, next: Next) => {
-    const ip = req.ip ?? ''
-    if (!isLoopback(ip) && wrongLately(ip).length >= 20) return res.status(429).json({ error: t('Too many wrong tokens from here. Try again in a few minutes.') })
-    if (isToken(req.get('x-dispatch-token') ?? fromCookie(req)) || asFile(req) || fromShortcuts(req)) return next()
-    if (!isLoopback(ip)) {
-      wrong.set(ip, [...wrongLately(ip), Date.now()])
-      if (wrong.size > 10_000) for (const ip of wrong.keys()) if (!wrongLately(ip).length) wrong.delete(ip)
-    }
-    res.status(401).json({ error: t('Not authorized.') })
-  })
+  const { shortcutsKey, authorize, startSession } = authorizing({ token, listening: () => listeningPort })
+  app.use('/api', authorize)
   const sessionApp = serving(app, session)
-  sessionApp.post('/api/session', (req, res) => {
-    if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorized.') })
-    res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
-  })
+  sessionApp.post('/api/session', startSession)
 
   sessionApp.get('/api/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()

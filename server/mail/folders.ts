@@ -5,7 +5,7 @@ import * as cached from './cacheReading.ts'
 import { EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, placeOf, roleByName, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
-import { about, imap, type MailAccount } from './imap.ts'
+import { about, imap, sendCommand, type MailAccount } from './imap.ts'
 import { labelsAreFolders, providerOf } from './providers.ts'
 import type { ImapFlow, ListResponse, NamespaceObject, StatusObject } from 'imapflow'
 import { Folders, type Folder } from '../api/mail.ts'
@@ -113,9 +113,8 @@ async function rightsIn(client: ImapFlow, path: string) {
   if (!client.capabilities?.has('ACL')) return null
   let rights: string | null = null
   try {
-    // A raw command needs the folder name as the host has it (modified UTF-7 on IMAP4rev1); ImapFlow's own commands encode it. `exec` is missing from its types.
-    const response = await (client as any).exec('MYRIGHTS', [{ type: 'STRING', value: encodePath(client, path) }], { untagged: { MYRIGHTS: async (u: { attributes?: { value?: unknown }[] }) => void (rights = String(u.attributes?.[1]?.value ?? '')) } })
-    response.next()
+    // A raw command needs the folder name as the host has it (modified UTF-7 on IMAP4rev1); ImapFlow's own commands encode it.
+    await sendCommand(client, 'MYRIGHTS', [{ type: 'STRING', value: encodePath(client, path) }], { MYRIGHTS: async ({ attributes }) => void (rights = String(attributes?.[1]?.value ?? '')) })
   } catch {}
   return rights
 }
@@ -231,11 +230,12 @@ export const noFolder = (account: MailAccount, role: string) => new Error(t('{ac
 const ROLE_WORDS: Record<string, string> = { inbox: phrase('inbox'), archive: phrase('Done folder'), trash: phrase('Trash'), spam: phrase('Spam folder') }
 
 export async function destinationFor(account: MailAccount, path: string, role: string) {
-  const list = await knownFolders(account)
-  const destination = list.destinationFrom(path, role)?.path
-  const shared = list.at(path)?.shared
-  if (shared && !destination) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
-  return destination
+  const folders = await knownFolders(account)
+  const destination = folders.destinationFrom(path, role)
+  if (destination) return destination.path
+  const shared = folders.at(path)?.shared
+  if (!shared) throw noFolder(account, role)
+  throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
 }
 
 export const hasDoneFolder = async (account: MailAccount, path: string) => Boolean((await knownFolders(account)).destinationFrom(path, 'archive'))

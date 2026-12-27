@@ -119,6 +119,12 @@ export async function inMailbox<T>(account: MailAccount, path: string, work: (cl
   }
 }
 
+export async function sendCommand(client: ImapFlow, command: string, attributes: object[], untagged: Record<string, (answer: { attributes?: { value?: unknown }[] }) => Promise<void>> = {}) {
+  // ImapFlow's types leave `exec` out.
+  const response = await (client as any).exec(command, attributes, { untagged })
+  response.next()
+}
+
 // A connection that had the folder open before the message arrived doesn't see it until a NOOP.
 export async function fetchUid(client: ImapFlow, uid: number | string, query: FetchQueryObject) {
   const fetch = async () => (await client.fetchOne(String(uid), query, { uid: true })) || null

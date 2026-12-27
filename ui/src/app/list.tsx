@@ -24,7 +24,7 @@ export function MailList(scope: AppListScope) {
   const { search, view, viewRole } = scope.looking
   const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders, saveSettings, accountOf } = scope.data
   const { threads, entries, selectedId, select, selectThread, isChecked, check, sizes, loading, hasMore, loadMore } = scope.list
-  const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, flag, openInBrowser, acting } = scope.triage
+  const { shownLabels, wakeOf, hasDraft, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, markRead, openInBrowser, acting } = scope.triage
   const { searching, showLabel } = scope.nav
   const { setOverlay } = scope.screen
   const { picked, accounts, title, inFeeds, feedIcons, openedOut, open, openEntry, tasks, folderOps, folderOfView, results, besideList, hovered, fetchAhead } = scope
@@ -35,7 +35,7 @@ export function MailList(scope: AppListScope) {
     if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
     selectThread(thread)
     openInBrowser([thread])
-    if (!thread.seen) flag([thread.latest], 'seen', true)
+    if (!thread.seen) markRead([thread.latest])
   }
 
   function accountTag(accountId: string) {

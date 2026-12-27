@@ -61,11 +61,11 @@ describe('threadFacts', () => {
 
   it('marks done neither drafts nor Sent mail', () => {
     const facts = threadFacts(known())
-    expect(facts.isDoneless(thread(message()))).toBe(false)
-    expect(facts.isDoneless(thread(message({ folder: 'Sent' })))).toBe(true)
-    expect(facts.isDoneless(thread(message({ draft: true })))).toBe(true)
+    expect(facts.mayMarkDone(thread(message()))).toBe(true)
+    expect(facts.mayMarkDone(thread(message({ folder: 'Sent' })))).toBe(false)
+    expect(facts.mayMarkDone(thread(message({ draft: true })))).toBe(false)
     expect(facts.isDrafts(thread(message({ folder: 'Drafts' })))).toBe(true)
-    expect(threadFacts(known({ viewRole: 'archive' })).isDoneless(thread(message()))).toBe(true)
+    expect(threadFacts(known({ viewRole: 'archive' })).mayMarkDone(thread(message()))).toBe(false)
   })
 
   it('on Gmail, Done in a label only takes the conversation out of the inbox', () => {

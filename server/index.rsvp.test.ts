@@ -86,7 +86,7 @@ describe('deleting a meeting called off', () => {
   it('leaves the mail where it is without a Done folder', async () => {
     const { id } = await withCancelled()
     mail.hasDoneFolder.mockResolvedValue(false)
-    mail.destinationFor.mockResolvedValue(undefined)
+    mail.destinationFor.mockRejectedValue(new Error('one@example.com has no Done folder.'))
     expect(await api('event', { id, which: 'all', done: true }, 'DELETE')).toMatchObject({ status: 200, body: {} })
     await settled()
     expect(mail.move).not.toHaveBeenCalled()

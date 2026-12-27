@@ -14,13 +14,14 @@ export async function menuBarMail(limit: number, searches: SavedSearch[]) {
   const accounts = listAccounts()
   const results = await perAccount('search', accounts, async (account) => {
     const loud = await loudIn(account, searches)
-    return { account, hasDoneFolder: await hasDoneFolder(account, 'INBOX'), messages: (await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)).messages.filter(loud) }
+    const hasDone = await hasDoneFolder(account, 'INBOX')
+    const { messages } = await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)
+    return { account, messages: messages.filter(loud).map((m) => ({ ...m, hasDoneFolder: hasDone })) }
   })
   return latestUnread(results.filter((result) => result.messages), limit, accounts.length > 1)
 }
 
-export function latestUnread(results: { account: Account; hasDoneFolder: boolean; messages: Summary[] }[], limit: number, several: boolean) {
-  const withDoneFolder = new Set(results.filter((result) => result.hasDoneFolder).map(({ account }) => account.id))
+export function latestUnread(results: { account: Account; messages: (Summary & { hasDoneFolder: boolean })[] }[], limit: number, several: boolean) {
   return conversationsOf(newestAcross(results).filter((m) => !m.seen && !m.draft))
     .map((group) => group[0])
     .slice(0, limit)
@@ -36,7 +37,7 @@ export function latestUnread(results: { account: Account; hasDoneFolder: boolean
       subject: m.subject,
       preview: m.snippet ?? '',
       date: m.date,
-      hasDoneFolder: withDoneFolder.has(m.accountId),
+      hasDoneFolder: m.hasDoneFolder,
       ...(several && { account: accountName(account) }),
     }))
 }

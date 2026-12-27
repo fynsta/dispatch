@@ -41,5 +41,5 @@ const newestLast = (a: Summary, b: Summary): number => newestFirst(b, a)
 
 export const dateOrder = (oldestOnTop: boolean) => (oldestOnTop ? newestLast : newestFirst)
 
-export const newestAcross = <A>(results: { account: A; messages: Summary[] }[]) =>
+export const newestAcross = <A, M extends Summary>(results: { account: A; messages: M[] }[]) =>
   results.flatMap(({ account, messages }) => messages.map((message) => ({ ...message, account }))).sort(newestFirst)

@@ -36,11 +36,15 @@ const AWAY = 120
 
 type Sound = { sound?: boolean; tone?: string }
 type Arrived = Summary & Partial<Glance> & { vip?: boolean; split?: string; onScreen?: boolean }
-type Button = { text: string; run: () => void }
+type Button = { text: string; run: () => unknown }
 type RemindedTask = TaskFields & { color?: string | null }
 
+const senderOf = ({ from }: Arrived) => from.name || from.address || undefined
+
+const minutesUntil = (start: string, now = new Date()) => Math.round((Date.parse(start) - now.getTime()) / MINUTE_MS)
+
 export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
-  const minutes = Math.round((Date.parse(start) - now.getTime()) / MINUTE_MS)
+  const minutes = minutesUntil(start, now)
   if (allDay || minutes > 60) return startText({ start, allDay }, now)
   const time = clock(new Date(start), { locale })
   if (minutes <= 0) return t('Now, {time}', { time })
@@ -66,62 +70,47 @@ export function notifier({
   const missed: Map<string, { notification: Notification; occurrence: Reminder; sound: Sound }> = new Map()
   let waiting: NodeJS.Timeout | null = null
 
-  async function notify(account: Account, arrived: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
+  async function notify(account: Account, arrived: Arrived[], { accounts = 1, ...sound }: Sound & { accounts?: number } = {}) {
     const messages = BrowserWindow.getFocusedWindow() ? arrived.filter((m) => !m.onScreen) : arrived
     if (!messages.length || !Notification.isSupported()) return
-    const to = accounts > 1 ? accountName(account) : null
-    const senders = [...new Set((messages.map((m) => m.from.name || m.from.address).filter(Boolean) as string[]))]
-    const shown: { title: string; subtitle?: string; body: string; message?: Arrived; group: string }[] =
-      messages.length > ONE_BY_ONE
-        ? [
-            {
-              title: t('{n} new messages', { n: messages.length }),
-              body: listed(senders),
-              group: account.id,
-            },
-          ]
-        : messages.map((m) => {
-            const subject = [to, m.subject || t('(no subject)')].filter(Boolean).join(' · ')
-            const from = m.from.name || m.from.address || account.email
-            const title = m.vip ? `★ ${from}` : from
-            const group = `${m.accountId}/${m.threadId ?? m.messageId ?? m.uid}`
-            return mac ? { title, subtitle: subject, body: m.preview ?? '', message: m, group } : { title, body: [subject, m.preview].filter(Boolean).join('\n'), message: m, group }
-          })
-    const items = shown.map(({ message }) => message && { accountId: message.accountId, folder: message.folder, uid: message.uid, messageId: message.messageId })
-    for (const item of items) if (item) coming.add(keyOf(item))
-    const icons = await Promise.all(shown.map(({ message }) => (message?.from.name || message?.from.address) && drawn.person(message.from)))
-    shown.forEach(({ title, subtitle, body, message, group }, i) => {
-      const item = items[i]
-      if (item && !coming.delete(keyOf(item))) return
-      const own = message ? ownButtons(message) : []
-      const notification = put(
-        {
-          ...(item && { id: keyOf(item) }),
-          groupId: group,
-          ...(to && { groupTitle: to }),
-          title,
-          ...(subtitle && { subtitle }),
-          body,
-          ...(icons[i] && { icon: icons[i] }),
-          ...(message && { actions: [...own.map(({ text }) => text), ...MAIL_ACTIONS.map(({ text }) => text())].map((text) => ({ type: 'button' as const, text })), hasReply: true, replyPlaceholder: t('Reply') }),
-        },
-        { sound, tone },
-        () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }),
-      )
-      if (message && item) {
-        const subject = message.subject || t('(no subject)')
-        notification.on('close', () => mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item)))
-        const conversation = { items: [item], ids: [message.messageId, ...(message.parents ?? [])].filter((id) => id !== null), threadId: message.threadId ?? null }
-        notification.on('action', ({ actionIndex }) => {
-          if (actionIndex < own.length) return own[actionIndex].run()
-          const action = MAIL_ACTIONS[actionIndex - own.length]
-          if (action === DONE) markDone(conversation, subject, account)
-          else if (action) mailAction(conversation, action, subject)
-        })
-        notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
-        mailNotifications.set(keyOf(item), notification)
-      }
-    })
+    const group = accounts > 1 ? { groupTitle: accountName(account) } : {}
+    if (messages.length > ONE_BY_ONE) {
+      const senders = [...new Set(messages.map(senderOf).filter((sender) => sender !== undefined))]
+      put({ groupId: account.id, ...group, title: t('{n} new messages', { n: messages.length }), body: listed(senders) }, sound, () => show())
+      return
+    }
+    for (const message of messages) coming.add(keyOf(message))
+    const icons = await Promise.all(messages.map((message) => senderOf(message) && drawn.person(message.from)))
+    messages.forEach((message, i) => coming.delete(keyOf(message)) && notifyOf(message, account, { ...group, ...(icons[i] && { icon: icons[i] }) }, sound))
+  }
+
+  function notifyOf(message: Arrived, account: Account, look: Pick<Electron.NotificationConstructorOptions, 'groupTitle' | 'icon'>, sound: Sound) {
+    const { id, accountId, folder, uid, messageId, threadId, parents, preview, split } = message
+    const item = { accountId, folder, uid, messageId }
+    const conversation = { items: [item], ids: [messageId, ...(parents ?? [])].filter((id) => id !== null), threadId: threadId ?? null }
+    const from = senderOf(message) ?? account.email
+    const subject = message.subject || t('(no subject)')
+    const heading = [look.groupTitle, subject].filter(Boolean).join(' · ')
+    const notification = put(
+      {
+        id: keyOf(item),
+        groupId: `${accountId}/${threadId ?? messageId ?? uid}`,
+        ...look,
+        title: message.vip ? `★ ${from}` : from,
+        ...(mac ? { subtitle: heading, body: preview ?? '' } : { body: [heading, preview].filter(Boolean).join('\n') }),
+        hasReply: true,
+        replyPlaceholder: t('Reply'),
+      },
+      sound,
+      () => show({ type: 'open', id, accountId, messageId, ...(split && { split }) }),
+      [
+        ...ownButtons(message),
+        ...MAIL_ACTIONS.map((action) => ({ text: action.text(), run: () => (action === DONE ? markDone(conversation, subject, account) : mailAction(conversation, action, subject)) })),
+      ],
+    )
+    notification.on('close', () => mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item)))
+    notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
+    mailNotifications.set(keyOf(item), notification)
   }
 
   function ownButtons({ code, original, accountId }: Arrived): Button[] {
@@ -158,41 +147,38 @@ export function notifier({
       await server().mailAction(conversation, DONE.action)
     }
     put(
-      {
-        title: t('Make a Done folder for {accounts}?', { accounts: accountName(account) }),
-        body: t('It’s called “Archive” in other mail apps.'),
-        actions: [{ type: 'button', text: t('Make folder') }],
-      },
+      { title: t('Make a Done folder for {accounts}?', { accounts: accountName(account) }), body: t('It’s called “Archive” in other mail apps.') },
       { sound: false },
       () => show({ type: 'open', id: '', accountId: account.id, messageId: conversation.items[0].messageId }),
-    ).on('action', () => attempt(makeAndMarkDone, DONE, subject))
+      [{ text: t('Make folder'), run: () => attempt(makeAndMarkDone, DONE, subject) }],
+    )
   }
 
-  async function remind(occurrence: Reminder, { sound = true, tone }: Sound = {}) {
+  async function remind(occurrence: Reminder, sound: Sound = {}) {
     if (!Notification.isSupported()) return
-    missed.get(occurrence.id)?.notification.close()
-    missed.delete(occurrence.id)
+    const { id, start, allDay, meeting, location } = occurrence
+    missed.get(id)?.notification.close()
+    missed.delete(id)
     const icon = await drawn.event(occurrence)
-    const minutes = Math.round((Date.parse(occurrence.start) - Date.now()) / MINUTE_MS)
-    const when = reminderWhen(occurrence)
-    const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => open((occurrence.meeting as string)) }] : []), { text: t('Snooze'), run: () => server().snoozeReminder(occurrence) }]
-    const now = !occurrence.allDay && minutes <= 0
-    const seen = () => missed.get(occurrence.id)?.notification === notification && missed.delete(occurrence.id)
+    const seen = () => missed.get(id)?.notification === notification && missed.delete(id)
     const notification = put(
       {
-        id: `event/${occurrence.id}`,
+        id: `event/${id}`,
         title: occurrence.summary || t('Untitled event'),
-        body: [when, occurrence.location].filter(Boolean).join(' · '),
+        body: [reminderWhen(occurrence), location].filter(Boolean).join(' · '),
         ...(icon && { icon }),
-        ...(now && { timeoutType: 'never', urgency: 'critical' }),
-        actions: buttons.map(({ text }) => ({ type: 'button', text })),
+        ...(!allDay && minutesUntil(start) <= 0 && { timeoutType: 'never', urgency: 'critical' }),
       },
-      { sound, tone },
-      () => (seen(), show({ type: 'event', id: occurrence.id, start: occurrence.start })),
+      sound,
+      () => (seen(), show({ type: 'event', id, start })),
+      [...(meeting ? [{ text: t('Join'), run: () => (seen(), open(meeting)) }] : []), { text: t('Snooze'), run: () => (seen(), server().snoozeReminder(occurrence)) }],
     )
-    notification.on('action', ({ actionIndex }) => (seen(), buttons[actionIndex]?.run()))
     if (powerMonitor.getSystemIdleTime() < AWAY) return
-    missed.set(occurrence.id, { notification, occurrence, sound: { sound, tone } })
+    missed.set(id, { notification, occurrence, sound })
+    remindAgainOnReturn()
+  }
+
+  function remindAgainOnReturn() {
     waiting ??= setInterval(() => {
       if (powerMonitor.getSystemIdleTime() >= AWAY) return
       clearInterval((waiting as NodeJS.Timeout))
@@ -206,28 +192,27 @@ export function notifier({
     }, 10 * SECOND_MS)
   }
 
-  async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {
+  async function remindTask(task: RemindedTask, sound: Sound = {}) {
     if (!Notification.isSupported()) return
     const due = timed(task.due) ? clock(new Date(task.due!), { locale }) : null
     const icon = await drawn.task(task)
-    const notification = put(
+    const change = (action: 'done' | 'tomorrow') =>
+      server()
+        .taskAction(task.id, action)
+        .catch((e: Error) => alert(t('“{title}” could not be changed: {error}', { title: task.title, error: e.message })))
+    put(
       {
         id: `task/${task.id}`,
         title: task.title || t('Untitled task'),
         body: [due ? t('Due {time}', { time: due }) : t('Reminder'), task.mail?.subject].filter(Boolean).join(' · '),
         ...(icon && { icon }),
-        actions: [
-          { type: 'button', text: t('Done') },
-          { type: 'button', text: t('Tomorrow') },
-        ],
       },
-      { sound, tone },
+      sound,
       () => show({ type: 'task', id: task.id }),
-    )
-    notification.on('action', ({ actionIndex }) =>
-      server()
-        .taskAction(task.id, actionIndex === 0 ? 'done' : 'tomorrow')
-        .catch((e: Error) => alert(t('“{title}” could not be changed: {error}', { title: task.title, error: e.message }))),
+      [
+        { text: t('Done'), run: () => change('done') },
+        { text: t('Tomorrow'), run: () => change('tomorrow') },
+      ],
     )
   }
 
@@ -244,9 +229,11 @@ export function notifier({
     put({ title: mac ? '' : 'Dispatch', body: text }, {}, () => show())
   }
 
-  function put(options: Electron.NotificationConstructorOptions, { sound = true, tone }: Sound, onClick: () => void) {
+  function put(look: Electron.NotificationConstructorOptions, { sound = true, tone }: Sound, onClick: () => void, buttons: Button[] = []) {
+    const options = buttons.length ? { ...look, actions: buttons.map(({ text }) => ({ type: 'button' as const, text })) } : look
     const notification = inPage ? inPage(options) : new Notification({ ...options, silent: !sound, ...(sound && tone && { sound: tone }) })
     notification.on('click', onClick)
+    notification.on('action', ({ actionIndex }) => buttons[actionIndex]?.run())
     notification.on('close', () => notifications.delete(notification))
     notifications.add(notification)
     notification.show()

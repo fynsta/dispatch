@@ -76,7 +76,7 @@ const ON_CONVERSATIONS = {
     available: (list, a) => a.triage.mayMark(list, 'starred'),
     run: (list, a) => a.triage.star(list),
   },
-  done: { label: () => t('Done'), available: (list, a) => mail(list) && !list.every(a.triage.isDoneless), run: (list, a) => a.triage.markDone(list) },
+  done: { label: () => t('Done'), available: (list, a) => mail(list) && list.some(a.triage.mayMarkDone), run: (list, a) => a.triage.markDone(list) },
   move: { label: () => t('Move to folder…'), available: movableMail, run: (list, a) => a.triage.chooseFolder(list) },
   label: {
     label: () => t('Label…'),
