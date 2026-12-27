@@ -23,6 +23,11 @@ const allDone = (n: number, left: number) =>
     ? tn(n, 'Unsubscribed from {n} and marked it done; {left} could not be unsubscribed from', 'Unsubscribed from {n} and marked them done; {left} could not be unsubscribed from', { left })
     : tn(n, 'Unsubscribed from {n} and marked it done', 'Unsubscribed from {n} and marked them done')
 
+const someDone = (n: number, done: number, left: number) =>
+  left
+    ? t('Unsubscribed from {n} and marked {done} of them done; {left} could not be unsubscribed from', { n, done, left })
+    : t('Unsubscribed from {n} and marked {done} of them done', { n, done })
+
 export function useUnsubscribing({ facts, asksFirst, move, unfollow }: { facts: ThreadFacts; asksFirst: AsksFirst; move: Move; unfollow: (ids: string[]) => void }) {
   const { notify, bodies, isOwn } = useData()
   const { openPage } = usePages()
@@ -61,8 +66,9 @@ export function useUnsubscribing({ facts, asksFirst, move, unfollow }: { facts: 
     const n = unsubscribed.length
     const left = results.length - n
     if (!n) return notify(t('None of the {n} could be unsubscribed from', { n: left }), false, 6 * SECOND_MS)
-    if (!unsubscribed.every(facts.hasDoneFolder)) return notify(left ? t('Unsubscribed from {n}; {left} could not be unsubscribed from', { n, left }) : t('Unsubscribed from {n}', { n }))
-    return move(unsubscribed, 'archive', allDone(n, left))
+    const done = unsubscribed.filter(facts.hasDoneFolder)
+    if (!done.length) return notify(left ? t('Unsubscribed from {n}; {left} could not be unsubscribed from', { n, left }) : t('Unsubscribed from {n}', { n }))
+    return move(done, 'archive', done.length < n ? someDone(n, done.length, left) : allDone(n, left))
   }
 
   async function unsubscribe(list: Thread[]) {

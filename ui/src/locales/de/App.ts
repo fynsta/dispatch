@@ -89,7 +89,10 @@ export default {
     'Von {n} abgemeldet und als erledigt markiert; von {left} konnte nicht abgemeldet werden',
   'Unsubscribed from {n} and marked it done': 'Von {n} abgemeldet und als erledigt markiert',
   'Unsubscribed from {n} and marked them done': 'Von {n} abgemeldet und als erledigt markiert',
-  'Couldn’t unsubscribe: {error}': 'Abmelden nicht möglich: {error}',
+  'Unsubscribed from {n} and marked {done} of them done': 'Von {n} abgemeldet und {done} davon als erledigt markiert',
+  'Unsubscribed from {n} and marked {done} of them done; {left} could not be unsubscribed from':
+    'Von {n} abgemeldet und {done} davon als erledigt markiert; von {left} konnte nicht abgemeldet werden',
+  'Couldn’t unsubscribe: {error}':'Abmelden nicht möglich: {error}',
   '{sender} offers no way to unsubscribe': '{sender} bietet keine Möglichkeit zum Abmelden',
   'Opened {sender}’s unsubscribe page, marked done': 'Abmeldeseite von {sender} geöffnet, als erledigt markiert',
   'Unsubscribed from {sender} by mail, marked done': 'Per E-Mail von {sender} abgemeldet, als erledigt markiert',

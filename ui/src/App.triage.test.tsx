@@ -201,10 +201,12 @@ describe('while the server does what was done', () => {
 })
 
 describe('an account without a Done folder', () => {
+  const foldersListed = () => waitFor(() => expect([...document.querySelectorAll('.item .name')].map((name) => name.textContent)).toContain('Trash'))
   async function startWithout() {
     const server = inbox()
     server.folders.a1 = FOLDERS.filter((f) => f.role !== 'archive')
     await start(server)
+    await foldersListed()
     press('j')
     return server
   }
@@ -263,6 +265,19 @@ describe('an account without a Done folder', () => {
     await waitFor(() => expect(toast()).toHaveTextContent(/^Unsubscribed from [^,]+$/))
     expect(question()).toBeNull()
     expect(server.requests('POST move')).toHaveLength(0)
+  })
+
+  it('leaves only its own mail when unsubscribing from several', async () => {
+    const server = inbox()
+    server.accounts.push(account('a2', 'two@example.com'))
+    server.folders.a2 = FOLDERS.filter((f) => f.role !== 'archive')
+    server.mail.push(mail({ accountId: 'a2', subject: 'Autumn sale', messageId: '<sale@test>', from: news, date: day(10) }))
+    await start(server)
+    await foldersListed()
+    press('a', { metaKey: true })
+    press('u', { metaKey: true })
+    await waitFor(() => expect(toast()).toHaveTextContent('Unsubscribed from 4 and marked 3 of them done'))
+    expect(subjects()).toEqual(['Autumn sale'])
   })
 })
 
