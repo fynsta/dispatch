@@ -28,7 +28,7 @@ import * as outbox from './mail/outbox.ts'
 import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
 import * as schedule from './mail/schedule.ts'
 import * as sync from './mail/sync.ts'
-import { trimMail, trimOriginals } from './mail/mailKeptSince.ts'
+import { trimMail } from './mail/mailKeptSince.ts'
 import { onOriginals } from './mail/syncBeyondHeaders.ts'
 import { writtenChanged } from './mail/written.ts'
 import * as reach from './net/reach.ts'
@@ -100,8 +100,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
 
   const restart = (changes: SettingsChange) => {
-    if ('keepMail' in changes) (trimMail(), sync.everyAccount(), spotlight.soon())
-    if ('keepOriginals' in changes) (trimOriginals(), sync.everyAccount())
+    if ('keepMail' in changes || 'keepOriginals' in changes) (trimMail(), sync.everyAccount(), spotlight.soon())
     if ('spotlight' in changes) spotlight.update()
     if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
     if ('linkSafety' in changes) fetchReputation()

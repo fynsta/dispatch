@@ -1,4 +1,5 @@
 import { settings } from '../settings.ts'
+import * as log from '../log.ts'
 import * as cache from './cache.ts'
 import { DAY_MS } from '../text/dates.ts'
 
@@ -8,8 +9,6 @@ export function keptSince(now = Date.now()) {
   return (Number.isNaN(since.getTime()) ? new Date(0) : since).toISOString()
 }
 
-export const trimMail = () => cache.dropOld(keptSince())
-
 export function originalsSince(now = Date.now()) {
   const days = settings().keepOriginals
   if (days === 0) return null
@@ -18,7 +17,16 @@ export function originalsSince(now = Date.now()) {
   return since > kept ? since : kept
 }
 
-export const trimOriginals = () => cache.dropOldSources(originalsSince() ?? new Date(8.64e15).toISOString())
+const END_OF_TIME = new Date(8.64e15).toISOString()
+
+export function trimMail() {
+  try {
+    cache.dropOld(keptSince())
+    cache.dropOldSources(originalsSince() ?? END_OF_TIME)
+  } catch (error) {
+    log.warn('cache: could not let go of old mail', { error })
+  }
+}
 
 export function textSince(now = new Date()) {
   const since = new Date(keptSince(now.getTime()))

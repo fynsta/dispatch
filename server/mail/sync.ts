@@ -17,7 +17,7 @@ import * as reach from '../net/reach.ts'
 import { newSyncer, release, wasStopped, type Run, type Syncer } from './syncConnection.ts'
 import { syncFolder } from './syncFolder.ts'
 import { syncLabels } from './syncLabels.ts'
-import { trimMail, trimOriginals } from './mailKeptSince.ts'
+import { trimMail } from './mailKeptSince.ts'
 import { DAY_MS, MINUTE_MS } from '../text/dates.ts'
 
 const EVERY = 5 * MINUTE_MS
@@ -32,24 +32,15 @@ let loops: Loop[] = []
 export function start(changed: (accountId: string) => void) {
   onChange = changed
   stopLoops()
-  trim()
+  trimMail()
   const round = () => mayRead('mail') && everyAccount()
-  loops = [scheduler.every(EVERY, round), scheduler.every(DAY_MS, trim)]
+  loops = [scheduler.every(EVERY, round), scheduler.every(DAY_MS, trimMail)]
   whenShownAgain('mail', round)
   reach.onChange(syncWhenBack)
   everyAccount()
 }
 
 const stopLoops = () => loops.forEach((loop) => loop.stop())
-
-function trim() {
-  try {
-    trimMail()
-    trimOriginals()
-  } catch (error) {
-    log.warn('sync: could not let go of old mail', { error })
-  }
-}
 
 function syncWhenBack(accountId: string, up: boolean) {
   const account = findAccount(accountId)
