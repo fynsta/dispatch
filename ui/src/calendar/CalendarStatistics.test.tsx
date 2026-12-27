@@ -179,23 +179,29 @@ describe('the calendar statistics', () => {
     expect(screen.getByText('and 2 more events')).toBeTruthy()
   })
 
-  it('say that Outlook calendars hold no events from before the last six months', async () => {
+  const lastDays = (n: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Number of days' }), { target: { value: n } })
+
+  it('say that Outlook calendars hold no events from more than a year ago, when the range goes further back', async () => {
     shown()
     search('gym')
     await screen.findByText('4 matches')
-    const note = 'Events in Outlook calendars from more than six months ago are not counted.'
+    const note = 'Events in Outlook calendars from more than a year ago are not counted.'
+    expect(screen.queryByText(note)).toBeNull()
+    lastDays('391')
+    await screen.findByText(/391 days/)
     expect(screen.getByText(note)).toBeTruthy()
     flip('Count from the first match')
     await screen.findByText(/57 days/)
     expect(screen.getByText(note)).toBeTruthy()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Number of days' }), { target: { value: '90' } })
-    await screen.findByText(/\d+ days/)
+    lastDays('390')
+    await screen.findByText(/57 days/)
     expect(screen.queryByText(note)).toBeNull()
   })
 
   it('say nothing of Outlook when none of its calendars is counted', async () => {
     shown()
     search('gym')
+    lastDays('500')
     await screen.findByText('4 matches')
     pick('home')
     await screen.findByText('3 matches')

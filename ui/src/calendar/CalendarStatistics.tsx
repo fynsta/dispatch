@@ -13,7 +13,7 @@ import { EventName } from './EventName'
 import { DAYS_ASKED, MOST_DAYS, MOST_MONTHS, patternOf, rangeOf, statistics, type Asked } from './statistics'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
-import { BEHIND } from '../../../server/calendar/span.ts'
+import { OUTLOOK_BEHIND } from '../../../server/calendar/span.ts'
 import { addMonths, dayKey } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -90,7 +90,7 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
   const stats = useMemo(() => (pattern && range && ready ? statistics(events, pattern, range, asked) : null), [events, term, spanKey, ready, mode, days, months, sinceFirst])
   const error = failed?.span === spanKey ? failed.message : null
   const fromOutlook = (c: CalendarInfo) => !c.birthdays && accounts.find((a) => a.id === c.source)?.kind === 'microsoft'
-  const outlookCut = range && range.start.getTime() < now.getTime() - BEHIND && shown.some((c) => (!calendar || c.id === calendar) && fromOutlook(c))
+  const outlookCut = range && range.start.getTime() < now.getTime() - OUTLOOK_BEHIND && shown.some((c) => (!calendar || c.id === calendar) && fromOutlook(c))
   const nameOf = (id: string) => {
     const found = calendars.find((c) => c.id === id)
     return found ? calendarName(found, accounts) : ''
@@ -162,7 +162,7 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
               </>
             )}
           </p>
-          {outlookCut && <p className="muted small">{t('Events in Outlook calendars from more than six months ago are not counted.')}</p>}
+          {outlookCut && <p className="muted small">{t('Events in Outlook calendars from more than a year ago are not counted.')}</p>}
           {found > 0 && stats.months && (
             <Bars
               title={t('Average a week, by month')}

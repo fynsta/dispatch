@@ -19,7 +19,7 @@ export default {
   '{n} matches': '{n} Treffer',
   '{n} a week': '{n} pro Woche',
   '{n} a month': '{n} pro Monat',
-  'Events in Outlook calendars from more than six months ago are not counted.': 'Ereignisse in Outlook-Kalendern, die mehr als sechs Monate zurückliegen, zählen nicht mit.',
+  'Events in Outlook calendars from more than a year ago are not counted.': 'Ereignisse in Outlook-Kalendern, die mehr als ein Jahr zurückliegen, zählen nicht mit.',
   'Average a week, by month': 'Schnitt pro Woche, nach Monat',
   'By weekday': 'Nach Wochentag',
   'Matching events': 'Passende Ereignisse',

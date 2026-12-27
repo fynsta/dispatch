@@ -92,8 +92,11 @@ phone's calendar shows the plan without Dispatch on it.
   on ("this and following"), which makes a new series.
 - **A title given to all of a habit, away from Dispatch.** Whether Google and Outlook then keep each day's mark is
   not checked; Dispatch's own copy and CalDAV do.
-- **Statistics over Outlook calendars.** Outlook's events are fetched six to seven months back (`BEHIND`), so a longer
-  range counts too few of them; the screen says so. Fetching further back would lengthen every Outlook sync.
+- **Statistics over Outlook calendars.** Outlook's events are fetched thirteen to fourteen months back
+  (`OUTLOOK_BEHIND`), so the last 365 days are whole; a longer range counts too few of them, and the screen says so.
+  Each month back makes Outlook's monthly fetch of the whole view longer. A change to all of an Outlook series reaches
+  its days older than the kept span (`BEHIND`, six to seven months) only once Outlook has answered, so until then the
+  statistics still count them as they were.
 - **A pattern that never ends.** The search term is a regular expression run in the window; one that backtracks
   without end (as `(a+)+$` on a long title) holds the window until it is quit. A title is read to 300 characters.
 - **Mail as a source.** `T` on a conversation makes a task; with a plan calendar it could make a to-do linked to the mail.

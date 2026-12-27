@@ -8,7 +8,7 @@ import { movedSeries, NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hereZone, nextDay, previousDay } from '../text/dates.ts'
-import { AHEAD, BEHIND, MONTH } from './span.ts'
+import { AHEAD, MONTH, OUTLOOK_BEHIND } from './span.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { isTag, isText } from 'domhandler'
 import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
@@ -93,7 +93,7 @@ export async function busy(account: CalendarAccount, addresses: string[], from: 
 
 export async function changes(account: CalendarAccount, calendar: Synced): Promise<Changes> {
   const cursor = parse(calendar.cursor)
-  if (cursor && Date.now() - cursor.from < BEHIND + MONTH) {
+  if (cursor && Date.now() - cursor.from < OUTLOOK_BEHIND + MONTH) {
     try {
       const since = await round(account, cursor.deltaLink, cursor.from)
       return { cursor: since.cursor, changed: since.events, removed: gone(since.items, calendar) }
@@ -102,13 +102,13 @@ export async function changes(account: CalendarAccount, calendar: Synced): Promi
       if (status !== 410 && !/SyncState|resync/i.test(code ?? '')) throw error
     }
   }
-  const from = Date.now() - BEHIND
-  const span = new URLSearchParams({ startDateTime: new Date(from).toISOString(), endDateTime: new Date(from + BEHIND + AHEAD).toISOString() })
+  const from = Date.now() - OUTLOOK_BEHIND
+  const span = new URLSearchParams({ startDateTime: new Date(from).toISOString(), endDateTime: new Date(from + OUTLOOK_BEHIND + AHEAD).toISOString() })
   const whole = await round(account, `me/calendars/${encodeURIComponent(calendar.remote)}/calendarView/delta?${span}`, from)
   return { cursor: whole.cursor, all: whole.events }
 }
 
-const CURSOR_VERSION = 3
+const CURSOR_VERSION = 4
 
 const parse = (cursor: string | null): { deltaLink: string; from: number } | null => {
   try {

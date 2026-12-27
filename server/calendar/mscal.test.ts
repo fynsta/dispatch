@@ -273,15 +273,29 @@ describe('Microsoft calendars', () => {
     expect(calendars.invitedIn(account.id, 'standup-series', new Date(soon + HOUR).toISOString())).toBeNull()
   })
 
-  it('fetches a fresh view for a cursor from before series were kept whole', async () => {
-    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 2, deltaLink: `${base}/delta?delta=old`, from: Date.now() }) })
+  it('asks for more than the last year, and as far ahead as the calendar is kept', async () => {
+    await mscal.changes(account, { remote: 'AAMk-cal', cursor: null })
+    const span = asked.find((a) => a.path.endsWith('/calendarView/delta')).params
+    const days = (ms) => Math.round(ms / (24 * HOUR))
+    expect(days(Date.now() - Date.parse(span.startDateTime))).toBe(390)
+    expect(days(Date.parse(span.endDateTime) - Date.now())).toBe(540)
+  })
+
+  it('fetches a fresh view for a cursor from before more than a year was kept', async () => {
+    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 3, deltaLink: `${base}/delta?delta=old`, from: Date.now() }) })
     expect(result.all).toBeDefined()
     expect(asked.some((a) => a.path.endsWith('/calendarView/delta'))).toBe(true)
   })
 
+  it('asks anew once its view began fourteen months ago', async () => {
+    const begun = (days) => mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 4, deltaLink: `${base}/delta?delta=next`, from: Date.now() - days * 24 * HOUR }) })
+    expect((await begun(419)).all).toBeUndefined()
+    expect((await begun(421)).all).toBeDefined()
+  })
+
   it('removes a series master if a later delta reports it', async () => {
     changes.next = [weekly(0, { id: 'standup-series', type: 'seriesMaster' })]
-    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 3, deltaLink: `${base}/delta?delta=next`, from: Date.now() }) })
+    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 4, deltaLink: `${base}/delta?delta=next`, from: Date.now() }) })
     expect(result.changed).toEqual([])
     expect(result.removed).toEqual(['standup-series'])
   })
