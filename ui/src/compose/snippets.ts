@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fold } from '../../../server/text/fold.ts'
+import { fittingAt } from '../../../server/mail/markdown.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { call } from '../api'
 import { withFirstName } from './drafts'
@@ -51,7 +52,7 @@ export function useSnippets(scope: SnippetsScope) {
   function insert(offer: Offer, at = typing) {
     if (!at) return
     if ('template' in offer) return applyTemplate(offer.template.id, at)
-    const text = 'emoji' in offer ? offer.emoji.char : draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
+    const text = fittingAt(draft.text.slice(0, at.start), 'emoji' in offer ? offer.emoji.char : draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text)
     setDraft((d) => ({ ...d, text: d.text.slice(0, at.start) + text + d.text.slice(at.end) }))
     caret.current = [at.start + text.length, at.start + text.length]
     setTyping(null)
@@ -66,7 +67,7 @@ export function useSnippets(scope: SnippetsScope) {
       return setError((e as Error).message)
     }
     const to = latest.current.to || template.to
-    const text = to ? withFirstName(template.text, to) : template.text
+    const text = fittingAt(latest.current.text.slice(0, at.start), to ? withFirstName(template.text, to) : template.text)
     if (template.cc || template.bcc) showCopies()
     setDraft((d) => ({
       ...d,

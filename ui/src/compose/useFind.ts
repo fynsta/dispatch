@@ -8,8 +8,7 @@ import type { Draft } from '../../../server/api/compose.ts'
 
 export function replaceOne(matches: Match[], i: number, replacement: string): Edit {
   const [from, to] = matches[i]
-  const end = from + replacement.length
-  return { from, to, insert: replacement, select: [end, end] }
+  return { from, to, insert: replacement }
 }
 
 export function useFind(scope: UseFindScope) {
@@ -74,7 +73,7 @@ export function useFind(scope: UseFindScope) {
     const edit = replaceOne(matches, match, finding.replacement)
     const text = shownText.slice(0, edit.from) + edit.insert + shownText.slice(edit.to)
     body.current?.replaceText([edit])
-    setCurrent(nearest(matchesIn(text, finding.query, finding.matchCase), edit.select[0]))
+    setCurrent(nearest(matchesIn(text, finding.query, finding.matchCase), edit.from + edit.insert.length))
     replaceField.current?.focus()
   }
 

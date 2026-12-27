@@ -1,6 +1,8 @@
 import { convert } from 'html-to-text'
 import { parseHtmlFragment, type Formatter } from './html.ts'
 import { isBold, isItalic } from './emphasis.ts'
+import { asLine, gridOf, hasHeader } from './tables.ts'
+import { tableMarkdown } from '../mail/markdown.ts'
 
 const MARK_OPENS = ''
 const MARK_CLOSES = ''
@@ -9,7 +11,25 @@ const BULLET = ''
 const MARKUP = ''
 
 export function htmlToMarkdown(html: string | null | undefined): string {
-  return withMarksPlaced(convert(emphasisAsTags(html ?? ''), { wordwrap: false, selectors: MARKDOWN_SELECTORS, formatters: MARKDOWN_FORMATTERS }))
+  const { body } = parseHtmlFragment(html ?? '')
+  tablesAsMarkdown(body)
+  emphasisAsTags(body)
+  return withMarksPlaced(convert(body.innerHTML, { wordwrap: false, selectors: MARKDOWN_SELECTORS, formatters: MARKDOWN_FORMATTERS }))
+}
+
+const BORDERED = /(?:^|;)\s*border\s*:(?!\s*(?:0(?![.\d])|none|medium none))/i
+const showsAsTable = (table: Element) =>
+  Boolean(table.querySelector('th')) || Number(table.getAttribute('border')) > 0 || [table, ...table.querySelectorAll('td')].some((e) => BORDERED.test(e.getAttribute('style') ?? ''))
+
+function tablesAsMarkdown(body: Element) {
+  for (const table of body.querySelectorAll('table')) {
+    const grid = showsAsTable(table) && gridOf(table)
+    if (!grid) continue
+    const rows = grid.map((row) => row.map((cell) => htmlToMarkdown(cell.innerHTML).split(/\n+/)))
+    const written = table.ownerDocument.createElement('pre')
+    written.textContent = tableMarkdown(rows, hasHeader(grid)).replace(/^/gm, MARKUP)
+    table.replaceWith(...[...table.querySelectorAll('caption')].map(asLine), written)
+  }
 }
 
 export function notesToMarkdown(notes: string) {
@@ -26,8 +46,7 @@ const EMPHASIS = [
   { tags: /^(i|em)$/i, shows: isItalic, property: 'font-style', tag: 'i' },
 ]
 
-function emphasisAsTags(html: string) {
-  const { body } = parseHtmlFragment(html)
+function emphasisAsTags(body: Element) {
   for (const element of [...body.querySelectorAll('*')])
     for (const { tags, shows, property, tag } of EMPHASIS) {
       const shown = shows(element.tagName, styleOf(element, property))
@@ -41,7 +60,6 @@ function emphasisAsTags(html: string) {
         element.append(mark)
       }
     }
-  return body.innerHTML
 }
 
 const styleOf = (element: Element, property: string) => element.getAttribute('style')?.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i'))?.[1] ?? ''
@@ -110,7 +128,7 @@ const withMarksPlaced = (converted: string) =>
       (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`),
     )
     .replace(new RegExp(`[${MARK_OPENS}${MARK_CLOSES}](\\*+|~~|\`)${MARK_ENDS}`, 'g'), '$1')
-    .replace(/^( {0,3})(?=>|#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
+    .replace(/^( {0,3})(?=>|\||#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
     .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
     .replaceAll(BULLET, '- ')
     .replaceAll(MARKUP, '')

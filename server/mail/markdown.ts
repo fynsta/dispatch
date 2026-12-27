@@ -5,8 +5,13 @@ export const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding
 export const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
 export const QUOTED = /^ {0,3}>/
 export const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
-export const ESCAPABLE = String.raw`[\\\x60*_[\]()#+\-.!>~]`
+export const TABLE_ROW = /^ {0,3}\|/
+const TABLE_RULE = /^ {0,3}\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/
+export const ESCAPABLE = String.raw`[\\\x60*_[\]()#+\-.!>~|]`
 const HEADING_STYLE: Record<number, string> = { 1: 'font-size:1.4em', 2: 'font-size:1.2em', 3: 'font-size:1.05em' }
+const FONT = "font-family:'DM Sans Variable',-apple-system,'Helvetica Neue',Arial,sans-serif"
+// Outlook gives a table's cells no font from around the table.
+const CELL_STYLE = `border:1px solid #ccc;padding:4px 10px;text-align:left;vertical-align:top;${FONT}`
 
 const unquoted = (line: string) => line.replace(/^ {0,3}> ?/, '')
 
@@ -21,9 +26,9 @@ const PICTURE = String.raw`!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)`
 
 export const PICTURES = new RegExp(PICTURE, 'g')
 
-export const markdownHref = (href: string) => String(href).replace(/[\s)>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+export const markdownHref = (href: string) => String(href).replace(/[\s)>|]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 
-export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]]/g, '')}](${markdownHref(src)})`
+export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]|<>]/g, '')}](${markdownHref(src)})`
 
 export const linkMarkdown = (text: string, href: string) => `[${text.replace(/[[\]\\]/g, '\\$&')}](${markdownHref(href)})`
 
@@ -61,20 +66,63 @@ function inlineText(text: string): string {
     .replace(/(\*\*\*|\*\*|__|\*|~~)(?=\S)(.*?\S)\1/g, '$2')
 }
 
+const rowText = (line: string) => (TABLE_RULE.test(line) ? '' : cellsOf(line).flat().join(' '))
+
 export const firstLineOf = (markdown: string) =>
   markdown
     .split('\n')
-    .map((line) => inlineText(unquoted(line).replace(HEADING, '$2').replace(LIST_ITEM, '')).trim())
+    .map(unquoted)
+    .map((line) => inlineText(TABLE_ROW.test(line) ? rowText(line) : line.replace(HEADING, '$2').replace(LIST_ITEM, '')).trim())
     .find(Boolean) ?? ''
+
+type Cell = string[]
+
+export const CELL_LINE = ' <br>'
+const CELL_SYNTAX = String.raw`\||<br\s*\/?>`
+const IS_CELL_SYNTAX = new RegExp(`^(?:${CELL_SYNTAX})`, 'i')
+export const endsInCell = (text: string, at: number) => IS_CELL_SYNTAX.test(text.slice(at, at + 8))
+const toCell = (line: string) => line.replace(new RegExp(CELL_SYNTAX, 'gi'), '\\$&')
+export const fromCell = (line: string) => line.replace(new RegExp(String.raw`\\(${CELL_SYNTAX})`, 'gi'), '$1')
+
+const cellsOf = (row: string): Cell[] =>
+  row
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.split(/(?<!\\)<br\s*\/?>/i).map((line) => fromCell(line.trim())))
+
+export const tableRule = (columns: number) => `|${' --- |'.repeat(columns)}`
+
+export function tableMarkdown(rows: Cell[][], header: boolean) {
+  const lines = rows.map((row) => `| ${row.map((cell) => cell.map(toCell).join(CELL_LINE)).join(' | ')} |`)
+  return lines.toSpliced(header ? 1 : 0, 0, tableRule(rows[0].length)).join('\n')
+}
+
+const IN_A_ROW = /(?:^|\n)(?: *(?:>|[-*+]|\d{1,9}[.)]) ?)* {0,3}\|[^\n]*$/
+
+export const fittingAt = (before: string, insert: string) => (IN_A_ROW.test(before) ? insert.split('\n').map(toCell).join(CELL_LINE) : insert)
 
 export type MarkdownBlock =
   | { kind: 'quote'; blocks: MarkdownBlock[] }
   | { kind: 'heading'; level: number; text: string }
   | { kind: 'list'; ordered: boolean; start: number; items: MarkdownBlock[][] }
+  | { kind: 'table'; header: boolean; rows: Cell[][] }
   | { kind: 'line'; text: string }
 
 export function markdownBlocks(markdown: string | null | undefined): MarkdownBlock[] {
   return blocksOf((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
+}
+
+function tableAt(lines: string[], from: number) {
+  const rule = [from, from + 1].find((i) => TABLE_RULE.test(lines[i] ?? ''))
+  if (rule === undefined || !TABLE_ROW.test(lines[from])) return null
+  const header = rule > from
+  let end = rule + 1
+  while (TABLE_ROW.test(lines[end] ?? '')) end++
+  const rows = [...lines.slice(from, rule), ...lines.slice(rule + 1, end)].map(cellsOf)
+  if (!rows.length) return null
+  const width = Math.max(...rows.map((row) => row.length))
+  return { end, block: { kind: 'table' as const, header, rows: rows.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? [''])) } }
 }
 
 function blocksOf(lines: string[]): MarkdownBlock[] {
@@ -84,7 +132,11 @@ function blocksOf(lines: string[]): MarkdownBlock[] {
     const line = lines[i]
     const heading = line.match(HEADING)
     const listed = line.match(LIST_ITEM)
-    if (QUOTED.test(line)) {
+    const table = tableAt(lines, i)
+    if (table) {
+      out.push(table.block)
+      i = table.end
+    } else if (QUOTED.test(line)) {
       const quoted: string[] = []
       while (i < lines.length && QUOTED.test(lines[i])) quoted.push(unquoted(lines[i++]))
       out.push({ kind: 'quote', blocks: blocksOf(quoted) })
@@ -109,6 +161,11 @@ function blocksOf(lines: string[]): MarkdownBlock[] {
 
 const isBlank = (block: MarkdownBlock) => block.kind === 'line' && !block.text.trim()
 
+function tableHtml(rows: Cell[][], header: boolean) {
+  const row = (cells: Cell[], tag: 'th' | 'td') => `<tr>${cells.map((cell) => `<${tag} style="${CELL_STYLE}">${cell.map((line) => inline(line)).join('<br>')}</${tag}>`).join('')}</tr>`
+  return `<table role="table" style="border-collapse:collapse;margin:.6em 0">${rows.map((cells, y) => row(cells, header && !y ? 'th' : 'td')).join('')}</table>`
+}
+
 function htmlOf(blocks: MarkdownBlock[]): string {
   const html: string[] = []
   let i = 0
@@ -125,6 +182,9 @@ function htmlOf(blocks: MarkdownBlock[]): string {
       const tag = block.ordered ? 'ol' : 'ul'
       const item = (blocks: MarkdownBlock[]) => htmlOf(blocks).replace(/^<p>([\s\S]*?)<\/p>(?=\n<|$)/, '$1')
       html.push(`<${tag}${start}>${block.items.map((blocks) => `<li>${item(blocks)}</li>`).join('')}</${tag}>`)
+      i++
+    } else if (block.kind === 'table') {
+      html.push(tableHtml(block.rows, block.header))
       i++
     } else if (isBlank(block)) {
       let end = i
@@ -158,7 +218,7 @@ export const plainOf = (markdown: string | null | undefined) =>
 
 export const QUOTE_START = '<div data-dispatch-quote>'
 // Classic Outlook shows mail without a font in Times.
-export const WRITTEN_START =`<div dir="auto" style="font-family:'DM Sans Variable',-apple-system,'Helvetica Neue',Arial,sans-serif">`
+export const WRITTEN_START =`<div dir="auto" style="${FONT}">`
 
 export const sentFiles = <A extends { cid?: string }>(attachments: A[], written: string): A[] => attachments.filter((a) => !a.cid || written.includes(`cid:${a.cid}`))
 

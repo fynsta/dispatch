@@ -85,6 +85,7 @@ const convertToText = (html: string) =>
       { selector: 'h1', options: { uppercase: false } },
       { selector: 'h2', options: { uppercase: false } },
       { selector: 'h3', options: { uppercase: false } },
+      { selector: 'table[role="table"]', format: 'dataTable', options: { uppercaseHeaderCells: false } },
     ],
     formatters: ({
       image: (element, walk, builder) =>

@@ -1,4 +1,4 @@
-import { Bold, Code, Heading, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered, Redo2, Strikethrough, TextQuote, Undo2 } from 'lucide-react'
+import { Bold, Code, Heading, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered, Redo2, Strikethrough, Table, TextQuote, Undo2 } from 'lucide-react'
 import { baseKeymap, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands'
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from 'prosemirror-history'
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules'
@@ -6,24 +6,27 @@ import { keymap } from 'prosemirror-keymap'
 import { Fragment, Slice, type Mark, type MarkType, type Node, type NodeType } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
 import { EditorState, Plugin, PluginKey, TextSelection, type Command, type Selection, type Transaction } from 'prosemirror-state'
-import { liftTarget } from 'prosemirror-transform'
+import { CellSelection, isInTable, tableEditing } from 'prosemirror-tables'
+import { liftTarget, ReplaceStep } from 'prosemirror-transform'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { linkTarget } from '../../../server/mail/markdown.ts'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { fittingAt, linkTarget } from '../../../server/mail/markdown.ts'
 import { URL_PATTERN } from '../../../server/text/links.ts'
 import { t } from '../i18n'
 import { keyOf } from '../keys'
 import { EDITING } from '../../../server/keys.ts'
 import { clamp } from '../../../server/numbers.ts'
 import { Action, type ActionProps } from '../components/Action'
-import { BARE, looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition, type Edit, type Written } from './rich'
+import { below, useContextMenu } from '../components/ContextMenu'
+import { BARE, looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, tableOf, toOffset, toPosition, type Edit, type Written } from './rich'
+import { fittingSelection, gridsIn, insertTable, roomAroundTables, TABLE_COMMANDS, TABLE_KEYS, tabbedRows, tableIn } from './tables'
 
 export type RichText = HTMLElement & {
   value: string
   readonly selectionStart: number
   readonly selectionEnd: number
   setSelectionRange(from: number, to: number): void
-  apply(edit: Edit): void
+  apply(edit: Edit): string
   readonly text: string
   readonly textSelection: [number, number]
   selectText(from: number, to: number): void
@@ -59,6 +62,14 @@ function written(doc: Node) {
   let known = writtenOf.get(doc)
   if (!known) writtenOf.set(doc, (known = serialize(doc)))
   return known
+}
+
+const lineOf = (text: string) => paragraph.create(null, text ? schema.text(text) : null)
+
+function formattedIn(text: string) {
+  const rows = tabbedRows(text)
+  if (rows) return new Slice(Fragment.from(tableOf(false, rows.map((row) => row.map((cell) => [lineOf(cell)])))), 0, 0)
+  return looksLikeMarkdown(text) ? sliceOfMarkdown(text) : null
 }
 
 const between = (doc: Node, from: number, to: number) => {
@@ -183,7 +194,7 @@ export function Editor(props: Props) {
     let waiting: Selection | null = null
     let restoring: Selection | null = null
     const view: EditorView = new EditorView(mount.current!, {
-      state: EditorState.create({ doc: parseMarkdown(props.value), plugins: [rules, keys, keymap(baseKeymap), history(), finding] }),
+      state: EditorState.create({ doc: parseMarkdown(props.value), plugins: [rules, keymap(TABLE_KEYS), keys, tableEditing(), roomAroundTables, keymap(baseKeymap), history(), finding] }),
       attributes: attributes,
       editable: () => !latest.current.readOnly,
       dispatchTransaction(tr: Transaction) {
@@ -207,25 +218,29 @@ export function Editor(props: Props) {
         const key = keyOf(e)
         if (e.key === 'Escape' || key?.endsWith('⌘↵')) leftToComposer.add(e)
         if (key === EDITING.link) return openLink(), true
-        const format = key && FORMATS[key]
-        if (!format) return false
-        format(view.state, view.dispatch, view)
+        const command = key && (FORMATS[key] ?? (isInTable(view.state) && TABLE_COMMANDS.find((c) => c.keys === key)?.command))
+        if (!command) return false
+        command(view.state, view.dispatch, view)
         return true
       },
       handlePaste: paste,
       clipboardTextParser(text, _, plain) {
-        if (!plain && looksLikeMarkdown(text)) return sliceOfMarkdown(text)
+        const formatted = plain ? null : formattedIn(text)
+        if (formatted) return formatted
         const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n')
-        return new Slice(Fragment.from(lines.map((line) => paragraph.create(null, line ? schema.text(line) : null))), 1, 1)
+        return new Slice(Fragment.from(lines.map(lineOf)), 1, 1)
       },
       clipboardTextSerializer(slice) {
+        const table = tableIn(slice)
+        if (table) return serialize(schema.node('doc', null, table)).text
         try {
           return serialize(schema.node('doc', null, slice.content.firstChild?.isInline ? paragraph.create(null, slice.content) : slice.content)).markdown
         } catch {
           return slice.content.textBetween(0, slice.content.size, '\n')
         }
       },
-      transformPasted: normalized,
+      transformPastedHTML: gridsIn,
+      transformPasted: (slice, { state }) => fittingSelection(state, normalized(slice)),
       nodeViews: {
         image(node) {
           const img = document.createElement('img')
@@ -284,7 +299,7 @@ export function Editor(props: Props) {
         let { a: endA, b: endB } = doc.content.findDiffEnd(next.content)!
         const overlap = start - Math.min(endA, endB)
         if (overlap > 0) ((endA += overlap), (endB += overlap))
-        tr = tr.replace(start, endA, next.slice(start, endB))
+        tr = tr.step(new ReplaceStep(start, endA, next.slice(start, endB)))
       }
       if (select) {
         const { anchors } = written(tr.doc)
@@ -298,6 +313,7 @@ export function Editor(props: Props) {
 
     const selected = (anchors: Written['anchors'], which: 'from' | 'to') => {
       const { selection } = view.state
+      if (selection instanceof CellSelection) return toOffset(anchors, selection.to)
       return toOffset(anchors, selection[which], which === 'from' && !selection.empty)
     }
     let set: string | null = null
@@ -324,9 +340,12 @@ export function Editor(props: Props) {
         },
       },
       apply: {
-        value({ from, to, insert, select }: Edit) {
-          const markdown = area.value
-          replace(markdown.slice(0, from) + insert + markdown.slice(to), false, select)
+        value({ from, to, insert }: Edit) {
+          const before = area.value.slice(0, from)
+          const fitting = fittingAt(before, insert)
+          const end = from + fitting.length
+          replace(before + fitting + area.value.slice(to), false, [end, end])
+          return fitting
         },
       },
       text: { get: () => written(view.state.doc).text },
@@ -409,11 +428,12 @@ export function Editor(props: Props) {
     if (files.length && !(htmlText + plain).trim() && latest.current.onFiles) return latest.current.onFiles(files, view.dom as RichText), true
     const url = plain.trim()
     if (BARE.test(url) && (!html || htmlText.trim() === url)) return pasteLink(view, url), true
-    if (plain && looksLikeMarkdown(plain) && (!html || onlyShowsText(html))) {
-      view.dispatch(view.state.tr.replaceSelection(sliceOfMarkdown(plain)).scrollIntoView())
-      return true
-    }
-    return false
+    const formatted = html && onlyShowsText(html) ? formattedIn(plain) : null
+    if (!formatted) return false
+    const slice = fittingSelection(view.state, formatted)
+    const filled = view.someProp('handlePaste', (handle) => handle(view, new Event('paste') as ClipboardEvent, slice))
+    if (!filled) view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView())
+    return true
   }
 
   function pasteLink(view: EditorView, url: string) {
@@ -491,6 +511,12 @@ export function Editor(props: Props) {
     view.focus()
   }
   const state = view?.state
+  const inTable = Boolean(state && isInTable(state))
+  const tableMenu = useContextMenu({ withKeys: true })
+  function openTableMenu(e: ReactMouseEvent) {
+    const { x, y } = below(e.currentTarget)
+    tableMenu.openAt(x, y, TABLE_COMMANDS.map(({ label, keys, command }) => ({ id: label, label: t(label), keys, group: '', run: run(command) })))
+  }
   const inList = (type: NodeType) => {
     const depth = state ? around(state, bullet_list, ordered_list) : -1
     return depth >= 0 && state!.selection.$from.node(depth).type === type
@@ -510,6 +536,7 @@ export function Editor(props: Props) {
         <Tool icon={<TextQuote size={15} />} label={t('Quote')} keys={EDITING.quote} active={state && around(state, blockquote) >= 0} onClick={run(FORMATS[EDITING.quote])} />
         <Tool icon={<List size={15} />} label={t('Bulleted list')} keys={EDITING.bullets} active={inList(bullet_list)} onClick={run(FORMATS[EDITING.bullets])} />
         <Tool icon={<ListOrdered size={15} />} label={t('Numbered list')} keys={EDITING.numbers} active={inList(ordered_list)} onClick={run(FORMATS[EDITING.numbers])} />
+        <Tool icon={<Table size={15} />} label={t('Table', undefined, 'writing')} active={inTable} aria-haspopup={inTable ? 'menu' : undefined} onClick={inTable && !props.readOnly ? openTableMenu : run(insertTable)} />
         <Tool icon={<IndentDecrease size={15} />} label={t('Less indented')} keys="⇧Tab" disabled={!state || !liftListItem(list_item)(state)} onClick={run(liftListItem(list_item))} />
         <Tool icon={<IndentIncrease size={15} />} label={t('More indented')} keys="Tab" disabled={!state || !sinkListItem(list_item)(state)} onClick={run(sinkListItem(list_item))} />
         <span className="rich-gap" />
@@ -521,6 +548,7 @@ export function Editor(props: Props) {
         <div className="rich-mount" ref={mount} />
         {props.after}
       </div>
+      {tableMenu.menu}
       {linking && (
         <form
           className="rich-link"

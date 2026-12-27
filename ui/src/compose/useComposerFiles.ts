@@ -31,7 +31,7 @@ type Scope = {
   setError: (error: string) => void
   unask: () => void
   ownEnd: (text: string) => number
-  apply: (edit: Edit) => void
+  apply: (edit: Edit) => string
 }
 
 export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAccount, arrived, unqueue, setError, unask, ownEnd, apply }: Scope) {
@@ -154,7 +154,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
     add(added)
     for (const a of added) pictures.current.set(`cid:${a.cid}`, dataUrlOf(a))
     const insert = added.map((a) => pictureMarkdown(a.filename, `cid:${a.cid}`)).join('\n')
-    apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
+    apply({ from, to, insert })
   }
 
   const [filesOver, setFilesOver] = useState(false)

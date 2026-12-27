@@ -23,7 +23,7 @@ type Scope = {
   placed: React.RefObject<boolean>
   quoteText: string
   names: () => string[]
-  apply: (edit: Edit) => void
+  apply: (edit: Edit) => string
   tidyUp: (given: Writing) => void
 }
 
@@ -79,9 +79,8 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
     const area = body.current
     if (!area) return
     const at = area.selectionEnd
-    const insert = fitted(area.value.slice(0, at), text)
+    const insert = apply({ from: at, to: at, insert: fitted(area.value.slice(0, at), text) })
     said.current.push({ from: at, text: insert })
-    apply({ from: at, to: at, insert, select: [at + insert.length, at + insert.length] })
     if (dictated.current) dictated.current.end = at + insert.length
   }
 
@@ -92,13 +91,15 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
       const last = said.current.pop()
       if (!last || area.value.slice(last.from, last.from + last.text.length) !== last.text) return
       if (dictated.current) dictated.current.words = Math.max(0, dictated.current.words - last.text.trim().split(/\s+/).length)
-      return apply({ from: last.from, to: last.from + last.text.length, insert: '', select: [last.from, last.from] })
+      apply({ from: last.from, to: last.from + last.text.length, insert: '' })
+      return
     }
     const at = area.selectionEnd
-    const { remove, insert } = commandEdit(area.value.slice(0, at), command)
-    said.current.push({ from: at - remove, text: insert })
-    apply({ from: at - remove, to: at, insert, select: [at - remove + insert.length, at - remove + insert.length] })
-    if (dictated.current) dictated.current.end = at - remove + insert.length
+    const edit = commandEdit(area.value.slice(0, at), command)
+    const from = at - edit.remove
+    const insert = apply({ from, to: at, insert: edit.insert })
+    said.current.push({ from, text: insert })
+    if (dictated.current) dictated.current.end = from + insert.length
   }
 
   function tidy(done: { start: number; end: number } | null = undictate.standsIn(latest.current.text) ? afterword : null) {

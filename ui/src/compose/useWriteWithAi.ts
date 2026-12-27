@@ -8,6 +8,7 @@ import { t } from '../i18n'
 import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { WriteRequest } from '../../../server/api/ai.ts'
+import { fittingAt } from '../../../server/mail/markdown.ts'
 
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 
@@ -54,7 +55,8 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     const before = draft.text
     const own = before.slice(0, ownEnd(before, signature)).trimEnd()
     const stop = (stopper.current = new AbortController())
-    const placed = (written: string) => before.slice(0, start) + (mode === 'selection' ? written : written.trim()) + before.slice(end)
+    const fitting = (written: string) => fittingAt(before.slice(0, start), mode === 'selection' ? written : written.trim())
+    const placed = (written: string) => before.slice(0, start) + fitting(written) + before.slice(end)
     let written = ''
     let failed = false
     setRunning(true)
@@ -79,7 +81,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     }
     if (written) unwrite.took(before, placed(written))
     if (stop.signal.aborted || failed || !written) return
-    const caretAt = start + (mode === 'selection' ? written : written.trim()).length
+    const caretAt = start + fitting(written).length
     caret.current = [caretAt, caretAt]
     setWriting(null)
     focusBody()

@@ -1,9 +1,11 @@
-import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
-import { ESCAPABLE, HEADING, inline as inlineHtml, LIST_ITEM, markdownBlocks, markdownHref, pictureMarkdown, QUOTED, type MarkdownBlock } from '../../../server/mail/markdown.ts'
+import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node, type NodeType } from 'prosemirror-model'
+import {
+  CELL_LINE, endsInCell, ESCAPABLE, fromCell, HEADING, inline as inlineHtml, LIST_ITEM, markdownBlocks, markdownHref, pictureMarkdown, QUOTED, TABLE_ROW, tableRule, type MarkdownBlock,
+} from '../../../server/mail/markdown.ts'
 import { isBold, isItalic } from '../../../server/text/emphasis.ts'
 import { URL_PATTERN } from '../../../server/text/links.ts'
 
-export type Edit = { from: number; to: number; insert: string; select: [number, number] }
+export type Edit = { from: number; to: number; insert: string }
 
 // Pasted pages (Google Docs) express some formatting by inline style instead of tags.
 const styled = (property: string, test: (value: string) => boolean) => ({ style: property, getAttrs: (value: string) => (test(value) ? null : false) })
@@ -40,6 +42,25 @@ export const schema = new Schema({
       toDOM: (node) => ['ol', node.attrs.order === 1 ? {} : { start: node.attrs.order }, 0],
     },
     list_item: { content: 'paragraph block*', defining: true, parseDOM: [{ tag: 'li' }], toDOM: () => ['li', 0] },
+    table: {
+      group: 'block',
+      content: 'table_row+',
+      tableRole: 'table',
+      isolating: true,
+      attrs: { header: { default: false } },
+      parseDOM: [{ tag: 'table', getAttrs: (dom) => ({ header: (dom as HTMLElement).hasAttribute('data-header') }) }],
+      toDOM: (node) => ['table', node.attrs.header ? { 'data-header': '' } : {}, ['tbody', 0]],
+    },
+    table_row: { content: 'table_cell+', tableRole: 'row', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+    table_cell: {
+      content: 'paragraph+',
+      tableRole: 'cell',
+      isolating: true,
+      // prosemirror-tables reads these of every cell.
+      attrs: { colspan: { default: 1 }, rowspan: { default: 1 }, colwidth: { default: null } },
+      parseDOM: [{ tag: 'td, th' }],
+      toDOM: () => ['td', 0],
+    },
     text: { group: 'inline' },
     hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
     image: {
@@ -76,7 +97,7 @@ export const schema = new Schema({
   },
 })
 
-const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
+const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item, table, table_row, table_cell } = schema.nodes
 export const parser = Parser.fromSchema(schema)
 
 // Browsers repair crossed tags inconsistently.
@@ -101,31 +122,44 @@ function inline(text: string, strict = false): Node[] {
   return nodes
 }
 
+export const tableOf = (header: boolean, rows: Node[][][]) => table.create({ header }, rows.map((row) => table_row.create(null, row.map((lines) => table_cell.create(null, lines)))))
+
+const endsInTable = (block: Node): boolean => block.type === table || Boolean(block.lastChild && endsInTable(block.lastChild))
+
+export function roomAt(parent: NodeType, blocks: readonly Node[]) {
+  const edge = parent !== list_item
+  return Array.from({ length: blocks.length + 1 }, (_, i) => i).filter((i) => {
+    const [before, after] = [blocks[i - 1], blocks[i]]
+    return (before ? endsInTable(before) : edge) && (after ? after.type === table : edge)
+  })
+}
+
+const withRoom = (parent: NodeType, blocks: Node[]) => roomAt(parent, blocks).reduceRight((roomy, i) => roomy.toSpliced(i, 0, paragraph.create()), blocks)
+
 function nodesOf(blocks: MarkdownBlock[]): Node[] {
   return blocks.map((block) => {
-    if (block.kind === 'quote') return blockquote.create(null, nodesOf(block.blocks))
+    if (block.kind === 'quote') return blockquote.create(null, withRoom(blockquote, nodesOf(block.blocks)))
+    if (block.kind === 'table') return tableOf(block.header, block.rows.map((row) => row.map((cell) => cell.map((line) => paragraph.create(null, inline(line))))))
     if (block.kind === 'heading') return heading.create({ level: block.level }, inline(block.text))
     if (block.kind === 'line') return paragraph.create(null, inline(block.text))
     const content = block.items.map((blocks) => {
-      const inside = nodesOf(blocks)
+      const inside = withRoom(list_item, nodesOf(blocks))
       return list_item.create(null, inside[0]?.type === paragraph ? inside : [paragraph.create(), ...inside])
     })
     return block.ordered ? ordered_list.create({ order: block.start }, content) : bullet_list.create(null, content)
   })
 }
 
-export function parseMarkdown(markdown: string): Node {
-  const content = nodesOf(markdownBlocks(markdown))
-  return schema.node('doc', null, content.length ? content : [paragraph.create()])
-}
+export const parseMarkdown = (markdown: string): Node => schema.node('doc', null, withRoom(schema.nodes.doc, nodesOf(markdownBlocks(markdown))))
 
 export function sliceOfMarkdown(markdown: string): Slice {
-  const doc = parseMarkdown(markdown.replace(/\n+$/, ''))
-  return new Slice(doc.content, doc.firstChild!.isTextblock ? 1 : 0, doc.lastChild!.isTextblock ? 1 : 0)
+  const content = Fragment.from(nodesOf(markdownBlocks(markdown.replace(/\n+$/, ''))))
+  return new Slice(content, content.firstChild!.isTextblock ? 1 : 0, content.lastChild!.isTextblock ? 1 : 0)
 }
 
 export const looksLikeMarkdown = (text: string) =>
-  /^ {0,3}(#{1,3} |> |[-*+] |\d{1,9}[.)] )|\*\*[^*\n]+\*\*|__[^_\n]+__|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`|~~[^~\n]+~~/m.test(text)
+  /^ {0,3}(#{1,3} |> |[-*+] |\d{1,9}[.)] )|\*\*[^*\n]+\*\*|__[^_\n]+__|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`|~~[^~\n]+~~/m.test(text) ||
+  markdownBlocks(text).some((block) => block.kind === 'table')
 
 export const onlyShowsText = (html: string) => !/<(?:b|strong|i|em|a|u|s|del|ul|ol|li|h[1-6]|blockquote|img|table)\b/i.test(html.replace(/<(?:head|style|meta)\b[\s\S]*?(?:<\/(?:head|style)>|>)/gi, ''))
 
@@ -205,9 +239,14 @@ export function serialize(doc: Node): Written {
   const anchors: Anchor[] = []
   const plain: Anchor[] = []
   const prefixes: { first: string; rest: string; used: boolean }[] = []
+  let inCell = false
 
   function startLine() {
     if (lines++) ((markdown += '\n'), (text += '\n'))
+    prefix()
+  }
+
+  function prefix() {
     for (const p of prefixes) {
       markdown += p.used ? p.rest : p.first
       p.used = true
@@ -219,7 +258,7 @@ export function serialize(doc: Node): Written {
     plain.push({ pm, at: text.length, len: chars.length })
     text += chars
     for (let i = 0; i < chars.length; i++) {
-      if (escape(i)) {
+      if ((inCell && endsInCell(chars, i)) || escape(i)) {
         if (run.len) anchors.push(run)
         markdown += '\\'
         run = { pm: pm + i, at: markdown.length, len: 0 }
@@ -233,12 +272,41 @@ export function serialize(doc: Node): Written {
   function textblock(node: Node, pos: number) {
     startLine()
     if (node.type === heading) markdown += `${'#'.repeat(node.attrs.level)} `
+    contentOf(node, pos)
+  }
+
+  function contentOf(node: Node, pos: number) {
     const lineStart = markdown.length
     anchors.push({ pm: pos + 1, at: lineStart, len: 0 })
     plain.push({ pm: pos + 1, at: text.length, len: 0 })
     inlines(node, pos + 1)
     if (markdown.length === lineStart && markdown.endsWith('> ')) markdown = markdown.slice(0, -1)
     anchors.push({ pm: pos + node.nodeSize - 1, at: markdown.length, len: 0 })
+  }
+
+  function rowsOf(node: Node, pos: number) {
+    const rule = tableRule(node.firstChild!.childCount)
+    node.forEach((row, offset, y) => {
+      startLine()
+      if (!y && !node.attrs.header) {
+        markdown += `${rule}\n`
+        prefix()
+      }
+      row.forEach((cell, inner, x) => {
+        if (x) text += '\t'
+        markdown += x ? ' | ' : '| '
+        cell.forEach((line, at, i) => {
+          if (i) ((markdown += CELL_LINE), (text += '\n'))
+          contentOf(line, pos + 1 + offset + 1 + inner + 1 + at)
+        })
+      })
+      markdown += ' |'
+      if (!y && node.attrs.header) {
+        markdown += '\n'
+        prefix()
+        markdown += rule
+      }
+    })
   }
 
   function inlines(node: Node, start: number) {
@@ -256,9 +324,10 @@ export function serialize(doc: Node): Written {
       line(pieces, style)
       styles.set(node, style)
     }
+    const read = () => (inCell ? fromCell(markdown.slice(lineStart)) : markdown.slice(lineStart))
     for (const style of tried) {
       lineIn(style)
-      if (tried.length === 1 || Fragment.from(inline(markdown.slice(lineStart), true)).eq(node.content)) return
+      if (tried.length === 1 || Fragment.from(inline(read(), true)).eq(node.content)) return
     }
     lineIn(STYLES[0])
   }
@@ -319,7 +388,7 @@ export function serialize(doc: Node): Written {
       const addresses = inLink ? [] : [...chars.matchAll(new RegExp(URL_PATTERN, 'g'))].map((m) => [m.index, m.index + m[0].length])
       const inAddress = (at: number) => addresses.some(([start, end]) => at >= start && at < end)
       const before = markdown.slice(lineStart)
-      const leading = /^ *$/.test(before) ? Math.max(lineSyntax(before + chars) - before.length, -1) : -1
+      const leading = !inCell && /^ *$/.test(before) ? Math.max(lineSyntax(before + chars) - before.length, -1) : -1
       write(chars, piece.pm, (at) => {
         const char = chars[at]
         const prev = at ? chars[at - 1] : markdown.slice(lineStart).slice(-1)
@@ -344,6 +413,12 @@ export function serialize(doc: Node): Written {
       prefixes.push({ first: '> ', rest: '> ', used: false })
       node.forEach((child, offset) => block(child, pos + 1 + offset))
       prefixes.pop()
+      return
+    }
+    if (node.type === table) {
+      inCell = true
+      rowsOf(node, pos)
+      inCell = false
       return
     }
     const ordered = node.type === ordered_list
@@ -379,6 +454,7 @@ function lineSyntax(line: string) {
   const spaced = `${line} `
   const list = spaced.match(LIST_ITEM)
   if (list) return list[1].length + list[2].length - 1
+  if (TABLE_ROW.test(spaced)) return spaced.indexOf('|')
   return QUOTED.test(spaced) ? spaced.indexOf('>') : HEADING.test(spaced) ? spaced.indexOf('#') : -1
 }
 

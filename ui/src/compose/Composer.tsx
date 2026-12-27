@@ -104,9 +104,9 @@ export function Composer(props: Props) {
 
   function apply(edit: Edit) {
     const area = body.current
-    if (!area) return
+    if (!area) return ''
     area.focus()
-    area.apply(edit)
+    return area.apply(edit)
   }
 
   const choices = senderChoices({ accounts, identities, signatures, setDraft })
@@ -244,7 +244,7 @@ export function Composer(props: Props) {
     const to = area?.selectionEnd ?? from
     const before = draft.text.slice(0, from)
     const insert = `${before && !before.endsWith('\n') ? '\n' : ''}${text}\n`
-    apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
+    apply({ from, to, insert })
   }
 
   function discard() {

@@ -244,6 +244,12 @@ export const EDITING = {
   bullets: '⇧⌘8',
   numbers: '⇧⌘7',
   quote: '⇧⌘9',
+  'row-above': '⌥⌘↑',
+  'row-below': '⌥⌘↓',
+  'column-left': '⌥⌘←',
+  'column-right': '⌥⌘→',
+  'row-remove': '⌥⌘⌫',
+  'column-remove': '⌥⇧⌘⌫',
 } as const
 
 const arrowsFor = (prefix: string): Record<string, string> => ({ '↓': `${prefix}next`, '↑': `${prefix}previous`, '↵': `${prefix}open` })

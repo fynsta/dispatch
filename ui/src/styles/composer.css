@@ -334,6 +334,36 @@
   color: var(--muted);
 }
 
+.rich-text table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.6em 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.rich-text td {
+  position: relative;
+  min-width: 4em;
+  padding: 0.3em 0.7em;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.rich-text table[data-header] tr:first-child td {
+  background: var(--chip);
+  font-weight: 600;
+}
+
+.rich-text td.selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+
 .rich-text a {
   color: var(--accent);
   text-decoration: underline;
