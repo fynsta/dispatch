@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { useListKeys } from '../listKeys'
-import { PaletteFrame } from './Palette'
+import { PaletteFrame } from './PaletteFrame'
 
 export type Option<T> = { label: string; value: T; hint?: string }
 
@@ -51,7 +51,7 @@ export function Choose<T>({
     >
       <div className="palette-list" ref={list}>
         {listed.map((o, i) => (
-          <div key={'typed' in o ? 'typed' : o.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(o)}>
+          <div key={'typed' in o ? 'typed' : o.label} className="palette-item" data-selected={i === index || undefined} onMouseMove={() => setIndex(i)} onClick={() => pick(o)}>
             <span>{o.label}</span>
             {!('typed' in o) && o.hint && <span className="muted small">{o.hint}</span>}
           </div>

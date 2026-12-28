@@ -170,6 +170,13 @@ describe('Palette', () => {
     expect(log).toEqual(['close', 'run sent-b'])
   })
 
+  it('leaves the selection to the keys while the pointer only rests on a command', () => {
+    const { selected } = setup()
+    const first = selected()
+    fireEvent.mouseOver(screen.getByText('Sent'))
+    expect(selected()).toBe(first)
+  })
+
   it('closes on Escape without running anything', async () => {
     const { log, user } = setup()
     await user.keyboard('{Escape}')

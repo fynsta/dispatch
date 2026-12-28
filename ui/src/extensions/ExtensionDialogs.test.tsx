@@ -66,6 +66,20 @@ describe('what extensions show', () => {
     expect(resolve).toHaveBeenCalledWith(['1'])
   })
 
+  it('selects the only row of a group', () => {
+    const rows = [
+      { id: '1', title: 'Sale', group: 'Newsletters' },
+      { id: '2', title: 'Poll closed', group: 'Old notices' },
+    ]
+    render(<ExtensionDialog asked={{ kind: 'review', review: { title: '2 to delete', rows, action: (n) => `Move ${n}`, empty: '', read: async () => ({ html: null, text: '' }) }, resolve: vi.fn() }} onClose={() => {}} />)
+    press('ArrowDown')
+    expect(screen.getByRole('option', { name: /Sale/ })).toHaveAttribute('data-selected')
+    press('ArrowDown')
+    expect(screen.getByRole('checkbox', { name: /Old notices/ })).toHaveAttribute('data-selected')
+    fireEvent.mouseMove(screen.getByRole('option', { name: /Poll closed/ }))
+    expect(screen.getByRole('option', { name: /Poll closed/ })).toHaveAttribute('data-selected')
+  })
+
   it('shows the message at hand beside the list', async () => {
     const read = vi.fn(async (id: string) => ({ html: id === '3' ? '<p>Rendered</p>' : null, text: `Text of ${id}` }))
     const rows = [

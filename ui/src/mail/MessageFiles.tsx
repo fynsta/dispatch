@@ -9,6 +9,7 @@ import type { useContextMenu } from '../components/ContextMenu'
 import { hasPages, isCalendarFile, isPass, isPicture, kindOf } from '../../../server/mail/filekinds.ts'
 import { locale, t } from '../i18n'
 import { useKey } from '../keys'
+import { sideStepOf, stepFocus } from '../listKeys'
 import { Action } from '../components/Action'
 import { size } from '../../../server/text/sizes.ts'
 import type { QuickLook } from './FileViewer'
@@ -29,11 +30,10 @@ const aboutFile = (file: File) => (
 
 function moveAmongFiles(e: KeyboardEvent<HTMLElement>) {
   if (e.key === 'Escape') return void (e.preventDefault(), e.stopPropagation(), e.currentTarget.blur())
-  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-  if (!step) return
+  const by = sideStepOf(e)
+  if (!by) return
   e.preventDefault()
-  const all = [...(e.currentTarget.closest('.message-files')?.querySelectorAll<HTMLElement>('.file-card, .message-photo, .message-files-more') ?? [])]
-  all[all.indexOf(e.currentTarget) + step]?.focus()
+  stepFocus(e.currentTarget.closest('.message-files')!.querySelectorAll<HTMLElement>('.file-card, .message-photo, .message-files-more'), by)
 }
 
 const MORE_WIDTH = 96

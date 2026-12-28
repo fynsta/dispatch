@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { locale, number, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
+import { sideStepOf, stepped } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { CardEmpty, Group, Hint, Switch, SwitchToggle } from '../components/Controls'
 import { TextArea, TextBox } from '../components/TextBox'
@@ -60,10 +61,10 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   const order = Object.keys(AI_PROVIDERS) as AiProvider[]
 
   function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const by = sideStepOf(e)
+    if (!by) return
     e.preventDefault()
-    const currentIndex = state.provider ? order.indexOf(state.provider) : -1
-    const next = order[(currentIndex + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]
+    const next = order[stepped(state.provider ? order.indexOf(state.provider) : -1, by, order.length, { wrap: true })]
     save({ provider: next })
     document.getElementById(`${tabs}-${next}`)?.focus()
   }

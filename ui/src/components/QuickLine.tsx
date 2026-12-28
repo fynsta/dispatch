@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useWork } from '../useWork'
-import { PaletteFrame } from './Palette'
+import { PaletteFrame } from './PaletteFrame'
 
 export type Sent = 'enter' | 'command' | 'tab'
 

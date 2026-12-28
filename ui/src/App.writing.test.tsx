@@ -873,7 +873,7 @@ describe('drafts in windows of their own', () => {
     press('Escape')
     press('k', { metaKey: true })
     typeInPalette('Type a command or folder…', 'own window')
-    expect(paletteItems()).toEqual([])
+    expect(paletteItems()).toEqual(['No match'])
   })
 
   it('moves the draft being written to a window of its own', async () => {

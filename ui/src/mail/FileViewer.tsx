@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { attachmentUrl } from '../api'
-import { stepped } from '../listKeys'
+import { sideStepOf, stepped } from '../listKeys'
 import { inField } from '../keys'
 import { downloadBlob } from '../files'
 import { notifyWindow } from '../toast'
@@ -54,29 +54,29 @@ function Picture({ url, alt }: { url: string; alt: string }) {
   const picture = useRef<HTMLImageElement>(null)
   const [width, setWidth] = useState<number | null>(null)
 
-  const fitted = () => {
+  const fittedWidth = () => {
     const { naturalWidth: w, naturalHeight: h } = picture.current!
     const { clientWidth, clientHeight } = box.current!
     return Math.min(w, clientWidth, (clientHeight * w) / h)
   }
 
   const zoomTo = (next: number | null, x: number, y: number) =>
-    resizeAround(box.current!, picture.current!, x, y, () => setWidth(next !== null && next > fitted() + 1 ? next : null))
+    resizeAround(box.current!, picture.current!, x, y, () => setWidth(next !== null && next > fittedWidth() + 1 ? next : null))
 
   useZoom(box, (by, x, y) => {
     const { naturalWidth } = picture.current!
     if (naturalWidth) zoomTo(by === null ? null : Math.min(picture.current!.getBoundingClientRect().width * by, naturalWidth * MAX_ZOOM), x, y)
   })
 
-  function click(e: MouseEvent) {
+  function toggleZoom(e: MouseEvent) {
     const { naturalWidth } = picture.current!
     if (!naturalWidth) return
-    zoomTo(width !== null ? null : naturalWidth > fitted() + 1 ? naturalWidth : naturalWidth * 2, e.clientX, e.clientY)
+    zoomTo(width !== null ? null : naturalWidth > fittedWidth() + 1 ? naturalWidth : naturalWidth * 2, e.clientX, e.clientY)
   }
 
   return (
     <div className={width === null ? 'file-viewer-picture' : 'file-viewer-picture zoomed'} ref={box}>
-      <img ref={picture} src={url} alt={alt} referrerPolicy="no-referrer" style={width === null ? undefined : { width }} onClick={click} />
+      <img ref={picture} src={url} alt={alt} referrerPolicy="no-referrer" style={width === null ? undefined : { width }} onClick={toggleZoom} />
     </div>
   )
 }
@@ -101,14 +101,14 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
     )
   }
 
-  function keys(e: KeyboardEvent<HTMLElement>) {
-    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
+    const by = sideStepOf(e)
     if (by && many && !inField(e.target)) return void (e.preventDefault(), step(by))
     if (e.key === 'Escape' || (e.key === ' ' && e.target === e.currentTarget)) (e.preventDefault(), e.stopPropagation(), onClose())
   }
 
   return (
-    <Dialog className="sheet file-viewer" label={filename} onClose={onClose} onKeyDown={keys}>
+    <Dialog className="sheet file-viewer" label={filename} onClose={onClose} onKeyDown={onKeyDown}>
       <div className="file-viewer-head">
         <FileName filename={filename} className="file-viewer-name" />
         {many && (

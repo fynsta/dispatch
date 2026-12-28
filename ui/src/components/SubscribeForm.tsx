@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useListKeys } from '../listKeys'
 import { useWork } from '../useWork'
-import { PaletteFrame } from './Palette'
+import { PaletteFrame } from './PaletteFrame'
 import { shownAddress } from '../../../server/net/hosts.ts'
 
 export type Choice = { url: string; title: string; note?: string }
@@ -72,12 +72,14 @@ export function SubscribeForm({
     }))
   }
 
+  const subscribeTo = (chosen: string) => void (busy || attempt(() => subscribe(chosen)))
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!address) return
-    if (!find) return void (busy || attempt(() => subscribe(address)))
-    if (choices) return void (busy || attempt(() => subscribe(choices[index].url)))
-    void attempt(() => offer(address))
+    const chosen = find ? choices?.[index]?.url : address
+    if (chosen) subscribeTo(chosen)
+    else void attempt(() => offer(address))
   }
 
   return (
@@ -99,8 +101,8 @@ export function SubscribeForm({
               role="option"
               aria-selected={i === index}
               data-selected={i === index || undefined}
-              onMouseEnter={() => setIndex(i)}
-              onClick={() => busy || attempt(() => subscribe(choice.url))}
+              onMouseMove={() => setIndex(i)}
+              onClick={() => subscribeTo(choice.url)}
             >
               <span>{choice.title}</span>
               <span className="muted small">{[choice.note, shownAddress(choice.url)].filter(Boolean).join(' · ')}</span>

@@ -1,5 +1,5 @@
 import { Check, Minus, Search } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
 import { Kbd } from './Kbd'
@@ -7,7 +7,7 @@ import { useListKeys } from '../listKeys'
 import { rank } from '../meaning'
 import { clamp } from '../../../server/numbers.ts'
 import { fold } from '../../../server/text/fold.ts'
-import { Dialog } from './Dialog'
+import { PaletteFrame } from './PaletteFrame'
 import { store, stored } from '../stored'
 
 export type Command = { id: string; label: string; shown?: ReactNode; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void; other?: { label: string; run: () => void } }
@@ -19,9 +19,17 @@ export function named(text: string, names: Record<string, string>, rest: Record<
 
 const PICKS = 'palette.picks'
 
-function picks(): [string, string, string][] {
+type Picked = [palette: string, typed: string, id: string]
+
+function picks(): Picked[] {
   const kept = stored(PICKS)
   return Array.isArray(kept) ? kept : []
+}
+
+function pickedBefore(learned: Picked[], query: string) {
+  const exact = learned.findLast(([, typed]) => typed === query)
+  const longer = query.length >= 3 ? learned.findLast(([, typed]) => typed.startsWith(query)) : undefined
+  return (exact ?? longer)?.[2]
 }
 
 function remember(palette: string, typed: string, id: string) {
@@ -52,10 +60,8 @@ export function Palette({
   const own = typeof asTyped === 'string' ? null : asTyped
   const refused = typeof asTyped === 'string' ? asTyped : null
   const [palette] = useState(() => english(placeholder))
-  const [learned] = useState(picks)
-  const pickedFor = (q: string) =>
-    q && (learned.findLast(([p, typed]) => p === palette && typed === q) ?? (q.length >= 3 ? learned.findLast(([p, typed]) => p === palette && typed.startsWith(q)) : undefined))?.[2]
-  const picked = pickedFor(query)
+  const [learned] = useState(() => picks().filter(([p]) => p === palette))
+  const picked = pickedBefore(learned, query)
   const found = useMemo(
     () => rank(commands, text, (c) => ({ name: c.label, group: c.group, also: c.also })).toSorted((a, b) => Number(b.item.id === picked) - Number(a.item.id === picked)),
     [commands, text, picked],
@@ -63,6 +69,7 @@ export function Palette({
   const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
   const index = clamp(chosen, 0, Math.max(0, matches.length - 1))
   const via = new Map(found.map((f) => [f.item.id, f.via]))
+  const note = refused ?? (matches.length ? null : typed ? t('Type a name') : t('No match'))
 
   useEffect(() => {
     setIndex(0)
@@ -73,12 +80,12 @@ export function Palette({
   const move = useListKeys({ count: matches.length, index, onIndex: setIndex, list })
 
   function run(command: Command | undefined, { altKey }: { altKey: boolean }) {
-    const chosen = altKey ? command?.other : command
-    if (!command || !chosen) return
+    const action = altKey ? command?.other : command
+    if (!command || !action) return
     if (query && command !== own) remember(palette, query, command.id)
     commandRan(list.current)
     onClose()
-    chosen.run()
+    action.run()
   }
 
   return (
@@ -110,7 +117,7 @@ export function Palette({
             aria-selected={i === index}
             aria-checked={c.checked === undefined ? undefined : c.checked === 'some' ? 'mixed' : c.checked}
             data-selected={i === index || undefined}
-            onMouseEnter={() => setIndex(i)}
+            onMouseMove={() => setIndex(i)}
             onClick={(e) => run(c, e)}
           >
             {c.checked !== undefined && (
@@ -129,58 +136,12 @@ export function Palette({
             {c.keys && <Kbd keys={c.keys} />}
           </div>
         ))}
-        {refused ? (
+        {note && (
           <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
-            <span>{refused}</span>
+            <span>{note}</span>
           </div>
-        ) : (
-          !matches.length && (
-            <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
-              {typed ? t('Type a name') : t('No match')}
-            </div>
-          )
         )}
       </div>
     </PaletteFrame>
-  )
-}
-
-export function PaletteFrame({
-  className,
-  label,
-  icon,
-  field,
-  move,
-  onKey,
-  onClose,
-  onSubmit,
-  children,
-}: {
-  className?: string
-  label: string
-  icon: ReactNode
-  field: ComponentProps<'input'>
-  move?: (e: KeyboardEvent) => boolean
-  onKey?: (e: KeyboardEvent) => boolean
-  onClose: () => void
-  onSubmit?: (e: FormEvent) => void
-  children: ReactNode
-}) {
-  const took = (e: KeyboardEvent) => onKey?.(e) || (e.key === 'Escape' ? (onClose(), true) : (move?.(e) ?? false))
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (!took(e)) return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
-  return (
-    <Dialog as={onSubmit ? 'form' : 'div'} high className={className ? `palette ${className}` : 'palette'} label={label} onClose={onClose} onKeyDown={onKeyDown} onSubmit={onSubmit}>
-      <label className="palette-input">
-        {icon}
-        <input autoFocus aria-label={label} {...field} />
-      </label>
-      {children}
-    </Dialog>
   )
 }

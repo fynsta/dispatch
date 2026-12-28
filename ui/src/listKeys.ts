@@ -1,6 +1,6 @@
 import { useEffect, type KeyboardEvent, type RefObject } from 'react'
 
-type ListEnds ={ wrap?: boolean; field?: boolean }
+type ListEnds = { wrap?: boolean; field?: boolean }
 
 export function stepped(index: number, by: number, count: number, { wrap = false, field = false }: ListEnds = {}) {
   const first = field ? -1 : 0
@@ -11,6 +11,12 @@ export function stepped(index: number, by: number, count: number, { wrap = false
 }
 
 export const stepOf = (e: Pick<KeyboardEvent, 'key'>) => (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0)
+export const sideStepOf = (e: Pick<KeyboardEvent, 'key'>) => (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
+
+export function stepFocus(elements: Iterable<HTMLElement>, by: number, ends?: ListEnds) {
+  const all = [...elements]
+  all[stepped(all.indexOf(document.activeElement as HTMLElement), by, all.length, ends)]?.focus()
+}
 
 export function useSelectedInView(list: RefObject<HTMLElement | null>, index: unknown) {
   useEffect(() => {

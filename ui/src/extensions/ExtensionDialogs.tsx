@@ -141,7 +141,7 @@ function GroupTick({
       role="checkbox"
       aria-checked={on === ids.length ? true : on ? 'mixed' : false}
       data-selected={selected || undefined}
-      onMouseEnter={onPoint}
+      onMouseMove={onPoint}
       onClick={() => onTick(flipped(ticked, ids))}
     >
       <span className="extension-group-box">{on === ids.length ? <Check size={12} strokeWidth={3} /> : on ? <Minus size={12} strokeWidth={3} /> : null}</span>
@@ -150,27 +150,30 @@ function GroupTick({
   )
 }
 
+const groupKey = (group: string) => `group ${group}`
+
 function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: string[] | null) => void }) {
   const grouped = groupsOf(review.rows)
-  const stops = grouped.flatMap(([group, inGroup]) => [
-    ...(group ? [{ ids: inGroup.map((r) => r.id), row: inGroup[0] }] : []),
-    ...inGroup.map((row) => ({ ids: [row.id], row })),
+  const stops = grouped.flatMap(([group, rows]) => [
+    ...(group ? [{ key: groupKey(group), ids: rows.map((r) => r.id), row: rows[0] }] : []),
+    ...rows.map((row) => ({ key: row.id, ids: [row.id], row })),
   ])
   const [ticked, setTicked] = useState(() => review.rows.map((r) => r.id))
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const move = useListKeys({ count: stops.length, index, onIndex: setIndex, list })
   const at = stops[index]
+  const pointAt = (key: string) => setIndex(stops.findIndex((stop) => stop.key === key))
 
-  function onKey(e: KeyboardEvent) {
-    if (isSend(e)) return (e.preventDefault(), ticked.length > 0 && onDone(ticked))
-    if (e.key === ' ' && at && !(e.target as HTMLElement).closest('button')) return (e.preventDefault(), setTicked(flipped(ticked, at.ids)))
-    if (move(e)) e.preventDefault()
+  function onKeyDown(e: KeyboardEvent) {
+    if (isSend(e)) ticked.length > 0 && onDone(ticked)
+    else if (e.key === ' ' && at && !(e.target as HTMLElement).closest('button')) setTicked(flipped(ticked, at.ids))
+    else if (!move(e)) return
+    e.preventDefault()
   }
-  const stopOf = (ids: string[]) => stops.findIndex((s) => s.ids.length === ids.length && s.ids.every((id, i) => id === ids[i]))
 
   return (
-    <Dialog className="sheet extension-review" label={review.title} onClose={() => onDone(null)} onKeyDown={onKey}>
+    <Dialog className="sheet extension-review" label={review.title} onClose={() => onDone(null)} onKeyDown={onKeyDown}>
       <CloseButton onClick={() => onDone(null)} />
       <h2>{review.title}</h2>
       {!review.rows.length ? (
@@ -178,42 +181,32 @@ function ExtensionReview({ review, onDone }: { review: Review; onDone: (ids: str
       ) : (
         <div className="extension-review-body">
           <div className="extension-review-list" ref={list} role="listbox" aria-multiselectable aria-label={review.title}>
-            {grouped.map(([group, inGroup]) => (
+            {grouped.map(([group, rows]) => (
               <div key={group} role="group" aria-label={group || undefined}>
                 {group && (
-                  <GroupTick
-                    label={group}
-                    ids={inGroup.map((r) => r.id)}
-                    ticked={ticked}
-                    onTick={setTicked}
-                    selected={stopOf(inGroup.map((r) => r.id)) === index}
-                    onPoint={() => setIndex(stopOf(inGroup.map((r) => r.id)))}
-                  />
+                  <GroupTick label={group} ids={rows.map((r) => r.id)} ticked={ticked} onTick={setTicked} selected={at?.key === groupKey(group)} onPoint={() => pointAt(groupKey(group))} />
                 )}
-                {inGroup.map((r) => {
-                  const stop = stopOf([r.id])
-                  return (
-                    <div
-                      key={r.id}
-                      className="extension-review-row"
-                      role="option"
-                      aria-selected={ticked.includes(r.id)}
-                      data-selected={stop === index || undefined}
-                      onMouseEnter={() => setIndex(stop)}
-                      onClick={() => setTicked(flipped(ticked, [r.id]))}
-                    >
-                      <input type="checkbox" tabIndex={-1} readOnly checked={ticked.includes(r.id)} aria-hidden />
-                      <span className="extension-review-text">
-                        <strong>{r.title}</strong>
-                        {r.detail && <span className="muted small">{r.detail}</span>}
-                      </span>
-                    </div>
-                  )
-                })}
+                {rows.map((r) => (
+                  <div
+                    key={r.id}
+                    className="extension-review-row"
+                    role="option"
+                    aria-selected={ticked.includes(r.id)}
+                    data-selected={at?.key === r.id || undefined}
+                    onMouseMove={() => pointAt(r.id)}
+                    onClick={() => setTicked(flipped(ticked, [r.id]))}
+                  >
+                    <input type="checkbox" tabIndex={-1} readOnly checked={ticked.includes(r.id)} aria-hidden />
+                    <span className="extension-review-text">
+                      <strong>{r.title}</strong>
+                      {r.detail && <span className="muted small">{r.detail}</span>}
+                    </span>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
-          {at &&<ReviewPreview row={at.row} read={review.read} />}
+          {at && <ReviewPreview row={at.row} read={review.read} />}
         </div>
       )}
       <div className="sheet-buttons">

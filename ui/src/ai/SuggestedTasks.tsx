@@ -48,7 +48,7 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
       {suggestions && suggestions.length > 0 && (
         <div className="suggested" role="listbox" aria-label={t('Tasks to make')}>
           {suggestions.map((s, i) => (
-            <div key={i} role="option" aria-selected={i === picked} className="suggested-task" data-selected={i === picked || undefined} data-made={made.has(i) || undefined} onMouseEnter={() => setPicked(i)} onClick={() => make(i)}>
+            <div key={i} role="option" aria-selected={i === picked} className="suggested-task" data-selected={i === picked || undefined} data-made={made.has(i) || undefined} onMouseMove={() => setPicked(i)} onClick={() => make(i)}>
               {made.has(i) ? <Check size={14} className="made" aria-label={t('Made')} /> : <CircleCheck size={14} />}
               <span className="suggested-title">{s.title}</span>
               {s.due && (

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { commandRan } from '../focusBack'
 import { useFadingRef } from '../fadesOut'
 import { ariaKey } from '../keys'
-import { stepOf, stepped } from '../listKeys'
+import { stepFocus, stepOf } from '../listKeys'
 import { clamp } from '../../../server/numbers.ts'
 import { Kbd } from './Kbd'
 import type { Command } from './Palette'
@@ -33,10 +33,6 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
       window.removeEventListener('blur', blur)
     }
   }, [])
-  const step = (by: number) => {
-    const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
-    buttons[stepped(buttons.indexOf(document.activeElement as HTMLButtonElement), by, buttons.length, { wrap: true })]?.focus()
-  }
   const ordered = [...items.filter((item) => !item.danger), ...items.filter((item) => item.danger)]
   const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
@@ -51,7 +47,7 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
       style={{ left, top, transformOrigin: `${x - left}px ${y - top}px` }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
-        else if (stepOf(e)) step(stepOf(e))
+        else if (stepOf(e)) stepFocus(e.currentTarget.querySelectorAll('button'), stepOf(e), { wrap: true })
         else return e.stopPropagation()
         e.preventDefault()
         e.stopPropagation()
@@ -65,7 +61,7 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
             aria-checked={item.checked === undefined ? undefined : item.checked === true}
             className={item.danger ? 'danger' : undefined}
             aria-keyshortcuts={withKeys && item.keys ? ariaKey(item.keys) : undefined}
-            onMouseEnter={(e) => e.currentTarget.focus()}
+            onMouseMove={(e) => e.currentTarget.focus()}
             onClick={(e) => (commandRan(e.currentTarget), onClose(), item.run())}
           >
             {ticks && <span className="context-menu-tick">{item.checked === true && <Check size={13} strokeWidth={3} />}</span>}

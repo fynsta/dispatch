@@ -573,7 +573,7 @@ describe('new windows, in the app', () => {
     const server = await start()
     press('k', { metaKey: true })
     typeInPalette('Type a command or folder…', 'new window')
-    expect(paletteItems()).toEqual([])
+    expect(paletteItems()).toEqual(['No match'])
     press('Escape')
     press('n', { metaKey: true })
     fireEvent.contextMenu(railItem(/^Tasks/))
