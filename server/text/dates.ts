@@ -56,6 +56,8 @@ export const previousDay = (of: string) => later(of, -DAY_MS)
 
 export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 
+export const weekdaysFrom = (first: number) => Array.from({ length: 7 }, (_, i) => (first + i) % 7)
+
 export const isDayOf = (year: number | null, month: number, day: number) =>
   Number.isInteger(month) && Number.isInteger(day) && month >= 1 && month <= 12 && day >= 1 && day <= daysIn(year ?? 2000, month - 1)
 

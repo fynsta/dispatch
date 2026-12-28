@@ -152,7 +152,7 @@ export const Hint = ({ children }: { children: ReactNode }) => <p className="mut
 
 export function Group({ title, action, busy, hint, children }: { title?: ReactNode; action?: ReactNode; busy?: boolean; hint?: ReactNode; children: ReactNode }) {
   return (
-    <section className="setting-group" aria-busy={busy || undefined}>
+    <section className="setting-group" role="group" aria-label={typeof title === 'string' ? title : undefined} aria-busy={busy || undefined}>
       {(title || action) && (
         <h3>
           {title}

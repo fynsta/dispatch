@@ -17,13 +17,13 @@ import { colorOf } from '../placing'
 import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
 import { writableOf } from './eventDrafts'
-import { BATCH_TIMES } from '../../../server/calendar/plan.ts'
-import type { DaysOff, Hours } from '../../../server/calendar/availability.ts'
+import { BATCH_TIMES, MOVE_HOURS } from '../../../server/calendar/plan.ts'
+import type { DaysOff } from '../../../server/calendar/availability.ts'
 import { DaysOffList } from './DaysOffList'
-import { HourPairs } from './HourPairs'
+import { WeekdayHours } from './WeekdayHours'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { CalendarInfo, HoursByWeekday } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const calendarsSection: SectionEntry = {
@@ -97,8 +97,8 @@ export function CalendarSettings({
   onBatches?: (times: string[]) => void
   moves?: boolean
   onMoves?: (moves: boolean) => void
-  moveHours?: Hours[]
-  onMoveHours?: (hours: Hours[]) => void
+  moveHours?: HoursByWeekday
+  onMoveHours?: (hours: HoursByWeekday) => void
   daysOff?: DaysOff[]
   onDaysOff?: (daysOff: DaysOff[]) => void
   doneHidden: boolean
@@ -238,12 +238,12 @@ export function CalendarSettings({
             </div>
           )}
           {planned && onMoves && <Switch label={t('Move what is not done to the next free time')} checked={Boolean(moves)} onChange={onMoves} />}
-          {planned && moves && moveHours && onMoveHours && (
-            <div className="stacked inline plan-hours">
-              <span>{t('Between')}</span>
-              <HourPairs pairs={moveHours} onChange={onMoveHours} />
-            </div>
-          )}
+        </Group>
+      )}
+
+      {planned && moves && moveHours && onMoveHours && (
+        <Group title={t('Hours for moving')}>
+          <WeekdayHours hours={moveHours} weekStart={weekStart} begins={MOVE_HOURS} none={t('Nothing is moved')} onChange={onMoveHours} />
         </Group>
       )}
 

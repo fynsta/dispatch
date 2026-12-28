@@ -2,10 +2,13 @@
 import * as v from 'valibot'
 import { AI_OFF, AiState } from './ai.ts'
 import { BATCH_TIMES, MOVE_HOURS } from '../calendar/plan.ts'
-import { PairsOfHours } from './calendar.ts'
+import { weekdaysFrom } from '../text/dates.ts'
+import { HoursByWeekday, PairsOfHours } from './calendar.ts'
 import { elsewhere, type Contracts } from './contract.ts'
 import { ListOrder, SearchOrder } from './mail.ts'
 import { VoiceState } from './voice.ts'
+
+const MOVE_HOURS_BY_WEEKDAY: HoursByWeekday = Object.fromEntries(weekdaysFrom(0).map((weekday) => [weekday, MOVE_HOURS]))
 
 export const Snippet = v.object({ name: v.string(), text: v.string() })
 export type Snippet = v.InferOutput<typeof Snippet>
@@ -205,8 +208,8 @@ export const Settings = v.object({
   planMoves: v.optional(v.boolean(), false),
   /** The day (YYYY-MM-DD) that began on, or the time (ISO) the plan calendar was picked at, whichever came last: what started before it stays where it is. */
   planMovesFrom: v.optional(v.string()),
-  /** The pairs of times of day between which it is moved (Settings → Calendar). */
-  planMoveHours: v.optional(PairsOfHours, MOVE_HOURS),
+  /** The pairs of times of day between which it is moved, by weekday (Settings → Calendar). A weekday with none is a day off; one left out has the hours unless set. */
+  planMoveHours: v.optional(v.pipe(HoursByWeekday, v.transform((hours) => ({ ...MOVE_HOURS_BY_WEEKDAY, ...hours }))), {}),
   /** The same for events of the plan calendar that have hours of their own, by the event's UID. */
   planMoveHoursOf: v.optional(v.record(v.string(), PairsOfHours), {}),
   /** Days (YYYY-MM-DD, first to last) on which nothing is moved and onto which nothing moves. */

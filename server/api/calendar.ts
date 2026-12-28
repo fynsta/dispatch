@@ -11,6 +11,9 @@ import { TaskMail } from './tasks.ts'
 
 /** Pairs of times of day (HH:MM), each from and until. */
 export const PairsOfHours = v.array(v.tuple([v.string(), v.string()]))
+/** The same by weekday, 0 for Sunday to 6 for Saturday. */
+export const HoursByWeekday = v.record(v.pipe(v.string(), v.regex(/^[0-6]$/)), PairsOfHours)
+export type HoursByWeekday = v.InferOutput<typeof HoursByWeekday>
 
 /**
  * A shown calendar: an account's (`source` is the account's ID), a subscription (`source` 'subscription', `url` is its
@@ -459,7 +462,7 @@ export const routes = {
   'POST /api/plan/done': { body: v.object({ id: v.string(), done: v.boolean(), line: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) }), answer: nothing },
   // How many days in a row, up to today, the repeating event of the plan calendar that `id` is one day of was ticked.
   'GET /api/plan/streak': { query: v.object({ id: v.string() }), answer: v.object({ streak: v.number() }) },
-  // How the event of the plan calendar moves when it is not done: `from`, when it began before it was moved, null when it was not moved or was put back; `moves`, whether Settings has moving on; `hours`, its own pairs of hours to move between, null when it moves as Settings gives; `usual`, the pairs Settings gives.
+  // How the event of the plan calendar moves when it is not done: `from`, when it began before it was moved, null when it was not moved or was put back; `moves`, whether Settings has moving on; `hours`, its own pairs of hours to move between, null when it moves as Settings gives; `usual`, the pairs its own begin with: those Settings gives its weekday, or 08:00 to 22:00 when it gives none.
   'GET /api/plan/moving': { query: v.object({ id: v.string() }), answer: v.object({ from: v.nullable(v.string()), moves: v.boolean(), hours: v.nullable(PairsOfHours), usual: PairsOfHours }) },
   // Gives the event of the plan calendar, every day of it when it repeats, hours of its own to move between; null takes them away.
   'PUT /api/plan/hours': { body: v.object({ id: v.string(), hours: v.nullable(PairsOfHours) }), answer: nothing },

@@ -7,7 +7,7 @@ import { changeEvent, newEvent } from './calendar/events.ts'
 import { movedText, reschedule } from './calendar/rescheduling.ts'
 import { updateSettings } from './settings.ts'
 import { escapeText, foldLine } from './text/contentlines.ts'
-import { dayKey } from './text/dates.ts'
+import { dayKey, weekdayOf } from './text/dates.ts'
 
 const DAY = 86_400_000
 const tomorrow = new Date(Date.now() + DAY)
@@ -273,6 +273,8 @@ describe('a to-do whose time is over', () => {
   }
   const timesOf = async (summary, from, to) => (await named(summary, from, to)).map(({ start, end }) => [start, end])
   const dayOf = (days) => dayKey(new Date(Date.parse(at(0, 0, days))))
+  const everyDay = (pairs) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((weekday) => [weekday, pairs]))
+  const on = (days, pairs) => ({ [weekdayOf(dayOf(days))]: pairs })
 
   beforeEach(() => updateSettings({ planMoves: true }))
 
@@ -312,49 +314,94 @@ describe('a to-do whose time is over', () => {
   })
 
   it('moves within the hours Settings gives', async () => {
-    updateSettings({ planMoveHours: [['14:00', '16:00']] })
+    updateSettings({ planMoveHours: everyDay([['14:00', '16:00']]) })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(14) }])
   })
 
   it('takes the earliest of several pairs of hours that has room', async () => {
-    updateSettings({ planMoveHours: [['18:00', '20:00'], ['08:00', '12:30'], ['14:00', '14:45']] })
+    updateSettings({ planMoveHours: everyDay([['18:00', '20:00'], ['08:00', '12:30'], ['14:00', '14:45']]) })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(18) }])
   })
 
   it('takes the earlier of two pairs with room, in whatever order they are given', async () => {
-    updateSettings({ planMoveHours: [['18:00', '20:00'], ['14:00', '16:00']] })
+    updateSettings({ planMoveHours: everyDay([['18:00', '20:00'], ['14:00', '16:00']]) })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(14) }])
   })
 
   it('takes pairs that touch or overlap as one stretch of hours', async () => {
-    updateSettings({ planMoveHours: [['12:15', '14:00'], ['08:00', '12:30']] })
+    updateSettings({ planMoveHours: everyDay([['12:15', '14:00'], ['08:00', '12:30']]) })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
   })
 
-  it('moves within the usual hours when Settings gives none that make sense', async () => {
-    updateSettings({ planMoveHours: [['16:00', '14:00']] })
+  it('stays on a weekday whose hours make no sense', async () => {
+    updateSettings({ planMoveHours: everyDay([['16:00', '14:00']]) })
     await study()
-    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
+    expect(await moved()).toEqual([])
+  })
+
+  it('takes no hours that end before they start, for a weekday or an event, nor a weekday there is not', async () => {
+    const before = (await api('settings')).body
+    const backwards = [['16:00', '14:00']]
+    for (const change of [{ planMoveHours: { 1: backwards } }, { planMoveHoursOf: { stretch: backwards } }, { planMoveHours: { 7: [['08:00', '12:00']] } }, { planMoveHours: { mon: [] } }]) {
+      expect((await api('settings', change)).status).toBe(400)
+      const file = JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: change })
+      expect((await api('settings/file', { text: file })).body.error).toBeTruthy()
+    }
+    expect((await api('settings')).body).toEqual(before)
+    expect((await api('booking', { hours: { 7: [['08:00', '12:00']] } }, 'PUT')).status).toBe(400)
+  })
+
+  it('stays on a weekday without hours, on the days after it too', async () => {
+    updateSettings({ planMoveHours: on(0, []) })
+    await study()
+    expect(await moved()).toEqual([])
+    expect(await moved(Date.parse(at(12, 0, 1)))).toEqual([])
+    expect(await timesOf('Study')).toEqual([[at(8), at(9)]])
+  })
+
+  it('passes over a weekday without hours', async () => {
+    updateSettings({ planMoveHours: { ...everyDay([['08:00', '12:30']]), ...on(1, []), ...on(2, []) } })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 3) }])
+  })
+
+  it('does not count a weekday without hours among the seven days', async () => {
+    updateSettings({ planMoveHours: { ...everyDay([['08:00', '12:30']]), ...on(1, []), ...on(2, []) } })
+    for (const days of [3, 4, 5, 6, 7, 10]) await kept(`busy${days}`, 'Busy', at(8, 0, days), at(12, 30, days), {}, 'work')
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 11) }])
+  })
+
+  it('moves within the hours of the weekday it moves to', async () => {
+    updateSettings({ planMoveHours: { ...on(0, [['08:00', '12:30']]), ...on(1, [['14:00', '16:00']]) } })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(14, 0, 1) }])
+  })
+
+  it('moves from 08:00 to 22:00 on the weekdays Settings leaves as they are', async () => {
+    updateSettings({ planMoveHours: on(0, [['08:00', '12:30']]) })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 1) }])
   })
 
   it('goes to the next day with room when its day has none left', async () => {
-    updateSettings({ planMoveHours: [['08:00', '12:30']] })
+    updateSettings({ planMoveHours: everyDay([['08:00', '12:30']]) })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 1) }])
   })
 
   it('passes over a day off', async () => {
-    updateSettings({ planMoveHours: [['08:00', '12:30']], planDaysOff: [{ from: dayOf(1), to: dayOf(2) }] })
+    updateSettings({ planMoveHours: everyDay([['08:00', '12:30']]), planDaysOff: [{ from: dayOf(1), to: dayOf(2) }] })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 3) }])
   })
 
   it('passes over two weeks off as well', async () => {
-    updateSettings({ planMoveHours: [['08:00', '12:30']], planDaysOff: [{ from: dayOf(1), to: dayOf(14) }] })
+    updateSettings({ planMoveHours: everyDay([['08:00', '12:30']]), planDaysOff: [{ from: dayOf(1), to: dayOf(14) }] })
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 15) }])
   })
@@ -473,7 +520,7 @@ describe('a to-do whose time is over', () => {
     })
 
     it('stays when its day has no room left', async () => {
-      updateSettings({ planMoveHours: [['08:00', '12:00']] })
+      updateSettings({ planMoveHours: everyDay([['08:00', '12:00']]) })
       await plan(stretch)
       expect(await moved()).toEqual([])
       expect(await timesOf('Stretch')).toEqual([[at(8), at(8, 5)]])
@@ -484,10 +531,18 @@ describe('a to-do whose time is over', () => {
       const moving = async () => (await api(`plan/moving?id=${encodeURIComponent((await named('Stretch'))[0].id)}`)).body
 
       it('moves within them, whatever Settings gives', async () => {
-        updateSettings({ planMoveHours: [['08:00', '13:00']] })
+        updateSettings({ planMoveHours: everyDay([['08:00', '13:00']]) })
         await plan(stretch)
         await between([['16:00', '18:00']])
         expect(await moved()).toEqual([{ summary: 'Stretch', start: at(16) }])
+      })
+
+      it('stays on a weekday without hours', async () => {
+        updateSettings({ planMoveHours: on(0, []) })
+        await plan(stretch)
+        await between([['16:00', '18:00']])
+        expect(await moved()).toEqual([])
+        expect(await timesOf('Stretch')).toEqual([[at(8), at(8, 5)]])
       })
 
       it('stays once they are over, as a morning habit does in the afternoon', async () => {
@@ -535,12 +590,18 @@ describe('a to-do whose time is over', () => {
         expect(await hoursOf('Read')).toEqual([['16:00', '18:00']])
       })
 
-      it('says the hours of Settings to start from, and whether anything is moved', async () => {
-        updateSettings({ planMoveHours: [['14:00', '16:00'], ['09:00', '12:00']] })
+      it('says the hours of its weekday to start from, and whether anything is moved', async () => {
+        updateSettings({ planMoveHours: on(0, [['14:00', '16:00'], ['09:00', '12:00']]) })
         await plan(stretch)
         expect(await moving()).toEqual({ from: null, moves: true, hours: null, usual: [['09:00', '12:00'], ['14:00', '16:00']] })
         updateSettings({ planMoves: false })
         expect((await moving()).moves).toBe(false)
+      })
+
+      it('says the hours unless set to start from on a weekday without', async () => {
+        updateSettings({ planMoveHours: { ...everyDay([['14:00', '16:00']]), ...on(0, []) } })
+        await plan(stretch)
+        expect((await moving()).usual).toEqual([['08:00', '22:00']])
       })
 
       it('says nothing of an event outside the plan calendar', async () => {

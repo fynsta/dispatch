@@ -7,7 +7,7 @@ import { calendarName } from './calendar'
 import { colorOf } from '../placing'
 import { CalendarSettings } from './Calendars'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { CalendarInfo, HoursByWeekday } from '../../../server/api/calendar.ts'
 
 afterEach(() => (cleanup(), vi.unstubAllGlobals()))
 
@@ -30,13 +30,14 @@ describe('a calendar’s color in Settings', () => {
 })
 
 describe('the plan calendar in Settings', () => {
+  const HOURS: HoursByWeekday = { 0: [], 1: [['08:00', '22:00']], 2: [], 3: [], 4: [], 5: [], 6: [] }
   const accounts = [{ id: 'work', label: 'Work', email: 'ana@example.com', kind: 'google', color: 145, calendar: true }] as unknown as Account[]
   const calendars = [
     { id: 'work:plan', source: 'work', name: 'Plan', color: null, writable: true, hidden: false },
     { id: 'team', source: 'subscription', name: 'Team', color: null, writable: false, hidden: false },
   ] as CalendarInfo[]
-  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours' | 'daysOff' | 'onDaysOff'>) =>
-    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} moves moveHours={[['08:00', '22:00']]} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
+  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours' | 'daysOff' | 'onDaysOff'> & { weekStart?: number }) =>
+    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} moves moveHours={HOURS} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
 
   it('is picked among the calendars Dispatch can change', () => {
     const onPlan = vi.fn()
@@ -74,7 +75,7 @@ describe('the plan calendar in Settings', () => {
     expect(screen.getByRole('combobox', { name: 'From' })).toHaveAttribute('data-value', '08:00')
     expect(screen.getByRole('combobox', { name: 'Until' })).toHaveAttribute('data-value', '22:00')
     pickTime('Until', '20:30')
-    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '20:30']])
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['08:00', '20:30']] })
     fireEvent.click(moves)
     expect(onMoves).toHaveBeenCalledWith(false)
   })
@@ -83,30 +84,58 @@ describe('the plan calendar in Settings', () => {
     const onMoveHours = vi.fn()
     shown({ plan: 'work:plan', onMoveHours })
     pickTime('From', '22:30')
-    expect(onMoveHours).toHaveBeenLastCalledWith([['22:30', '23:45']])
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['22:30', '23:45']] })
     pickTime('Until', '07:00')
-    expect(onMoveHours).toHaveBeenLastCalledWith([['00:00', '07:00']])
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['00:00', '07:00']] })
   })
 
   it('takes another pair of hours at a click, and keeps the only one it has', () => {
     const onMoveHours = vi.fn()
     shown({ plan: 'work:plan', onMoveHours })
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Add hours' }))
-    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '22:00'], ['13:00', '17:00']])
+    fireEvent.click(screen.getByRole('button', { name: 'Add hours on Monday' }))
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['08:00', '22:00'], ['13:00', '17:00']] })
   })
 
   it('changes and gives up the pair of hours it is asked to, and leaves the others', () => {
     const onMoveHours = vi.fn()
-    shown({ plan: 'work:plan', onMoveHours, moveHours: [['08:00', '12:00'], ['18:00', '22:00']] })
+    shown({ plan: 'work:plan', onMoveHours, moveHours: { ...HOURS, 1: [['08:00', '12:00'], ['18:00', '22:00']] } })
     const evening = within(screen.getByRole('group', { name: '18:00 – 22:00' }))
     const pick = (picker: HTMLElement, time: string) => (fireEvent.focus(picker), fireEvent.change(picker, { target: { value: time } }), fireEvent.keyDown(picker, { key: 'Enter' }))
     pick(evening.getByRole('combobox', { name: 'Until' }), '21:00')
-    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '12:00'], ['18:00', '21:00']])
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['08:00', '12:00'], ['18:00', '21:00']] })
     pick(evening.getByRole('combobox', { name: 'From' }), '19:00')
-    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '12:00'], ['19:00', '22:00']])
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['08:00', '12:00'], ['19:00', '22:00']] })
     fireEvent.click(screen.getByRole('button', { name: 'Remove 18:00 – 22:00' }))
-    expect(onMoveHours).toHaveBeenLastCalledWith([['08:00', '12:00']])
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [['08:00', '12:00']] })
+  })
+
+  it('has a row for each weekday, from the day the week starts on', () => {
+    shown({ plan: 'work:plan', weekStart: 6 })
+    const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+    const hours = within(screen.getByRole('group', { name: 'Hours for moving' }))
+    expect(hours.getAllByRole('checkbox').map((day) => day.parentElement?.textContent)).toEqual(days)
+    expect(hours.getAllByText('Nothing is moved')).toHaveLength(6)
+  })
+
+  it('leaves a weekday without hours when it is unticked, and gives it 08:00 to 22:00 when it is ticked', () => {
+    const onMoveHours = vi.fn()
+    shown({ plan: 'work:plan', onMoveHours })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Monday' }))
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 1: [] })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Saturday' }))
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...HOURS, 6: [['08:00', '22:00']] })
+  })
+
+  it('changes the hours of the weekday a time is picked for alone', () => {
+    const onMoveHours = vi.fn()
+    const hours: HoursByWeekday = { ...HOURS, 5: [['08:00', '21:00']] }
+    shown({ plan: 'work:plan', onMoveHours, moveHours: hours })
+    const picker = within(screen.getByRole('group', { name: '08:00 – 21:00' })).getByRole('combobox', { name: 'Until' })
+    fireEvent.focus(picker)
+    fireEvent.change(picker, { target: { value: '16:00' } })
+    fireEvent.keyDown(picker, { key: 'Enter' })
+    expect(onMoveHours).toHaveBeenLastCalledWith({ ...hours, 5: [['08:00', '16:00']] })
   })
 
   describe('days on which nothing is moved', () => {

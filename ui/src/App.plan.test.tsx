@@ -283,7 +283,7 @@ describe('what there is to do, in the calendar', () => {
     }
 
     it('are given in its card, from the hours of Settings on', async () => {
-      const { server, stretch, card } = await cardOf(/^Stretch/, { planMoves: true, planMoveHours: [['09:00', '18:00']] })
+      const { server, stretch, card } = await cardOf(/^Stretch/, { planMoves: true, planMoveHours: { [new Date().getDay()]: [['09:00', '18:00']] } })
       expect(card.queryByRole('combobox', { name: 'From' })).toBeNull()
       fireEvent.click(await card.findByRole('checkbox', { name: OWN }))
       expect(server.changed).toEqual([{ hours: { id: stretch, hours: [['09:00', '18:00']] } }])

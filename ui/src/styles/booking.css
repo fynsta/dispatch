@@ -44,20 +44,6 @@
   gap: var(--s3);
 }
 
-.settings-body div.stacked.inline.plan-hours {
-  align-items: flex-start;
-}
-
-.settings-body div.stacked.inline.plan-hours > span {
-  margin-top: var(--s2);
-}
-
-.plan-hours .booking-ranges {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s2);
-}
-
 .booking-day-off {
   display: flex;
   align-items: center;
