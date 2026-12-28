@@ -72,6 +72,7 @@ const OF_AN_ACCOUNT = ['messages', 'folders', 'lists', 'summaries', 'translation
 export function forget(accountId: string) {
   if (!db) return
   inTransaction((db) => OF_AN_ACCOUNT.forEach((table) => db.prepare(`DELETE FROM ${table} WHERE account = ?`).run(accountId)))
+  sweepSources()
 }
 
 export function saveFolderList(accountId: string, list: Folder[], delimiter: string | null = null) {

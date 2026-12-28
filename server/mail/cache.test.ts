@@ -797,6 +797,17 @@ describe('attachments in the copy', () => {
     cacheSources.dropOldSources('2026-10-06T00:00:00.000Z')
     expect([cacheSources.keptSource('a', 'INBOX', 5), readdirSync(join(dir, 'sources')), cacheSources.sourceBytes()]).toEqual([null, [], 0])
   })
+
+  it('deletes a removed account’s original messages at once', () => {
+    const original = Buffer.from('Subject: Hello\r\n\r\nHi\r\n')
+    for (const id of ['a', 'b']) {
+      cache.put(id, 'INBOX', [record({ uid: 1 })])
+      cacheSources.putSources(id, 'INBOX', new Map([[1, original]]))
+    }
+    cache.forget('a')
+    expect(readdirSync(join(dir, 'sources'))).toHaveLength(1)
+    expect(cacheSources.keptSource('b', 'INBOX', 1)?.equals(original)).toBe(true)
+  })
 })
 
 describe('senders’ offsets from UTC', () => {
