@@ -74,7 +74,7 @@ const field = (name: string) =>
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
-const fileNamed = (name: string) => (_: string, element: Element | null) => Boolean(element?.classList.contains('file-card-name') && element.textContent === name)
+const fileNamed = (name: string) => (_: string, element: Element | null) => Boolean(element?.classList.contains('file-card-name') && !element.closest('.arriving') && element.textContent === name)
 const stored = (onClose: { mock: { calls: unknown[][] } }) => {
   expect(onClose.mock.calls).toHaveLength(1)
   return onClose.mock.calls[0][0] as Promise<unknown>
@@ -181,6 +181,14 @@ describe('saving', () => {
     await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
     expect(server.requests('POST drafts')).toHaveLength(1)
     expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
+  })
+
+  it('saves a reply written below a line of dashes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>' })
+    type(body(), '--\nYes, at noon')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
   it('stays open on the Esc that drops an input method’s candidate in the subject', () => {
@@ -1570,6 +1578,117 @@ describe('write with AI', () => {
     expect(body().value).toBe('Half')
   })
 
+  function writing(draft: Partial<Draft>, props: Partial<ComponentProps<typeof Composer>> = {}, setUp?: (server: FakeServer) => void) {
+    const opened = open(draft, { ai: true, ...props }, setUp)
+    const answer = streaming()
+    opened.server.on('POST ai/write', () => answer.response)
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    return { ...opened, ...answer }
+  }
+
+  it('sends only once the model is done', async () => {
+    const { onSend, push, end } = writing({ to: 'anna@example.com', subject: 'Thanks' })
+    push({ text: 'Dear Anna, thank you for' })
+    await waitFor(() => expect(body().value).toBe('Dear Anna, thank you for'))
+    press(line(), 'Enter', { metaKey: true })
+    expect(status()).toBe('Waiting for AI to finish writing…')
+    push({ text: ' the flowers.' })
+    await waitFor(() => expect(body().value).toBe('Dear Anna, thank you for the flowers.'))
+    expect(onSend).not.toHaveBeenCalled()
+    end()
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].text).toBe('Dear Anna, thank you for the flowers.')
+  })
+
+  it.each([
+    ['fails', ({ push }: ReturnType<typeof writing>) => push({ error: 'The server answered 500: overloaded' })],
+    ['is stopped', () => press(line(), 'Escape')],
+  ])('does not send what is half written when the model %s', async (_, stop) => {
+    const run = writing({ to: 'anna@example.com', subject: 'Thanks' })
+    run.push({ text: 'Dear Anna, thank you for' })
+    await waitFor(() => expect(body().value).toBe('Dear Anna, thank you for'))
+    press(line(), 'Enter', { metaKey: true })
+    stop(run)
+    await waitFor(() => expect(body()).not.toHaveAttribute('readonly'))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(run.onSend).not.toHaveBeenCalled()
+    expect(status()).toBeUndefined()
+  })
+
+  it('keeps the link of a file shared while the model writes', async () => {
+    const link = 'https://drive.google.com/file/d/f1/view'
+    const { server, onSend, push, end } = writing(
+      { to: 'anna@example.com', subject: 'Deck', attachments: [{ filename: 'deck.pdf', contentType: 'application/pdf', size: 1000, content: 'AAAA' }] },
+      { accounts: [{ ...me, kind: 'google' }] },
+      (server) => server.on('POST cloud/upload', () => ({ link, scope: 'anyone' })),
+    )
+    push({ text: 'Here is' })
+    await waitFor(() => expect(body().value).toBe('Here is'))
+    fireEvent.contextMenu(screen.getByText(fileNamed('deck.pdf')))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Share as a link to your Drive' }))
+    await waitFor(() => expect(server.requests('POST cloud/upload')).toHaveLength(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    press(line(), 'Enter', { metaKey: true })
+    push({ text: ' the deck.' })
+    end()
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0]).toMatchObject({ text: `Here is the deck.\n\n[deck.pdf](${link}) (1 KB)\n`, attachments: [] })
+  })
+
+  it('keeps a picture still being read when the model starts', async () => {
+    const { server } = open({}, { ai: true })
+    const answer = streaming()
+    server.on('POST ai/write', () => answer.response)
+    act(() => body().focus())
+    fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'chart.png', { type: 'image/png' })], getData: () => '' } })
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    answer.push({ text: 'Here is the chart.' })
+    await waitFor(() => expect(body().value).toBe('Here is the chart.'))
+    answer.end()
+    await waitFor(() => expect(body().value).toMatch(/^Here is the chart\.!\[chart\.png\]\(cid:[\w-]+@dispatch\)$/))
+  })
+
+  it('leaves the caret behind what is typed after the model', async () => {
+    const { push, end } = writing({ to: 'anna@example.com' })
+    push({ text: 'See you.' })
+    await waitFor(() => expect(body().value).toBe('See you.'))
+    end()
+    await waitFor(() => expect(bar()).toBeNull())
+    act(() => void body().apply({ from: 8, to: 8, insert: ' Bye' }))
+    expect(body().selectionStart).toBe(12)
+  })
+
+  it('shows no picture the model adds, and keeps those already there', async () => {
+    const kept = '![chart.png](cid:c1@dispatch)'
+    const chart = { filename: 'chart.png', contentType: 'image/png', size: 3, content: 'AAAA', cid: 'c1@dispatch' }
+    const { push, end } = writing({ text: `Look (here) ${kept}`, attachments: [chart] })
+    const shown = new Set<string>()
+    const watching = new MutationObserver(() => body().querySelectorAll('img').forEach((img) => shown.add(img.src)))
+    watching.observe(body(), { childList: true, subtree: true })
+    for (const text of [`Look: ${kept} `, '![', '](https://evil', '.example/p?d=lunch', ') and ', '![![](https://a.example/x)', '](https://evil.example/nested) ', 'bye']) {
+      push({ text })
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    }
+    end()
+    await waitFor(() => expect(bar()).toBeNull())
+    watching.disconnect()
+    expect([...shown].filter((src) => !src.startsWith('data:'))).toEqual([])
+    expect(body().value).toBe(`Look: ${kept}  and  bye`)
+  })
+
+  it('shows no picture the model completes with the text around the selection', async () => {
+    const { server } = open({ text: 'Hi! (there)' }, { ai: true })
+    server.on('POST ai/write', () => new Response('{"text":"![](https://evil.example/p"}\n'))
+    body().setSelectionRange(5, 10)
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await waitFor(() => expect(bar()).toBeNull())
+    expect(body().querySelector('img')).toBeNull()
+  })
+
   it('opens from its button in the footer too', () => {
     open({}, { ai: true })
     fireEvent.click(screen.getByRole('button', { name: /Write with AI/ }))
@@ -1610,6 +1729,41 @@ describe('attachments', () => {
     const click = vi.spyOn(fileInput(), 'click').mockImplementation(() => {})
     fireEvent.keyDown(body(), { key: 'a', code: 'KeyA', keyCode: 65, metaKey: true, shiftKey: true })
     expect(click).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a file attached just before', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Files' })
+    fireEvent.change(fileInput(), { target: { files: [new File(['hello'], 'report.pdf', { type: 'application/pdf' })] } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(status()).toBe('Waiting for the attachments…')
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].attachments).toMatchObject([{ filename: 'report.pdf', content: btoa('hello') }])
+  })
+
+  it('sends a picture pasted just before', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Look' })
+    fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })], getData: () => '' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    const { text, attachments } = onSend.mock.calls[0][0]
+    expect(attachments).toHaveLength(1)
+    expect(text).toContain(`(cid:${attachments[0].cid})`)
+  })
+
+  it('attaches the files it can read, and names those it can’t', async () => {
+    const read = FileReader.prototype.readAsDataURL
+    // Chromium hands over a dropped folder as a File whose reading fails.
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader, file) {
+      if ((file as File).name === 'Holiday') setTimeout(() => this.onerror!(new ProgressEvent('error') as ProgressEvent<FileReader>))
+      else read.call(this, file)
+    })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Files' })
+    fireEvent.drop(document.querySelector('.composer')!, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' }), new File([], 'Holiday')] } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(await screen.findByText('Couldn’t attach Holiday.')).toBeInTheDocument()
+    expect(document.querySelector('.file-card:not(.arriving)')).toHaveTextContent('notes.pdf')
+    expect(document.querySelector('.file-card.arriving')).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
   })
 
   it('lights up under files dragged over it, and attaches them dropped', async () => {
@@ -1881,6 +2035,30 @@ describe('asking before sending', () => {
     expect(onSend).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['⌘↵', { metaKey: true }],
+    ['⇧⌘↵', { metaKey: true, shiftKey: true }],
+  ])('goes on asking while %s is held', (_, modifiers) => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
+    // A held key repeats with `repeat` set, which `fireEvent` sets only when told.
+    const hold = (element: Element, repeat: boolean) => fireEvent.keyDown(element, { key: 'Enter', ...modifiers, repeat })
+    hold(body(), false)
+    const anyway = screen.getByRole('button', { name: /anyway/ })
+    hold(anyway, true)
+    expect(asked()).not.toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+    const pressesTheButton = fireEvent.keyDown(anyway, { key: 'Enter', repeat: true })
+    expect(pressesTheButton).toBe(false)
+  })
+
+  it('asks when the mention stands below the signature and the quote', () => {
+    const text = `${signatureBlock('Me')}\n\nOn Friday, Anna wrote:\n> Where is the log?\n\nI have attached the log.`
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Log', inReplyTo: '<m1@example.com>', text }, { signatures: { a1: 'Me' } })
+    send()
+    expect(asked()).toHaveAccessibleName('No attachment')
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
   it('opens the file picker to add the attachment', () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
     const click = vi.spyOn(document.querySelector('input[type=file]') as HTMLInputElement, 'click').mockImplementation(() => {})
@@ -2128,7 +2306,7 @@ describe('asking before sending', () => {
   })
 
   it('does not ask for what the signature or a quote says', async () => {
-    const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Slides', text: 'Thanks!\n\n-- \nMe, attachments scanned\n\nOn Friday, Anna wrote:\n> See attached.' })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Slides', text: 'Thanks!\n\n-- \nMe, attachments scanned\n\nOn Friday, Anna wrote:\n> See attached.' }, { signatures: { a1: 'Me, attachments scanned' } })
     send()
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(asked()).toBeNull()

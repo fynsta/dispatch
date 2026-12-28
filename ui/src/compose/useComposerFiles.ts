@@ -6,7 +6,7 @@ import { blobUrlOf, carriesFiles, dataUrlOf, readFile } from '../files'
 import type { Shown } from '../mail/FileViewer'
 import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useFilePicker } from '../useFilePicker'
-import { locale, t } from '../i18n'
+import { listed, locale, t } from '../i18n'
 import { useAsked } from '../useCalled'
 import type { Edit, RichText } from './editor/richText'
 import { filesLimit, filesOf, filesSize, filesToShed, largestAccepted, withoutFile } from './attachments'
@@ -31,22 +31,27 @@ type Scope = {
   unask: () => void
   ownEnd: (text: string) => number
   apply: (edit: Edit) => string
+  textFinished: () => Promise<void>
 }
 
-export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAccount, arrived, unqueue, setError, unask, ownEnd, apply }: Scope) {
-  const [arriving, setArriving] = useState(attaching?.names ?? [])
+export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAccount, arrived, unqueue, setError, unask, ownEnd, apply, textFinished }: Scope) {
+  const [coming, setComing] = useState(attaching ? [attaching.names] : [])
+  const arriving = coming.flat()
+  const arrive = (names: string[]) => setComing((all) => all.filter((others) => others !== names))
   const [uploading, setUploading] = useState<Attachment[]>([])
   const picker = useFilePicker(attach, { multiple: true })
+
+  function refuse(error: string) {
+    unqueue()
+    setError(error)
+  }
 
   useEffect(() => {
     let closed = false
     attaching?.files.then((files) => {
       if (closed) return
-      setArriving([])
-      if (files instanceof Error) {
-        unqueue()
-        return setError(t('The attachments could not be added: {error}', { error: files.message }))
-      }
+      arrive(attaching.names)
+      if (files instanceof Error) return refuse(t('The attachments could not be added: {error}', { error: files.message }))
       arrived(latest.current, { ...latest.current, attachments: [...files, ...latest.current.attachments] })
       setDraft((d) => ({ ...d, attachments: [...files, ...d.attachments] }))
     })
@@ -77,6 +82,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
     for (const [i, file] of files.entries()) {
       try {
         const { link, scope } = await call('POST /api/cloud/upload', { account: draft.accountId, filename: file.filename, contentType: file.contentType, content: file.content })
+        await textFinished()
         if (scope === 'organization') setInside(true)
         setDraft((d) => {
           const at = ownEnd(d.text)
@@ -97,8 +103,18 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   const add = (added: Attachment[]) => setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
   const removeFile = (file: Attachment) => setDraft((d) => withoutFile(d, file))
 
-  async function attach(list: FileList | File[] | null) {
-    add(await Promise.all([...(list ?? [])].map(readFile)))
+  async function bringIn(files: File[], put: (read: Attachment[]) => void | Promise<void>) {
+    const names = files.map((f) => f.name)
+    setComing((all) => [...all, names])
+    const results = await Promise.allSettled(files.map(readFile))
+    await put(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+    arrive(names)
+    const unread = names.filter((_, i) => results[i].status === 'rejected')
+    if (unread.length) refuse(t('Couldn’t attach {files}.', { files: listed(unread) }))
+  }
+
+  function attach(list: FileList | File[]) {
+    bringIn([...list], add)
   }
 
   const [viewing, setViewing] = useState<{ files: Shown[]; at: number } | null>(null)
@@ -134,17 +150,21 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
     return file?.content ? dataUrlOf(file) : undefined
   }
 
-  async function insertFiles(list: FileList | File[], area: RichText) {
+  function insertFiles(list: FileList | File[], area: RichText) {
     const all = [...list]
     const images = all.filter((f) => f.type.startsWith('image/'))
     if (all.length > images.length) attach(all.filter((f) => !images.includes(f)))
+    if (images.length) bringIn(images, (read) => putInText(read, area))
+  }
+
+  async function putInText(images: Attachment[], area: RichText) {
+    await textFinished()
     if (!images.length) return
-    const { selectionStart: from, selectionEnd: to } = area
-    const added = await Promise.all(images.map(async (f) => ({ ...(await readFile(f)), cid: `${crypto.randomUUID()}@dispatch` })))
+    const added = images.map((a) => ({ ...a, cid: `${crypto.randomUUID()}@dispatch` }))
     add(added)
     for (const a of added) pictures.current.set(`cid:${a.cid}`, dataUrlOf(a))
     const insert = added.map((a) => pictureMarkdown(a.filename, `cid:${a.cid}`)).join('\n')
-    apply({ from, to, insert })
+    apply({ from: area.selectionStart, to: area.selectionEnd, insert })
   }
 
   const [filesOver, setFilesOver] = useState(false)

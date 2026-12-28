@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { call } from '../api'
 import { namesIn, namesInQuote } from '../voice/spoken'
 import { Availability } from '../calendar/Availability'
-import { Confirm } from '../components/Confirm'
+import { Confirm, heldEnter } from '../components/Confirm'
 import { When } from '../components/When'
 import { WriteBar } from '../ai/WriteBar'
 import { Dictated, DictationStrip } from '../voice/Dictation'
@@ -116,16 +116,18 @@ export function Composer(props: Props) {
   const security = useMessageSecurity({ accounts, draft, setDraft, setStatus })
   const { sendingAccount, canSign, toggleSign, toggleEncrypt, toggleProtect } = security
   const signature = signatureBlockOf(signatures, draft)
-  const writer = useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names: peopleNamed })
+  const unqueue = () => setQueued(null)
+  const writer = useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names: peopleNamed, unqueue })
   const { writing, openWriting } = writer
   const files = useComposerFiles({
-    attaching, draft, setDraft, latest, sendingAccount, arrived: saving.arrived, unqueue: () => setQueued(null), setError, unask: () => setAsking(null), ownEnd: (text) => ownEnd(text, signature), apply,
+    attaching, draft, setDraft, latest, sendingAccount, arrived: saving.arrived, unqueue, setError, unask: () => setAsking(null), ownEnd: (text) => ownEnd(text, signature), apply, textFinished: writer.finished,
   })
-  const { arriving, waiting } = files
+  const { arriving } = files
+  const waiting = files.waiting || writer.running
   const exposure = useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed })
-  const links = useClosedLinks(draft)
+  const links = useClosedLinks(draft, signature)
   const questions = usePreSendQuestions({
-    draft, setDraft, setAsking, sendingAccount, fromAddress: security.fromAddress, senderFor: choices.senderFor, sendAs: choices.sendAs, isOwn, nudges,
+    draft, setDraft, signature, setAsking, sendingAccount, fromAddress: security.fromAddress, senderFor: choices.senderFor, sendAs: choices.sendAs, isOwn, nudges,
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
     unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
   })
@@ -150,7 +152,7 @@ export function Composer(props: Props) {
     else if (queued.then === 'later') sendLater(queued.at)
     else if (queued.then === 'window') popOut()
     else close()
-  }, [files.arriving, files.uploading, queued])
+  }, [waiting, queued])
 
   useEffect(() => {
     if (closeRequest) close()
@@ -172,7 +174,7 @@ export function Composer(props: Props) {
     if (caret.current === null) return
     body.current?.setSelectionRange(...caret.current)
     caret.current = null
-  }, [draft.text])
+  })
 
   const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => (setDraft((d) => ({ ...d, [field]: value })), questions.setAddressError(''))
 
@@ -190,8 +192,8 @@ export function Composer(props: Props) {
   }
 
   function send(done = false) {
-    if (questions.asksFirst({ then: 'send', done })) return
     if (waiting) return setQueued({ then: 'send', done })
+    if (questions.asksFirst({ then: 'send', done })) return
     if (done && onSendAndDone) onSendAndDone(...going())
     else onSend(...going())
   }
@@ -271,6 +273,7 @@ export function Composer(props: Props) {
 
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
+    if (asking && heldEnter(e)) return e.preventDefault(), e.stopPropagation()
     if (writing || !d.key(e)) {
       const act = actionOn(e)
       if (!act) return
@@ -280,7 +283,11 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  const waitingFor = queued && (files.uploading.length ? t('Waiting for your {cloud}…', { cloud: files.cloud }) : t('Waiting for the attachments…'))
+  function waitedFor() {
+    if (files.uploading.length) return t('Waiting for your {cloud}…', { cloud: files.cloud })
+    return arriving.length ? t('Waiting for the attachments…') : t('Waiting for AI to finish writing…')
+  }
+  const waitingFor = queued && waitedFor()
   return (
     <div ref={windowed ? undefined : fadesOut} className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
       <div className={classes('composer', windowed && 'windowed', files.filesOver && 'taking-files')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>

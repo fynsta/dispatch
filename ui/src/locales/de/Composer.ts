@@ -1,11 +1,10 @@
 export default {
   'The attachments could not be added: {error}': 'Die Anhänge konnten nicht hinzugefügt werden: {error}',
+  'Couldn’t attach {files}.': 'Nicht angehängt: {files}',
+  'Waiting for AI to finish writing…': 'Warte, bis die KI fertig geschrieben hat …',
   'New message': 'Neue Nachricht',
   'Not saved: {error}': 'Nicht gespeichert: {error}',
   'Add at least one recipient.': 'Füge mindestens einen Empfänger hinzu.',
-  '“{address}”': '„{address}“',
-  '{addresses} isn’t an email address.': '{addresses} ist keine E-Mail-Adresse.',
-  '{addresses} aren’t email addresses.': '{addresses} sind keine E-Mail-Adressen.',
   'Saved as the template ;{name}': 'Als Vorlage ;{name} gespeichert',
   'Discard this draft?': 'Diesen Entwurf verwerfen?',
   'It is removed from Drafts too. This can’t be undone.': 'Er wird auch aus „Entwürfe“ entfernt. Das lässt sich nicht rückgängig machen.',

@@ -19,3 +19,8 @@ export function ownEnd(text: string, signature: string) {
   const at = signature ? text.lastIndexOf(signature) : -1
   return at < 0 ? text.length : at
 }
+
+export function withoutSignature(text: string, signature: string) {
+  const at = ownEnd(text, signature)
+  return text.slice(0, at) + text.slice(at + signature.length)
+}

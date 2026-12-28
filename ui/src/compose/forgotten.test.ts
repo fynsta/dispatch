@@ -68,8 +68,15 @@ describe('mentionsAttachment', () => {
   })
 
   it('ignores the signature', () => {
-    expect(mentionsAttachment(`Thanks!${signatureBlock('Me\nAttachments are scanned for viruses.')}`)).toBe(false)
-    expect(mentionsAttachment(`See attached.${signatureBlock('Me')}`)).toBe(true)
+    const scanned = signatureBlock('Me\nAttachments are scanned for viruses.')
+    expect(mentionsAttachment(`Thanks!${scanned}`, scanned)).toBe(false)
+    expect(mentionsAttachment(`See attached.${signatureBlock('Me')}`, signatureBlock('Me'))).toBe(true)
+  })
+
+  it('notices what is written below the signature and the quote', () => {
+    const { text } = replyDraft('reply', message(), account, 'Me')
+    expect(mentionsAttachment(`${text}\n\nI have attached the log.`, signatureBlock('Me'))).toBe(true)
+    expect(mentionsAttachment(`${text}\n\nThanks for the log.`, signatureBlock('Me'))).toBe(false)
   })
 
   it('ignores a plain-text reply’s quote', () => {

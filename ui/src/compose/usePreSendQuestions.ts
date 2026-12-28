@@ -1,7 +1,8 @@
 import type * as React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addressedTo, entriesIn, isRecipient, isRobot, lineWithout } from '../../../server/text/addresses.ts'
-import { listed, t, tn } from '../i18n'
+import { addressedTo, entriesIn, isRobot, lineWithout } from '../../../server/text/addresses.ts'
+import { t } from '../i18n'
+import { notAddresses } from '../people/notAddresses'
 import { loadContacts } from '../people/suggestions'
 import type { RichText } from './editor/richText'
 import { mentionsAttachment } from './forgotten'
@@ -22,6 +23,7 @@ export type Asking = { concerns: Concern[]; then: 'send' | 'later'; done?: boole
 type Scope = {
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
+  signature: string
   setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
   sendingAccount: Account | undefined
   fromAddress: string
@@ -41,7 +43,7 @@ type Scope = {
 }
 
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, setAsking, sendingAccount, fromAddress, senderFor, sendAs, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
+  const { draft, setDraft, signature, setAsking, sendingAccount, fromAddress, senderFor, sendAs, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
   const waived = useRef(new Set<Concern['about']>())
   const [addressError, setAddressError] = useState('')
 
@@ -57,12 +59,10 @@ export function usePreSendQuestions(scope: Scope) {
 
   function addressed() {
     const entries = [draft.to, draft.cc, draft.bcc].flatMap((line) => entriesIn(line ?? ''))
-    const wrong = entries.filter((e) => !isRecipient(e))
+    const wrong = notAddresses(entries)
     if (!entries.length) setAddressError(t('Add at least one recipient.'))
-    else if (wrong.length) {
-      const addresses = listed(wrong.map((w) => t('“{address}”', { address: w })))
-      setAddressError(tn(wrong.length, '{addresses} isn’t an email address.', '{addresses} aren’t email addresses.', { addresses }))
-    } else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable.problem }))
+    else if (wrong) setAddressError(wrong)
+    else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable.problem }))
     else return true
     return false
   }
@@ -75,7 +75,7 @@ export function usePreSendQuestions(scope: Scope) {
       ...when('noreply', noReply.length),
       ...(nudges ? nudgesFor(draft, { from: fromAddress, isOwn, contacts }) : []).map((nudge) => ({ about: nudge.about, nudge })),
       ...when('size', tooLarge && !uploading.length),
-      ...when('attachment', !attached && mentionsAttachment(draft.text)),
+      ...when('attachment', !attached && mentionsAttachment(draft.text, signature)),
       ...when('documents', notShared.length),
       ...when('subject', !draft.subject.trim()),
     ].filter(({ about }) => !waived.current.has(about))

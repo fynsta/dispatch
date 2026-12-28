@@ -4,6 +4,8 @@ import { Dialog } from './Dialog'
 
 const ARMING = 400
 
+export const heldEnter = (e: KeyboardEvent) => e.key === 'Enter' && e.repeat
+
 export type Answer = { label: string; key?: string; danger?: boolean; main?: boolean; run?: () => void }
 
 export function Ask({
@@ -41,7 +43,7 @@ export function Ask({
   const give = (answer: Answer) => (onClose(), answer.run?.())
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.repeat || Date.now() - opened.current < ARMING)) return e.preventDefault()
+    if (heldEnter(e) || (e.key === 'Enter' && Date.now() - opened.current < ARMING)) return e.preventDefault()
     const keyed = !e.metaKey && !e.ctrlKey && !e.altKey && answers.find((a) => a.key?.toLowerCase() === e.key.toLowerCase())
     if (e.key === 'Escape') dismiss()
     else if (keyed) give(keyed)

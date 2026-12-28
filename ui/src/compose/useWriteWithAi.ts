@@ -8,7 +8,7 @@ import { t } from '../i18n'
 import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { WriteRequest } from '../../../server/api/ai.ts'
-import { fittingAt } from '../../../server/text/markdown.ts'
+import { fittingAt, PICTURES } from '../../../server/text/markdown.ts'
 
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 
@@ -20,9 +20,18 @@ type Scope = {
   body: React.RefObject<RichText | null>
   caret: React.RefObject<[number, number] | null>
   names: () => string[]
+  unqueue: () => void
 }
 
-export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names }: Scope) {
+const picturesIn = (text: string) => new Set([...text.matchAll(PICTURES)].map(([, , src]) => src))
+
+function withPicturesOf(before: string, text: string): string {
+  const known = picturesIn(before)
+  const kept = text.replace(PICTURES, (picture, _name, src) => (known.has(src) ? picture : ''))
+  return kept === text ? text : withPicturesOf(before, kept)
+}
+
+export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names, unqueue }: Scope) {
   const [writing, setWriting] = useState<Writing | null>(null)
   const [running, setRunning] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
@@ -32,7 +41,16 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
   const [focusAsked, askFocus] = useState(0)
   const focusBody = () => askFocus((n) => n + 1)
 
+  const finishing = useRef<PromiseWithResolvers<void> | null>(null)
+  const finished = async () => finishing.current?.promise
+
   useEffect(() => () => stopper.current?.abort(), [])
+
+  useEffect(() => {
+    if (running) return
+    finishing.current?.resolve()
+    finishing.current = null
+  }, [running])
 
   useEffect(() => {
     if (focusAsked) body.current?.focus()
@@ -65,15 +83,21 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     }
   }
 
+  function refuse(error: string) {
+    unqueue()
+    setWriteError(error)
+  }
+
   async function write(instruction: string, given: Writing | null = writing, tidy = false) {
     if (!given) return
     const { mode, start, end } = given
     const before = draft.text
+    const [above, below] = [before.slice(0, start), before.slice(end)]
     const stop = (stopper.current = new AbortController())
-    const fitting = (written: string) => fittingAt(before.slice(0, start), mode === 'selection' ? written : written.trim())
-    const placed = (written: string) => before.slice(0, start) + fitting(written) + before.slice(end)
+    const placed = (written: string) => withPicturesOf(before, above + fittingAt(above, mode === 'selection' ? written : written.trim()) + below)
     let written = ''
     let failed = false
+    finishing.current ??= Promise.withResolvers()
     setRunning(true)
     setWriteError(null)
     try {
@@ -84,16 +108,16 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
       })
     } catch (e) {
       failed = !stop.signal.aborted
-      if (failed) setWriteError((e as Error).message)
+      if (failed) refuse((e as Error).message)
     }
     setRunning(false)
     if (!stop.signal.aborted && !failed && !written.trim()) {
       if (written) setDraft((d) => ({ ...d, text: before }))
-      return setWriteError(t('The model wrote nothing. Try again.'))
+      return refuse(t('The model wrote nothing. Try again.'))
     }
     if (written) unwrite.took(before, placed(written))
     if (stop.signal.aborted || failed || !written) return
-    const caretAt = start + fitting(written).length
+    const caretAt = placed(written).length - below.length
     caret.current = [caretAt, caretAt]
     setWriting(null)
     focusBody()
@@ -101,6 +125,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
 
   function closeWriting() {
     stopper.current?.abort()
+    if (running) unqueue()
     setRunning(false)
     setWriting(null)
     setWriteError(null)
@@ -113,5 +138,5 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     write('', given, true)
   }
 
-  return { writing, running, writeError, openWriting, write, closeWriting, tidyUp, undoWriting: unwrite.undo }
+  return { writing, running, finished, writeError, openWriting, write, closeWriting, tidyUp, undoWriting: unwrite.undo }
 }

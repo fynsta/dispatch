@@ -7,9 +7,9 @@ import { ownText } from './forgotten'
 import { urlsIn } from '../../../server/text/links.ts'
 import type { ClosedLink, Draft } from '../../../server/api/compose.ts'
 
-export function useClosedLinks(draft: Draft) {
+export function useClosedLinks(draft: Draft, signature: string) {
   const [closed, setClosed] = useState<ClosedLink[]>([])
-  const linked = useMemo(() => [...new Set(urlsIn(ownText(draft.text)))].join(' '), [draft.text])
+  const linked = useMemo(() => [...new Set(urlsIn(ownText(draft.text, signature)))].join(' '), [draft.text, signature])
   const everyone = addressedTo(draft).join(',')
   const asksAccess = Boolean(linked && everyone)
   useEffect(() => {
