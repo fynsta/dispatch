@@ -5,9 +5,9 @@ import { every } from '../scheduler.ts'
 import { isOn, settings, updateSettings } from '../settings.ts'
 import { DAY_MS, MINUTE_MS, day, msOf } from '../text/dates.ts'
 import { t } from '../text/words.ts'
-import { calendarRow, hrefsWith, idOf, resourceOf } from './copy.ts'
-import { calendarOf, first, text, time } from './ical.ts'
-import { MARK, notesOf, travellingEvent, type Travelling } from './planNotes.ts'
+import { calendarRow, hrefsWith, idOf, travellingAt } from './copy.ts'
+import { first, text, time } from './ical.ts'
+import { MARK, notesOf, type Travelling } from './planNotes.ts'
 import { batchTimes, planCalendar } from './planning.ts'
 import { writableCalendars } from './sources.ts'
 import { MONTH } from './span.ts'
@@ -34,12 +34,15 @@ const isPartOf = (plan: Travelling) => (found: Found) => found.fields.plan === p
 
 function foundIn(calendar: string): Found[] {
   return hrefsWith(calendar, MARK).flatMap((href) => {
-    const { events = [], zones = [] } = calendarOf(resourceOf(calendar, href)?.ics ?? '') ?? {}
-    const read = travellingEvent(events)
-    const start = read && time(first(events[0], 'DTSTART'), zones)?.at
-    return start ? [{ ...read, calendar, start, id: idOf({ calendar, href, uid: text(events[0], 'UID'), key: start }) }] : []
+    const at = travellingAt(calendar, href)
+    const start = at && time(first(at.event, 'DTSTART'), at.zones)?.at
+    return start ? [{ ...at.travelling, calendar, start, id: idOf({ calendar, href, uid: text(at.event, 'UID'), key: start }) }] : []
   })
 }
+
+const ownIn = (plan: Travelling, calendar: string) => foundIn(calendar).filter(isPartOf(plan))
+
+const removeAll = (found: Found[]) => found.forEach(({ id }) => orLog(writing.remove(id)))
 
 function isPlaced({ start }: Found, now: number) {
   const ahead = msOf(start) - now
@@ -52,16 +55,15 @@ function write(kept: Kept, now: number) {
   keep({ ...kept, tries: kept.tries + 1 })
   const at = now + PLACED_AHEAD
   const draft = { summary: t('Dispatch plan settings'), description: notesOf(kept), start: day(at), end: day(at + DAY_MS), allDay: true, free: true as const, reminders: [] }
-  const here = newest(foundIn(kept.calendar).filter(isPartOf(kept)))
+  const here = newest(ownIn(kept, kept.calendar))
   orLog(here ? writing.change(here.id, draft) : writing.create(kept.calendar, draft))
 }
 
-function takeOver({ version, fields, calendar }: Found) {
+function takeOver({ id, version, fields, calendar }: Found, last: Kept | null) {
   keep({ version, fields, calendar, tries: 0 })
   updateSettings({ ...(calendar !== settings().planCalendar && { planCalendar: calendar }), planBatches: batchesOf({ version, fields }) })
+  if (last) removeAll(ownIn(last, last.calendar).filter((own) => own.id !== id))
 }
-
-const removeFrom = (left: Kept) => foundIn(left.calendar).filter(isPartOf(left)).forEach(({ id }) => orLog(writing.remove(id)))
 
 function changedHere(calendar: string, last: Kept | null, here: Found | undefined, now: number): Kept {
   const after = Math.max(now, ...[last, here].flatMap((known) => (known ? [changedAt(known) + 1] : [])))
@@ -71,20 +73,16 @@ function changedHere(calendar: string, last: Kept | null, here: Found | undefine
 
 function pick(calendar: string, last: Kept | null, now: number) {
   const here = newest(foundIn(calendar))
-  if (here && !(last && isPartOf(last)(here) && changedAt(here) <= changedAt(last))) takeOver(here)
-  else write(changedHere(calendar, last, here, now), now)
-  if (last) removeFrom(last)
+  if (here && !(last && isPartOf(last)(here) && changedAt(here) <= changedAt(last))) return takeOver(here, last)
+  write(changedHere(calendar, last, here, now), now)
+  if (last) removeAll(ownIn(last, last.calendar))
 }
 
 function keepCurrent(last: Kept, now: number) {
   const here = foundIn(last.calendar)
-  const elsewhere = writableCalendars().flatMap((c) => (c.id === last.calendar ? [] : foundIn(c.id).filter(isPartOf(last))))
+  const elsewhere = writableCalendars().flatMap((c) => (c.id === last.calendar ? [] : ownIn(last, c.id)))
   const latest = newest([...here, ...elsewhere])
-  if (latest && changedAt(latest) > changedAt(last)) {
-    takeOver(latest)
-    if (latest.calendar !== last.calendar) removeFrom(last)
-    return
-  }
+  if (latest && changedAt(latest) > changedAt(last)) return takeOver(latest, last)
   if (writing.waitsIn(last.calendar)) return
   const shown = newest(here)
   if (shown && changedAt(shown) === changedAt(last) && isPlaced(shown, now)) return void (last.tries && keep({ ...last, tries: 0 }))
@@ -93,7 +91,7 @@ function keepCurrent(last: Kept, now: number) {
 
 function settle(now: number) {
   const last = lastKept()
-  if (!settings().planCalendar) return void (last && (keep(null), removeFrom(last)))
+  if (!settings().planCalendar) return void (last && (keep(null), removeAll(ownIn(last, last.calendar))))
   const calendar = planCalendar()
   const row = calendar && calendarRow(calendar)
   if (!row || !row.checked) return

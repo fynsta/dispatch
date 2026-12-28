@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveAccount } from '../accounts/accounts.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as calendars from './calendars.ts'
@@ -172,6 +172,24 @@ describe('a change to an event', () => {
     const { uid } = await done
     await writing.settled()
     expect(calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.uid])).toEqual([['Lunch', 'lunch'], ['Dentist', uid]])
+  })
+
+  it('stays as the fetch after it brought it, also when it is too far off to show', async () => {
+    const [home] = sources.writableCalendars()
+    const source = sources.sourceOf('queued')
+    const create = source.create
+    const creating = vi.spyOn(source, 'create').mockImplementation(async (...given) => {
+      const made = await create(...given)
+      stored[made.href] = stored[made.href].replace('SUMMARY:Reunion', 'SUMMARY:Reunion, moved by Anna')
+      return made
+    })
+    const inYears = soon + 4 * 365 * 24 * HOUR
+    const { done } = await writing.create(home.id, { summary: 'Reunion', start: new Date(inYears).toISOString(), end: new Date(inYears + HOUR).toISOString() })
+    gate.open()
+    await done
+    await writing.settled()
+    creating.mockRestore()
+    expect(copy.hrefsWith(home.id, 'SUMMARY:Reunion, moved by Anna')).toHaveLength(1)
   })
 
   it('is kept when a fetch begun before it answers without it', async () => {

@@ -13,6 +13,8 @@ import { settings, updateSettings } from './settings.ts'
 import { escapeText, foldLine } from './text/contentlines.ts'
 import { dayKey } from './text/dates.ts'
 
+vi.mock('./calendar/planSettings.ts', { spy: true })
+
 const DAY = 86_400_000
 const tomorrow = new Date(Date.now() + DAY)
 const day = dayKey(tomorrow)
@@ -769,6 +771,34 @@ describe('the plan’s settings', () => {
     await settled()
     expect(settings()).toMatchObject({ planCalendar: calendarNamed('Work'), planBatches: ['06:00'] })
     expect(await fieldsIn('plan')).toEqual([])
+  })
+
+  it('leave no event of their own behind when another Mac’s newer ones are taken over', async () => {
+    const [{ changed }] = await fieldsIn('plan')
+    put('/plan/theirs.ics', notes({ plan: 'another-plan', changed: later(changed), batches: '06:00' }))
+    expect(await fieldsIn('plan')).toMatchObject([{ plan: 'another-plan', batches: '06:00' }])
+    expect(settings().planBatches).toEqual(['06:00'])
+  })
+
+  it('made to repeat elsewhere are an event like any other, and are written anew', async () => {
+    await settled()
+    const [{ href, event }] = carried('plan')
+    const [start, end] = [at(10), at(11)]
+    stored[href] = changeEvent(stored[href], { uid: text(event, 'UID') }, { start, end, allDay: false, repeat: 'FREQ=YEARLY' }).ics
+    await settled()
+    const [shownAgain] = await planned()
+    expect(shownAgain).toMatchObject({ summary: 'Dispatch plan settings', todo: 'open' })
+    const id = idOf({ calendar: calendarNamed('Plan'), href, uid: text(event, 'UID'), key: start })
+    expect((await api('plan/done', { id, done: true })).status).toBe(200)
+    expect(carried('plan')).toHaveLength(2)
+  })
+
+  it('are not looked for after each write', async () => {
+    await settled()
+    vi.mocked(settlePlanSettings).mockClear()
+    for (const title of ['Call grandma', 'Water the plants', 'Pay the rent']) await plan({ title })
+    await writing.settled()
+    expect(settlePlanSettings).not.toHaveBeenCalled()
   })
 
   it('come back once deleted elsewhere', async () => {

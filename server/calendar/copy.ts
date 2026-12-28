@@ -110,6 +110,12 @@ export const resourceOf = (calendar: string, href: string) => data().prepare('SE
 export const hrefsWith = (calendar: string, line: string) =>
   (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0`).all(calendar, line) as Pick<ResourceRow, 'href'>[]).map((r) => r.href)
 
+export function travellingAt(calendar: string, href: string) {
+  const { events = [], zones = [] } = calendarOf(resourceOf(calendar, href)?.ics ?? '') ?? {}
+  const travelling = travellingEvent(events)
+  return travelling && { travelling, event: events[0], zones }
+}
+
 const ownAddressesBySource: Map<string | undefined, Set<string>> = new Map()
 
 export function ownAddressesOf(source: string | undefined) {

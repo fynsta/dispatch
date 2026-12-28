@@ -124,7 +124,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   function startCalendar() {
     calendars.onCalendarsChanged({ changed: calendarChanged })
     fetchCalendars()
-    writing.onWrite({ changed: (event) => (broadcast(event), settlePlanSettings()), notice, mailGuests })
+    writing.onWrite({ changed: broadcast, notice, mailGuests })
     startRescheduling((text) => notice(text, true))
     startPlanSettings()
     startBooking({ broadcast })

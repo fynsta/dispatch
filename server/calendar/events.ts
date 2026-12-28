@@ -18,6 +18,7 @@ export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
 // An event Gmail created from a mail: other apps can't give it other reminders.
 export const FROM_GMAIL = 'X-DISPATCH-FROM-GMAIL'
 export const GUESTS_MODIFY = 'X-DISPATCH-GUESTS-MODIFY'
+export const CREATED_BY = 'X-DISPATCH-CREATED-BY'
 export const BIRTHDAY = 'X-DISPATCH-BIRTHDAY'
 export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
@@ -466,7 +467,7 @@ export function guestsOf(ics: string, uid: string, own: Set<string>) {
 
 export const isMine = (event: Component, own: Set<string>) => {
   const organizer = first(event, 'ORGANIZER')
-  return !organizer || own.has(addressOf(organizer))
+  return !organizer || [organizer, first(event, CREATED_BY)].some((line) => line && own.has(addressOf(line)))
 }
 
 export function organizes(ics: string, uid: string, own: Set<string>) {
