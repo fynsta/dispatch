@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { EditorState, Selection } from 'prosemirror-state'
@@ -62,6 +62,22 @@ describe('Editor', () => {
     expect(linkTarget('anna@example.com')).toBe('mailto:anna@example.com')
     expect(linkTarget(' https://example.com ')).toBe('https://example.com')
     expect(linkTarget('  ')).toBeNull()
+  })
+
+  it('changes the whole of a link that is partly bold', () => {
+    render(<Host start="so [one **two** three](https://example.com/a) and" />)
+    act(() => text().setSelectionRange(5, 5))
+    fireEvent.keyDown(text(), { key: 'k', code: 'KeyK', keyCode: 75, metaKey: true })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Address' }), { target: { value: 'https://example.com/b' } })
+    fireEvent.submit(screen.getByRole('form', { name: 'Link' }))
+    expect(text().value).toBe('so [one **two** three](https://example.com/b) and')
+  })
+
+  it('pastes only links that can be sent', () => {
+    render(<Host />)
+    const html = '<p><a href="javascript:alert(1)">a</a> <a href="/b">b</a> <a href="https://example.com/c">c</a></p>'
+    fireEvent.paste(text(), { clipboardData: { files: [], types: ['text/html'], getData: (type: string) => (type === 'text/html' ? html : '') } })
+    expect([...text().querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://example.com/c'])
   })
 
   it('opens the link field with ⌘K on a Cyrillic layout', () => {

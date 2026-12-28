@@ -17,14 +17,14 @@ export function linkAt(state: EditorState): LinkRange {
   const { from, to, empty, $from } = state.selection
   const mark = linkMarkAt(state)
   const range = { from, to, href: mark?.attrs.href ?? '' }
-  if (mark && empty)
-    $from.parent.forEach((child, offset) => {
-      const start = $from.start() + offset
-      const end = start + child.nodeSize
-      if (!mark.isInSet(child.marks) || start > from || end < from) return
-      range.from = Math.min(range.from, start)
-      range.to = Math.max(range.to, end)
-    })
+  if (!mark || !empty) return range
+  let linkedFrom: number | null = null
+  $from.parent.forEach((child, offset) => {
+    const start = $from.start() + offset
+    const end = start + child.nodeSize
+    linkedFrom = mark.isInSet(child.marks) ? (linkedFrom ?? start) : null
+    if (linkedFrom !== null && linkedFrom <= from && end >= from) Object.assign(range, { from: linkedFrom, to: end })
+  })
   return range
 }
 

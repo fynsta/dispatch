@@ -16,8 +16,11 @@ function isWellNested(html: string) {
   return !open.length
 }
 
+// A picture in the window's own document loads as soon as it is parsed.
+const unshown = document.implementation.createHTMLDocument()
+
 function inlineOf(html: string) {
-  const container = document.createElement('div')
+  const container = unshown.createElement('div')
   container.innerHTML = html
   return parser.parse(container, { topNode: paragraph.create(), preserveWhitespace: 'full' }).content
 }

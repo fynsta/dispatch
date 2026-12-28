@@ -1,5 +1,6 @@
 import { DOMParser, Schema, type Node, type TagParseRule } from 'prosemirror-model'
 import { alignOf, BOLD, ITALIC, UNDERLINED, type Emphasis } from '../../../../server/text/formatting.ts'
+import { linkTarget } from '../../../../server/text/markdown.ts'
 import { shownTextColor, textColorIn } from '../../../../server/text/textcolors.ts'
 
 const readFrom = (tag: string, getAttrs: (element: HTMLElement) => Record<string, unknown> | false | null): TagParseRule => ({ tag, getAttrs })
@@ -80,7 +81,12 @@ export const schema = new Schema({
       attrs: { href: {} },
       inclusive: false,
       excludes: 'link underline',
-      parseDOM: [readFrom('a[href]', (a) => ({ href: a.getAttribute('href') }))],
+      parseDOM: [
+        readFrom('a[href]', (a) => {
+          const href = a.getAttribute('href')!.trim()
+          return linkTarget(href) === href && { href }
+        }),
+      ],
       toDOM: (mark) => ['a', { href: mark.attrs.href, title: mark.attrs.href }, 0],
     },
     color: {

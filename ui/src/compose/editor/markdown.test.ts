@@ -80,6 +80,20 @@ describe('formatting written as Markdown', () => {
     expect(plainAsMarkdown('2. Mai passt\n\n*wichtig*, see https://example.com/_a_.')).toBe('2\\. Mai passt\n\n\\*wichtig\\*, see https://example.com/_a_.')
   })
 
+  it.each(['![x](https://example.com/p.png)', '![https://example.com/x](https://example.com/p.png)'])('makes no picture of the text %s', (text) => {
+    expect(JSON.stringify(parseMarkdown(plainAsMarkdown(text)))).not.toContain('"image"')
+  })
+
+  it('shows text that looks like a picture as written', () => {
+    const text = '![x](https://example.com/p.png)'
+    expect(parseMarkdown(plainAsMarkdown(text)).textContent).toBe(text)
+  })
+
+  it.each(['Look!', 'an open [ and ', 'an open ![ and '])('keeps a link as it is after %j', (before) => {
+    const d = doc.create(null, p.create(null, [t(before), t('here', link.create({ href: 'https://example.com/a' }))]))
+    expect(parseMarkdown(md(d)).eq(d)).toBe(true)
+  })
+
   it('keeps an indented line from being a list, quote or heading', () => {
     expect(plainAsMarkdown('  - item\n  # comment\n 1) one\n  > said')).toBe('  \\- item\n  \\# comment\n 1\\) one\n  \\> said')
     for (const line of ['  - item', '  # comment', '  1) one']) expect(parseMarkdown(plainAsMarkdown(line)).firstChild!.type).toBe(p)
@@ -104,6 +118,11 @@ describe('formatting written as Markdown', () => {
 })
 
 describe('positions', () => {
+  it('stays on a blank quoted line', () => {
+    const { markdown, anchors } = serialize(parseMarkdown('> a\n>\n> b'))
+    expect(markdown.slice(0, toOffset(anchors, 5))).toBe('> a\n>')
+  })
+
   it('maps the document to the Markdown and back', () => {
     const d = parseMarkdown('Hi **Anna**,\n- one')
     const { anchors, text } = serialize(d)

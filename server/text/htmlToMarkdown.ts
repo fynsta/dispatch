@@ -2,7 +2,7 @@ import { convert } from 'html-to-text'
 import { parseHtmlFragment, type Formatter } from './html.ts'
 import { alignOf, BOLD, ITALIC, styleOf, UNDERLINED } from './formatting.ts'
 import { asLine, gridOf, hasHeader } from './tables.ts'
-import { alignTag, closingOf, colorTag, percentEncoded, tableMarkdown } from './markdown.ts'
+import { alignTag, closingOf, colorTag, linkMarkdown, pictureMarkdown, tableMarkdown } from './markdown.ts'
 import { TEXT_COLORS, textColorIn } from './textcolors.ts'
 
 const MARK_OPENS = ''
@@ -98,10 +98,10 @@ const MARKDOWN_FORMATTERS: Record<string, Formatter> = {
     const href = element.attribs.href ?? ''
     const text = element.children.map(textOf).join('').trim()
     if (!/^(?:https?|mailto):/i.test(href) || !text) return walk(element.children, builder)
-    builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${href.replace(/[\s()<>]/g, percentEncoded)})`)
+    builder.addInline(text === href || `mailto:${text}` === href ? text : `${MARKUP}${linkMarkdown(text, href)}`)
   },
   markdownImage: (element, walk, builder) => {
-    if (/^https?:/i.test(element.attribs.src ?? '')) builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
+    if (/^https?:/i.test(element.attribs.src ?? '')) builder.addInline(pictureMarkdown(element.attribs.alt ?? '', element.attribs.src))
   },
   markdownMark: (element, walk, builder, { mark }) => {
     builder.addInline(`${MARK_OPENS}${mark}${MARK_ENDS}`, { noWordTransform: true })
@@ -148,6 +148,7 @@ const withMarksPlaced = (converted: string) =>
     .replace(LEFT_CLOSED, (_, mark) => closingOf(mark))
     .replace(/^( {0,3})(?=>|\||#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
     .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
+    .replaceAll(`!${MARKUP}[`, '\\![')
     .replaceAll(BULLET, '- ')
     .replaceAll(MARKUP, '')
     .trim()

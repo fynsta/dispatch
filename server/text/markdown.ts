@@ -26,18 +26,18 @@ export function linkTarget(typed: string): string | null {
   return url.includes('@') && !url.includes('/') ? `mailto:${url}` : `https://${url}`
 }
 
-const PICTURE = String.raw`!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)`
+const IN_BRACKETS = String.raw`(?:[^[\]\\]|\\.)`
+const PICTURE = String.raw`!\[(${IN_BRACKETS}*)\]\(\s*<?([^\s)>]+)>?\s*\)`
 
 export const PICTURES = new RegExp(PICTURE, 'g')
 
-export const percentEncoded = (char: string) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`
-export const markdownHref = (href: string) => href.replace(/[\s)>|]/g, percentEncoded)
+export const markdownHref = (href: string) => href.replace(/[\s()<>|]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 
-export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]|<>]/g, '')}](${markdownHref(src)})`
+export const pictureMarkdown = (name: string, src: string) => `![${name.replace(/[[\]\\|<>]/g, '')}](${markdownHref(src)})`
 
 export const linkMarkdown = (text: string, href: string) => `[${text.replace(/[[\]\\]/g, '\\$&')}](${markdownHref(href)})`
 
-export const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\(${ESCAPABLE})|${PICTURE}|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${URL_PATTERN})`, 'g')
+export const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\(${ESCAPABLE})|${PICTURE}|\[(${IN_BRACKETS}+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${URL_PATTERN})`, 'g')
 
 function inlineText(text: string): string {
   return withoutTags(text)

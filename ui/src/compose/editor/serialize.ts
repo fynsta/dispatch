@@ -76,13 +76,15 @@ function lineSyntaxAt(line: string) {
   return QUOTED.test(spaced) ? spaced.indexOf('>') : HEADING.test(spaced) ? spaced.indexOf('#') : -1
 }
 
-function syntaxIn(words: string, { before, following, inLink, inCell }: { before: string; following: string; inLink: boolean; inCell: boolean }) {
+const isLinked = (piece: Piece | undefined) => Boolean(piece?.marks.some((mark) => mark.type === link))
+
+function syntaxIn(words: string, before: string, after: Piece | undefined, { inLink, inCell }: { inLink: boolean; inCell: boolean }) {
   const addresses = inLink ? [] : [...words.matchAll(new RegExp(URL_PATTERN, 'g'))]
   const startsLine = !inCell && /^ *$/.test(before) ? lineSyntaxAt(before + words) - before.length : -1
   return (at: number) => {
     const char = words[at]
     const prev = words[at - 1] ?? before.at(-1)
-    const next = words[at + 1] ?? following
+    const next = words[at + 1] ?? after?.text?.[0] ?? ''
     if (at === startsLine) return true
     if (addresses.some(({ index, 0: address }) => at >= index && at < index + address.length)) return false
     if (char === '*' || char === '`') return true
@@ -90,6 +92,7 @@ function syntaxIn(words: string, { before, following, inLink, inCell }: { before
     if (char === '\\') return ESCAPED.test(next || '\\')
     if (char === '~') return prev === '~' || next === '~'
     if (char === '_') return !WORD.test(prev || ' ') || !WORD.test(next || ' ')
+    if (char === '!') return next === '[' || (at === words.length - 1 && !inLink && isLinked(after))
     if (char === ']') return inLink || next === '('
     return char === '[' && inLink
   }
@@ -150,7 +153,7 @@ function lineIn(style: Style, pieces: Piece[], inCell: boolean): Written {
       line.markdown += ticks + pad
       write(text, pm)
       line.markdown += pad + ticks
-    } else write(text, pm, syntaxIn(text, { before: line.markdown, following: pieces[i + 1]?.text?.[0] ?? '', inLink: open.some(({ mark }) => mark.type === link), inCell }))
+    } else write(text, pm, syntaxIn(text, line.markdown, pieces[i + 1], { inLink: isLinked(pieces[i]), inCell }))
   })
   closeTo(0)
   return line
@@ -181,10 +184,10 @@ export function serialize(doc: Node): Written {
   function writeLine(node: Node, pm: number, inCell: boolean) {
     const tag = node.attrs.align ? alignTag(node.attrs.align) : ''
     out.markdown += tag
+    if (!node.content.size && out.markdown.endsWith('> ')) out.markdown = out.markdown.slice(0, -1)
     out.anchors.push({ pm, at: out.markdown.length, len: 0 })
     out.textAnchors.push({ pm, at: out.text.length, len: 0 })
     append(out, lineOf(node, inCell), pm)
-    if (!node.content.size && out.markdown.endsWith('> ')) out.markdown = out.markdown.slice(0, -1)
     out.anchors.push({ pm: pm + node.content.size, at: out.markdown.length, len: 0 })
     out.markdown += closingOf(tag)
   }

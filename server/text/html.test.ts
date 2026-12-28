@@ -104,7 +104,7 @@ describe('markdownToHtml', () => {
 
 describe('linkMarkdown and pictureMarkdown', () => {
   it('keep an address with a space or parenthesis whole', () => {
-    expect(markdownToHtml(linkMarkdown('a [b]', 'https://drive.example/a (1)'))).toBe('<p><a href="https://drive.example/a%20(1%29">a [b]</a></p>')
+    expect(markdownToHtml(linkMarkdown('a [b]', 'https://drive.example/a (1)'))).toBe('<p><a href="https://drive.example/a%20%281%29">a [b]</a></p>')
     expect(markdownToHtml(pictureMarkdown('x', 'https://example.com/a b.png'))).toBe('<p><img src="https://example.com/a%20b.png" alt="x" style="max-width:100%"></p>')
   })
 })
@@ -203,6 +203,16 @@ describe('htmlToMarkdown', () => {
   it('keeps the whole address of a link that has parentheses', () => {
     const md = htmlToMarkdown('<div><a href="https://en.wikipedia.org/wiki/Rhein_(Fluss)">Rhein</a></div>')
     expect(markdownToHtml(md)).toContain('href="https://en.wikipedia.org/wiki/Rhein_%28Fluss%29"')
+  })
+
+  it('keeps links and pictures whose words have brackets', () => {
+    const written = (html: string) => markdownToHtml(htmlToMarkdown(html))
+    expect(written('<a href="https://example.com/a">see [1] here</a>')).toBe('<p><a href="https://example.com/a">see [1] here</a></p>')
+    expect(written('<img src="https://example.com/a.png" alt="x ] y">')).toContain('<img src="https://example.com/a.png" alt="x y"')
+  })
+
+  it('makes no picture of a link after an exclamation mark', () => {
+    expect(markdownToHtml(htmlToMarkdown('Look!<a href="https://example.com/a">here</a>'))).toBe('<p>Look!<a href="https://example.com/a">here</a></p>')
   })
 
   it('keeps a line that only looks like a list a line of text', () => {
