@@ -15,9 +15,9 @@ import type { Form } from './bookpage.ts'
 
 export type Link = { id: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null; booked: null | { at: string; start: string; uid: string | null } }
 
-export type Booking = { token: string; link: string; made: string; start: string; end: string; calendar: string; uid: string | null; name: string; address: string }
+export type Booking = { token: string; link: string; start: string; end: string; calendar: string; uid: string | null; name: string; address: string }
 
-export type Data = { settings: (BookingSettings & { zone: string }) | null; personal: { id: string; open: boolean } | null; address: string | null; links: Link[]; bookings: Booking[] }
+export type Data = { settings: (BookingSettings & { zone: string }) | null; personal: { id: string; open: boolean } | null; address: string | null; links: Link[]; bookings: Booking[]; personalBookedAt: string[] }
 
 export type Deps = {
 counting: (busy: Record<string,boolean>) => string[]
@@ -69,8 +69,9 @@ export function start(given: Partial<Deps>) {
 }
 
 function load(now = Date.now()): Data {
-  const data: Data = { settings: null, personal: null, address: null, links: [], bookings: [], ...bookingData() }
+  const data: Data = { settings: null, personal: null, address: null, links: [], bookings: [], personalBookedAt: [], ...bookingData() }
   data.bookings = data.bookings.filter((b) => Date.parse(b.end) > now - 2 * DAY_MS)
+  data.personalBookedAt = data.personalBookedAt.filter((at) => Date.parse(at) > now - HOUR_MS)
   return data
 }
 const save = (data: Partial<Data>) => saveBookingData(data)
@@ -243,7 +244,7 @@ async function booking(id: string, form: Form, now: number) {
   if (!link.lengths.includes(length)) throw refused('taken')
   const unreached = await firstUnreached([address, ...guests])
   if (unreached) throw Object.assign(refused('address'), { address: unreached })
-  if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - HOUR_MS).length >= HOURLY) throw refused('later')
+  if (link.kind === 'personal' && data.personalBookedAt.length >= HOURLY) throw refused('later')
   const counting = deps.counting(config.busy ?? {})
   if (!(await deps.refresh(counting)) || (link.calendar && !(await deps.refresh([link.calendar])))) throw refused('later', 'A calendar that counts could not be fetched.')
   if (!isFree(config, String(form.start), length, { busy: busyFor(data, now, link.calendar), booked: booked(data), now, days: link.days, anyLength: true })) throw refused('taken')
@@ -264,8 +265,9 @@ async function booking(id: string, form: Form, now: number) {
   }
   const { uid } = await deps.create(calendar, draft)
   const after = load(now)
-  after.bookings.push({ token, link: id, made: new Date(now).toISOString(), start, end, calendar, uid, name, address })
-  if (link.kind === 'message') after.links = after.links.map((l) => (l.id === id ? { ...l, booked: { at: new Date(now).toISOString(), start, uid } } : l))
+  after.bookings.push({ token, link: id, start, end, calendar, uid, name, address })
+  if (link.kind === 'personal') after.personalBookedAt.push(new Date(now).toISOString())
+  else after.links = after.links.map((l) => (l.id === id ? { ...l, booked: { at: new Date(now).toISOString(), start, uid } } : l))
   save(after)
   log.info('booking: booked', { link: link.kind, guests: guests.length })
   const note = String(form.note ?? '').trim().slice(0, 1000)
