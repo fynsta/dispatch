@@ -26,6 +26,11 @@ describe('withDefaults', () => {
     const christmas = { from: '2026-12-24', to: '2026-12-26', yearly: true }
     expect(withDefaults({ daysOff: [christmas] }).daysOff).toEqual([christmas])
   })
+
+  it('hands on nothing of days off but the days and a true yearly', () => {
+    const day = { from: '2026-12-24', to: '2026-12-24' }
+    expect(withDefaults({ daysOff: [{ ...day, yearly: 'false', name: 'Christmas' }] }).daysOff).toEqual([day])
+  })
 })
 
 describe('instantAt', () => {
@@ -173,9 +178,23 @@ describe('a day off', () => {
     expect(offAmong(days, { from: '2026-12-24', to: '2027-01-02', yearly: true })).toEqual(['2029-01-02', '2029-12-24', '2029-12-31'])
   })
 
-  it('is every day when it is yearly and longer than a year', () => {
-    const days = ['2029-01-01', '2029-03-05', '2029-12-31']
-    expect(offAmong(days, { from: '2026-03-01', to: '2027-03-10', yearly: true })).toEqual(days)
+  it.each([
+    ['2026-03-01', '2027-03-10'],
+    ['2026-03-01', '2027-03-01'],
+    ['2026-12-31', '2028-01-01'],
+    ['2026-03-01', '2029-02-01'],
+  ])('is every day when it is yearly and lasts a year or more, from %s to %s', (from, to) => {
+    const days = ['2029-01-01', '2029-02-15', '2029-06-15', '2029-12-31']
+    expect(offAmong(days, { from, to, yearly: true })).toEqual(days)
+  })
+
+  it.each([
+    ['2027-01-05', '2026-12-24'],
+    ['2026-12-26', '2026-12-24'],
+  ])('is no day when its last day comes before its first, from %s to %s', (from, to) => {
+    const days = ['2026-12-24', '2026-12-25', '2026-12-26', '2027-01-05', '2027-06-15']
+    expect(offAmong(days, { from, to })).toEqual([])
+    expect(offAmong(days, { from, to, yearly: true })).toEqual([])
   })
 
   it('is February 29 in leap years alone', () => {

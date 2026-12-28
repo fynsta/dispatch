@@ -6,6 +6,7 @@ import { saveMuted } from '../mail/mute.ts'
 import { saveOauthClients } from '../accounts/oauth.ts'
 import * as booking from '../calendar/booking.ts'
 import { bookingShown, changeBooking, renewBookingLink } from '../calendar/bookingSettings.ts'
+import { refuseBackwardsDays } from '../calendar/rescheduling.ts'
 import * as link from '../link.ts'
 import { forgetAccount } from '../removing.ts'
 import * as schedule from '../mail/schedule.ts'
@@ -32,7 +33,11 @@ export function linkRoutes(server: Express, { calendarNews }: Context) {
   app.put('/api/server/public', async (req, res) => res.json(await failsWith(400, () => link.setPublic(req.body.address))))
 
   app.get('/api/booking', (req, res) => res.json(bookingShown()))
-  app.put('/api/booking', (req, res) => (changeBooking(req.body), res.json({})))
+  app.put('/api/booking', (req, res) => {
+    refuseBackwardsDays(req.body.daysOff)
+    changeBooking(req.body)
+    res.json({})
+  })
   app.post('/api/booking/renew', (req, res) => (renewBookingLink(), res.json({})))
   app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET /api/link/booking/links')))
   app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST /api/link/booking/links', req.body)))

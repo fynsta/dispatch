@@ -3,7 +3,7 @@ async ({ sleep, until, $, press, keydown, click, typeIn, button, servers, reveal
   const mac = /Mac/.test(navigator.platform)
   const section = (id) => click($(`#settings-${id}`))
   const rows = () => [...document.querySelectorAll('.booking-day-off')]
-  const listed = () => rows().map((row) => `${row.querySelector('.booking-range').innerText.replace(/\s+/g, ' ')}: ${row.querySelector('input').checked}`).join(', ')
+  const listed = () => rows().map((row) => `${[...row.querySelectorAll('.date-picker-value')].map((day) => day.textContent).join(' – ')}${row.querySelector('input').checked ? ', yearly' : ''}`).join('; ')
   const choose = async (named) => {
     const option = await until(`the option ${named}`, () => [...document.querySelectorAll('[role="radio"], option')].find((o) => named.test(o.textContent)), 10000)
     if (option.matches('[role="radio"]')) return click(option)

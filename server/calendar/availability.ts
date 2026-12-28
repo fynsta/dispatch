@@ -37,7 +37,7 @@ export function withDefaults(given: Settings = {}) {
   return {
     ...merged,
     hours,
-    daysOff: (Array.isArray(merged.daysOff) ? merged.daysOff : []).filter((d) => isDay(d?.from) && isDay(d?.to ?? d.from)).map((d) => ({ ...d, to: d.to ?? d.from })),
+    daysOff: (Array.isArray(merged.daysOff) ? merged.daysOff : []).filter((d) => isDay(d?.from) && isDay(d?.to ?? d.from)).map(({ from, to, yearly }) => ({ from, to: to ?? from, ...(yearly === true && { yearly }) })),
     notice: minutes(merged.notice, DEFAULTS.notice, 60 * 24 * 60),
     ahead: Math.max(1, minutes(merged.ahead, DEFAULTS.ahead, 365)),
     perDay: merged.perDay != null && Number.isFinite(merged.perDay) && merged.perDay > 0 ? Math.round(merged.perDay) : null,
@@ -75,14 +75,20 @@ export function hoursUntil(picked: string, [from]: Hours): Hours {
   return [from < until ? from : DAY.first, until]
 }
 
-const yearOf = (day: string) => day.slice(0, 4)
+const yearOf = (day: string) => Number(day.slice(0, 4))
 const inYear = (day: string) => day.slice(5)
 
-function fallsIn({ from, to, yearly }: DaysOff, day: string) {
+export const inOrder = ({ from, to }: DaysOff) => from <= to
+
+function fallsIn(range: DaysOff, day: string) {
+  const { from, to, yearly } = range
+  if (!inOrder(range)) return false
   if (!yearly) return from <= day && day <= to
+  const newYears = yearOf(to) - yearOf(from)
   const begun = inYear(from) <= inYear(day)
   const notOver = inYear(day) <= inYear(to)
-  return yearOf(from) === yearOf(to) ? begun && notOver : begun || notOver
+  if (newYears === 0) return begun && notOver
+  return newYears > 1 || begun || notOver
 }
 
 export const isDayOff = (daysOff: DaysOff[], day: string) => daysOff.some((range) => fallsIn(range, day))

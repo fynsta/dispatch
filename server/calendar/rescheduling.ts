@@ -7,14 +7,14 @@ import { DAY_MS, MINUTE_MS, hereZone, isDay, isTime, later, msOf, nextDay, weekd
 import { describe } from '../text/days.ts'
 import { locale, t } from '../text/words.ts'
 import { dayIn } from '../text/zones.ts'
-import { freeTimes, isDayOff, makeSense, stretches, type Hours } from './availability.ts'
+import { freeTimes, inOrder, isDayOff, makeSense, stretches, type Hours } from './availability.ts'
 import { between, refreshAndTell } from './calendars.ts'
 import { calendarRow, fromId } from './copy.ts'
 import { STARTS_EVERY, batchMinutes, hoursToBeginWith, keepsList, unmarked } from './plan.ts'
 import { listOf, midnight, planCalendar, takenIn, thisOccurrence, todoOf, withTodos } from './planning.ts'
 import { event } from './reading.ts'
 import * as writing from './writing.ts'
-import type { CalendarEvent, Occurrence } from '../api/calendar.ts'
+import type { CalendarEvent, DaysOff, Occurrence } from '../api/calendar.ts'
 import type { SettingsChange } from '../api/settings.ts'
 
 const STAYS_AFTER_ITS_END = 10 * MINUTE_MS
@@ -148,8 +148,13 @@ export function movingOf(id: string) {
 
 const backwards = () => refusal(400, t('Give hours that start before they end.'))
 
-export function refuseBackwardsIn({ planMoveHours = {}, planMoveHoursOf = {} }: SettingsChange) {
+export function refuseBackwardsDays(daysOff: DaysOff[] = []) {
+  if (!daysOff.every(inOrder)) throw refusal(400, t('The last day off can’t come before the first.'))
+}
+
+export function refuseBackwardsIn({ planMoveHours = {}, planMoveHoursOf = {}, planDaysOff }: SettingsChange) {
   if (![planMoveHours, planMoveHoursOf].flatMap((hours) => Object.values(hours).flat()).every(makeSense)) throw backwards()
+  refuseBackwardsDays(planDaysOff)
 }
 
 export function moveBetween(id: string, hours: Hours[] | null) {
