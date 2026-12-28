@@ -57,7 +57,7 @@ phone's calendar shows the plan without Dispatch on it.
 | Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`, `GET /api/plan/streak`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
-| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours) |
+| Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a to-do's own hours) |
 | Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `WeekdayHours.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |
 
 ## Steps
@@ -76,21 +76,24 @@ phone's calendar shows the plan without Dispatch on it.
    is planned on it stays, later too, nothing moves onto it, and it is passed over when the seven days are counted, so
    with Saturday and Sunday unticked nothing is ever moved onto a weekend. It moves again each time it is left undone:
    one day of a habit within that day, staying when the day has no room left; a to-do that does not repeat on to the
-   next of seven days with room, looked for a week back. A habit's card gives it hours of its own (Move only at certain
-   hours, beginning as the hours Settings gives its weekday; `planMoveHoursOf`, by the event's UID, `PUT
-   /api/plan/hours`), so one of the morning stays in the morning. They count on the weekdays Settings gives hours; on
-   one without, it stays too. On the days Settings lists as without moving (`planDaysOff`, first to last as Booking's
-   days off, `DaysOffList`) what is planned stays, later too, and nothing moves onto them; they are passed over when the
-   seven days are counted, up to sixty days ahead. A range is changed where it is listed, so it is never gone meanwhile.
-   A habit's own hours and the days off count from the next look, not at once, so nothing moves while they are being
-   set. Nothing moves that began before the day the switch was turned on, or before the moment the plan calendar was
-   picked (`planMovesFrom`), and nothing moves unless the plan calendar was just fetched, so a tick set on the phone
-   counts. A batch moves with its list, as long as its open lines. Dispatch says what it moved, once a day for each
-   to-do however often it moves, in a notification when its window is not in front; the to-do's card says where it was
-   first and puts it back, after which it stays until it is planned elsewhere, as it does where it is once its calendar
-   refuses a move (`moved.json` keeps where it was and where it went for two weeks; planned anew by hand, both are
-   forgotten). Left: hours of its own for a to-do that does not repeat, days off that come back each year, a gap between
-   blocks, the daily review, travel time before and after an event.
+   next of seven days with room, looked for a week back. Any to-do's card gives it hours of its own (Move only at
+   certain hours, beginning as the hours Settings gives its weekday; `planMoveHoursOf`, by the event's UID, `PUT
+   /api/plan/hours`), so one of the morning stays in the morning: a habit on its day, one that does not repeat on the
+   next day with room. A habit's card offers them on every day, that of one that does not repeat only while it would
+   move once over (`mayMove`, the rule the moving itself goes by): not once it is ticked or put back, nor on a day
+   without moving. Hours with no stretch as long as the to-do are refused. They count on the weekdays Settings gives
+   hours; on one without, it stays too. On the days Settings lists as without moving (`planDaysOff`, first to last as
+   Booking's days off, `DaysOffList`) what is planned stays, later too, and nothing moves onto them; they are passed
+   over when the seven days are counted, up to sixty days ahead. A range is changed where it is listed, so it is never
+   gone meanwhile. A to-do's own hours and the days off count from the next look, not at once, so nothing moves while
+   they are being set. Nothing moves that began before the day the switch was turned on, or before the moment the plan
+   calendar was picked (`planMovesFrom`), and nothing moves unless the plan calendar was just fetched, so a tick set
+   on the phone counts. A batch moves with its list, as long as its open lines. Dispatch says what it moved, once a
+   day for each to-do however often it moves, in a notification when its window is not in front; the to-do's card says
+   where it was first and puts it back, after which it stays until it is planned elsewhere, as it does where it is
+   once its calendar refuses a move (`moved.json` keeps where it was and where it went for two weeks; planned anew by
+   hand, both are forgotten). Left: days off that come back each year, a gap between blocks, the daily review, travel
+   time before and after an event.
 4. **Time tracking and analytics.** Planned against actual, by area of life. Built ahead of it: Calendar statistics…
    in ⌘K ([CalendarStatistics.tsx](../ui/src/calendar/CalendarStatistics.tsx), rules in
    [statistics.ts](../ui/src/calendar/statistics.ts)), which counts the events whose title matches a pattern over the
@@ -115,10 +118,10 @@ phone's calendar shows the plan without Dispatch on it.
 - **Moving needs Dispatch running.** Nothing moves while this Mac sleeps or is offline. The installed app keeps
   running with its window closed and can open at login (Settings → General); `npm start` ends with its terminal. Two
   Macs with the same plan calendar would both move.
-- **A habit's own hours are kept on this Mac.** They are in Settings by the event's UID, so a habit changed from one
+- **A to-do's own hours are kept on this Mac.** They are in Settings by the event's UID, so a habit changed from one
   day on ("this and following"), which makes a new series, loses them, another Mac does not know them, and those of a
-  habit deleted stay behind. Whether every day of an Outlook habit has the same UID is not checked against a real
-  account (Graph documents `iCalUId` as differing by occurrence); if not, a day moved or ticked there would lose them.
+  to-do deleted or done stay behind. Whether every day of an Outlook habit has the same UID is not checked against a
+  real account (Graph documents `iCalUId` as differing by occurrence); if not, a day moved or ticked there would lose them.
 - **Days off taken away.** What was planned on them and is still open, up to a week back, then moves at the next
   look.
 - **Booking's hours keep their order now.** Its pairs of hours go through the same editor, so a start picked at or

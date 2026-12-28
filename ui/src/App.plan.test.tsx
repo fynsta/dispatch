@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { account, FakeServer, mail, occurrence } from '../../test/fake-backend'
+import { account, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { firstShown } from '../../test/app'
 import { App } from './App'
 
@@ -267,59 +267,91 @@ describe('what there is to do, in the calendar', () => {
     await waitFor(() => expect(server.requests('POST settings').at(-1)?.body).toEqual({ planDaysOff: [{ from: dayOf(0), to: dayOf(0) }] }))
   })
 
-  describe('a habit’s hours of its own', () => {
+  describe('a to-do’s hours of its own', () => {
     const OWN = 'Move only at certain hours'
-    async function cardOf(name: RegExp, settings: object, hours?: [string, string][]) {
+    async function cardOf(name: string, settings: object, hours?: [string, string][], stays = false) {
       const server = withTodos()
       server.settings = { ...server.settings, ...settings }
       server.occurrences.push(occurrence('Stretch', at(0, 8), at(0, 8, 5), { calendar: 'plan', todo: 'open', repeats: true }))
-      const stretch = server.occurrences.at(-1)!.id
-      if (hours) server.moveHours = { [stretch]: hours }
+      const { id } = server.occurrences.find((o) => o.summary.endsWith(name))!
+      if (hours) server.moveHours = { [id]: hours }
+      if (stays) server.staying = [id]
       await start(server)
       await showCalendar()
-      fireEvent.click(await screen.findByRole('button', { name }))
+      fireEvent.click(await screen.findByRole('button', { name: (shown) => shown.startsWith(name) }))
+      const card = within(await screen.findByRole('complementary', { name: 'Event' }))
       await waitFor(() => expect(server.requests('GET plan/moving')[0]?.result).toBeDefined())
-      return { server, stretch, card: within(screen.getByRole('complementary', { name: 'Event' })) }
+      return { server, id, card }
     }
 
     it('are given in its card, from the hours of Settings on', async () => {
-      const { server, stretch, card } = await cardOf(/^Stretch/, { planMoves: true, planMoveHours: { [new Date().getDay()]: [['09:00', '18:00']] } })
+      const { server, id, card } = await cardOf('Stretch', { planMoves: true, planMoveHours: { [new Date().getDay()]: [['09:00', '18:00']] } })
       expect(card.queryByRole('combobox', { name: 'From' })).toBeNull()
       fireEvent.click(await card.findByRole('checkbox', { name: OWN }))
-      expect(server.changed).toEqual([{ hours: { id: stretch, hours: [['09:00', '18:00']] } }])
+      expect(server.changed).toEqual([{ hours: { id, hours: [['09:00', '18:00']] } }])
       const until = await card.findByRole('combobox', { name: 'Until' })
       fireEvent.focus(until)
       fireEvent.change(until, { target: { value: '11:00' } })
       fireEvent.keyDown(until, { key: 'Enter' })
-      expect(server.changed.at(-1)).toEqual({ hours: { id: stretch, hours: [['09:00', '11:00']] } })
+      expect(server.changed.at(-1)).toEqual({ hours: { id, hours: [['09:00', '11:00']] } })
       expect(card.getByRole('combobox', { name: 'Until' })).toHaveAttribute('data-value', '11:00')
     })
 
     it('are as they were again when they could not be saved', async () => {
-      const { server, card } = await cardOf(/^Stretch/, { planMoves: true })
-      server.occurrences = server.occurrences.filter((o) => o.summary !== 'Stretch')
+      const { server, card } = await cardOf('Stretch', { planMoves: true })
+      server.on('PUT plan/hours', () => {
+        throw new Refusal('Give hours long enough for its 5 minutes.', 400)
+      })
       fireEvent.click(await card.findByRole('checkbox', { name: OWN }))
       expect(await screen.findByText(/^Its hours were not saved/)).toBeTruthy()
-      expect(card.getByRole('checkbox', { name: OWN })).not.toBeChecked()
+      await waitFor(() => expect(card.getByRole('checkbox', { name: OWN })).not.toBeChecked())
       expect(server.changed).toEqual([])
     })
 
+    it('stay as saved last when an earlier change fails after it', async () => {
+      const { server, id, card } = await cardOf('Stretch', { planMoves: true }, [['06:00', '11:00']])
+      let refuse!: () => void
+      const first = new Promise<never>((_, reject) => (refuse = () => reject(new Refusal('It could not be written.'))))
+      server.on('PUT plan/hours', ({ body }) => {
+        if (body.hours[0][1] === '10:00') return first
+        server.moveHours = { [id]: body.hours }
+        return {}
+      })
+      const until = await card.findByRole('combobox', { name: 'Until' })
+      for (const time of ['10:00', '09:00']) {
+        fireEvent.focus(until)
+        fireEvent.change(until, { target: { value: time } })
+        fireEvent.keyDown(until, { key: 'Enter' })
+      }
+      await waitFor(() => expect(server.moveHours[id]).toEqual([['06:00', '09:00']]))
+      refuse()
+      expect(await screen.findByText(/^Its hours were not saved/)).toBeTruthy()
+      expect(until).toHaveAttribute('data-value', '09:00')
+    })
+
     it('are shown once it has them, and taken away by unticking', async () => {
-      const { server, stretch, card } = await cardOf(/^Stretch/, { planMoves: true }, [['06:00', '11:00']])
+      const { server, id, card } = await cardOf('Stretch', { planMoves: true }, [['06:00', '11:00']])
       expect(await card.findByRole('combobox', { name: 'From' })).toHaveAttribute('data-value', '06:00')
       fireEvent.click(card.getByRole('checkbox', { name: OWN }))
-      expect(server.changed).toEqual([{ hours: { id: stretch, hours: null } }])
+      expect(server.changed).toEqual([{ hours: { id, hours: null } }])
       expect(card.queryByRole('combobox', { name: 'From' })).toBeNull()
     })
 
-    it('are not asked for while nothing is moved, or of a to-do that does not repeat', async () => {
-      const { card, server } = await cardOf(/^Stretch/, {})
+    it.each(['Study', 'Quick tasks · 2'])('are given in the card of one that does not repeat as well (%s)', async (name) => {
+      const { server, id, card } = await cardOf(name, { planMoves: true, planMoveHours: { [new Date().getDay()]: [['09:00', '18:00']] } })
+      fireEvent.click(card.getByRole('checkbox', { name: OWN }))
+      expect(server.changed).toEqual([{ hours: { id, hours: [['09:00', '18:00']] } }])
+      expect(await card.findByRole('combobox', { name: 'From' })).toHaveAttribute('data-value', '09:00')
+    })
+
+    it('are not offered by one that would not move', async () => {
+      const { card } = await cardOf('Study', { planMoves: true }, undefined, true)
       expect(card.queryByRole('checkbox', { name: OWN })).toBeNull()
-      server.settings = { ...server.settings, planMoves: true }
-      fireEvent.click(await screen.findByRole('button', { name: /^Study/ }))
-      await waitFor(() => expect(server.requests('GET plan/moving')).toHaveLength(2))
-      await waitFor(() => expect(server.requests('GET plan/moving')[1]?.result).toBeDefined())
-      expect(screen.queryByRole('checkbox', { name: OWN })).toBeNull()
+    })
+
+    it.each(['Stretch', 'Study'])('are not offered while nothing is moved (%s)', async (name) => {
+      const { card } = await cardOf(name, {})
+      expect(card.queryByRole('checkbox', { name: OWN })).toBeNull()
     })
   })
 })

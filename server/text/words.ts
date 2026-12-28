@@ -332,6 +332,7 @@ export const GERMAN = {
   'Quick tasks': 'Kurze Aufgaben',
   'That to-do was not moved.': 'Diese Aufgabe wurde nicht verschoben.',
   'Give hours that start before they end.': 'Gib Zeiten an, die vor ihrem Ende beginnen.',
+  'Give hours long enough for its {n} minutes.': 'Gib Zeiten an, die für die {n} Minuten reichen.',
   'Moved {n} to-dos that were not done.': '{n} nicht erledigte Aufgaben verschoben.',
   'Moved {event} to {when}, as it was not done.': '{event} auf {when} verschoben, da nicht erledigt.',
   'Dispatch doesn’t know that model.': 'Dispatch kennt dieses Modell nicht.',

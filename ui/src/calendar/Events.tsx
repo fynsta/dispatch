@@ -37,7 +37,7 @@ export type EventActions = {
   tick: (o: Pick<Occurrence, 'id' | 'todo'>) => void
   tickLine: (id: string, line: number, done: boolean) => void
   putBack: (o: Pick<Occurrence, 'id' | 'summary' | 'todo'>) => void
-  moveBetween: (id: string, hours: Hours[] | null) => Promise<boolean>
+  moveBetween: (id: string, hours: Hours[] | null) => Promise<void>
 }
 
 export type Todo = All['POST /api/plan']['body']
@@ -294,10 +294,7 @@ export function useEventActions({ calendars, accounts, plan, notify, choose }: {
         .then(() => notify(t('Put {event} back', { event: named({ summary: shownSummary(o) }) })))
         .catch(failed(t('It was not put back'))),
     moveBetween: (id, hours) =>
-      call('PUT /api/plan/hours', { id, hours }).then(
-        () => true,
-        (e) => (failed(t('Its hours were not saved'))(e), false),
-      ),
+      call('PUT /api/plan/hours', { id, hours }).then(() => {}, failed(t('Its hours were not saved'))),
   }
 
   const element =

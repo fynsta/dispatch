@@ -10,7 +10,7 @@ import { dialInOf, placeOf, type DialIn } from '../../../server/calendar/meeting
 import { NotesEditor } from '../compose/NotesEditor'
 import { useCopied } from '../clipboard'
 import { turns } from '../../../server/contacts/details.ts'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MapsButton } from '../components/MapsButton'
 import { useCalled } from '../useCalled'
 import { useEvent } from './openEvent'
@@ -152,6 +152,8 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const [booking, setBooking] = useState<Booking | null>(null)
   const [streak, setStreak] = useState(0)
   const [moving, setMoving] = useState<Answer<'GET /api/plan/moving'> | null>(null)
+  const [rereads, setRereads] = useState(0)
+  const saving = useRef(0)
   const mail = booking?.mail
   const key = useKey()
   const [shown, setShown] = useState(id)
@@ -171,10 +173,12 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
   const { lines, rest: notes } = todo && event && keepsList(event) ? checklist(written) : { lines: [], rest: written }
   const repeated = todo?.repeats ? todo : null
   useCalled('GET /api/plan/streak', repeated && [{ id }], [id, version, repeated?.todo], (counted) => setStreak(counted.streak))
-  useCalled('GET /api/plan/moving', todo && [{ id }], [id, version, Boolean(todo)], setMoving)
+  useCalled('GET /api/plan/moving', todo && [{ id }], [id, version, todo?.todo, rereads], setMoving)
   async function moveBetween(hours: Hours[] | null) {
     setMoving(moving && { ...moving, hours })
-    if (!(await actions!.moveBetween(id, hours))) setMoving(moving)
+    saving.current++
+    await actions!.moveBetween(id, hours)
+    if (!--saving.current) setRereads((n) => n + 1)
   }
   const dialIn = block && dialInOf(block)
   const birthday = occurrence?.kind === 'birthday' || Boolean(event?.birthday)
@@ -224,7 +228,7 @@ export function EventDetail({ id, occurrence, renamed, style, shownIn, version, 
               </button>
             </p>
           )}
-          {repeated && moving?.moves && (
+          {todo && moving?.moves && (
             <div className="event-detail-hours">
               <Checkbox label={t('Move only at certain hours')} checked={Boolean(moving.hours)} onChange={(own) => moveBetween(own ? moving.usual : null)} />
               {moving.hours && <HourPairs pairs={moving.hours} onChange={moveBetween} />}

@@ -7,10 +7,10 @@ import { DAY_MS, MINUTE_MS, hereZone, isDay, isTime, later, msOf, nextDay, weekd
 import { describe } from '../text/days.ts'
 import { locale, t } from '../text/words.ts'
 import { dayIn } from '../text/zones.ts'
-import { freeTimes, isDayOff, makeSense, stretches, type Hours } from './availability.ts'
+import { freeTimes, haveRoomFor, isDayOff, makeSense, stretches, type Hours } from './availability.ts'
 import { between, refreshAndTell } from './calendars.ts'
 import { calendarRow, fromId } from './copy.ts'
-import { STARTS_EVERY, batchMinutes, hoursToBeginWith, keepsList, unmarked } from './plan.ts'
+import { STARTS_EVERY, batchMinutes, hoursToBeginWith, isDone, keepsList, unmarked } from './plan.ts'
 import { listOf, midnight, planCalendar, takenIn, thisOccurrence, todoOf, withTodos } from './planning.ts'
 import { event } from './reading.ts'
 import * as writing from './writing.ts'
@@ -74,35 +74,51 @@ function daysToLookAt(today: string, o: Occurrence, movesOn: MovesOn) {
   return [today, ...ahead.slice(0, DAYS_LOOKED_AHEAD)]
 }
 
+function minutesOf(read: CalendarEvent) {
+  const { lines } = listOf(read)
+  return lines.length ? batchMinutes(lines) : Math.round((read.endMs - read.startMs) / MINUTE_MS)
+}
+
 function freeFor(plan: string, o: Occurrence, read: CalendarEvent, now: number, movesOn: MovesOn): Span | undefined {
   const zone = hereZone()
   const days = daysToLookAt(dayIn(now, zone), o, movesOn)
-  const { lines } = listOf(read)
   return freeTimes(
     { hours: hoursOf(o.uid), zone, gap: 0, notice: 0, ahead: FURTHEST_DAY_AHEAD + 1, perDay: null, daysOff: daysOff() },
     {
       busy: takenIn(plan, midnight(days[0]), midnight(nextDay(days.at(-1) as string))),
       now,
       days,
-      length: lines.length ? batchMinutes(lines) : Math.round((o.endMs - o.startMs) / MINUTE_MS),
+      length: minutesOf(read),
       step: STARTS_EVERY,
     },
   )[0]
 }
 
+function movesFrom(now: number) {
+  const today = midnight(dayIn(now, hereZone()))
+  const since = settings().planMovesFrom
+  return Math.max(today - DAYS_LOOKED_BACK * DAY_MS, isTime(since) ? msOf(since) : today)
+}
+
+const mayMove = (read: CalendarEvent, now: number, movesOn: MovesOn) =>
+  !isDone(read.summary) &&
+  !read.cancelled &&
+  read.answer !== 'declined' &&
+  !read.allDay &&
+  read.mayChange('start') &&
+  keepsList(read) &&
+  read.startMs >= movesFrom(now) &&
+  movesOn(dayIn(read.startMs, hereZone())) &&
+  !moveOf(read)?.stays
+
 function overdue(now: number, movesOn: MovesOn) {
   const zone = hereZone()
   const today = dayIn(now, zone)
-  const since = settings().planMovesFrom
-  const from = Math.max(midnight(today) - DAYS_LOOKED_BACK * DAY_MS, isTime(since) ? msOf(since) : midnight(today))
-  return withTodos(between(from, now, { hidden: true })).flatMap((o) => {
-    if (o.todo !== 'open' || !o.isLive || o.allDay || !o.reschedulable || o.startMs < from || o.endMs + STAYS_AFTER_ITS_END > now) return []
-    const day = dayIn(o.startMs, zone)
-    if ((o.repeats && day !== today) || !movesOn(day)) return []
-    const moved = moveOf(o)
-    if (moved?.stays) return []
+  return withTodos(between(movesFrom(now), now, { hidden: true })).flatMap((o) => {
+    if (!o.todo || o.endMs + STAYS_AFTER_ITS_END > now || (o.repeats && dayIn(o.startMs, zone) !== today)) return []
     const read = event(o.id)
-    if (!read || !keepsList(read)) return []
+    if (!read || !mayMove(read, now, movesOn)) return []
+    const moved = moveOf(o)
     return [{ o, read, was: moved?.was ?? { start: o.start, end: o.end }, toldToday: moved !== undefined && dayIn(Date.parse(moved.at), zone) === today }]
   })
 }
@@ -139,11 +155,16 @@ export async function reschedule(now?: number) {
   return told
 }
 
-export function movingOf(id: string) {
+export function movingOf(id: string, now = Date.now()) {
   const read = todoOf(id)
   const move = moveOf(read)
   const { planMoves, planMoveHours, planMoveHoursOf } = settings()
-  return { from: move && isAway(move) ? move.was.start : null, moves: planMoves, hours: planMoveHoursOf[read.uid] ?? null, usual: hoursToBeginWith(planMoveHours, read.start) }
+  return {
+    from: move && isAway(move) ? move.was.start : null,
+    moves: planMoves && (read.repeats || mayMove(read, now, movingDays())),
+    hours: planMoveHoursOf[read.uid] ?? null,
+    usual: hoursToBeginWith(planMoveHours, read.start, minutesOf(read)),
+  }
 }
 
 const backwards = () => refusal(400, t('Give hours that start before they end.'))
@@ -153,10 +174,12 @@ export function refuseBackwardsIn({ planMoveHours = {}, planMoveHoursOf = {} }: 
 }
 
 export function moveBetween(id: string, hours: Hours[] | null) {
-  const { uid } = todoOf(id)
+  const read = todoOf(id)
   if (hours && !(hours.length && hours.every(makeSense))) throw backwards()
-  const others = Object.entries(settings().planMoveHoursOf).filter(([of]) => of !== uid)
-  updateSettings({ planMoveHoursOf: Object.fromEntries(hours ? [...others, [uid, hours]] : others) })
+  const minutes = minutesOf(read)
+  if (hours && !haveRoomFor(minutes, hours)) throw refusal(400, t('Give hours long enough for its {n} minutes.', { n: String(minutes) }))
+  const others = Object.entries(settings().planMoveHoursOf).filter(([of]) => of !== read.uid)
+  updateSettings({ planMoveHoursOf: Object.fromEntries(hours ? [...others, [read.uid, hours]] : others) })
 }
 
 export async function putBack(id: string, now = Date.now()) {
