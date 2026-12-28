@@ -52,6 +52,16 @@ export type Hours = [from: string, until: string]
 
 export const makeSense = ([from, until]: Hours) => isWall(from) && isWall(until) && from < until
 
+export function stretches(hours: Hours[] = []) {
+  const joined: Hours[] = []
+  for (const [from, until] of hours.filter(makeSense).toSorted(([a], [b]) => a.localeCompare(b))) {
+    const last = joined.at(-1)
+    if (!last || from > last[1]) joined.push([from, until])
+    else if (until > last[1]) last[1] = until
+  }
+  return joined
+}
+
 const DAY = { first: '00:00', second: '00:15', beforeLast: '23:30', last: '23:45' }
 
 export function hoursFrom(picked: string, [, until]: Hours): Hours {

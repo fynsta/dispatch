@@ -12,7 +12,7 @@ import { TaskMail } from './tasks.ts'
 /** Pairs of times of day (HH:MM), each from and until. */
 export const PairsOfHours = v.array(v.tuple([v.string(), v.string()]))
 /** The same by weekday, 0 for Sunday to 6 for Saturday. */
-export const HoursByWeekday = v.record(v.string(), PairsOfHours)
+export const HoursByWeekday = v.record(v.pipe(v.string(), v.regex(/^[0-6]$/)), PairsOfHours)
 export type HoursByWeekday = v.InferOutput<typeof HoursByWeekday>
 
 /**

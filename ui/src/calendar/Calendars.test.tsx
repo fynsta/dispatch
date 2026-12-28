@@ -113,8 +113,9 @@ describe('the plan calendar in Settings', () => {
   it('has a row for each weekday, from the day the week starts on', () => {
     shown({ plan: 'work:plan', weekStart: 6 })
     const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
-    expect(screen.getAllByRole('checkbox', { name: /day$/ }).map((day) => day.parentElement?.textContent)).toEqual(days)
-    expect(screen.getAllByText('Nothing is moved')).toHaveLength(6)
+    const hours = within(screen.getByRole('group', { name: 'Hours for moving' }))
+    expect(hours.getAllByRole('checkbox').map((day) => day.parentElement?.textContent)).toEqual(days)
+    expect(hours.getAllByText('Nothing is moved')).toHaveLength(6)
   })
 
   it('leaves a weekday without hours when it is unticked, and gives it 08:00 to 22:00 when it is ticked', () => {

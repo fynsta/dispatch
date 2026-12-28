@@ -1,5 +1,8 @@
 import { clamp } from '../numbers.ts'
-import type { Hours } from './availability.ts'
+import { hereZone, msOf, weekdayOf } from '../text/dates.ts'
+import { dayIn } from '../text/zones.ts'
+import { stretches, type Hours } from './availability.ts'
+import type { HoursByWeekday } from '../api/calendar.ts'
 
 const DONE = '✓'
 
@@ -76,6 +79,11 @@ export function batchTitle(summary: string, lines: Line[]) {
 export const BATCH_TIMES = ['09:00', '13:30']
 
 export const MOVE_HOURS: Hours[] = [['08:00', '22:00']]
+
+export function hoursToBeginWith(usual: HoursByWeekday, start: string) {
+  const hours = stretches(usual[weekdayOf(dayIn(msOf(start), hereZone()))])
+  return hours.length ? hours : MOVE_HOURS
+}
 
 export const STARTS_EVERY = 15
 

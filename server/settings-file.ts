@@ -4,6 +4,7 @@ import { listAccounts, updateAccount, type Account } from './accounts/accounts.t
 import { localRules, saveLocalRules } from './mail/rules.ts'
 import { saveTemplates, templates } from './mail/templates.ts'
 import { storedSetting, updateSettings } from './settings.ts'
+import { refuseBackwardsIn } from './calendar/rescheduling.ts'
 import { keptBooking } from './calendar/bookingSettings.ts'
 import { Settings, SettingsChange } from './api/settings.ts'
 import { t } from './text/words.ts'
@@ -64,7 +65,9 @@ export function importSettings(text: string) {
   const { feeds } = given
 
   const changes = Object.fromEntries(Object.entries(fileSettings).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
-  if (!v.safeParse(SettingsChange, changes).success) throw new Error(t('This isn’t a settings file Dispatch exported.'))
+  const read = v.safeParse(SettingsChange, changes)
+  if (!read.success) throw new Error(t('This isn’t a settings file Dispatch exported.'))
+  refuseBackwardsIn(read.output)
   const ownBooking = keptBooking().personal
   if (ownBooking && changes.booking && typeof changes.booking === 'object') changes.booking = { ...changes.booking, personal: ownBooking }
   updateSettings(changes)

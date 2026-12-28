@@ -6,6 +6,7 @@ import { FEEDS } from '../mail/listed.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import { exportSettings, importSettings } from '../settings-file.ts'
 import * as voice from '../voice/voice.ts'
+import { refuseBackwardsIn } from '../calendar/rescheduling.ts'
 import type { Context } from './shared.ts'
 import * as store from '../feeds/store.ts'
 import * as following from '../feeds/following.ts'
@@ -31,6 +32,7 @@ export function settingsRoutes(server: Express, { broadcast, calendarNews }: Con
   })
 
   app.post('/api/settings', async (req, res) => {
+    refuseBackwardsIn(req.body)
     const before = settings().signatures
     updateSettings(req.body)
     res.json(await shownSettings())

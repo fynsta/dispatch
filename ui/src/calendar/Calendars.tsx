@@ -238,9 +238,12 @@ export function CalendarSettings({
             </div>
           )}
           {planned && onMoves && <Switch label={t('Move what is not done to the next free time')} checked={Boolean(moves)} onChange={onMoves} />}
-          {planned && moves && moveHours && onMoveHours && (
-            <WeekdayHours hours={moveHours} weekStart={weekStart} begins={MOVE_HOURS} none={t('Nothing is moved')} onChange={onMoveHours} />
-          )}
+        </Group>
+      )}
+
+      {planned && moves && moveHours && onMoveHours && (
+        <Group title={t('Hours for moving')}>
+          <WeekdayHours hours={moveHours} weekStart={weekStart} begins={MOVE_HOURS} none={t('Nothing is moved')} onChange={onMoveHours} />
         </Group>
       )}
 

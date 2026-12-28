@@ -7,7 +7,7 @@ import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
 import { isInbox, splitOf, splitsOf } from '../server/mail/splits.ts'
 import { snippetName } from '../server/mail/snippetnames.ts'
 import { within } from '../server/mail/foldernames.ts'
-import { MOVE_HOURS } from '../server/calendar/plan.ts'
+import { hoursToBeginWith } from '../server/calendar/plan.ts'
 import type { Hours } from '../server/calendar/availability.ts'
 import type { Account, Identity } from '../server/api/accounts.ts'
 import type { Booked } from '../server/api/bookings.ts'
@@ -751,8 +751,8 @@ export class FakeServer {
     'GET plan/moving': ({ params }) => {
       const id = params.get('id') ?? ''
       const planned = this.occurrences.find((o) => o.id === id)
-      const usual = planned && this.shownSettings.planMoveHours[new Date(planned.startMs).getDay()]
-      return { from: this.movedFrom[id] ?? null, moves: Boolean(this.settings.planMoves), hours: this.moveHours[id] ?? null, usual: usual?.length ? usual : MOVE_HOURS }
+      if (!planned) throw new Refusal('That event is not in the plan calendar.', 404)
+      return { from: this.movedFrom[id] ?? null, moves: Boolean(this.settings.planMoves), hours: this.moveHours[id] ?? null, usual: hoursToBeginWith(this.shownSettings.planMoveHours, planned.start) }
     },
     'PUT plan/hours': ({ body }) => {
       if (!this.occurrences.some((o) => o.id === body.id)) throw new Refusal('That event is not in the plan calendar.', 404)

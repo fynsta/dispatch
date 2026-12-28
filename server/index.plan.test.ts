@@ -343,6 +343,18 @@ describe('a to-do whose time is over', () => {
     expect(await moved()).toEqual([])
   })
 
+  it('takes no hours that end before they start, for a weekday or an event, nor a weekday there is not', async () => {
+    const before = (await api('settings')).body
+    const backwards = [['16:00', '14:00']]
+    for (const change of [{ planMoveHours: { 1: backwards } }, { planMoveHoursOf: { stretch: backwards } }, { planMoveHours: { 7: [['08:00', '12:00']] } }, { planMoveHours: { mon: [] } }]) {
+      expect((await api('settings', change)).status).toBe(400)
+      const file = JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: change })
+      expect((await api('settings/file', { text: file })).body.error).toBeTruthy()
+    }
+    expect((await api('settings')).body).toEqual(before)
+    expect((await api('booking', { hours: { 7: [['08:00', '12:00']] } }, 'PUT')).status).toBe(400)
+  })
+
   it('stays on a weekday without hours, on the days after it too', async () => {
     updateSettings({ planMoveHours: on(0, []) })
     await study()

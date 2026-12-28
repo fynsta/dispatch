@@ -7,14 +7,15 @@ import { DAY_MS, MINUTE_MS, hereZone, isDay, isTime, later, msOf, nextDay, weekd
 import { describe } from '../text/days.ts'
 import { locale, t } from '../text/words.ts'
 import { dayIn } from '../text/zones.ts'
-import { freeTimes, isDayOff, makeSense, type Hours } from './availability.ts'
+import { freeTimes, isDayOff, makeSense, stretches, type Hours } from './availability.ts'
 import { between, refreshAndTell } from './calendars.ts'
 import { calendarRow, fromId } from './copy.ts'
-import { MOVE_HOURS, STARTS_EVERY, batchMinutes, keepsList, unmarked } from './plan.ts'
+import { STARTS_EVERY, batchMinutes, hoursToBeginWith, keepsList, unmarked } from './plan.ts'
 import { listOf, midnight, planCalendar, takenIn, thisOccurrence, todoOf, withTodos } from './planning.ts'
 import { event } from './reading.ts'
 import * as writing from './writing.ts'
 import type { CalendarEvent, Occurrence } from '../api/calendar.ts'
+import type { SettingsChange } from '../api/settings.ts'
 
 const STAYS_AFTER_ITS_END = 10 * MINUTE_MS
 const DAYS_LOOKED_BACK = 7
@@ -46,16 +47,6 @@ function keepMove(o: Placed, move: Pick<Move, 'was' | 'to' | 'stays'>, now: numb
   writeData('moved.json', [...recent, { uid: o.uid, key: keyOf(o), at: new Date(now).toISOString(), ...move }])
 }
 
-function stretches(hours: Hours[] = []) {
-  const joined: Hours[] = []
-  for (const [from, until] of hours.filter(makeSense).toSorted(([a], [b]) => a.localeCompare(b))) {
-    const last = joined.at(-1)
-    if (!last || from > last[1]) joined.push([from, until])
-    else if (until > last[1]) last[1] = until
-  }
-  return joined
-}
-
 const usualHours = (weekday: number) => stretches(settings().planMoveHours[weekday])
 
 function hoursOf(uid: string) {
@@ -69,17 +60,23 @@ function hoursOf(uid: string) {
 
 const daysOff = () => settings().planDaysOff.filter(({ from, to }) => isDay(from) && isDay(to))
 
-const movesOn = (day: string) => !isDayOff(daysOff(), day) && usualHours(weekdayOf(day)).length > 0
+type MovesOn = (day: string) => boolean
 
-function daysToLookAt(today: string, o: Occurrence) {
+function movingDays(): MovesOn {
+  const off = daysOff()
+  const open = weekdaysFrom(0).filter((weekday) => usualHours(weekday).length)
+  return (day) => open.includes(weekdayOf(day)) && !isDayOff(off, day)
+}
+
+function daysToLookAt(today: string, o: Occurrence, movesOn: MovesOn) {
   if (o.repeats) return [today]
   const ahead = Array.from({ length: FURTHEST_DAY_AHEAD }, (_, i) => later(today, (i + 1) * DAY_MS)).filter(movesOn)
   return [today, ...ahead.slice(0, DAYS_LOOKED_AHEAD)]
 }
 
-function freeFor(plan: string, o: Occurrence, read: CalendarEvent, now: number): Span | undefined {
+function freeFor(plan: string, o: Occurrence, read: CalendarEvent, now: number, movesOn: MovesOn): Span | undefined {
   const zone = hereZone()
-  const days = daysToLookAt(dayIn(now, zone), o)
+  const days = daysToLookAt(dayIn(now, zone), o, movesOn)
   const { lines } = listOf(read)
   return freeTimes(
     { hours: hoursOf(o.uid), zone, gap: 0, notice: 0, ahead: FURTHEST_DAY_AHEAD + 1, perDay: null, daysOff: daysOff() },
@@ -93,7 +90,7 @@ function freeFor(plan: string, o: Occurrence, read: CalendarEvent, now: number):
   )[0]
 }
 
-function overdue(now: number) {
+function overdue(now: number, movesOn: MovesOn) {
   const zone = hereZone()
   const today = dayIn(now, zone)
   const since = settings().planMovesFrom
@@ -120,12 +117,13 @@ async function fetched(plan: string) {
 export async function reschedule(now?: number) {
   const plan = planCalendar()
   if (!plan || !settings().planMoves || writing.held(plan)) return []
-  const movable = (at: number) => overdue(at).some(({ o, read }) => freeFor(plan, o, read, at))
-  if (!movable(now ?? Date.now()) || !(await fetched(plan))) return []
+  const movable = (at: number, movesOn: MovesOn) => overdue(at, movesOn).some(({ o, read }) => freeFor(plan, o, read, at, movesOn))
+  if (!movable(now ?? Date.now(), movingDays()) || !(await fetched(plan))) return []
   const at = now ?? Date.now()
+  const movesOn = movingDays()
   const told: Told[] = []
-  for (const { o, read, was, toldToday } of overdue(at)) {
-    const free = freeFor(plan, o, read, at)
+  for (const { o, read, was, toldToday } of overdue(at, movesOn)) {
+    const free = freeFor(plan, o, read, at, movesOn)
     if (!free) continue
     const staysHere = () => keepMove(o, { was, to: { start: o.start, end: o.end }, stays: true }, Date.now())
     try {
@@ -144,13 +142,19 @@ export async function reschedule(now?: number) {
 export function movingOf(id: string) {
   const read = todoOf(id)
   const move = moveOf(read)
-  const usual = usualHours(weekdayOf(dayIn(msOf(read.start), hereZone())))
-  return { from: move && isAway(move) ? move.was.start : null, moves: settings().planMoves, hours: settings().planMoveHoursOf[read.uid] ?? null, usual: usual.length ? usual : MOVE_HOURS }
+  const { planMoves, planMoveHours, planMoveHoursOf } = settings()
+  return { from: move && isAway(move) ? move.was.start : null, moves: planMoves, hours: planMoveHoursOf[read.uid] ?? null, usual: hoursToBeginWith(planMoveHours, read.start) }
+}
+
+const backwards = () => refusal(400, t('Give hours that start before they end.'))
+
+export function refuseBackwardsIn({ planMoveHours = {}, planMoveHoursOf = {} }: SettingsChange) {
+  if (![planMoveHours, planMoveHoursOf].flatMap((hours) => Object.values(hours).flat()).every(makeSense)) throw backwards()
 }
 
 export function moveBetween(id: string, hours: Hours[] | null) {
   const { uid } = todoOf(id)
-  if (hours && !(hours.length && hours.every(makeSense))) throw refusal(400, t('Give hours that start before they end.'))
+  if (hours && !(hours.length && hours.every(makeSense))) throw backwards()
   const others = Object.entries(settings().planMoveHoursOf).filter(([of]) => of !== uid)
   updateSettings({ planMoveHoursOf: Object.fromEntries(hours ? [...others, [uid, hours]] : others) })
 }
