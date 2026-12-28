@@ -1,5 +1,8 @@
 export default {
   '(no subject)': '(kein Betreff)',
+  '“{address}”': '„{address}“',
+  '{addresses} isn’t an email address.': '{addresses} ist keine E-Mail-Adresse.',
+  '{addresses} aren’t email addresses.': '{addresses} sind keine E-Mail-Adressen.',
   '{n} address': '{n} Adresse',
   '{n} addresses': '{n} Adressen',
   '{n} going': '{n} nehmen teil',

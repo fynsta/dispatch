@@ -19,7 +19,8 @@ import { wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
 import { changes, draftFrom, endsAt, fieldsOf, KEPT, problemWith, rezoned, startingOn, startsAt, type Fields } from './editorFields'
-import { peopleOnLine } from '../../../server/text/addresses.ts'
+import { entriesIn, peopleOnLine } from '../../../server/text/addresses.ts'
+import { notAddresses } from '../people/notAddresses'
 import { colorCommands, defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
 import { useGuestClocks } from './GuestClocks'
@@ -100,6 +101,8 @@ export function EventEditor({
     if (busy || files.uploading) return
     const problem = problemWith(fields)
     if (problem) return setError(problem)
+    const wrongGuests = (!event || fields.guests !== initial.guests) && notAddresses(entriesIn(fields.guests))
+    if (wrongGuests) return setError(wrongGuests)
     const after = draftFrom(fields)
     run(async () => {
       await onSave(fields.calendar, after, changes(draftFrom(initial), after))

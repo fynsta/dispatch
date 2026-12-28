@@ -1,0 +1,17 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@fieldwork.test" },
+  "signature": "Mila",
+  "midweek": true,
+  "calendars": {
+    "mila@fieldwork.test": [
+      {
+        "name": "Work",
+        "color": "#1BADF8",
+        "events": [{ "summary": "Coffee with Lena", "day": 0, "at": "12:30", "minutes": 45, "location": "Café Rosa" }]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Coffee on Wednesday", "text": "Hi Mila,\n\nCafé Rosa at half past twelve?\n\nLena", "minutesAgo": 90 }
+  ]
+}

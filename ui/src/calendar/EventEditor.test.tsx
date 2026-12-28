@@ -162,6 +162,33 @@ describe('the notes', () => {
   })
 })
 
+describe('the guests', () => {
+  const save = (editor: HTMLElement) => fireEvent.click(within(editor).getByRole('button', { name: /Make event|Save/ }))
+
+  it('are not saved while one has no address, and it is named', async () => {
+    const { onSave, editor } = open([google])
+    const guests = within(editor).getByLabelText('Guests')
+    fireEvent.change(guests, { target: { value: 'anna@example.com, Ben Okafor' } })
+    save(editor)
+    expect(await within(editor).findByText('“Ben Okafor” isn’t an email address.')).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('do not hold up another change when they came without an address', async () => {
+    const event = {
+      id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: '',
+      start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null,
+      attendees: [{ name: 'Room 4', address: '', status: 'accepted' }], files: [],
+      url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
+    } satisfies CalendarEventFields
+    const { onSave, editor } = open([google], event)
+    fireEvent.change(within(editor).getByLabelText('Title'), { target: { value: 'Budget review' } })
+    save(editor)
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect((onSave.mock.calls[0] as unknown[])[2]).toEqual({ summary: 'Budget review' })
+  })
+})
+
 describe('the calendar picker', () => {
   it('names each calendar with its account, as accounts’ calendars share names', () => {
     const work: Account = { ...account('a2', 'anna@launch.example', 'Anna'), label: 'LAUNCH' }
