@@ -20,10 +20,10 @@ export const filesSize = (d: Draft) => filesSent(d).reduce((sum, a) => sum + byt
 export function filesToShed(d: Draft, limit: number) {
   const shed: Attachment[] = []
   let left = filesSize(d)
-  for (const file of filesOf(d.attachments).sort((a, b) => b.size - a.size)) {
+  for (const file of filesOf(d.attachments).sort((a, b) => bytesOf(b) - bytesOf(a))) {
     if (left <= limit) break
     shed.push(file)
-    left -= file.size
+    left -= bytesOf(file)
   }
   return shed
 }
