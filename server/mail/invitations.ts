@@ -1,4 +1,4 @@
-import { answers, inviteKey, isAnswer, type Answer } from '../calendar/answers.ts'
+import { answers, inviteKey, isAnswer, saveAnswer, type Answer } from '../calendar/answers.ts'
 import { bookingIn } from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { list } from '../calendar/sources.ts'
@@ -21,7 +21,7 @@ import { msOf } from '../text/dates.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message } from '../api/mail.ts'
 import type { Parsed } from './messages.ts'
-import type { Invite } from '../api/calendar.ts'
+import type { Invite, Rsvp } from '../api/calendar.ts'
 import * as reading from '../calendar/reading.ts'
 
 type Mailed = Pick<Parsed, 'attachments' | 'from' | 'messageId' | 'date' | 'text' | 'subject' | 'headers'>
@@ -68,11 +68,10 @@ export class CalendarMail {
     const read = this.#said
     if (!ics || !read) return null
     const changes = inviteChanges(account.id, this.#sent, read)
-    const occurrence = occurrenceUid(ics)
-    const invite = occurrence && reading.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
-    const saved = answers()[inviteKey(account.id, invite.uid)]
+    const { uid, answer: calendar } = this.#inCalendar(read)
+    const invite = { ...read, uid }
+    const saved = answers()[inviteKey(account.id, read)]
     const here: Exclude<Answer, string> | undefined = saved === 'kept' ? undefined : typeof saved === 'string' ? { answer: saved } : saved
-    const calendar = reading.answerOf(account.id, invite.uid)
     const mine = addressesOf(account)
     const own = invite.attendees.find((a) => a.address && mine.includes(a.address))?.status
     const behind = here?.answer && (calendar === here.calendar || (!here.calendar && !isAnswer(calendar)))
@@ -81,6 +80,18 @@ export class CalendarMail {
     const answered = { ...invite, answer }
     if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, peopleIn(this.mail.from)[0]?.address?.toLowerCase()) }
     return { ...answered, ...changes, ...(invite.method === 'PUBLISH' && severalIn(this.mail)), ...(here?.proposed && { proposed: here.proposed }), ...inYourCalendar(account, invite, this.mail.messageId) }
+  }
+
+  #inCalendar({ uid, occurrence }: Read) {
+    const { account } = this
+    const alone = occurrenceUid(this.ics ?? '')
+    const answer = alone && reading.answerOf(account.id, alone)
+    return alone && answer ? { uid: alone, answer } : { uid, answer: reading.answerOf(account.id, uid, occurrence) }
+  }
+
+  keepAnswer(answer: Rsvp, proposed?: Invite['proposed']) {
+    const read = this.#said
+    if (read) saveAnswer(inviteKey(this.account.id, read), { answer, calendar: this.#inCalendar(read).answer, ...(proposed && { proposed }) })
   }
 
   ask(): Message['meeting'] | null {

@@ -1,7 +1,8 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { platform } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as calendars from './calendars.ts'
@@ -205,6 +206,16 @@ describe('a change to an event', () => {
     expect(summaries()).toEqual(['Dinner'])
   })
 
+  it('waits with the ETag it was put with while its guests are mailed', async () => {
+    let waiting
+    const etags = () => copy.data().prepare('SELECT action FROM waiting').all().map((w) => JSON.parse(w.action).resource.etag)
+    writing.onWrite({ changed: () => {}, notice: () => {}, mailGuests: async () => void (waiting = etags()) })
+    await writing.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Brunch' })
+    gate.open()
+    await writing.settled()
+    expect(waiting).toEqual([`"${ics(lunch).length}"`])
+  })
+
   describe('an Outlook series, an occurrence each', () => {
     const series = `AAMkAGI2TG93AAA${'x'.repeat(120)}=`
     const occurrence = (n, ...more) => [
@@ -319,6 +330,73 @@ describe('moving an event to another calendar', () => {
     expect(shownIn()).toEqual([['Gym', gym.calendar]])
   })
 
+  it('deletes it as the change before the move left it', async () => {
+    stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym']) }
+    const workId = await into()
+    const queued = sources.sourceOf('queued')
+    const remove = queued.remove
+    const etags = []
+    queued.remove = (owner, calendar, resource, options) => (etags.push(resource.etag), remove(owner, calendar, resource, options))
+    const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await writing.change(gym.id, { summary: 'Climbing' })
+    const { done } = await writing.move(gym.id, workId)
+    gate.open()
+    await done.finally(() => (queued.remove = remove))
+    expect(etags).toEqual(['"Climbing"'])
+  })
+
+  describe('while the other can’t be reached', () => {
+    const movedOffline = async () => {
+      stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym']) }
+      const workId = await into()
+      const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+      away = true
+      gate.open()
+      await writing.move(gym.id, workId)
+      await writing.settled()
+      away = false
+      return { from: gym.calendar, to: workId }
+    }
+    const afterRestart = async () => {
+      copy.close()
+      vi.resetModules()
+      const { setPlatform } = await import('../platform.ts')
+      setPlatform(platform)
+      const [freshSources, freshCopy, freshWriting, freshCalendars] = await Promise.all([import('./sources.ts'), import('./copy.ts'), import('./writing.ts'), import('./calendars.ts')])
+      const { of, ...source } = sources.sourceOf('queued')
+      freshSources.addSource('queued', of, source)
+      freshCopy.open(dir)
+      return {
+        flush: async (id) => {
+          await freshWriting.flush(id)
+          await freshWriting.settled()
+        },
+        shown: () => freshCalendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.calendar]),
+        close: freshCopy.close,
+      }
+    }
+
+    it('deletes it from its own after Dispatch was quit', async () => {
+      const { to } = await movedOffline()
+      const again = await afterRestart()
+      await again.flush(to)
+      expect(asked.slice(1)).toEqual([['create', 'Gym'], ['remove', '/cal/home/gym.ics']])
+      expect(Object.keys(stored)).toEqual([expect.stringMatching(/^\/cal\/work\//)])
+      expect(again.shown()).toEqual([['Gym', to]])
+      again.close()
+    })
+
+    it('comes back when it is refused after Dispatch was quit', async () => {
+      const { from, to } = await movedOffline()
+      const again = await afterRestart()
+      expect(again.shown()).toEqual([['Gym', to]])
+      refuse = 'No room'
+      await again.flush(to)
+      expect(again.shown()).toEqual([['Gym', from]])
+      again.close()
+    })
+  })
+
   it('refuses one with guests where its server moves none', async () => {
     const workId = await into()
     const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
@@ -413,5 +491,23 @@ describe('a change its server can’t be reached for', () => {
     expect(asked.slice(1).map((a) => a[3])).toEqual(['Brunch', 'Dinner'])
     expect(summaries()).toEqual(['Dinner'])
     expect(notices.at(-1).text).toBe('me@example.com is back.')
+  })
+
+  it('makes the same continuation of a series each time it is tried', async () => {
+    stored['/cal/home/standup.ics'] = ics(['UID:standup', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Standup', 'RRULE:FREQ=DAILY'])
+    await calendars.refreshNow()
+    const queued = sources.sourceOf('queued')
+    const update = queued.update
+    const uids = []
+    queued.update = (owner, calendar, resource, patch, options) => (uids.push(options.uid), update(owner, calendar, resource, patch))
+    away = true
+    gate.open()
+    const later = calendars.between(soon + 40 * HOUR, soon + 60 * HOUR).find((o) => o.summary === 'Standup')
+    await writing.change(later.id, { summary: 'Check-in' }, { which: 'following' })
+    await writing.settled()
+    away = false
+    await flush(later.calendar)
+    queued.update = update
+    expect(uids).toEqual([expect.stringMatching(/@dispatch$/), uids[0]])
   })
 })

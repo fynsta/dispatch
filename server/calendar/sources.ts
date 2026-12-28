@@ -58,7 +58,7 @@ export type Proposal = { start: string; end: string; comment?: string }
 
 export type Writer = {
   create(account: Account, calendar: CalendarRow, draft: Draft, options: { uid?: string }): Promise<Written | void>
-  update(account: Account, calendar: CalendarRow, resource: Target, patch: Draft, options: { which: Which }): Promise<Written | void>
+  update(account: Account, calendar: CalendarRow, resource: Target, patch: Draft, options: { which: Which; uid?: string }): Promise<Written | void>
   remove(account: Account, calendar: CalendarRow, resource: Target, options: { which: Which; untold?: string[] }): Promise<Written | void>
   respond(account: Account, calendar: CalendarRow, resource: Target, answer: Rsvp, options: { tell?: boolean; proposal?: Proposal; which?: Answering }): Promise<Written | void>
   move?(account: Account, calendar: CalendarRow, resource: Target, to: CalendarRow): Promise<Written | void>

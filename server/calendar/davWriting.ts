@@ -2,7 +2,9 @@ import * as caldav from './caldav.ts'
 import { addressedAs } from '../mail/identities.ts'
 import { ownAddresses } from './answers.ts'
 import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, organizes, splitEvent, withoutOccurrence } from './events.ts'
-import { calendarOf, readEvent, text } from './ical.ts'
+import { calendarOf, first, readEvent, text, tzidOf } from './ical.ts'
+import { lastEnd } from './recur.ts'
+import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { replyTo, requestFor } from './invite.ts'
 import { t } from '../text/words.ts'
@@ -11,7 +13,9 @@ import { EVENT_COLORS } from '../colors.ts'
 import type { Answering, EventColor, Rsvp, Which } from '../api/calendar.ts'
 import type { Person } from '../api/person.ts'
 import type { Account } from '../accounts/accounts.ts'
+import type { CalendarRow } from './copy.ts'
 import type { Calendar, Draft } from './sources.ts'
+import { unreachable } from '../net/reach.ts'
 
 export type Mail = { method: string; ics: string; to: Person[]; summary: string; from?: string }
 
@@ -28,12 +32,33 @@ export async function davCreate(account: CalendarAccount, calendar: Calendar, dr
   return { uid: made.uid, href, mail: await invitations(account, calendar, made.ics, made.uid, { guests: guestsOf(made.ics, made.uid, ownAddresses(account)) }) }
 }
 
-export async function davUpdate(account: CalendarAccount, calendar: Calendar, resource: Target, patch: Draft, { which }: { which: Which }) {
-  const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account) })
+async function endSeries(account: CalendarAccount, calendar: CalendarRow, resource: Target, ics: string, continuation: string) {
+  try {
+    return await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
+  } catch (error) {
+    if (unreachable(error)) throw error
+    const { all, changed = all } = await caldav.changes(account, calendar)
+    const now = changed?.find((r) => r.href === resource.href)
+    if (now && endsBefore(now.ics, resource)) return { etag: now.etag ?? null }
+    await caldav.remove(account, continuation).catch(() => {})
+    throw error
+  }
+}
+
+function endsBefore(ics: string, { uid, key }: Target) {
+  const { events = [], zones = [] } = calendarOf(ics) ?? {}
+  const master = events.find((e) => text(e, 'UID') === uid && !first(e, 'RECURRENCE-ID'))
+  const read = master && readEvent(master, zones)
+  const lastStart = read && lastEnd({ ...read, end: read.start }, tzidOf(first(master, 'DTSTART')))
+  return Boolean(lastStart && msOf(lastStart) < msOf(key))
+}
+
+export async function davUpdate(account: CalendarAccount, calendar: CalendarRow, resource: Target, patch: Draft, { which, uid }: { which: Which; uid?: string }) {
+  const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account), newUid: uid })
   if (split) {
-    const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), split.ics, { etag: resource.etag, create: false })
     const href = caldav.hrefFor(calendar.remote, split.made.uid)
-    await caldav.put(account, href, split.made.ics)
+    await caldav.put(account, href, split.made.ics, { create: false })
+    const { etag } = await endSeries(account, calendar, resource, split.ics, href)
     const made = { uid: split.made.uid, href }
     const own = ownAddresses(account)
     if (!organizes(split.ics, resource.uid, own)) return { mail: [], made, etag }

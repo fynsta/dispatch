@@ -26,7 +26,7 @@ import type { Broadcast } from '../events.ts'
 import type { CalendarAccount as Account, Target } from './caldav.ts'
 import { phrase } from '../text/i18n.ts'
 
-export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal } | { kind: 'move'; resource: Target; to: string })
+export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft; movedFrom?: Target } | { kind: 'update'; resource: Target; patch: Draft; which: Which; uid?: string } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal } | { kind: 'move'; resource: Target; to: string })
 export type Done = { uid: string | null; mail: Mail[] }
 
 const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> }>({ changed: () => {}, notice: () => {}, mailGuests: async () => {} })
@@ -116,13 +116,13 @@ export async function colorsOf(calendarId: string) {
   return (await writer.colors?.(account)) ?? []
 }
 
-export async function create(calendarId: string, draft: Draft) {
+export async function create(calendarId: string, draft: Draft, { movedFrom }: { movedFrom?: Target } = {}) {
   const { calendar, account, writer } = writerFor(calendarId)
   const kept = Array.isArray(draft.reminders) ? keptBy(writer.REMINDERS, draft.reminders) : null
   const uid = `${randomUUID()}@dispatch`
   const href = standIn()
   changeCopyFirst(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
-  const done = wait(calendar, { kind: 'create', href, uid, draft: ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft), ours: kept?.ours ?? [], title: draft.summary })
+  const done = wait(calendar, { kind: 'create', href, uid, draft: ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft), ours: kept?.ours ?? [], ...(movedFrom && { movedFrom }), title: draft.summary })
   const [shown] = occurrencesAt(calendarId, href)
   return { id: shown ? idOf(shown) : null, idAt: (key: string) => idOf({ calendar: calendarId, href, uid, key }), done }
 }
@@ -153,7 +153,7 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   })
   const ours = kept ? kept.ours : ownReminders(calendar.id, resource.uid)
   const theirs = ruled(kept ? { ...patch, reminders: kept.theirs } : patch, read)
-  const done = wait(calendar, { kind: 'update', resource, patch: theirs, which, ...(which === 'following' && { ours, ...(kept && { kept: kept.ours }) }), ...(made && { made }), title: read.summary })
+  const done = wait(calendar, { kind: 'update', resource, patch: theirs, which, ...(which === 'following' && { ours, ...(kept && { kept: kept.ours }) }), ...(split && { made, uid: split.made.uid }), title: read.summary })
   return { done }
 }
 
@@ -195,18 +195,20 @@ export async function move(id: string, calendarId: string) {
     const done = wait(from.calendar, { kind: 'move', resource, to: to.calendar.id, title: read.summary })
     return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
   }
-  const made = await create(calendarId, read.draft())
+  const made = await create(calendarId, read.draft(), { movedFrom: resource })
   changeCopyFirst(from.calendar.id, () => ({ dropped: [resource.href] }))
   if (made.id) follow(id, made.id)
-  const deleted = made.done.then(
-    () => (keepReminders(from.calendar.id, resource.uid, []), wait(from.calendar, { kind: 'remove', resource, which: 'all', untold: [], title: read.summary })),
-    (error) => {
-      changeCopyFirst(from.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
-      hooks.changed({ type: 'calendar' })
-      throw error
-    },
-  )
-  return { done: deleted }
+  return { done: made.done }
+}
+
+function removeMoved(calendarId: string) {
+  const { seq, action } = waiting.first(calendarId)!
+  if (action.kind !== 'create' || !action.movedFrom) return
+  const { movedFrom: resource, title } = action
+  const move = take(seq)
+  keepReminders(resource.calendar, resource.uid, [])
+  const removed = wait({ id: resource.calendar }, { kind: 'remove', resource, which: 'all', untold: [], title })
+  if (move) removed.then(move.resolve, move.reject)
 }
 
 const follow = (id: string, to: string) => hooks.changed({ type: 'calendar', renamed: { [id]: to } })
@@ -253,6 +255,10 @@ function take(seq: number) {
 function unqueue({ id: seq, calendar, action }: Entry, error: Error) {
   take(seq)?.reject(error)
   inTransaction(() => (waiting.drop(seq), fetchWhole(calendar)))
+  if (action.kind === 'create' && action.movedFrom) {
+    const { calendar: from, href, ics } = action.movedFrom
+    changeCopyFirst(from, () => ({ set: [{ href, ics }] }))
+  }
   const made = action.kind === 'create' ? action.href : action.made
   if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)
 }
@@ -265,7 +271,7 @@ const calendars = queue({
   },
   lines: waiting.lines,
   drop: waiting.drop,
-  apply: ({ calendar, action }: Entry) => replay(calendar, action),
+  apply: replay,
   refuse: unqueue,
   listed: () => waiting.all().map((row) => ({ line: row.calendar, entry: entryOf(row) })),
   callOff: (entry: Entry) => (unqueue(entry, new Error(t(CALLED_OFF))), hooks.changed({ type: 'calendar' })),
@@ -310,7 +316,7 @@ export const held = (id: string) => calendars.held(id)
 
 export const settled = calendars.settled
 
-function wait(calendar: CalendarRow, action: Action) {
+function wait(calendar: Pick<CalendarRow, 'id'>, action: Action) {
   const seq = waiting.add(calendar.id, action)
   const done: Promise<Done> = new Promise((resolve, reject) => promised.set(seq, { resolve, reject }))
   done.catch(() => {})
@@ -331,22 +337,26 @@ function unwait(seq: number, error: unknown) {
 const occurrencesAt = (id: string, href: string) =>
   (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND href = ? ORDER BY start_ms').all(id, href) as OccurrenceRow[])
 
-async function replay(id: string, action: Action): Promise<Written | void> {
+async function replay({ id: replayed, calendar: id, action }: Entry): Promise<Written | void> {
   const { calendar, account, writer } = (action.kind === 'respond' ? answererFor : writerFor)(id)
   const resource = action.resource
   if (resource && standsIn(resource.href)) throw new Error(t('it was never made'))
   let result
   if (action.kind === 'create') result = await writer.create(account, calendar, action.draft, { uid: action.uid })
-  else if (action.kind === 'update') result = await writer.update(account, calendar, action.resource, action.patch, { which: action.which })
+  else if (action.kind === 'update') result = await writer.update(account, calendar, action.resource, action.patch, { which: action.which, uid: action.uid })
   else if (action.kind === 'remove') result = await writer.remove(account, calendar, action.resource, { which: action.which, untold: action.untold })
   else if (action.kind === 'move') result = await writer.move!(account, calendar, action.resource, writerFor(action.to).calendar)
   else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell, which: action.which ?? 'all', ...(action.proposal && { proposal: action.proposal }) })
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }
-  for (const { seq, action: next } of waiting.of(id).slice(1)) {
-    if (!next.resource) continue
-    if (made && next.resource.href === made.from && made.to?.href) next.resource = { ...next.resource, href: made.to.href, ...(made.to.uid && { uid: made.to.uid }), etag: made.to.etag ?? null }
-    else if (resource && next.resource.href === resource.href) next.resource = { ...next.resource, etag: result?.etag ?? null }
+  const asLeft = (target: Target): Target => {
+    if (made && target.href === made.from && made.to?.href) return { ...target, href: made.to.href, ...(made.to.uid && { uid: made.to.uid }), etag: made.to.etag ?? null }
+    return resource && target.href === resource.href ? { ...target, etag: result?.etag ?? null } : target
+  }
+  for (const { seq, calendar: line, action: next } of waiting.all()) {
+    if (seq === replayed) continue
+    if (line === id && next.resource) next.resource = asLeft(next.resource)
+    else if (next.kind === 'create' && next.movedFrom?.calendar === id) next.movedFrom = asLeft(next.movedFrom)
     else continue
     waiting.set(seq, next)
   }
@@ -356,7 +366,9 @@ async function replay(id: string, action: Action): Promise<Written | void> {
     log.warn('calendars: could not mail the guests', { calendar: id, error })
     hooks.notice(t('“{event}” is changed, but its mail could not be sent: {error}', { event: action.title || t('Untitled event'), error: (error as Error).message }), true)
   }
-  return action.kind === 'create' ? { ...result, made: result ?? {} } : result
+  if (action.kind !== 'create') return result
+  removeMoved(id)
+  return { ...result, made: result ?? {} }
 }
 
 function keepUnlisted(calendarId: string, made: (Written | null | undefined)[]) {

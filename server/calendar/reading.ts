@@ -3,7 +3,7 @@ import * as mscal from './mscal.ts'
 import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, isMine, seriesZone } from './events.ts'
 import { calendarOf, colorIn, first, personOf, readEvent, text, tzidOf } from './ical.ts'
 import { messageOfLink } from '../text/addresses.ts'
-import { knownZone } from '../text/zones.ts'
+import { ianaZone } from './iana.ts'
 import { DAY_MS, MINUTE_MS, msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
 import { isDated, matchesEvent } from '../query.ts'
@@ -99,13 +99,13 @@ export function search(query: string, now = new Date(), { except = [] } = ({} as
   return onePerEvent([...coming.sort(Occurrence.byStart), ...past.sort((a, b) => Occurrence.byStart(b, a))]).slice(0, MAX_RESULTS)
 }
 
-export function answerOf(accountId: string, uid: string) {
+export function answerOf(accountId: string, uid: string, occurrence: string | null = null) {
   const row = (data()
       .prepare(
         `SELECT o.answer FROM occurrences o JOIN calendars c ON c.id = o.calendar
-       WHERE c.source = ? AND o.uid = ? AND o.answer IS NOT NULL ORDER BY o.start_ms LIMIT 1`,
+       WHERE c.source = ? AND o.uid = ? AND o.key = coalesce(?, o.key) AND o.answer IS NOT NULL ORDER BY o.start_ms LIMIT 1`,
       )
-      .get(accountId, uid) as Pick<OccurrenceRow, 'answer'> | undefined)
+      .get(accountId, uid, occurrence) as Pick<OccurrenceRow, 'answer'> | undefined)
   return row?.answer ?? null
 }
 
@@ -127,8 +127,8 @@ export function event(id: string): CalendarEvent | null {
   const row = calendarRow(name.calendar)
   const source = row?.source
   const ownAddresses = ownAddressesOf(source)
-  const tzid = tzidOf(first(occurrence.event, 'DTSTART'))
-  const endTzid = tzidOf(first(occurrence.event, 'DTEND'))
+  const zone = ianaZone(tzidOf(first(occurrence.event, 'DTSTART')))
+  const endZone = ianaZone(tzidOf(first(occurrence.event, 'DTEND')))
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const reminders = remindersOf(name.calendar, occurrence.uid, alarmsOf(occurrence.event, { zones: read.zones, subscribed: source === SUBSCRIPTION }))
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
@@ -143,8 +143,8 @@ export function event(id: string): CalendarEvent | null {
     answer: ownAnswer(occurrence.event, ownAddresses),
     mine,
     reminders: reminders && reminders.map((ms) => Math.round(ms / MINUTE_MS)),
-    timeZone: knownZone(tzid) ? (tzid as string) : seriesZone(series),
-    endTimeZone: knownZone(endTzid) && endTzid !== tzid ? (endTzid as string) : null,
+    timeZone: zone ?? seriesZone(series),
+    endTimeZone: endZone !== zone ? endZone : null,
     id,
     calendar: name.calendar,
     calendarName: calendar?.name ?? '',

@@ -1,9 +1,8 @@
-import { inviteKey, saveAnswer } from './answers.ts'
+import { saveAnswer } from './answers.ts'
 import * as calendars from './calendars.ts'
 import { draftOf } from './requested.ts'
 import { counterTo, declineCounterTo, imip, replyTo } from './invite.ts'
 import { keyOf } from './proposals.ts'
-import * as reading from './reading.ts'
 import * as sources from './sources.ts'
 import * as writing from './writing.ts'
 import { addressedAs } from '../mail/identities.ts'
@@ -37,7 +36,7 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
   const inCalendar = isOn('calendar') && (invite.event ?? calendars.invitedOccurrence(account.id, invite.uid, invite.occurrence ?? null))
   if (inCalendar) {
     await writing.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
-    saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: answer })
+    mail.keepAnswer(answer)
     log.info('rsvp: answered in the calendar', { account: account.id, answer })
     return { answer, calendar: true }
   }
@@ -45,7 +44,7 @@ export async function answerInvitation(account: MailAccount, { folder, uid }: At
   if (!ics) throw noInvitation()
   const me = tell ? await addressedAs(account, invite.attendees) : null
   const unsaved = me ? await mailAbout(account, parsed, { from: me, to: organizer, summary: invite.summary, method: 'REPLY', ics: replyTo(ics, me, answer) }) : null
-  saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: reading.answerOf(account.id, invite.uid) })
+  mail.keepAnswer(answer)
   log.info('rsvp: answered', { account: account.id, answer })
   return answered(answer, unsaved)
 }
@@ -60,7 +59,7 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
   if (inCalendar && sources.kindOfSource(account.id) === 'microsoft') {
     const answer: Rsvp = invite.answer === 'declined' ? 'declined' : 'tentative'
     await writing.respond(inCalendar, answer, { proposal: { ...proposed, comment } })
-    saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: answer, proposed })
+    mail.keepAnswer(answer, proposed)
     log.info('rsvp: proposed a new time in the calendar', { account: account.id })
     return { answer }
   }
@@ -76,7 +75,7 @@ export async function proposeTime(account: MailAccount, { folder, uid }: At, pro
     ics: counterTo(ics, me, answer, { ...proposed, comment }),
     said: [`Proposed: ${at}`, comment].join('\n\n'),
   })
-  saveAnswer(inviteKey(account.id, invite.uid), { answer, calendar: reading.answerOf(account.id, invite.uid), proposed })
+  mail.keepAnswer(answer, proposed)
   log.info('rsvp: proposed a new time', { account: account.id })
   return answered(answer, unsaved)
 }
