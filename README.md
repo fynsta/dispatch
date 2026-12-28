@@ -59,8 +59,20 @@ choice. None is silently queried. [PHISHING-SOURCES.md](docs/PHISHING-SOURCES.md
 
 ## Set up
 
-Node at the version in `.tool-versions`, Electron's, which has `node:sqlite` (`asdf install` installs it), and, for the
-server tests and demo videos, Docker. Raise it, and the Dockerfile's, with Electron.
+Node at the version in `.tool-versions`, Electron's, which has `node:sqlite`, and, for the server tests and demo
+videos, Docker. Raise it, the Dockerfile's and `pixi.toml`'s, with Electron.
+
+With [pixi](https://pixi.sh), nothing is installed outside the checkout: Node goes into `.pixi/`, and so do npm's and
+Electron's downloads. `pixi shell` opens a shell in which every command below works as written.
+
+```bash
+pixi run npm install
+pixi run dev
+pixi run test        # npm test, with each test file in a process of its own: under conda-forge's Node, Vitest's threads abort
+pixi run typecheck
+```
+
+Without pixi, `asdf install` installs the Node of `.tool-versions`, then:
 
 ```bash
 npm install
