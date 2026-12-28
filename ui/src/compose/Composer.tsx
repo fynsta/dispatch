@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
-import { namesIn, namesInQuote, textOfHtml } from '../voice/spoken'
+import { namesIn, namesInQuote } from '../voice/spoken'
 import { Availability } from '../calendar/Availability'
 import { Confirm } from '../components/Confirm'
 import { When } from '../components/When'
@@ -18,7 +18,7 @@ import { ComposerAsk } from './ComposerAsk'
 import { ComposerFoot } from './ComposerFoot'
 import { ownEnd, signatureBlockOf } from './signatures'
 import type { Edit, RichText } from './editor/richText'
-import { nudgeKey } from './nudgeAsk'
+import { textOfHtml } from '../html'
 import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
 import { fadesOut } from '../fadesOut'
@@ -129,7 +129,6 @@ export function Composer(props: Props) {
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
     unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
   })
-  const { addressed, concerns, backTo } = questions
 
   const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])
   function peopleNamed() {
@@ -179,29 +178,19 @@ export function Composer(props: Props) {
 
   const toggleReceipt = () => setDraft(({ receipt, ...d }) => (receipt ? d : { ...d, receipt: true }))
 
-  function later() {
-    if (!addressed()) return
-    const asked = concerns()
-    if (asked.length) return setAsking({ concerns: asked, then: 'later' })
-    setPicking('later')
+  const backToText = () => body.current?.focus()
+
+  function pickSendTime() {
+    if (!questions.asksFirst({ then: 'later' })) setPicking('later')
   }
 
-  function anyway() {
-    if (!asking) return
-    questions.waive(asking.concerns)
-    if (asking.then === 'send') send(asking.done)
-    else later()
-  }
-
-  function nudgeFixOn(key: string) {
-    const keyed = asking?.concerns.flatMap(({ nudge }) => (nudge && nudgeKey(nudge) === key.toUpperCase() ? [questions.fixFor(nudge)] : []))
-    return keyed?.find(Boolean)
+  function anyway(then: () => void) {
+    if (asking) questions.waive(asking.concerns)
+    then()
   }
 
   function send(done = false) {
-    if (!addressed()) return
-    const asked = concerns()
-    if (asked.length) return setAsking({ concerns: asked, then: 'send', done })
+    if (questions.asksFirst({ then: 'send', done })) return
     if (waiting) return setQueued({ then: 'send', done })
     if (done && onSendAndDone) onSendAndDone(...going())
     else onSend(...going())
@@ -246,45 +235,52 @@ export function Composer(props: Props) {
     apply({ from, to, insert })
   }
 
-  function discard() {
-    if (saving.isEmpty(draft)) return discarded()
-    setDiscarding(true)
+  const discard = () => saving.discard(() => shared.current.map((id) => call('DELETE /api/booking/links/:id', { id })))
+  const askToDiscard = () => (saving.isEmpty(draft) ? discard() : setDiscarding(true))
+
+  function onEscape() {
+    if (asking) questions.backTo('body')
+    else if (offers.naming !== null) (offers.setNaming(null), backToText())
+    else if (findBar) closeFind()
+    else close()
   }
 
-  const discarded = () => saving.discard(() => shared.current.map((id) => call('DELETE /api/booking/links/:id', { id })))
+  const byKey: Record<string, (() => void) | false | undefined> = {
+    [COMPOSING.send]: () => anyway(send),
+    [COMPOSING['send-done']]: () => anyway(() => send(true)),
+    [COMPOSING['send-later']]: () => anyway(pickSendTime),
+    [COMPOSING.remind]: () => setPicking('remind'),
+    [COMPOSING.receipt]: toggleReceipt,
+    [COMPOSING.sign]: canSign && toggleSign,
+    [COMPOSING.encrypt]: canSign && toggleEncrypt,
+    [COMPOSING.protect]: toggleProtect,
+    [COMPOSING.attach]: files.picker.open,
+    [COMPOSING['pop-out']]: onPopOut && popOut,
+    [COMPOSING.find]: () => openFind('find'),
+    [COMPOSING.replace]: () => openFind('replace'),
+    [COMPOSING['find-next']]: () => (findBar ? go(1) : openFind('find')),
+    [COMPOSING['find-previous']]: () => (findBar ? go(-1) : openFind('find')),
+    [COMPOSING.ai]: ai && (afterword ? tidy : openWriting),
+  }
+
+  function actionOn(e: KeyboardEvent) {
+    if (e.key === 'Escape') return onEscape
+    const answering = asking && !e.metaKey && !e.ctrlKey && !e.altKey && (e.target as HTMLElement).closest('.ask')
+    return (answering && questions.fixOn(e.key, asking.concerns)) || byKey[composerKey(e) ?? '']
+  }
 
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
-    if (!writing && d.key(e)) return e.preventDefault(), e.stopPropagation()
-    const pressed = composerKey(e)
-    const is = (...ids: (keyof typeof COMPOSING)[]) => ids.some((id) => COMPOSING[id] === pressed)
-    if (ai && afterword && is('ai')) return e.preventDefault(), e.stopPropagation(), tidy()
-    const fix = asking && !e.metaKey && !e.ctrlKey && !e.altKey && (e.target as HTMLElement).closest('.ask') ? nudgeFixOn(e.key) : undefined
-    if (asking && is('send', 'send-done', 'send-later')) anyway()
-    else if (asking && e.key === 'Escape') backTo('body')
-    else if (fix) fix()
-    else if (offers.naming !== null && e.key === 'Escape') (offers.setNaming(null), body.current?.focus())
-    else if (is('find', 'replace')) openFind(is('replace') ? 'replace' : 'find')
-    else if (is('find-next', 'find-previous')) findBar ? go(is('find-previous') ? -1 : 1) : openFind('find')
-    else if (findBar && e.key === 'Escape') closeFind()
-    else if (is('pop-out') && onPopOut) popOut()
-    else if (is('send-later')) later()
-    else if (is('remind')) setPicking('remind')
-    else if (ai && is('ai')) openWriting()
-    else if (is('sign') && canSign) toggleSign()
-    else if (is('encrypt') && canSign) toggleEncrypt()
-    else if (is('protect')) toggleProtect()
-    else if (is('receipt')) toggleReceipt()
-    else if (is('send-done') && onSendAndDone) send(true)
-    else if (is('send', 'send-done')) send()
-    else if (e.key === 'Escape') close()
-    else return
+    if (writing || !d.key(e)) {
+      const act = actionOn(e)
+      if (!act) return
+      act()
+    }
     e.preventDefault()
     e.stopPropagation()
   }
 
   const waitingFor = queued && (files.uploading.length ? t('Waiting for your {cloud}…', { cloud: files.cloud }) : t('Waiting for the attachments…'))
-  const backToText = () => body.current?.focus()
   return (
     <div ref={windowed ? undefined : fadesOut} className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
       <div className={classes('composer', windowed && 'windowed', files.filesOver && 'taking-files')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
@@ -321,7 +317,7 @@ export function Composer(props: Props) {
         <ComposerFiles draft={draft} files={files} account={sendingAccount} fromAddress={security.fromAddress} />
         <ComposerNotes draft={draft} links={links} exposure={exposure} security={security} inside={files.inside} error={questions.addressError || error} />
         <TemplateNaming offers={offers} />
-        <ComposerAsk asking={asking} questions={questions} files={files} links={links} onAnyway={anyway} />
+        <ComposerAsk asking={asking} questions={questions} files={files} links={links} onAnyway={() => anyway(asking?.then === 'later' ? pickSendTime : () => send(asking?.done))} />
         <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
         <ComposerFoot
           draft={draft}
@@ -331,14 +327,14 @@ export function Composer(props: Props) {
           d={d}
           onSend={send}
           sendsAndDone={Boolean(onSendAndDone)}
-          onLater={later}
+          onLater={pickSendTime}
           onPick={setPicking}
           onReceipt={toggleReceipt}
           onShare={bookingLink ? () => setSharing(true) : undefined}
           onTemplate={onSaveTemplate && (() => (setAsking(null), offers.setNaming('')))}
           onWrite={ai ? openWriting : undefined}
           status={waitingFor || status}
-          onDiscard={discard}
+          onDiscard={askToDiscard}
         />
       </div>
       {picking && (
@@ -365,7 +361,7 @@ export function Composer(props: Props) {
           confirm={t('Discard')}
           cancel={t('Keep')}
           danger
-          onConfirm={discarded}
+          onConfirm={discard}
           onClose={() => (setDiscarding(false), backToText())}
         />
       )}

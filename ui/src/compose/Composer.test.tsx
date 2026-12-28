@@ -1185,7 +1185,10 @@ describe('find and replace', () => {
 })
 
 describe('formatting', () => {
-  const select = (start: number, end = start) => body().setSelectionRange(start, end)
+  function select(start: number, end = start) {
+    body().focus()
+    body().setSelectionRange(start, end)
+  }
 
   it('makes the selection bold with ⌘B and italic with ⌘I, kept as Markdown', () => {
     open({ text: 'Say hello' })
@@ -1602,6 +1605,13 @@ describe('attachments', () => {
     ])
   })
 
+  it('opens the file picker with ⇧⌘A', () => {
+    open()
+    const click = vi.spyOn(fileInput(), 'click').mockImplementation(() => {})
+    fireEvent.keyDown(body(), { key: 'a', code: 'KeyA', keyCode: 65, metaKey: true, shiftKey: true })
+    expect(click).toHaveBeenCalledTimes(1)
+  })
+
   it('lights up under files dragged over it, and attaches them dropped', async () => {
     open()
     const composer = document.querySelector('.composer')!
@@ -1852,6 +1862,23 @@ describe('asking before sending', () => {
     expect(asked()).not.toBeNull()
     fireEvent.keyDown(asked()!, { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+  })
+
+  it('asks for a time on ⇧⌘↵, though ⌘↵ asked', () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
+    send()
+    fireEvent.keyDown(asked()!, { key: 'Enter', metaKey: true, shiftKey: true })
+    expect(screen.getByPlaceholderText(/^Send later…/)).toBeVisible()
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('marks done on ⌥⌘↵, though ⌘↵ asked', () => {
+    const onSendAndDone = vi.fn()
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' }, { onSendAndDone })
+    send()
+    fireEvent.keyDown(asked()!, { key: 'Enter', metaKey: true, altKey: true })
+    expect(onSendAndDone).toHaveBeenCalledTimes(1)
+    expect(onSend).not.toHaveBeenCalled()
   })
 
   it('opens the file picker to add the attachment', () => {

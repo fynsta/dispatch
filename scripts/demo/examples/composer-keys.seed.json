@@ -1,0 +1,7 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Summer party", "text": "Hi Mila,\n\nshall we plan the party?\n\nJonas", "minutesAgo": 60, "thread": "1005" }
+  ]
+}

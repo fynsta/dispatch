@@ -6,6 +6,7 @@ import { loadContacts } from '../people/suggestions'
 import type { RichText } from './editor/richText'
 import { mentionsAttachment } from './forgotten'
 import { filesOf, largestFile, withoutFile } from './attachments'
+import { nudgeKey } from './nudgeAsk'
 import { fixed, nudgesFor, type Nudge } from './nudges'
 import type { Sender } from './senders'
 import type { Account } from '../../../server/api/accounts.ts'
@@ -80,7 +81,14 @@ export function usePreSendQuestions(scope: Scope) {
     ].filter(({ about }) => !waived.current.has(about))
   }
 
-  const waive = (asked: Concern[]) => {
+  function asksFirst(then: Omit<Asking, 'concerns'>) {
+    if (!addressed()) return true
+    const asked = concerns()
+    if (asked.length) setAsking({ ...then, concerns: asked })
+    return asked.length > 0
+  }
+
+  function waive(asked: Concern[]) {
     for (const { about } of asked) waived.current.add(about)
     setAsking(null)
   }
@@ -109,6 +117,8 @@ export function usePreSendQuestions(scope: Scope) {
     return lines && (() => answer((d) => ({ ...d, ...lines })))
   }
 
+  const fixOn = (key: string, asked: Concern[]) => asked.map(({ nudge }) => nudge && nudgeKey(nudge) === key.toUpperCase() && fixFor(nudge)).find(Boolean)
+
   function backTo(where: 'body' | 'subject' | 'files') {
     setAsking(null)
     const field = where === 'subject' ? subject : body
@@ -116,5 +126,5 @@ export function usePreSendQuestions(scope: Scope) {
     if (where === 'files') pickFiles()
   }
 
-  return { addressError, setAddressError, addressed, concerns, waive, noReply, refused, removeNoReply, removeLargest, fixFor, backTo }
+  return { addressError, setAddressError, asksFirst, waive, noReply, refused, removeNoReply, removeLargest, fixFor, fixOn, backTo }
 }

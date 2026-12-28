@@ -7,7 +7,7 @@ export default {
   'Seats {seats}': 'Plätze {seats}',
   'Section {section}': 'Block {section}',
   'Row {row}': 'Reihe {row}',
-  'Table': 'Tisch',
+  'restaurant|Table': 'Tisch',
   '{n} tables': '{n} Tische',
   '1 person': '1 Person',
   '{n} tickets': '{n} Tickets',

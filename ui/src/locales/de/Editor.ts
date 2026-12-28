@@ -12,7 +12,7 @@ export default {
   Heading: 'Überschrift',
   'Bulleted list': 'Aufzählung',
   'Numbered list': 'Nummerierte Liste',
-  'writing|Table': 'Tabelle',
+  Table: 'Tabelle',
   'Add row above': 'Zeile darüber einfügen',
   'Add row below': 'Zeile darunter einfügen',
   'Add column left': 'Spalte links einfügen',

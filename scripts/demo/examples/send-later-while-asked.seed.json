@@ -1,0 +1,25 @@
+{
+  "account": {"kind":"google","name":"Mila Krause","email":"mila@gmail.test"},
+  "signature": "Mila",
+  "messages": [
+    {"from":"Jonas Weber <jonas@test.local>","subject":"Summer party","text":"Hi Mila,\n\nmore about this soon.\n\nJonas","minutesAgo":60,"thread":"2000"},
+    {"from":"Anna Lindt <anna@northwind.test>","subject":"Slides for Friday","text":"Hi Mila,\n\nmore about this soon.\n\nAnna","minutesAgo":105,"thread":"2001"},
+    {"from":"Tom Reiter <tom@test.local>","subject":"Room for the workshop","text":"Hi Mila,\n\nmore about this soon.\n\nTom","minutesAgo":150,"thread":"2002"},
+    {"from":"Lena Vogel <lena@test.local>","subject":"Train tickets","text":"Hi Mila,\n\nmore about this soon.\n\nLena","minutesAgo":195,"thread":"2003"},
+    {"from":"Jonas Weber <jonas@test.local>","subject":"New logo","text":"Hi Mila,\n\nmore about this soon.\n\nJonas","minutesAgo":240,"thread":"2004"},
+    {"from":"Anna Lindt <anna@northwind.test>","subject":"Lunch next week","text":"Hi Mila,\n\nmore about this soon.\n\nAnna","minutesAgo":285,"thread":"2005"},
+    {"from":"Tom Reiter <tom@test.local>","subject":"Budget draft","text":"Hi Mila,\n\nmore about this soon.\n\nTom","minutesAgo":330,"thread":"2006"},
+    {"from":"Lena Vogel <lena@test.local>","subject":"Photos from the trip","text":"Hi Mila,\n\nmore about this soon.\n\nLena","minutesAgo":375,"thread":"2007"},
+    {"from":"Jonas Weber <jonas@test.local>","subject":"Keys for the office","text":"Hi Mila,\n\nmore about this soon.\n\nJonas","minutesAgo":420,"thread":"2008"},
+    {"from":"Anna Lindt <anna@northwind.test>","subject":"Interview notes","text":"Hi Mila,\n\nmore about this soon.\n\nAnna","minutesAgo":465,"thread":"2009"},
+    {"from":"Tom Reiter <tom@test.local>","subject":"Printer is back","text":"Hi Mila,\n\nmore about this soon.\n\nTom","minutesAgo":510,"thread":"2010"},
+    {"from":"Lena Vogel <lena@test.local>","subject":"Bike repair","text":"Hi Mila,\n\nmore about this soon.\n\nLena","minutesAgo":555,"thread":"2011"},
+    {"from":"Jonas Weber <jonas@test.local>","subject":"Reading list","text":"Hi Mila,\n\nmore about this soon.\n\nJonas","minutesAgo":600,"thread":"2012"},
+    {"from":"Anna Lindt <anna@northwind.test>","subject":"Choir practice","text":"Hi Mila,\n\nmore about this soon.\n\nAnna","minutesAgo":645,"thread":"2013"},
+    {"from":"Tom Reiter <tom@test.local>","subject":"Garden plans","text":"Hi Mila,\n\nmore about this soon.\n\nTom","minutesAgo":690,"thread":"2014"},
+    {"from":"Lena Vogel <lena@test.local>","subject":"Library card","text":"Hi Mila,\n\nmore about this soon.\n\nLena","minutesAgo":735,"thread":"2015"},
+    {"from":"Jonas Weber <jonas@test.local>","subject":"Board games","text":"Hi Mila,\n\nmore about this soon.\n\nJonas","minutesAgo":780,"thread":"2016"},
+    {"from":"Anna Lindt <anna@northwind.test>","subject":"Cooking course","text":"Hi Mila,\n\nmore about this soon.\n\nAnna","minutesAgo":825,"thread":"2017"}
+  ],
+  "calendars": { "mila@gmail.test": [{ "name": "Mila Krause", "color": "#4285f4", "events": [] }] }
+}

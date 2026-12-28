@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { commandEdit, commandOf, fitted, languageOf, namesIn, namesInQuote, textOfHtml, withNames } from './spoken'
+import { commandEdit, commandOf, fitted, languageOf, namesIn, namesInQuote, withNames } from './spoken'
+import { textOfHtml } from '../html'
 
 describe('spoken commands', () => {
   it('are the words said alone', () => {

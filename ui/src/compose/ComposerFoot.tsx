@@ -59,7 +59,7 @@ export function ComposerFoot({ draft, setDraft, files, security, d, onSend, send
         onClick={onReceipt}
         tip={draft.receipt ? t('Send it without asking for a read receipt') : t('Ask for a read receipt, which their mail app may send when they open it')}
       />
-      <Spills icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={files.picker.open} />
+      <Spills icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} keys={COMPOSING.attach} onClick={files.picker.open} />
       {files.picker.input}
       {onShare && <Spills icon={<CalendarClock size={15} />} label={t('Share availability…')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={onShare} />}
       {keyHere && (

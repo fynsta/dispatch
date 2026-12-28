@@ -93,13 +93,13 @@ function RestaurantsCard({ message, summary, version, ...props }: Props) {
   const tables = useBooked('restaurants', message, summary, version)
   if (!tables.length) return null
   return (
-    <section className="booked-cards" aria-label={tables.length === 1 ? t('Table') : t('{n} tables', { n: tables.length })}>
+    <section className="booked-cards" aria-label={tables.length === 1 ? t('Table', undefined, 'restaurant') : t('{n} tables', { n: tables.length })}>
       {tables.map((table) => (
         <Visit
           key={`${table.name}${table.start}`}
           type="restaurants"
           label={t('Reservation at {restaurant}', { restaurant: table.name })}
-          kind={t('Table')}
+          kind={t('Table', undefined, 'restaurant')}
           booked={table}
           party={table.party ? (table.party === 1 ? t('1 person') : t('{n} people', { n: table.party })) : undefined}
           details={[table.phone]}

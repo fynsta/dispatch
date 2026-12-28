@@ -6,22 +6,24 @@ import { keymap } from 'prosemirror-keymap'
 import type { MarkType, Node } from 'prosemirror-model'
 import { splitListItem } from 'prosemirror-schema-list'
 import { EditorState, Plugin, PluginKey, type Selection, type Transaction } from 'prosemirror-state'
-import { isInTable, tableEditing } from 'prosemirror-tables'
+import { tableEditing } from 'prosemirror-tables'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { EDITING } from '../../../../server/keys.ts'
 import { URL_PATTERN } from '../../../../server/text/links.ts'
+import { belowBox, useContextMenu, type MenuPlace } from '../../components/ContextMenu'
+import { textOfHtml } from '../../html'
 import { t } from '../../i18n'
 import { keyOf } from '../../keys'
 import { toPosition } from './anchors'
 import { EditorTools } from './EditorTools'
-import { FORMATS, indentLess, indentMore, splitKeepingAlignment, type Format } from './formats'
+import { indentLess, indentMore, splitKeepingAlignment, toolWith, type Tool } from './formats'
 import { BARE_ADDRESS, insertingLink, linkAt, linkSelectedAddress, namingLink, settingLink, type LinkRange } from './links'
 import { parseMarkdown } from './parseMarkdown'
 import { copiedText, fittingSelection, pasteFormattedText, sliceOfText, withTablesAsGrids } from './pasting'
 import { asRichText, between, changingTo, written, type RichText } from './richText'
 import { schema } from './schema'
-import { roomAroundTables, TABLE_COMMANDS, TABLE_KEYS } from './tables'
+import { roomAroundTables, TABLE_KEYS } from './tables'
 
 type Props = {
   value: string
@@ -35,7 +37,7 @@ type Props = {
   onFiles?: (files: File[], area: RichText) => void
   nameOf?: (url: string) => Promise<string | null>
   imageSrc?: (src: string) => string | undefined
-  found?: { ranges: [number, number][]; current: number } | null
+  found?: Found | null
   placeholder?: string
   label?: string
   spellCheck?: boolean
@@ -98,6 +100,16 @@ const findMarks = new Plugin<DecorationSet>({
   props: { decorations: (state) => findKey.getState(state) },
 })
 
+type Found = { ranges: [number, number][]; current: number }
+
+function markingFound({ doc, tr }: EditorState, { ranges, current }: Found) {
+  const { textAnchors } = written(doc)
+  const marks = ranges.map(([from, to], i) =>
+    Decoration.inline(toPosition(textAnchors, from), toPosition(textAnchors, to), { class: 'find-mark', ...(i === current && { 'data-current': 'true' }) }),
+  )
+  return tr.setMeta(findKey, DecorationSet.create(doc, marks))
+}
+
 const PLUGINS = [typingRules, keymap(TABLE_KEYS), keymap(EDITOR_KEYS), tableEditing(), roomAroundTables, keymap(baseKeymap), history(), findMarks]
 
 const GIVEN = 'given'
@@ -106,6 +118,13 @@ const FOCUS_SETTLES_MS = 30
 const leftToComposer = new WeakSet<Event>()
 
 const isBlank = ({ childCount, firstChild }: Node) => childCount === 1 && firstChild!.type === paragraph && !firstChild!.content.size
+
+function belowSelection(view: EditorView) {
+  view.dispatch(view.state.tr.scrollIntoView())
+  const { from, to } = view.state.selection
+  const { left, bottom } = view.coordsAtPos(to)
+  return belowBox({ left, bottom, top: view.coordsAtPos(from).top })
+}
 
 export function Editor(props: Props) {
   const latest = useRef(props)
@@ -116,14 +135,15 @@ export function Editor(props: Props) {
   const last = useRef(props.value)
   const beforeFocus = useRef<Selection | null>(null)
   const restoring = useRef<Selection | null>(null)
-  const [, redraw] = useState(0)
+  const [state, setState] = useState<EditorState | null>(null)
   const [linking, setLinking] = useState<(LinkRange & { left: number; top: number }) | null>(null)
+  const menu = useContextMenu({ withKeys: true })
 
   useLayoutEffect(() => {
     const view = new EditorView(mount.current!, {
       state: EditorState.create({ doc: parseMarkdown(props.value), plugins: PLUGINS }),
       attributes,
-      editable: () => !latest.current.readOnly,
+      editable,
       dispatchTransaction(tr) {
         for (const kept of [beforeFocus, restoring]) if (kept.current && tr.docChanged) kept.current = kept.current.map(tr.doc, tr.mapping)
         view.updateState(view.state.apply(tr))
@@ -132,7 +152,7 @@ export function Editor(props: Props) {
           latest.current.onChange(last.current)
         }
         if (tr.docChanged || tr.selectionSet) latest.current.onSelect?.(area)
-        redraw((n) => n + 1)
+        setState(view.state)
       },
       handleKeyDown: (view, e) => pressed(view, e, area),
       handlePaste: (view, e) => pasted(view, e, area),
@@ -153,6 +173,7 @@ export function Editor(props: Props) {
       },
     })
     viewRef.current = view
+    setState(view.state)
     const area = asRichText(view, show)
     area.addEventListener('keydown', (e) => e.defaultPrevented && !leftToComposer.has(e) && e.stopPropagation())
     latest.current.areaRef?.(area)
@@ -190,22 +211,32 @@ export function Editor(props: Props) {
     const key = keyOf(e)
     if (e.key === 'Escape' || key?.endsWith('⌘↵')) leftToComposer.add(e)
     if (key === EDITING.link) return openLink(), true
-    const command = key && [...Object.values<Format>(FORMATS), ...(isInTable(view.state) ? TABLE_COMMANDS : [])].find(({ keys }) => keys === key)?.command
-    if (!command) return false
-    command(view.state, view.dispatch, view)
-    return true
+    const tool = toolWith(key, view.state)
+    if (tool) use(tool)
+    return Boolean(tool)
+  }
+
+  function use(tool: Tool, place?: MenuPlace) {
+    const view = viewRef.current
+    if (!view?.editable) return
+    if (Array.isArray(tool)) {
+      const items = tool.map(({ label, command, ...shown }) => ({ ...shown, id: label, label: t(label), group: '', run: () => use(command) }))
+      menu.openAt(place ?? belowSelection(view), items)
+    } else {
+      tool(view.state, view.dispatch, view)
+      view.focus()
+    }
   }
 
   function pasted(view: EditorView, e: ClipboardEvent, area: RichText) {
     const data = e.clipboardData
     if (!data) return false
-    const html = data.getData?.('text/html') ?? ''
-    const plain = data.getData?.('text/plain') ?? ''
-    const files = [...(data.files ?? [])]
-    const htmlText = html ? (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '') : ''
-    if (files.length && !(htmlText + plain).trim() && latest.current.onFiles) return latest.current.onFiles(files, area), true
+    const html = data.getData('text/html')
+    const plain = data.getData('text/plain')
     const url = plain.trim()
-    if (BARE_ADDRESS.test(url) && (!html || htmlText.trim() === url)) return pasteLink(view, url), true
+    const words = textOfHtml(html).trim()
+    if (data.files.length && !words && !url && latest.current.onFiles) return latest.current.onFiles([...data.files], area), true
+    if (BARE_ADDRESS.test(url) && (!html || words === url)) return pasteLink(view, url), true
     return pasteFormattedText(view, plain, html)
   }
 
@@ -225,6 +256,8 @@ export function Editor(props: Props) {
     latest.current.onFiles(files, area)
     return true
   }
+
+  const editable = () => !latest.current.readOnly
 
   function attributes({ doc }: EditorState): Record<string, string> {
     const { placeholder = '', label, spellCheck = true, readOnly = false } = latest.current
@@ -248,58 +281,41 @@ export function Editor(props: Props) {
   }, [props.value])
 
   useEffect(() => {
-    viewRef.current?.setProps({ attributes, editable: () => !latest.current.readOnly })
+    viewRef.current?.setProps({ attributes, editable })
   }, [props.readOnly, props.placeholder, props.spellCheck, props.label])
 
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
-    const { textAnchors } = written(view.state.doc)
-    const { ranges = [], current = -1 } = props.found ?? {}
-    const decorations = ranges.map(([from, to], i) =>
-      Decoration.inline(toPosition(textAnchors, from), toPosition(textAnchors, to), { class: 'find-mark', ...(i === current && { 'data-current': 'true' }) }),
-    )
-    view.dispatch(view.state.tr.setMeta(findKey, DecorationSet.create(view.state.doc, decorations)))
+    view.dispatch(markingFound(view.state, props.found ?? { ranges: [], current: -1 }))
     view.dom.querySelector('.find-mark[data-current]')?.scrollIntoView({ block: 'nearest' })
   }, [props.found])
 
   function openLink() {
     const view = viewRef.current
-    if (!view || linkSelectedAddress(view.state, view.dispatch)) return
+    if (!view?.editable || linkSelectedAddress(view.state, view.dispatch)) return
     const range = linkAt(view.state)
-    setLinking({ ...range, ...placeBelow(view, range.from) })
-  }
-
-  function placeBelow(view: EditorView, pos: number) {
-    try {
-      const at = view.coordsAtPos(pos)
-      const box = frame.current!.getBoundingClientRect()
-      return { left: Math.max(0, at.left - box.left), top: at.bottom - box.top + 4 }
-    } catch {
-      return { left: 0, top: 0 }
-    }
-  }
-
-  function closeLink() {
-    setLinking(null)
-    viewRef.current?.focus()
-  }
-
-  function setLink(typed: string) {
-    const view = viewRef.current
-    if (!view || !linking) return
-    settingLink(linking, typed)(view.state, view.dispatch)
-    closeLink()
+    const { left, bottom } = view.coordsAtPos(range.from)
+    const box = frame.current!.getBoundingClientRect()
+    setLinking({ ...range, left: Math.max(0, left - box.left), top: bottom - box.top + 4 })
   }
 
   return (
     <div className="rich" ref={frame}>
-      {props.tools !== false && <EditorTools view={viewRef.current} readOnly={props.readOnly} onLink={openLink} />}
+      {props.tools !== false && state && <EditorTools state={state} onUse={use} onLink={openLink} />}
       <div className="rich-scroll">
         <div className="rich-mount" ref={mount} />
         {props.after}
       </div>
-      {linking && <LinkField href={linking.href} left={linking.left} top={linking.top} onLink={setLink} onCancel={closeLink} onBlur={() => setLinking(null)} />}
+      {linking && (
+        <LinkField
+          {...linking}
+          onLink={(typed) => (setLinking(null), use(settingLink(linking, typed)))}
+          onCancel={() => (setLinking(null), viewRef.current?.focus())}
+          onBlur={() => setLinking(null)}
+        />
+      )}
+      {menu.menu}
     </div>
   )
 }

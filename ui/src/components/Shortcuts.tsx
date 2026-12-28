@@ -15,9 +15,12 @@ const READING: More = { where: phrase('reading') }
 const IN_APP: More = { where: phrase('in the app') }
 const ANYWHERE: More = { where: phrase('anywhere') }
 
-const one = (id: string, more?: More): Line => [[id], byId.get(id)!.label, more]
+type Group = [string, Line[], 'typed'?]
 
-export const GROUPS: [string, Line[], 'typed'?][] = [
+const one = (id: string, more?: More): Line => [[id], byId.get(id)!.label, more]
+const each = (...ids: string[]) => ids.map((id) => one(id))
+
+export const GROUPS: Group[] = [
   [
     phrase('Move around'),
     [
@@ -61,9 +64,9 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
   [
     phrase('Act'),
     [
-      ...['done', 'snooze', 'delete', 'star', 'read', 'mute', 'move', 'label', 'spam', 'unsubscribe', 'undo'].map((id) => one(id)),
+      ...each('done', 'snooze', 'delete', 'star', 'read', 'mute', 'move', 'label', 'spam', 'unsubscribe', 'undo'),
       one('print', READING),
-      ...['source', 'browser', 'save-attachments', 'save-pdf', 'save-eml', 'save-mbox', 'import-mail', 'export-folder', 'filters', 'autoreply', 'new-folder', 'save-search', 'compose'].map((id) => one(id)),
+      ...each('source', 'browser', 'save-attachments', 'save-pdf', 'save-eml', 'save-mbox', 'import-mail', 'export-folder', 'filters', 'autoreply', 'new-folder', 'save-search', 'compose'),
       one('compose-window', IN_APP),
       [['reply', 'reply-all', 'forward'], phrase('Reply / reply all / forward')],
       one('reply-list'),
@@ -86,12 +89,16 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [`${EDITING.bold} / ${EDITING.italic} / ${EDITING.underline}`, phrase('Bold / italic / underline')],
       [`${EDITING.strike} / ${EDITING.code}`, phrase('Strikethrough / code')],
       [EDITING.link, phrase('Link'), { where: phrase('in a message') }],
+      [`${EDITING.color} / ${EDITING.align}`, phrase('Text color / alignment')],
+      [EDITING.heading, phrase('Heading')],
       [`${EDITING.bullets} / ${EDITING.numbers}`, phrase('Bullets / numbers')],
       [EDITING.quote, phrase('Quote')],
+      [EDITING.table, phrase('Add a table / change the one you’re in')],
       ['Tab / ⇧Tab', phrase('In a table: next / previous cell')],
       [`${EDITING['row-above']} / ${EDITING['row-below']}`, phrase('In a table: add a row above / below')],
       [`${EDITING['column-left']} / ${EDITING['column-right']}`, phrase('In a table: add a column left / right')],
       [`${EDITING['row-remove']} / ${EDITING['column-remove']}`, phrase('In a table: remove the row / column')],
+      [COMPOSING.attach, phrase('Attach files')],
       ['⌘V', phrase('Paste an image into the text')],
       [';', phrase('Snippet or template')],
       [':', phrase('Emoji by name')],
@@ -115,7 +122,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-next', 'calendar-previous'], phrase('Next / previous event'), { also: '↓ / ↑' }],
       [['calendar-open', 'calendar-close'], phrase('Open / close an event'), { also: '↵ / Esc' }],
       one('new-event', ANYWHERE),
-      ...['calendar-new', 'calendar-edit', 'calendar-duplicate', 'calendar-move', 'calendar-color', 'calendar-delete', 'calendar-menu'].map((id) => one(id)),
+      ...each('calendar-new', 'calendar-edit', 'calendar-duplicate', 'calendar-move', 'calendar-color', 'calendar-delete', 'calendar-menu'),
       [['calendar-yes', 'calendar-maybe', 'calendar-no'], phrase('Going: yes / maybe / no')],
       [['calendar-yes-quietly', 'calendar-maybe-quietly', 'calendar-no-quietly'], phrase('The same, without telling the organizer')],
       [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],
@@ -132,7 +139,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['task-next', 'task-previous'], phrase('Next / previous task'), { also: '↓ / ↑' }],
       one('task-select'),
       [['task-select-next', 'task-select-previous'], phrase('Select the next / previous task too')],
-      ...['task-select-all', 'task-open', 'task-done', 'task-important', 'task-due', 'task-remind', 'task-repeat', 'task-list', 'task-mail', 'task-menu'].map((id) => one(id)),
+      ...each('task-select-all', 'task-open', 'task-done', 'task-important', 'task-due', 'task-remind', 'task-repeat', 'task-list', 'task-mail', 'task-menu'),
       [['task-up', 'task-down'], phrase('Move a task up / down')],
       one('task-delete'),
       one('task-close', { also: 'Esc' }),
@@ -163,7 +170,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
     phrase('Go to'),
     [
       [['section-1', 'section-2', 'section-3', 'section-4', 'section-5'], phrase('The sections, in the rail’s order; with ⇧ each one’s views')],
-      ...['mail', 'calendar', 'tasks', 'inbox', 'go-starred', 'go-sent', 'go-drafts', 'go-snoozed', 'go-archive', 'go-all', 'go-spam', 'go-trash', 'contacts', 'feeds'].map((id) => one(id)),
+      ...each('mail', 'calendar', 'tasks', 'inbox', 'go-starred', 'go-sent', 'go-drafts', 'go-snoozed', 'go-archive', 'go-all', 'go-spam', 'go-trash', 'contacts', 'feeds'),
     ],
   ],
   [
@@ -209,8 +216,12 @@ function keysOf(keymap: Keymap, [ids, , more]: Line): KeySet[] {
   return more?.also ? [own, writtenKeys(more.also)] : [own]
 }
 
-const listsShortcuts = ([ids]: Line) => typeof ids !== 'string'
-const turnedOff = ([ids]: Line, on: string[]) => typeof ids !== 'string' && ids.every((id) => !on.includes(byId.get(id)?.section ?? 'mail'))
+const isTurnedOff = ([ids]: Line, on: string[]) => typeof ids !== 'string' && ids.every((id) => !on.includes(byId.get(id)?.section ?? 'mail'))
+
+function isGroupTurnedOff([, lines]: Group, on: string[]) {
+  const assigned = lines.filter(([ids]) => typeof ids !== 'string')
+  return assigned.length > 0 && assigned.every((line) => isTurnedOff(line, on))
+}
 
 function matches(query: string, keymap: Keymap, title: string, [ids, label, more]: Line, typed?: 'typed') {
   const text = [t(title), t(label), more?.where && t(more.where), typed && t(ids as string)].join(' ')
@@ -246,13 +257,13 @@ export function Shortcuts({ on, onClose, onChange }: { on: string[]; onClose: ()
   const keymap = useContext(Keys)
   const [query, setQuery] = useState('')
   const columns = useRef<HTMLDivElement>(null)
-  const listed = GROUPS.filter(([, lines]) => !lines.some(listsShortcuts) || lines.some((line) => listsShortcuts(line) && !turnedOff(line, on)))
+  const listed = GROUPS.filter((group) => !isGroupTurnedOff(group, on))
     .map(([title, lines, typed]) => ({
       title,
       typed,
       lines: lines.flatMap((line) => {
         const keys = keysOf(keymap, line)
-        return keys.length && !turnedOff(line, on) && matches(query, keymap, title, line, typed) ? [{ line, keys }] : []
+        return keys.length && !isTurnedOff(line, on) && matches(query, keymap, title, line, typed) ? [{ line, keys }] : []
       }),
     }))
     .filter((group) => group.lines.length)

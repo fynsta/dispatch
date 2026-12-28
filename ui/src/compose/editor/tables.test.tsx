@@ -169,6 +169,24 @@ describe('keys in a table', () => {
   })
 })
 
+describe('⇧⌘T', () => {
+  const press = () => key('t', { code: 'KeyT', keyCode: 84, metaKey: true, shiftKey: true })
+
+  it('adds a table', () => {
+    open()
+    press()
+    expect(cells()).toEqual([['', '', ''], ['', '', '']])
+  })
+
+  it('opens the table’s menu in one', () => {
+    open(TABLE)
+    caretIn('Chairs')
+    press()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Remove row/ }))
+    expect(cells()).toEqual([['Item', 'Price']])
+  })
+})
+
 describe('pasting a table', () => {
   const EXCEL =
     '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><style><!--\n.xl65 {font-weight:700;}\n--></style></head><body><table border=0 cellpadding=0 style="border-collapse:collapse"><!--StartFragment--><colgroup><col width=87></colgroup><tr height=21>\n<td class=xl65>Item</td><td class=xl65>Price</td></tr><tr><td>Chairs</td><td align=right>12</td></tr><!--EndFragment--></table></body></html>'

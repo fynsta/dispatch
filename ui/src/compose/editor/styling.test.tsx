@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Editor } from './Editor'
 import type { RichText } from './richText'
 import { parseMarkdown } from './parseMarkdown'
@@ -70,12 +70,44 @@ describe('the editor', () => {
     expect(written()).toBe('so very good')
   })
 
+  it('opens the colors with ⌥⌘C', () => {
+    open('so very good', 'very')
+    fireEvent.keyDown(area(), { key: 'ç', code: 'KeyC', keyCode: 67, metaKey: true, altKey: true })
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Red' }))
+    expect(written()).toBe('so <font color="red">very</font> good')
+    expect(area()).toHaveFocus()
+  })
+
   it('aligns the selected lines', () => {
     open('one\ntwo\nthree', 'one\ntwo')
     choose('Alignment', 'Align center')
     expect(written()).toBe('<div align="center">one</div>\n<div align="center">two</div>\nthree')
     choose('Alignment', 'Align left')
     expect(written()).toBe('one\ntwo\nthree')
+  })
+
+  it('opens the alignments with ⌥⌘A', () => {
+    open('one\ntwo', 'one')
+    fireEvent.keyDown(area(), { key: 'å', code: 'KeyA', keyCode: 65, metaKey: true, altKey: true })
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Align center' }))
+    expect(written()).toBe('<div align="center">one</div>\ntwo')
+  })
+
+  it('opens a key’s menu below the selected text', () => {
+    const rects = vi.spyOn(Range.prototype, 'getClientRects').mockReturnValue([new DOMRect(490, 287, 0, 20)] as unknown as DOMRectList)
+    open('one\ntwo', 'one')
+    fireEvent.keyDown(area(), { key: 'å', code: 'KeyA', keyCode: 65, metaKey: true, altKey: true })
+    expect(screen.getByRole('menu')).toHaveStyle({ left: '490px', top: '311px' })
+    rects.mockRestore()
+  })
+
+  it('makes a heading and back with ⌥⌘1', () => {
+    open('one\ntwo', 'one')
+    const press = () => fireEvent.keyDown(area(), { key: '¡', code: 'Digit1', keyCode: 49, metaKey: true, altKey: true })
+    press()
+    expect(written()).toBe('# one\ntwo')
+    press()
+    expect(written()).toBe('one\ntwo')
   })
 
   it('aligns the whole cell', () => {
