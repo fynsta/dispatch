@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import * as v from 'valibot'
 import { BlockList, isIPv4 } from 'node:net'
 import { hostIn, hostOf, typedUrl } from './net/hosts.ts'
@@ -23,6 +23,7 @@ import { routes } from './api/handing.ts'
 import { MINUTE_MS, SECOND_MS } from './text/dates.ts'
 
 const TOKEN = 'dispatch-server'
+const HASH_KEY = 'dispatch-server-hashes'
 const EVERY = 20 * SECOND_MS
 
 export type Part = {
@@ -43,7 +44,13 @@ type Handed = { pieces?: Record<string, string>; each?: Record<string, Record<st
 
 const handedOver = (): Handed => readData('link.json', {})
 const saveHandedOver = (state: Handed) => writeData('link.json', state)
-const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url')
+
+function hashKey() {
+  if (!hasSecret(HASH_KEY)) setSecret(HASH_KEY, randomBytes(32).toString('base64url'))
+  return getSecret(HASH_KEY)
+}
+
+const hash = (value: unknown) => createHmac('sha256', hashKey()).update(JSON.stringify(value)).digest('base64url')
 
 type Handing = Called<typeof routes>
 type Body<N> = N extends keyof Handing ? (Handing[N] extends { body: infer B } ? B : never) : never
@@ -240,6 +247,7 @@ export async function unlink({ anyway }: { anyway: boolean }) {
   state = { reachable: null, error: null, at: null }
   updateSettings({ server: undefined })
   removeSecret(TOKEN)
+  removeSecret(HASH_KEY)
   saveHandedOver({})
   log.info('link: unlinked from the Dispatch server')
 }

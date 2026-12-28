@@ -1,7 +1,8 @@
 import express from 'express'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../test/platform.ts'
+import { dataFile, resetData } from '../test/platform.ts'
 import { jobs, resnooze, saveJobs } from './mail/schedule.ts'
 import { woken } from './mail/woken.ts'
 import { removeAccount, saveAccount } from './accounts/accounts.ts'
@@ -18,7 +19,8 @@ import * as scheduler from './scheduler.ts'
 
 let server
 let url
-const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], woken: [], forgot: [] }
+const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], givenBack: [], woken: [], forgot: [] }
+const losing = new Set()
 let down = false
 let listening = 0
 const streams = new Set()
@@ -46,8 +48,10 @@ beforeAll(async () => {
   app.get('/api/link/woken', (req, res) => res.json(held.woken))
   app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
   app.delete('/api/link/jobs/:id', (req, res) => {
-    const job = held.jobs.find((j) => j.id === req.params.id)
+    const job = [...held.jobs, ...held.givenBack].find((j) => j.id === req.params.id)
+    if (held.jobs.includes(job)) held.givenBack.push(job)
     held.jobs = held.jobs.filter((j) => j !== job)
+    if (losing.delete(req.params.id)) return req.socket.destroy()
     return job ? res.json({ job }) : res.status(404).json({ error: 'Gone.' })
   })
   app.post('/api/link/forget', (req, res) => (held.forgot.push(req.body), res.json({})))
@@ -67,7 +71,8 @@ afterAll(() => server.close())
 let account
 beforeEach(() => {
   resetData()
-  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], woken: [], forgot: [] })
+  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], givenBack: [], woken: [], forgot: [] })
+  losing.clear()
   down = false
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
   setSecret(account.id, 'hunter2')
@@ -206,6 +211,14 @@ describe('linked', () => {
     expect(held.accounts).toEqual({})
   })
 
+  it('keeps no hash a password could be guessed from', async () => {
+    await link.link(url, 'tok')
+    const guess = createHash('sha256').update(JSON.stringify({ account: dataFile('accounts.json')[0], secret: 'hunter2' })).digest('base64url')
+    const kept = dataFile('link.json').each.accounts[account.id]
+    expect(kept).toEqual(expect.any(String))
+    expect(kept).not.toBe(guess)
+  })
+
   it('hands over a shared mailbox after its account, without a secret of its own', async () => {
     const parent = saveAccount({ kind: 'microsoft', name: 'Parent', email: 'parent@contoso.example', username: 'parent@contoso.example', imap: { host: 'outlook.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 587 } })
     setSecret(parent.id, 'refresh')
@@ -275,10 +288,44 @@ describe('linked', () => {
     saveJobs([send(), snooze(12)])
     await link.link(url, 'tok')
     expect((await handedJobs.take('send-1')).draft.subject).toBe('Hi')
-    expect(await handedJobs.take('send-1')).toBeNull()
+    expect(await handedJobs.take('send-2')).toBeNull()
     handedJobs.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>', subject: 'not sent' }])
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(held.forgot).toEqual([{ accountId: account.id, folder: 'Snoozed', items: [{ uid: 12, messageId: '<1@x>' }] }])
+  })
+
+  it('keeps a message scheduled when the server’s answer to taking it back is lost', async () => {
+    saveJobs([send()])
+    await link.link(url, 'tok')
+    losing.add('send-1')
+    await expect(handedJobs.take('send-1')).rejects.toThrow()
+    expect(held.jobs).toEqual([])
+    await handedOver()
+    expect(jobs()).toEqual([send()])
+    await handedOver()
+    expect(jobs()).toEqual([])
+    expect(held.jobs).toEqual([send()])
+  })
+
+  it('schedules a message no more once taking it back worked the second time', async () => {
+    saveJobs([send()])
+    await link.link(url, 'tok')
+    losing.add('send-1')
+    await expect(handedJobs.take('send-1')).rejects.toThrow()
+    expect((await handedJobs.take('send-1')).draft.subject).toBe('Hi')
+    await handedOver()
+    expect(jobs()).toEqual([])
+    expect(held.jobs).toEqual([])
+  })
+
+  it('stays linked until every job is back', async () => {
+    saveJobs([send(), snooze(12)])
+    await link.link(url, 'tok')
+    losing.add('send-1')
+    await expect(link.unlink({ anyway: false })).rejects.toThrow(/can’t be reached/)
+    expect(link.linked()).toBe(true)
+    await link.unlink({ anyway: false })
+    expect(jobs().map((j) => j.id).sort()).toEqual(['send-1', 'snooze-12'])
   })
 
   it('keeps the server’s snooze of mail moved out of Snoozed for undoing', async () => {
