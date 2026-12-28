@@ -7,7 +7,8 @@ import type { Settings } from '../api/settings.ts'
 import { folderColorOf } from './foldercolors.ts'
 import { foldKey } from './foldernames.ts'
 import { forgetGraphFolders } from './graphmail.ts'
-import { filters, forgetLabels, labels, saveFilter } from './mailbox.ts'
+import { filters, saveFilter } from './mailbox.ts'
+import { forgetLabels, labels } from './gmail.ts'
 import { labelsAreFolders, providerOf } from './providers.ts'
 
 const keptColors = () => storedSetting<Record<string, Record<string, string>>>('folderColors') ?? {}

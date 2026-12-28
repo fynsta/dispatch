@@ -160,3 +160,4 @@ export const Booked = v.object({
 })
 export type Booked = v.InferOutput<typeof Booked>
 export const BOOKED = Object.keys(Booked.entries) as (keyof Booked)[]
+export const bookedOf = (message: Partial<Booked>) => Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as Booked

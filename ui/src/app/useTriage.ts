@@ -1,12 +1,12 @@
 import { useRef } from 'react'
 import { call, itemOf } from '../api'
 import { t, tn } from '../i18n'
-import type { Command } from '../components/Palette'
+import { named, type Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts, type Destination, type ThreadFacts } from '../mail/threadFacts'
 import { many, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
 import { useContextMenu } from '../components/ContextMenu'
-import { describe } from '../times'
+import { describe, snoozeChoices } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -16,16 +16,14 @@ import { mailIn, useFiling } from './useFiling'
 import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
 import { useMarking } from './useMarking'
-import { useMuting } from './useMuting'
 import { usePages } from './usePages'
-import { useSnoozing } from './useSnoozing'
+import { useUndoably } from './useUndoably'
 import { useUnsubscribing } from './useUnsubscribing'
 import type { Answer } from '../../../server/api/routes.ts'
-import type { MailingList, Moves, Summary } from '../../../server/api/mail.ts'
+import type { MailingList, Moves, MutedList, Summary } from '../../../server/api/mail.ts'
 import { onConversations, type ConversationActionId } from './actions'
 
 export type AsksFirst = (list: Thread[], title: string, confirm: string, run: () => void) => boolean
-export type AsksToMove = (list: Thread[], to: Destination, run: () => void) => boolean
 export type Move = (list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) => Promise<unknown>
 
 const isSnooze = (to: Destination): to is { until: Date } => typeof to === 'object' && 'until' in to
@@ -59,12 +57,13 @@ export function useTriage({
   taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => void
   unfollow: (ids: string[]) => void
 }) {
-  const { accounts, notify, k, folders, refreshFolders, refreshUnread, uncountDrafts, muted, draftReplies, isOwn, nameOf } = useData()
+  const { accounts, notify, k, folders, refreshFolders, refreshUnread, uncountDrafts, muted, refreshMuted, bodies, draftReplies, scheduled, isOwn, nameOf } = useData()
   const { setOverlay, remember } = useScreen()
+  const sendUndoably = useUndoably()
   const { viewRole, viewKey, latestView } = useView()
   const { latest, hold, takeOut, settled, threads, all: bulk, isChecked, setChecked, pickedWith, setMessages, selectThread, selectMessage, setConversation } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn, nameOf })
-  const { folderNameOf, placeNameFor, goesForGood, mayMove, snoozesHere, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, mayMarkDone } = facts
+  const { folderNameOf, placeNameFor, goesForGood, mayMove, isShared, snoozesHere, staysListed, isDrafts, isDraft, isDone, hasDoneFolder, isDoneUnshared, mayMarkDone, isMuted, isListMuted } = facts
   const { openPage, opensPage, openInBrowser } = usePages()
   const asked = useRef<Thread[] | null>(null)
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
@@ -80,8 +79,6 @@ export function useTriage({
   const asksToMove = (list: Thread[], to: Destination, run: () => void) => asksFirst(list, ...moveQuestion(list, to, placeNameFor), run)
 
   const { markRead, readOnOpen, star, readUndoably, toggleRead } = useMarking({ facts, asksFirst })
-  const { mutingOf, toggleMute, mailingListOf, toggleMuteList, muteListLabel } = useMuting({ facts, asksFirst, move })
-  const { snoozeRequest, snooze, wakeOf } = useSnoozing({ facts, asksToMove, move })
   const { unsubscribe, unsubscribesInOneClick, unsubscribeFromAll } = useUnsubscribing({ facts, asksFirst, move, unfollow })
 
   function remove(list: Thread[], done: string) {
@@ -122,6 +119,26 @@ export function useTriage({
     notify(tn(left.messages, '{n} message was left out: {error}', '{n} messages were left out: {error}', { error: left.error }), true)
     latest.current.refresh()
   }
+
+  const snoozeRequest = (list: Thread[], at: Date) => call('POST /api/snooze', { threads: list.map((t) => t.conversation()), at: at.toISOString() })
+
+  const mutingThreads = (list: Thread[]) => ({
+    mute: () => call('POST /api/mute', { threads: list.map((t) => ({ ...t.conversation(), subject: t.subject })) }).finally(refreshMuted),
+    unmute: () => call('POST /api/unmute', { threads: list.map((t) => t.conversation()) }).finally(refreshMuted),
+  })
+
+  function mutingList(list: Thread[], { id, name }: MailingList) {
+    const listed: MutedList = { accountId: list[0].accountId, id, name }
+    return {
+      mute: () =>
+        call('POST /api/mute-list', { list: listed, threads: list.map((t) => t.conversation()) })
+          .then((r) => (latest.current.refresh(), r))
+          .finally(refreshMuted),
+      unmute: () => call('POST /api/unmute-list', { list: listed }).finally(refreshMuted),
+    }
+  }
+
+  const mutingOf = (list: Thread[], mailingList?: MailingList) => (mailingList ? mutingList(list, mailingList) : mutingThreads(list))
 
   function moveRequest(list: Thread[], to: Destination) {
     if (isSnooze(to)) return snoozeRequest(list, to.until)
@@ -214,6 +231,60 @@ export function useTriage({
       ? tn(list.length, 'Marked spam and unsubscribed', '{n} marked spam, unsubscribed from {count}', { count })
       : tn(list.length, 'Marked spam, but couldn’t unsubscribe', '{n} marked spam, unsubscribed from {count}', { count })
     move(list, 'spam', done)
+  }
+
+  function toggleMute(list: Thread[]) {
+    if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'), notify)) return
+    if (isShared(list)) return notify(t('Mail others share with you can’t be muted.'))
+    if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
+    if (asksFirst(list, tn(list.length, 'Unmute {n} conversation?', 'Unmute {n} conversations?', { n: many(list) }), t('Unmute'), () => toggleMute(list))) return
+    setChecked(new Set())
+    const { mute, unmute } = mutingThreads(list)
+    sendUndoably(unmute(), tn(list.length, 'Unmuted', '{n} unmuted'), mute)
+  }
+
+  const mailingListOf = (thread: Thread) => thread.newestWith((m) => bodies.ready(m)?.list)
+
+  function toggleMuteList(thread: Thread) {
+    const list = mailingListOf(thread)
+    if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
+    if (isShared([thread])) return notify(t('Mail others share with you can’t be muted.'))
+    if (!isListMuted(thread.accountId, list)) return move([thread], { mute: true, list }, t('Muted {list} and marked its mail done', { list: list.name }))
+    const { mute, unmute } = mutingList([thread], list)
+    sendUndoably(unmute(), t('Unmuted {list}', { list: list.name }), mute)
+  }
+
+  const muteListLabel = (thread: Thread) => {
+    const list = mailingListOf(thread)
+    return list && isListMuted(thread.accountId, list) ? named('Unmute {list}', { list: list.name }) : named('Mute the list {list}', { list: list?.name ?? '' })
+  }
+
+  function snooze(list: Thread[]) {
+    if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'), notify)) return
+    if (list.some(goesForGood)) return notify(t('Mail in Spam or Trash isn’t snoozed.'))
+    if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
+    const pick = (at: Date) => {
+      const time = describe(at, new Date(), { inSentence: true })
+      const done = snoozesHere(list) ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time }) : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time })
+      if (viewRole !== 'snoozed') return move(list, { until: at }, done)
+      if (asksToMove(list, { until: at }, () => pick(at))) return
+      setChecked(new Set())
+      const wokeAt = Map.groupBy(list, (thread) => snoozeJobOf(thread)?.at)
+      const request = snoozeRequest(list, at)
+      if (wokeAt.has(undefined)) return void settled(request).then((sent) => sent && notify(done))
+      sendUndoably(request, done, () => Promise.all([...wokeAt].map(([was, threads]) => snoozeRequest(threads, new Date(was as string)))))
+    }
+    setOverlay({ name: 'when', title: t('Snooze until'), choices: snoozeChoices(), onPick: pick })
+  }
+
+  function snoozeJobOf(thread: Thread) {
+    const inThread = (m: { uid?: number | null; messageId: string | null }) => thread.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
+    return scheduled.snoozed.find((j) => j.accountId === thread.accountId && j.folder === thread.folder && j.messages.some(inThread))
+  }
+
+  function wakeOf(thread: Thread) {
+    const job = snoozeJobOf(thread)
+    return job && describe(new Date(job.at))
   }
 
   const { shownLabels, chooseLabels, labelAs, labelMenu } = useLabels({ labelsOf: facts.labelsOf, asksFirst })

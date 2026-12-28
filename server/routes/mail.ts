@@ -13,7 +13,7 @@ import * as outbox from '../mail/outbox.ts'
 import { restOf, shownSources, sourceOf } from '../mail/sources.ts'
 import { downloadingAccounts } from '../mail/downloading.ts'
 import { copyMail, labelMail, moveMail, moveToNamed, PartlyMoved } from '../mail/moving.ts'
-import { bookedIn } from '../bookings/kinds.ts'
+import { bookedOf } from '../api/bookings.ts'
 import { conversationSizes, every, pageOf } from '../mail/views.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { perAccount } from '../accounts/peraccount.ts'
@@ -128,7 +128,7 @@ export function mailRoutes(server: Express, { withdrawRead, broadcast }: Context
 
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
-    res.json(bookedIn(await sourceOf(account).message(folder, uid)))
+    res.json(bookedOf(await sourceOf(account).message(folder, uid)))
   })
 
   app.post('/api/receipt', async (req, res) => {

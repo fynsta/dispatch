@@ -4,7 +4,7 @@ import { t, tn } from '../i18n'
 import { Task } from '../../../server/api/tasks.ts'
 import type { AppScope } from './scope'
 import type { Badge } from '../components/Rail'
-import { totalOf } from '../mail/searches'
+import { totalOf } from '../search/searches'
 import { offlineLabel } from '../mail/offline'
 import type { SectionId } from '../../../server/sections.ts'
 

@@ -3,7 +3,8 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import * as changes from './changes.ts'
 import * as finding from './finding.ts'
-import * as forwarding from './forwarding.ts'
+import * as messages from './messages.ts'
+import * as send from './send.ts'
 import { file, sweep } from './filing.ts'
 import { ran, rulesRun, saveLocalRules, saveRulesRun } from './rules.ts'
 import { saveMuted } from './mute.ts'
@@ -11,11 +12,16 @@ import { saveAccount } from '../accounts/accounts.ts'
 
 vi.mock('./changes.ts', { spy: true })
 vi.mock('./finding.ts', { spy: true })
-vi.mock('./forwarding.ts', { spy: true })
+vi.mock('./messages.ts', { spy: true })
+vi.mock('./send.ts', { spy: true })
+
+const source = Buffer.from('Subject: Your order\r\n\r\nThanks for buying')
+const composed = Buffer.from('composed')
 
 beforeEach(() => {
   standIn(changes, { refresh: async () => {}, setFlag: async () => {}, move: async () => null })
-  standIn(forwarding, { forwardCopy: async () => {} })
+  standIn(messages, { original: async () => source })
+  standIn(send, { compose: async () => composed, deliver: async () => ({}) })
   standIn(finding, { arrivedSince: async () => undefined, inList: async () => [], inConversation: async () => [] })
 })
 
@@ -63,16 +69,23 @@ describe('file', () => {
     const shop = message(1)
     const boss = message(2, { from: { address: 'boss@example.com' }, subject: 'Hi' })
     expect(await file(a, [shop, boss])).toEqual([boss])
-    expect(vi.mocked(forwarding.forwardCopy).mock.calls).toEqual([
-      [a, shop, 'phone@example.com'],
-      [a, boss, 'phone@example.com'],
+    expect(vi.mocked(messages.original).mock.calls).toEqual([
+      [a, 'INBOX', 1],
+      [a, 'INBOX', 2],
     ])
-    expect(vi.mocked(forwarding.forwardCopy).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.move).mock.invocationCallOrder[0])
+    const attached = { filename: 'message.eml', contentType: 'message/rfc822', content: source.toString('base64'), size: source.length }
+    expect(vi.mocked(send.compose).mock.calls.map((c) => c[1])).toEqual([
+      { to: 'phone@example.com', subject: 'Fwd: Your order', text: 'Forwarded by a filter.', attachments: [attached] },
+      { to: 'phone@example.com', subject: 'Fwd: Hi', text: 'Forwarded by a filter.', attachments: [attached] },
+    ])
+    expect(send.deliver).toHaveBeenCalledTimes(2)
+    expect(send.deliver).toHaveBeenCalledWith(a, composed, { from: 'me@example.com', recipients: ['phone@example.com'], toSent: false })
+    expect(vi.mocked(send.deliver).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.move).mock.invocationCallOrder[0])
   })
 
   it('files mail whose copy could not be forwarded', async () => {
     saveLocalRules({ [a.id]: [{ id: 'r1', when: { from: 'shop.com' }, then: { forward: 'phone@example.com', archive: true } }] })
-    vi.mocked(forwarding.forwardCopy).mockRejectedValueOnce(new Error('Refused'))
+    vi.mocked(send.deliver).mockRejectedValueOnce(new Error('Refused'))
     expect(await file(a, [message(1)])).toEqual([])
     expect(changes.move).toHaveBeenCalledTimes(1)
   })

@@ -5,6 +5,7 @@ import { GRAPH, graphUser, odataText } from '../accounts/graph.ts'
 import { OUTLOOK_ROLES } from './foldernames.ts'
 import { bracketed } from '../text/addresses.ts'
 import { expiring } from '../expiring.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { t } from '../text/words.ts'
 import { MINUTE_MS } from '../text/dates.ts'
 
@@ -70,3 +71,5 @@ export async function graphFolders(account: Account, { fresh = false } = {}): Pr
 }
 
 export const forgetGraphFolders = (accountId: string) => graphFolderCache.delete(accountId)
+onForget(forgetGraphFolders)
+onSignedInAgain(forgetGraphFolders)

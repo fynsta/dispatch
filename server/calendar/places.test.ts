@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { lineOf, places } from './places.ts'
+import { lineOf, mapsLink, places } from './places.ts'
 
 const feature = (properties) => ({ properties })
 const answer = (features, ok = true) => vi.fn(async () => ({ ok, status: ok ? 200 : 503, json: async () => ({ features }) }))
@@ -27,5 +27,15 @@ describe('places', () => {
 
   it('gives none when Photon says no', async () => {
     expect(await places('abc', 6, answer([feature({ name: 'A1' })], false))).toEqual([])
+  })
+})
+
+describe('mapsLink', () => {
+  it('opens Maps on a Mac, with the place as written', () => {
+    expect(mapsLink(' Café Rosa, Hauptstraße 5, Mainz ', 'darwin')).toBe('maps://?q=Caf%C3%A9%20Rosa%2C%20Hauptstra%C3%9Fe%205%2C%20Mainz')
+  })
+
+  it('opens Google Maps elsewhere', () => {
+    for (const platform of ['win32', 'linux']) expect(mapsLink('Café Rosa & Co', platform)).toBe('https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20Rosa%20%26%20Co')
   })
 })

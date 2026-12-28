@@ -2,16 +2,27 @@ import type { Account } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import * as changes from './changes.ts'
 import * as finding from './finding.ts'
-import * as forwarding from './forwarding.ts'
+import { original } from './messages.ts'
 import * as mute from './mute.ts'
 import * as rules from './rules.ts'
+import { compose, deliver } from './send.ts'
+import { prefixed } from './subjects.ts'
+import { t } from '../text/words.ts'
 import type { To } from './outboxActions.ts'
 
 type Filing<M> = { message: M; flags: string[]; forwards?: string[]; to: To | null }
 
+async function forwardCopy(account: Account, message: { uid: number; subject?: string | null }, to: string) {
+  const source = await original(account, 'INBOX', message.uid)
+  if (!source) return
+  const attached = { filename: 'message.eml', contentType: 'message/rfc822', content: source.toString('base64'), size: source.length }
+  const raw = await compose(account, { to, subject: prefixed('Fwd:', message.subject ?? ''), text: t('Forwarded by a filter.'), attachments: [attached] })
+  await deliver(account, raw, { from: account.email, recipients: [to], toSent: false })
+}
+
 async function forward<M extends { uid: number; subject?: string | null }>(account: Account, filings: Filing<M>[]) {
   for (const { message, forwards = [] } of filings) {
-    for (const to of forwards) await forwarding.forwardCopy(account, message, to).catch((error) => log.warn('filing: could not forward new mail', { account: account.id, error }))
+    for (const to of forwards) await forwardCopy(account, message, to).catch((error) => log.warn('filing: could not forward new mail', { account: account.id, error }))
   }
 }
 

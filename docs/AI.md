@@ -66,7 +66,7 @@ Below the summary, *Suggest tasks* (or ⌘K → Suggest tasks from this conversa
 
 ### 5. Translate (reading, ⌘K → Translate this message)
 
-The message read, or a feed's item, in the language the user reads: the one Settings → General picks, or else the system's first, which may be one Dispatch isn't shown in. Its own text goes, without what it quotes, as a summary sends it but up to 40,000 characters, to the quick model, and its translation streams in place of its text, as plain text, under a line that says into which language, with *Show original*. A translation is kept while Dispatch is open, so showing it again asks nothing. `translate.ts`, `POST /api/ai/translate`.
+The message read, or a feed's item, in the language the user reads: the one Settings → General picks, or else the system's first, which may be one Dispatch isn't shown in. Its own text goes, without what it quotes, as a summary sends it but up to 40,000 characters, to the quick model, and its translation streams in place of its text, as plain text, under a line that says into which language, with *Show original*. A translation is kept while Dispatch is open, so showing it again asks nothing. `server/translation/ai.ts`, `POST /api/ai/translate`.
 
 ### 6. Search as you'd say it
 

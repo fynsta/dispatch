@@ -31,6 +31,8 @@ Use these rather than writing another:
   in `mail/saving.ts`.
 - Reading a message: `readMessage` in `server/mail/reading.ts`; what the copy of mail answers: `mail/cacheReading.ts`.
 - Searching mail: `mail/searching.ts`, first the copy (`mail/cacheSearch.ts`), then the server.
+- An account's filters: `server/mail/mailbox.ts`, kept as Gmail's filters (`mail/gmailFilters.ts`), Outlook's rules
+  (`mail/graphRules.ts`), a Sieve script (`mail/sieveScript.ts`) or Dispatch's own rules (`mail/rules.ts`).
 - Requests to other servers: `fetchFrom` in `server/net/reach.ts`; to Google's and Graph's APIs: `askGoogle` and
   `askGraph` in `server/accounts/apis.ts`.
 - The search language every section searches with: `server/query.ts`; how well what it finds answers a search:
@@ -53,7 +55,7 @@ Use these rather than writing another:
 | `server/contacts/` | Address books, CardDAV, LDAP, importing vCards, groups, pictures, duplicates |
 | `server/feeds/` | Feeds: following, fetching, OPML, articles |
 | `server/trust/` | Phishing, lookalikes, authentication results, trackers, PGP, S/MIME |
-| `server/ai/` | AI providers, Ask, summaries, translating, writing |
+| `server/ai/` | AI providers, Ask, summaries, writing |
 | `server/voice/` | Dictation and its providers |
 | `server/translation/` | Translating messages: Apple's or AI's, cached |
 | `server/system/` | The computer's services: native helpers, Spotlight, Shortcuts, Handoff, notifications, reminders, updates |
@@ -64,7 +66,7 @@ Use these rather than writing another:
 | `ui/src/app/` | App's hooks, one per part of the screen, the actions behind keys and palette, layout, tours |
 | `ui/src/components/` | Shared pieces: dialogs, menus, the palette, pickers, cards, toolbars, controls |
 | `ui/src/list/` | The entry list every section's list is made of |
-| `ui/src/search/` | Search results, suggestions, saved searches |
+| `ui/src/search/` | The search field, results, suggestions, saved searches |
 | `ui/src/mail/` | The reader, message cards, the file viewer |
 | `ui/src/compose/` | The composer, its editor and hooks |
 | `ui/src/calendar/`, `ui/src/tasks/`, `ui/src/people/` | Their sections, editors and menus |

@@ -44,6 +44,10 @@ lines than it started with is a good one. A big diff is fine when it makes the c
 done twice, as two parsers each keeping their own word lists, change both in the same change rather than leaving one
 for later.
 
+A module is one responsibility at one layer. Its length is no reason to split it, and a part only one module uses
+stays in it unless it is another layer: a provider's way of doing it (`gmailFilters.ts` beside `mailbox.ts`),
+something the window imports too, or a step above what its caller may import.
+
 Before you report, read your whole diff again as its reviewer, not its author. For each function, type and route,
 ask why it has the shape it has, and whether that shape follows from what it is for or from how the change happened
 to get there. Shortcuts hide in the second kind:

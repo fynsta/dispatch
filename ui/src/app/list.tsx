@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { shortName } from '../../../server/accounts/names.ts'
 import { t } from '../i18n'
-import { unreadIn } from '../mail/searches'
+import { unreadIn } from '../search/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
 import { MessageList } from '../mail/MessageList'

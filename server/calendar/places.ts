@@ -19,3 +19,8 @@ export async function places(text: string, limit = 6, fetcher = fetch): Promise<
   const { features = [] } = await res.json()
   return [...new Set<string>(features.map(lineOf).filter(Boolean))].slice(0, limit)
 }
+
+export function mapsLink(place: string, platform = process.platform) {
+  const query = encodeURIComponent(place.trim())
+  return platform === 'darwin' ? `maps://?q=${query}` : `https://www.google.com/maps/search/?api=1&query=${query}`
+}

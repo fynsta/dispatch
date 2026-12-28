@@ -4,6 +4,7 @@ import { getSecret } from '../secrets.ts'
 import * as log from '../log.ts'
 import { isDown, unreachable } from '../net/reach.ts'
 import { expiring } from '../expiring.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { t } from '../text/words.ts'
 import { loginOf } from '../accounts/names.ts'
 import type { MailAccount } from './imap.ts'
@@ -40,6 +41,8 @@ export async function available(account: SieveAccount): Promise<{ extensions: st
 }
 
 export const forget = (accountId: string) => probes.delete(accountId)
+onForget(forget)
+onSignedInAgain(forget)
 
 export const scripts = (account: SieveAccount) => session(account, (s) => s.list())
 

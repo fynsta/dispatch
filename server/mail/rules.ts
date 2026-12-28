@@ -2,10 +2,28 @@ import { readData, writeData } from '../files.ts'
 import { matches as matchesQuery, matchesWords, tokens } from '../query.ts'
 import { handOver } from '../link.ts'
 import type { Account } from '../accounts/accounts.ts'
-import type { Rule } from './mailbox.ts'
 import type { Person } from '../api/person.ts'
-import type { Summary } from '../api/mail.ts'
+import type { Filter, Summary } from '../api/mail.ts'
 import type { To } from './outboxActions.ts'
+
+export type Rule = Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
+export type NewRule = Omit<Rule, 'id'>
+export type Listed = { rules: Rule[]; foreign: { id: string; description: string }[] }
+
+export const ruleOf = (id: string, when: Rule['when'], then: Rule['then']) => ({ id, when, then })
+
+export const readRule = (id: string, when: Rule['when'], then: Rule['then']) => (Object.keys(when).length && Object.keys(then).length ? ruleOf(id, when, then) : null)
+
+export function listed<F extends { id: string }>(list: F[], ruleIn: (filter: F) => Rule | null, described: (filter: F) => string): Listed {
+  const rules: Listed['rules'] = []
+  const foreign: Listed['foreign'] = []
+  for (const filter of list) {
+    const rule = ruleIn(filter)
+    if (rule) rules.push(rule)
+    else foreign.push({ id: filter.id, description: described(filter) })
+  }
+  return { rules, foreign }
+}
 
 export type Message = Summary & { cc?: Person[]; attachment?: boolean }
 export type Marks = { [accountId: string]: { uidvalidity: string; uid: number } }

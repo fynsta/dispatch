@@ -8,7 +8,7 @@ import type { Account } from '../accounts/accounts.ts'
 import type { OauthClients } from '../accounts/oauth.ts'
 import type { CalendarChoices } from '../calendar/choices.ts'
 import type { Item, Job } from '../mail/schedule.ts'
-import type { Rule } from '../mail/mailbox.ts'
+import type { Rule } from '../mail/rules.ts'
 
 const StoredJob = unchecked<Job>()
 

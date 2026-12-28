@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import * as ai from '../ai/ai.ts'
-import * as aiTranslation from '../ai/translate.ts'
+import * as aiTranslation from './ai.ts'
 import * as appleTranslation from './apple.ts'
 import * as cacheAi from '../mail/cacheAi.ts'
 import { settings } from '../settings.ts'

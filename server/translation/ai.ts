@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import * as ai from './ai.ts'
+import * as ai from '../ai/ai.ts'
 import { nameIn } from '../text/i18n.ts'
-import type { Piece, Translating } from '../translation/translators.ts'
+import type { Piece, Translating } from './translators.ts'
 
 export const englishName = (tag: string | undefined) => nameIn('en', 'language', tag || 'en') ?? 'English'
 
