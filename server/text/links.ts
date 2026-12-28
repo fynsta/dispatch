@@ -1,4 +1,8 @@
-export const URL_PATTERN = String.raw`https?:\/\/(?:\([^\s<>"“”()]*\)|[^\s<>"“”()])*(?:\([^\s<>"“”()]*\)|[^\s<>"“”.,;:!?()\]'’])`
+const OUTSIDE = String.raw`\s<>"“”()\\`
+const IN_PARENTHESES = String.raw`\([^${OUTSIDE}]*\)`
+const SINGLE_TILDE = '(?<!~)~(?!~)'
+
+export const URL_PATTERN = String.raw`https?:\/\/(?:${IN_PARENTHESES}|[^${OUTSIDE}])*(?:${IN_PARENTHESES}|[^${OUTSIDE}.,;:!?\]'’*~]|${SINGLE_TILDE})`
 
 export const urlsIn = (text: string) => [...text.matchAll(new RegExp(URL_PATTERN, 'g'))].map((match) => match[0])
 

@@ -73,6 +73,22 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('- bread\n  from the baker')).toBe('<ul><li>bread<br>\nfrom the baker</li></ul>')
   })
 
+  it('keeps an empty line inside a list item', () => {
+    const item = '<li>a\n<p>b</p></li><li>c</li>'
+    for (const blank of ['', '  ']) expect(markdownToHtml(`- a\n${blank}\n  b\n- c`)).toBe(`<ul>${item}</ul>`)
+    expect(markdownToHtml('1. a\n   \n   b\n2. c')).toBe(`<ol>${item}</ol>`)
+    expect(markdownToHtml('- x\n  - a\n    \n    b\n  - c')).toBe(`<ul><li>x\n<ul>${item}</ul></li></ul>`)
+    expect(markdownToHtml('- a\n\nb')).toBe('<ul><li>a</li></ul>\n<p>b</p>')
+  })
+
+  it('ends a web address before the marks that close around it', () => {
+    const link = '<a href="https://example.com/x">https://example.com/x</a>'
+    expect(markdownToHtml('**https://example.com/x**')).toBe(`<p><strong>${link}</strong></p>`)
+    expect(markdownToHtml('*https://example.com/x*')).toBe(`<p><em>${link}</em></p>`)
+    expect(markdownToHtml('~~https://example.com/x~~')).toBe(`<p><s>${link}</s></p>`)
+    expect(markdownToHtml('~~**https://example.com/x**~~')).toBe(`<p><s><strong>${link}</strong></s></p>`)
+  })
+
   it('writes quotes, nested ones too', () => {
     expect(markdownToHtml('> one\n> > two')).toMatch(/^<blockquote style="[^"]+"><p>one<\/p>\n<blockquote style="[^"]+"><p>two<\/p><\/blockquote><\/blockquote>$/)
   })
@@ -126,7 +142,7 @@ describe('isFormatted', () => {
     expect(htmlIfFormatted('Yes', '<p>Anna wrote:</p>')).toContain('Anna wrote:')
     expect(htmlIfFormatted('Yes')).toBeNull()
     expect(isFormatted('\\*not italic\\* and > 2\\. Mai')).toBe(false)
-    expect(withoutEscapes('\\*not italic\\*, C:\\\\Users, https://example.com/\\_a')).toBe('*not italic*, C:\\Users, https://example.com/\\_a')
+    expect(withoutEscapes('\\*not italic\\*, C:\\\\Users, https://example.com/a\\*b')).toBe('*not italic*, C:\\Users, https://example.com/a*b')
   })
 })
 

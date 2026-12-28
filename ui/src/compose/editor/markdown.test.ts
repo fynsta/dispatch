@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { markdownToHtml } from '../../../../server/text/markdownToHtml.ts'
 import { withLinesAsParagraphs } from './pasting'
 import { parseMarkdown, sliceOfMarkdown } from './parseMarkdown'
 import { parser, schema } from './schema'
@@ -36,6 +37,21 @@ describe('Markdown read and written back', () => {
       expect(md(parseMarkdown(text))).toBe(text)
   })
 
+  const lines = (...texts: string[]) => texts.map((text) => p.create(null, text ? t(text) : null))
+  const bullets = (...items: ReturnType<typeof p.create>[][]) => bullet_list.create(null, items.map((item) => list_item.create(null, item)))
+  const numbered = (order: number, ...items: ReturnType<typeof p.create>[][]) => ordered_list.create({ order }, items.map((item) => list_item.create(null, item)))
+
+  it.each([
+    ['in a bulleted item', bullets(lines('a', '', 'b'), lines('c'))],
+    ['in a numbered item', numbered(9, lines('a', '', 'b'), lines('c', '', '', 'd'))],
+    ['in a nested item', bullets([...lines('a'), numbered(1, lines('x', '', 'y'), lines('z')), ...lines('', 'b')], lines('c'))],
+    ['in a quoted item', blockquote.create(null, bullets(lines('a', '', 'b'), lines('c')))],
+    ['at the end of an item', bullets(lines('a', ''), lines('c', ''))],
+  ])('keeps an empty line %s', (_, list) => {
+    const d = doc.create(null, [list, p.create(null, t('after'))])
+    expect(parseMarkdown(md(d)).eq(d)).toBe(true)
+  })
+
   it('reads lines as paragraphs', () => {
     expect(parseMarkdown('a\nb\n\nc').eq(doc.create(null, [p.create(null, t('a')), p.create(null, t('b')), p.create(), p.create(null, t('c'))]))).toBe(true)
   })
@@ -64,8 +80,40 @@ describe('formatting written as Markdown', () => {
   })
 
   it('escapes nothing in a web address typed in plain text', () => {
-    expect(written(t('see https://example.com/a*b*c/_d_/e~~f~~ now, 5*3'))).toBe('see https://example.com/a*b*c/_d_/e~~f~~ now, 5\\*3')
+    expect(written(t('see https://example.com/a*b*c/_d_/e~~f~~g now, 5*3'))).toBe('see https://example.com/a*b*c/_d_/e~~f~~g now, 5\\*3')
     expect(written(t('https://example.com/a*b*c', link.create({ href: 'https://other.example' })))).toBe('[https://example.com/a\\*b\\*c](https://other.example)')
+  })
+
+  const address = 'https://example.com/x'
+  const toAddress = link.create({ href: address })
+
+  it.each([
+    ['bold', [strong.create()]],
+    ['italic', [em.create()]],
+    ['struck', [strike.create()]],
+    ['bold and italic', [strong.create(), em.create()]],
+    ['bold and struck', [strong.create(), strike.create()]],
+    ['italic and struck', [em.create(), strike.create()]],
+  ])('keeps a web address that is %s', (_, marks) => {
+    const linked = doc.create(null, p.create(null, t(address, toAddress, ...marks)))
+    const amongWords = doc.create(null, p.create(null, [t('see ', ...marks), t(address, toAddress, ...marks), t(', please')]))
+    for (const d of [linked, amongWords]) {
+      expect(parseMarkdown(md(d)).eq(d)).toBe(true)
+      expect(markdownToHtml(md(d))).toContain(`<a href="${address}">`)
+      expect(markdownToHtml(md(d))).not.toMatch(/[*~]/)
+    }
+    expect(parseMarkdown(written(t(address, ...marks))).eq(linked)).toBe(true)
+  })
+
+  it('keeps a web address that ends in nested formatting', () => {
+    const d = doc.create(null, p.create(null, [t('a '), t('b ', strong.create()), t('see ', strong.create(), em.create()), t(address, strong.create(), em.create(), toAddress)]))
+    expect(parseMarkdown(md(d)).eq(d)).toBe(true)
+  })
+
+  it.each([`${address}*`, `${address}**`, `${address}~~`, `${address}~`, `${address}_`, `${address}/a*b~~c`])('keeps the words of %s', (text) => {
+    expect(parseMarkdown(plainAsMarkdown(text)).textContent).toBe(text)
+    const named = doc.create(null, p.create(null, t(text, link.create({ href: 'https://other.example' }))))
+    expect(parseMarkdown(md(named)).eq(named)).toBe(true)
   })
 
   it('escapes what would format, and nothing else', () => {

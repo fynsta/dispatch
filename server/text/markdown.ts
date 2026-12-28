@@ -152,12 +152,20 @@ function listAt(lines: string[], from: number): Found | null {
   const [, indent, marker] = listed
   const ordered = isOrdered(marker)
   const items: string[][] = []
+  let width = 0
   let end = from
+  const continuesItem = (line: string) => {
+    if (line.trim()) return line.startsWith(`${indent} `)
+    const next = lines.slice(end).find((later) => later.trim())
+    return [line, next].some((text) => text?.startsWith(' '.repeat(indent.length + width)))
+  }
   for (; end < lines.length; end++) {
     const line = lines[end]
     const item = line.match(LIST_ITEM)
-    if (item && item[1].length <= indent.length && isOrdered(item[2]) === ordered) items.push([line.slice(item[0].length)])
-    else if (line.trim() && line.startsWith(`${indent} `)) items.at(-1)!.push(line.slice(indent.length).replace(/^ {1,4}/, ''))
+    if (item && item[1].length <= indent.length && isOrdered(item[2]) === ordered) {
+      width = item[0].length - item[1].length
+      items.push([line.slice(item[0].length)])
+    } else if (continuesItem(line)) items.at(-1)!.push(line.slice(indent.length).replace(new RegExp(`^ {1,${width}}`), ''))
     else break
   }
   return { end, block: { kind: 'list', ordered, start: ordered ? parseInt(marker) : 1, items: items.map(blocksOf) } }
