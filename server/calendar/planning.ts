@@ -5,7 +5,7 @@ import { refusal } from '../refusal.ts'
 import { dayIn } from '../text/zones.ts'
 import { instantAt, isWall } from './availability.ts'
 import { between, busyBetween, counted } from './calendars.ts'
-import { keptSpan } from './copy.ts'
+import { fromId, keptSpan, travellingAt } from './copy.ts'
 import { BATCH_TIMES, QUICK_MINUTES, batchMinutes, batchStart, batchTitle, checklist, firstFree, isDone, joinsBatch, keepsList, marked, startOfSearch, streak, withLines, type Line } from './plan.ts'
 import { event } from './reading.ts'
 import { writableCalendars } from './sources.ts'
@@ -22,8 +22,7 @@ export function withTodos(occurrences: Occurrence[]): Occurrence[] {
   return plan ? occurrences.map((o) => (o.calendar === plan && o.mine ? o.with({ todo: isDone(o.summary) ? 'done' : 'open' }) : o)) : occurrences
 }
 
-function batchTimes(): string[] {
-  const given = settings().planBatches
+export function batchTimes(given = settings().planBatches): string[] {
   return given.length && given.every(isWall) ? [...given].sort() : BATCH_TIMES
 }
 
@@ -88,7 +87,8 @@ export async function plan({ title, day, minutes = QUICK_MINUTES, repeat, at }: 
 
 export function todoOf(id: string) {
   const read = event(id)
-  if (!read || read.calendar !== planCalendar() || !read.mine) throw refusal(404, t('That event is not in the plan calendar.'))
+  const at = read && fromId(read.id)
+  if (!at || read.calendar !== planCalendar() || !read.mine || travellingAt(at.calendar, at.href)) throw refusal(404, t('That event is not in the plan calendar.'))
   return read
 }
 

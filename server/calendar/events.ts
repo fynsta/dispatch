@@ -18,6 +18,7 @@ export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
 // An event Gmail created from a mail: other apps can't give it other reminders.
 export const FROM_GMAIL = 'X-DISPATCH-FROM-GMAIL'
 export const GUESTS_MODIFY = 'X-DISPATCH-GUESTS-MODIFY'
+export const CREATED_BY = 'X-DISPATCH-CREATED-BY'
 export const BIRTHDAY = 'X-DISPATCH-BIRTHDAY'
 export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
@@ -73,6 +74,7 @@ function apply(event: Component, calendar: Component, patch: Draft, { organizer 
     if (field === 'location' && patch.location !== text(event, 'LOCATION')) moved = true
     set(name, patch[field].trim() ? `${name}:${escapeText(patch[field].trim())}` : null)
   }
+  if (patch.free) set('TRANSP', 'TRANSP:TRANSPARENT')
   if (patch.mail) set('URL', `URL:${midOf(patch.mail.messageId)}`)
   if ('color' in patch) set('COLOR', patch.color ? `COLOR:${patch.color.color}` : null)
   if (patch.start) {
@@ -466,6 +468,11 @@ export function guestsOf(ics: string, uid: string, own: Set<string>) {
 export const isMine = (event: Component, own: Set<string>) => {
   const organizer = first(event, 'ORGANIZER')
   return !organizer || own.has(addressOf(organizer))
+}
+
+export function isMadeBy(event: Component, own: Set<string>) {
+  const creator = first(event, CREATED_BY)
+  return Boolean(creator && own.has(addressOf(creator)))
 }
 
 export function organizes(ics: string, uid: string, own: Set<string>) {

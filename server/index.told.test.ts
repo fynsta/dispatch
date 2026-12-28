@@ -103,6 +103,7 @@ async function withCalendar() {
 async function withPlanCalendar() {
   await withCalendar()
   updateSettings({ planCalendar: home() })
+  await writing.settled()
 }
 
 let one

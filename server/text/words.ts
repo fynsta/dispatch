@@ -329,6 +329,7 @@ export const GERMAN = {
   'Pick a plan calendar in Settings → Calendar first.': 'Wähle zuerst in Einstellungen → Kalender einen Plan-Kalender.',
   'That event is not in the plan calendar.': 'Dieses Ereignis ist nicht im Plan-Kalender.',
   'That line is no longer in the batch.': 'Diese Zeile ist nicht mehr im Block.',
+  'Dispatch plan settings': 'Plan-Einstellungen von Dispatch',
   'Quick tasks': 'Kurze Aufgaben',
   'That to-do was not moved.': 'Diese Aufgabe wurde nicht verschoben.',
   'Give hours that start before they end.': 'Gib Zeiten an, die vor ihrem Ende beginnen.',

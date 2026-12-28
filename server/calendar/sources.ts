@@ -48,7 +48,7 @@ export const kindOfSource = (source: string | undefined) => (source === SUBSCRIP
 
 export const kindOf = (calendar: Pick<CalendarRow, 'id' | 'source'>) => (isBirthdays(calendar.id) ? BIRTHDAYS : kindOfSource(calendar.source))
 
-export type Draft = Partial<EventDraft>
+export type Draft = Partial<EventDraft> & { free?: true }
 
 export type Calendar = Pick<CalendarRow, 'remote'>
 

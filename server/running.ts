@@ -7,6 +7,7 @@ import { dropReplacedByGmail } from './calendar/links.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as writing from './calendar/writing.ts'
+import { settlePlanSettings, startPlanSettings } from './calendar/planSettings.ts'
 import { rescheduleSoon, startRescheduling } from './calendar/rescheduling.ts'
 import { contactGroups } from './contacts/groups.ts'
 import { mailChanged as groupsLearntAgain } from './contacts/groupAddresses.ts'
@@ -84,7 +85,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     linkBookedEvents().catch((error) => log.warn('calendars: could not link events to their mail', { error }))
     dropReplacedByGmail().catch((error) => log.warn('calendars: could not drop events Gmail made again', { error }))
   }
-  const calendarChanged = () => (broadcast({ type: 'calendar' }), tidyBookings())
+  const calendarChanged = () => (broadcast({ type: 'calendar' }), tidyBookings(), settlePlanSettings())
 
   const fetchedOrLogged = (fetched: Promise<boolean>, account?: string) => fetched.catch((error) => log.warn('calendars: could not fetch', { account, error }))
   const calendarNews = (id?: string) => isOn('calendar') && fetchedOrLogged(calendars.refreshNow(id), id)
@@ -110,6 +111,8 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     if ('planCalendar' in changes) updateSettings({ planMovesFrom: new Date().toISOString() })
     else if ('planMoves' in changes) updateSettings({ planMovesFrom: dayIn(Date.now(), hereZone()) })
     if (['calendar', 'planCalendar', 'planMoves', 'planMoveHours'].some((key) => key in changes)) rescheduleSoon()
+    if ('planCalendar' in changes || 'planBatches' in changes) broadcast({ type: 'plan' })
+    if (['calendar', 'planCalendar', 'planBatches'].some((key) => key in changes)) settlePlanSettings()
     if ('tasks' in changes) fetchTasks()
     if ('badge' in changes || 'searches' in changes || 'notifications' in changes) arrivals.recount()
   }
@@ -123,6 +126,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
     fetchCalendars()
     writing.onWrite({ changed: broadcast, notice, mailGuests })
     startRescheduling((text) => notice(text, true))
+    startPlanSettings()
     startBooking({ broadcast })
   }
 

@@ -1,7 +1,8 @@
 import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
-import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, isMine, seriesZone } from './events.ts'
+import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, seriesZone } from './events.ts'
 import { calendarOf, colorIn, first, personOf, readEvent, text, tzidOf } from './ical.ts'
+import { travellingEvent } from './planNotes.ts'
 import { messageOfLink } from '../text/addresses.ts'
 import { knownZone } from '../text/zones.ts'
 import { DAY_MS, MINUTE_MS, msOf } from '../text/dates.ts'
@@ -11,7 +12,7 @@ import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
 import { expand } from './recur.ts'
 import { MONTH } from './span.ts'
 import { splitNotes } from './notes.ts'
-import { alarmsOf, allResources, calendarRow, current, data, fromId, keptSpan, occurrencesOfResource, ownAddressesOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { alarmsOf, allResources, calendarRow, current, data, fromId, keptSpan, mineIn, occurrencesOfResource, ownAddressesOf, resourceOf, shape, sourcesById, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { ownAnswer } from './answers.ts'
 import { remindersOf } from './choices.ts'
 import { kindOf, list, writableCalendars } from './sources.ts'
@@ -132,7 +133,7 @@ export function event(id: string): CalendarEvent | null {
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const reminders = remindersOf(name.calendar, occurrence.uid, alarmsOf(occurrence.event, { zones: read.zones, subscribed: source === SUBSCRIPTION }))
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
-  const mine = isMine(occurrence.event, ownAddresses)
+  const mine = mineIn(source, occurrence.event) || Boolean(travellingEvent(read.events))
   return new CalendarEvent({
     ...shown,
     description: notesToMarkdown(shown.description),

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { findAccount } from '../accounts/accounts.ts'
 import { ownAddresses, ownAnswer } from './answers.ts'
-import { FROM_GMAIL, GUESTS_MODIFY, isMine, NO_ALARM } from './events.ts'
+import { FROM_GMAIL, GUESTS_MODIFY, isMadeBy, isMine, NO_ALARM } from './events.ts'
 import { alarmsIn, calendarOf, colorIn, first, text, time } from './ical.ts'
 import { msOf } from '../text/dates.ts'
 import type { Component } from '../text/contentlines.ts'
@@ -9,6 +9,7 @@ import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
 import { lazyStore, openStore } from '../store.ts'
 import { applyChanges, fetched, rowId, type Changes, type Kind } from '../syncing.ts'
+import { travellingEvent } from './planNotes.ts'
 import { expand } from './recur.ts'
 import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
@@ -109,12 +110,20 @@ export const resourceOf = (calendar: string, href: string) => data().prepare('SE
 export const hrefsWith = (calendar: string, line: string) =>
   (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0`).all(calendar, line) as Pick<ResourceRow, 'href'>[]).map((r) => r.href)
 
+export function travellingAt(calendar: string, href: string) {
+  const { events = [], zones = [] } = calendarOf(resourceOf(calendar, href)?.ics ?? '') ?? {}
+  const travelling = travellingEvent(events)
+  return travelling && { travelling, event: events[0], zones }
+}
+
 const ownAddressesBySource: Map<string | undefined, Set<string>> = new Map()
 
 export function ownAddressesOf(source: string | undefined) {
   if (!ownAddressesBySource.has(source)) ownAddressesBySource.set(source, ownAddresses(findAccount(source)))
   return ownAddressesBySource.get(source) as Set<string>
 }
+
+export const mineIn = (source: string | undefined, event: Component, own = ownAddressesOf(source)) => isMine(event, own) || (findAccount(source)?.kind === 'google' && isMadeBy(event, own))
 
 export const forgetOwners = (source?: string | undefined) => (source === undefined ? ownAddressesBySource.clear() : ownAddressesBySource.delete(source))
 
@@ -150,14 +159,14 @@ function store(resource: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: W
   }
 }
 
-export function occurrencesIn(ics: string, from: number, to: number, own: Set<string> = new Set(), subscribed = false) {
+export function occurrencesIn(ics: string, from: number, to: number, own: Set<string> = new Set(), source?: string) {
   const read = calendarOf(ics)
-  if (!read) return []
+  if (!read || travellingEvent(read.events)) return []
   return expand(read.events, read.zones, from, to).map((o) => {
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'
     const answer = ownAnswer(o.event, own)
-    const mine = isMine(o.event, own)
+    const mine = mineIn(source, o.event, own)
     return {
       uid: o.uid,
       key: o.key,
@@ -172,7 +181,7 @@ export function occurrencesIn(ics: string, from: number, to: number, own: Set<st
       busy: !transparent && status !== 'CANCELLED' && answer !== 'declined',
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
-      alarms: alarmsOf(o.event, { zones: read.zones, subscribed }),
+      alarms: alarmsOf(o.event, { zones: read.zones, subscribed: source === SUBSCRIPTION }),
       mine,
       reschedulable: CalendarEvent.mayChange({ mine, fromGmail: Boolean(first(o.event, FROM_GMAIL)), guestsCanModify: Boolean(first(o.event, GUESTS_MODIFY)) }, 'start'),
       color: colorIn(o.event),
@@ -185,7 +194,7 @@ export const sourcesById = (): Record<string, string> =>
 
 export function occurrencesOfResource({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, from: number, to: number, sources: Record<string, string> = sourcesById()) {
   const source = sources[calendar]
-  return occurrencesIn(ics, from, to, ownAddressesOf(source), source === SUBSCRIPTION).map((o) => ({ ...o, calendar, href }))
+  return occurrencesIn(ics, from, to, ownAddressesOf(source), source).map((o) => ({ ...o, calendar, href }))
 }
 
 export function alarmsOf(event: Component, { zones = [], subscribed = false }: { zones?: Component[]; subscribed?: boolean } = {}): number[] | null {

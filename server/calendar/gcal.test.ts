@@ -16,6 +16,7 @@ import * as sources from './sources.ts'
 import * as freebusy from './freebusy.ts'
 import * as links from './links.ts'
 import * as gcal from './gcal.ts'
+import { withTodos } from './planning.ts'
 import * as reading from './reading.ts'
 import * as writing from './writing.ts'
 
@@ -355,6 +356,51 @@ describe('Google calendars', () => {
 
 describe('writing to Google calendars', () => {
   const calendar = { remote: 'me@gmail.com' }
+
+  describe('in a secondary calendar, which organizes its own events', () => {
+    const plan = 'plan@group.calendar.google.com'
+    const inPlan = (event) => ({ ...lunch, organizer: { email: plan, displayName: 'Plan', self: true }, ...event })
+    const me = { creator: { email: 'me@gmail.com' } }
+    const anna = { creator: { email: 'anna@example.com' } }
+    const guests = { attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }] }
+    const settingsEvent = { summary: 'Settings', description: 'dispatch-plan-settings v1 plan=a-plan changed=2026-01-01T00:00:00.000Z batches=09:00' }
+    const fetched = async (event) => {
+      list = [{ id: plan, summary: 'Plan', accessRole: 'writer' }]
+      events[plan] = [inPlan(event)]
+      await calendars.refreshNow()
+      const calendar = sources.list().find((c) => c.name === 'Plan').id
+      return copy.idOf({ calendar, href: 'lunch', uid: 'lunch@google.com', key: lunch.start.dateTime })
+    }
+
+    it.each([['without guests', {}], ['with guests', guests]])('changes an event one made, %s', async (_what, more) => {
+      const id = await fetched({ ...me, ...more })
+      expect(reading.event(id)).toMatchObject({ mine: true, organizer: { address: plan } })
+      await (await writing.change(id, { summary: 'Lunch, later' })).done
+      expect(written.at(-1)).toMatchObject({ method: 'PATCH', body: { summary: 'Lunch, later' } })
+    })
+
+    it.each([['someone else made', anna], ['Google names no one for', {}]])('neither changes nor plans an event %s', async (_what, by) => {
+      const id = await fetched(by)
+      updateSettings({ planCalendar: copy.fromId(id).calendar })
+      const [shown] = withTodos(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR))
+      expect(shown).toMatchObject({ mine: false, reschedulable: false })
+      expect(shown.todo).toBeFalsy()
+      await expect(writing.change(id, { summary: 'Lunch, later' })).rejects.toThrow('Only its organizer can change more than its reminders.')
+    })
+
+    it.each([['oneself', me], ['someone else', anna], ['no one named', {}]])('changes and removes the plan’s settings made by %s', async (_whose, by) => {
+      const id = await fetched({ ...settingsEvent, ...by })
+      await (await writing.change(id, { summary: 'Plan settings' })).done
+      expect(written.at(-1)).toMatchObject({ method: 'PATCH', body: { summary: 'Plan settings' } })
+      await (await writing.remove(id)).done
+      expect(written.at(-1)).toMatchObject({ method: 'DELETE' })
+    })
+  })
+
+  it('makes an event that leaves its day free', async () => {
+    await gcal.create(account, calendar, { summary: 'Settings', start: '2026-11-03', end: '2026-11-04', allDay: true, free: true })
+    expect(written[0].body).toMatchObject({ start: { date: '2026-11-03' }, end: { date: '2026-11-04' }, transparency: 'transparent' })
+  })
 
   it('makes an event with its guests, reminder and a Meet link', async () => {
     await gcal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: iso(soon), end: iso(soon + HOUR), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'me@gmail.com' }], reminders: [15], meeting: true })

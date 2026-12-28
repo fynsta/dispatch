@@ -48,6 +48,57 @@ phone's calendar shows the plan without Dispatch on it.
   (`streak`, `GET /api/plan/streak`); the event's card says it from the second day on. It is counted from the events
   themselves, so a tick set on the phone counts, as far back as the copy keeps every day ready (`keptSpan`, six to
   seven months).
+- **The plan's settings travel in the plan calendar.** An all-day event there, "Dispatch plan settings", carries which
+  calendar is the plan's (the one it is in) and when batches start, so a phone needs no setting up. It is free, has no
+  alert, and Dispatch never shows it: see The settings event.
+
+## The settings event
+
+Its notes are one plain line, which Google's and Outlook's HTML and a phone's editor leave whole:
+
+```
+dispatch-plan-settings v1 plan=6ae1c329-eba0-49ad-a6b7-5c2a897fa001 changed=2026-12-27T21:32:33.984Z batches=09:00,13:30
+```
+
+| Part | Means |
+|---|---|
+| `v1` | the version of the format. Whoever finds a higher one keeps it, and reads the fields it knows |
+| `plan` | the plan's ID, made with the first event. It tells one's own plan from another in a calendar one can also write to |
+| `changed` | when the settings last changed, not when the event was last written |
+| `batches` | `planBatches` |
+| any other `name=value` | kept as it is when the event is written, so the rules for moving can join later |
+
+- **What counts as it.** The notes alone say so, all of them: the mark, a version, a `plan` and a valid `changed`, and
+  nothing else beside the fields. The title and the day don't matter, as a phone can't set an event's UID. An event that
+  repeats or has guests never counts. What doesn't count is an event like any other, never changed or removed.
+  [planNotes.ts](../server/calendar/planNotes.ts) is the whole rule.
+- **Hidden once.** `occurrencesIn` ([copy.ts](../server/calendar/copy.ts)) gives no occurrence for it, so the views,
+  search, to-dos, batches, free times, Booking, streaks, statistics, reminders and moving never see it. Other calendar
+  apps show it. A whole calendar saved as a file holds it too.
+- **Where it is.** Each write puts it 360 days ahead. Once less than six months are left, or more than thirteen, or it
+  is no longer all day, it is put there again with the same `changed`, so moving it never beats a newer setting. That
+  keeps it inside Outlook's window (at least seventeen months ahead) and among what a phone holds. Whichever app sees it
+  first moves it; the Mac looks at start, every five minutes, and after each fetch that brought something new. If no app runs for a
+  year it falls into the past, where a phone soon no longer has it. The Mac still finds it with Google and CalDAV, and
+  with Outlook for thirteen months; after that it writes a new one.
+- **Who writes it.** The Mac, through the calendar's queue, when the plan calendar is picked or a batch time changes,
+  and at the first start with a plan calendar picked before. Another calendar picked gets the event, and the one left
+  loses its own. A calendar that already holds another plan's settings gives them to this Mac instead. None removes the
+  event. A calendar whose last fetch failed is waited for first, as its event may not be known yet. A phone changes the
+  one it finds and never makes one.
+- **Two devices.** The newest `changed` wins as a whole. A change is stamped later than the one it follows, even when
+  that came from a clock running ahead. The Mac keeps what was last agreed (`plan-settings.json`): only settings that
+  differ from it are a change made here, so one read back is not written again. A change found under the same `plan` in
+  another writable calendar moves the Mac to that calendar, and in the plan calendar itself the newest event counts,
+  whichever `plan` it has. Either way the Mac removes its own earlier event, so of two made at once the newer stays.
+- **No loops.** One change is written at most twice until it is seen in the calendar, so a server that refuses or
+  changes it, or a person who deletes it, is not answered forever. The next change made here tries anew.
+- **Google and Outlook.** Both keep the line in notes that may come back as HTML, which is read as text first. Free is
+  `transparency: transparent` with Google, `showAs: free` with Outlook, `TRANSP:TRANSPARENT` elsewhere.
+- **Whose events are.** Google names a calendar itself as the organizer of its events, and who made one as its creator.
+  An event of a secondary calendar is one's own only if one made it (`mineIn`, [copy.ts](../server/calendar/copy.ts)),
+  so what others put into a shared one is no to-do and never moves. The settings event belongs to the plan rather than
+  to who made it: whoever may write to the calendar changes it.
 
 ## Where the code is
 
@@ -58,6 +109,7 @@ phone's calendar shows the plan without Dispatch on it.
 | The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
 | Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours) |
+| The settings event | `calendar/planNotes.ts` (the format), `calendar/planSettings.ts` (writing, moving and reading it back); the event `plan` tells the window | `useServerEvents.ts` |
 | Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |
 
 ## Steps
@@ -135,3 +187,12 @@ phone's calendar shows the plan without Dispatch on it.
 - **A pattern that never ends.** The search term is a regular expression run in the window; one that backtracks
   without end (as `(a+)+$` on a long title) holds the window until it is quit. A title is read to 300 characters.
 - **Mail as a source.** `T` on a conversation makes a task; with a plan calendar it could make a to-do linked to the mail.
+- **The settings event on real accounts.** Not checked: iCloud carrying it between a Mac and an iPhone, and Google and
+  Outlook giving its notes back whole, and whom Google names as creator in a secondary calendar. Its documentation
+  gives the creator only "if available"; without one, an event there is not one's own, so it can't be ticked or moved.
+- **A plan calendar shared with someone who also plans in it.** Both use the newest settings event, so their batch
+  times become the same.
+- **A calendar picked while offline.** Dispatch knows it as last fetched, so settings another device put there since
+  lose to the ones written now.
+- **A settings event that can't be written.** The notice and the list of waiting changes name it "Dispatch plan
+  settings". Two Macs putting it ahead on the same day may bring a notice that it changed elsewhere.

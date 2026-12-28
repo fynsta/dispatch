@@ -1,0 +1,13 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila Krause",
+  "settings": { "language": "en" },
+  "calendars": {
+    "mila@gmail.test": [
+      { "name": "Mila Krause", "color": "#4285f4", "events": [{ "summary": "Signals lecture", "day": 1, "at": "10:00", "minutes": 90 }] },
+      { "name": "Plan", "color": "#34a853", "events": [{ "summary": "Essay", "day": 1, "at": "15:00", "minutes": 60 }] },
+      { "name": "Semester plan", "color": "#a142f4", "events": [] }
+    ]
+  },
+  "messages": [{ "from": "Anna Schmidt <anna@northwind.test>", "subject": "Lunch tomorrow?", "text": "Hi Mila,\n\n12:30 at the usual place?\n\nAnna", "minutesAgo": 35 }]
+}

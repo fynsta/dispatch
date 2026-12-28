@@ -20,7 +20,7 @@ import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, writerOf } from './sources.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
-import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.ts'
+import type { Answering, CalendarEvent, EventDraft, Rsvp, Which } from '../api/calendar.ts'
 import type { CalendarRow, OccurrenceRow, WaitingRow, Resource } from './copy.ts'
 import type { Draft, Proposal, Written } from './sources.ts'
 import type { Broadcast } from '../events.ts'
@@ -130,7 +130,7 @@ export async function create(calendarId: string, draft: Draft) {
 
 export async function change(id: string, patch: Draft, { which = 'all' }: { which?: Which } = {}) {
   const { target: resource, read } = targetOf(id)
-  if (!Object.keys(patch).every((field) => read.mayChange(field as keyof Draft)))
+  if (!Object.keys(patch).every((field) => read.mayChange(field as keyof EventDraft)))
     throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit it to make it your own.') : t('Only its organizer can change more than its reminders.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
@@ -362,7 +362,7 @@ async function replay(id: string, action: Action): Promise<Written | void> {
 }
 
 function keepUnlisted(calendarId: string, made: (Written | null | undefined)[]) {
-  const unlisted = made.flatMap((m) => (m?.resource && !madeIn(calendarId, m) ? [m.resource] : []))
+  const unlisted = made.flatMap((m) => (m?.resource && !resourceOf(calendarId, m.resource.href) ? [m.resource] : []))
   if (unlisted.length) putInCopy(calendarId, { set: unlisted })
 }
 
