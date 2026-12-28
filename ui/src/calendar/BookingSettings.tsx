@@ -4,6 +4,7 @@ import { call } from '../api'
 import { t, tn } from '../i18n'
 import { dayText, lengthText, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { Action } from '../components/Action'
 import { CardEmpty, Checkbox, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
@@ -74,7 +75,7 @@ function WeekdayHours({ day, ranges, onChange }: { day: number; ranges: Range[];
 export function BookingSettings({ calendars, accounts, onCopy }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void }) {
   const [state, setState] = useState<BookingState | null>(null)
   const [writable, setWritable] = useState<CalendarInfo[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const { error, setError, run } = useWork()
   const [renewing, setRenewing] = useState(false)
   const [dayOff, setDayOff] = useState(justToday)
   const weekStart = useWeekStart()
@@ -97,19 +98,12 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
 
   const s = state.settings
   async function save(changes: BookingChange) {
-    setError(null)
     setState((st) => (st?.available ? { ...st, settings: { ...st.settings, ...changes }, ...(changes.personal && { personal: { ...st.personal, ...changes.personal } }) } : st))
-    try {
-      await call('PUT /api/booking', changes)
-    } catch (e) {
-      setError((e as Error).message)
-      reload()
-    }
+    if (!(await run(() => call('PUT /api/booking', changes)))) reload()
   }
   async function renew() {
     setRenewing(false)
-    await call('POST /api/booking/renew').catch((e) => setError(e.message))
-    reload()
+    if (await run(() => call('POST /api/booking/renew'))) reload()
   }
 
   function setCountsAsBusy(c: CalendarInfo, on: boolean) {

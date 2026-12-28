@@ -209,6 +209,21 @@ describe('when dictation can’t listen', () => {
     expect(onVoice).toHaveBeenCalledWith(expect.objectContaining({ engine: 'provider' }))
   })
 
+  it('says why a speech provider couldn’t be picked', async () => {
+    const { VoiceError } = await import('./voice')
+    ear.refuse = () => {
+      throw new VoiceError('Pick how Dispatch hears you first.', 'needs', 'choice')
+    }
+    const { server, onVoiceSettings } = open({}, { voice: { ...voice, engine: null, needs: 'choice', engines: { apple: false, whisper: true } } })
+    server.on('PUT voice', () => {
+      throw new Error('The disk is full.')
+    })
+    dictate()
+    fireEvent.click(await screen.findByRole('button', { name: 'Use a speech provider' }))
+    await waitFor(() => expect(strip()).toHaveTextContent('The disk is full.'))
+    expect(onVoiceSettings).not.toHaveBeenCalled()
+  })
+
   it('says why a phrase wasn’t heard, and goes on listening', async () => {
     open()
     dictate()

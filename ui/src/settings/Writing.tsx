@@ -2,6 +2,7 @@ import { Paperclip, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { useSavedOnClose } from './useSavedOnClose'
+import { useWork } from '../useWork'
 import { t, tn, tx } from '../i18n'
 import { DictationSettings } from './Dictation'
 import { Action } from '../components/Action'
@@ -115,17 +116,13 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
 
 function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemplates: (templates: TemplateInfo[]) => void }) {
   const [name, setName] = useState(template.name)
-  const [error, setError] = useState('')
+  const { error, run } = useWork()
   const [removing, setRemoving] = useState(false)
   useEffect(() => void setName(template.name), [template.name])
   const files = filesOf(template.attachments)
-  const change = (request: Promise<TemplateInfo[]>) =>
-    request
-      .then((list) => (setError(''), onTemplates(list)))
-      .catch((e) => setError((e as Error).message))
 
   function rename() {
-    if (name.trim() && name.trim() !== template.name) change(call('PATCH /api/templates/:id', { id: template.id }, { name }))
+    if (name.trim() && name.trim() !== template.name) run(() => call('PATCH /api/templates/:id', { id: template.id }, { name }).then(onTemplates))
     else setName(template.name)
   }
 
@@ -143,7 +140,7 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
           confirm={t('Remove {name}', { name: template.name })}
           cancel={t('Keep')}
           danger
-          onConfirm={() => change(call('DELETE /api/templates/:id', { id: template.id }))}
+          onConfirm={() => run(() => call('DELETE /api/templates/:id', { id: template.id }).then(onTemplates))}
           onClose={() => setRemoving(false)}
         />
       )}

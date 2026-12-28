@@ -996,6 +996,42 @@ describe('⌘J suggesting tasks', () => {
     fireEvent.keyDown(screen.getByRole('region', { name: 'Suggested tasks' }), { key: 'Tab' })
     expect(await screen.findByRole('textbox', { name: 'New task from this conversation' })).toHaveValue('Book the room')
   })
+
+  async function suggested(server: FakeServer) {
+    await start(server)
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
+    press('j', { metaKey: true })
+    fireEvent.click(await screen.findByRole('button', { name: /Suggest tasks/ }))
+    await screen.findByRole('listbox', { name: 'Tasks to make' })
+    return screen.getByRole('region', { name: 'Suggested tasks' })
+  }
+
+  it('drops the error once the task is made after all', async () => {
+    const server = withAi()
+    let full = true
+    server.on('POST tasks', () => {
+      if (full) throw new Error('The list is full.')
+      return task('new', 'Send Anna the numbers')
+    })
+    const panel = await suggested(server)
+    fireEvent.keyDown(panel, { key: 'Enter' })
+    await within(panel).findByText('The list is full.')
+    full = false
+    fireEvent.keyDown(panel, { key: 'Enter' })
+    await within(panel).findByLabelText('Made')
+    expect(within(panel).queryByText('The list is full.')).toBeNull()
+  })
+
+  it('makes a task once, though ↵ is pressed twice', async () => {
+    const server = withAi()
+    const panel = await suggested(server)
+    fireEvent.keyDown(panel, { key: 'Enter' })
+    fireEvent.keyDown(panel, { key: 'Enter' })
+    await within(panel).findByLabelText('Made')
+    expect(server.requests('POST tasks')).toHaveLength(1)
+  })
 })
 
 describe('starring and putting off tasks', () => {

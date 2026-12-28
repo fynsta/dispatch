@@ -461,6 +461,18 @@ describe('a new time', () => {
     expect(answered()).toBe('You said maybe · Change')
   })
 
+  it('stays open when it couldn’t be proposed', async () => {
+    const server = show()
+    server.on('GET free-times', () => [])
+    server.on('POST rsvp/propose', () => {
+      throw new Error('Mailbox full')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a new time…' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Enter' })
+    await screen.findByText('Mailbox full')
+    expect(screen.getByRole('button', { name: /^Propose ↵/ })).toBeEnabled()
+  })
+
   it('moves the end with the start, as the editor does', async () => {
     const server = show()
     server.on('GET free-times', () => [])

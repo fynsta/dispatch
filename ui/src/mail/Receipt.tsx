@@ -1,6 +1,7 @@
 import { MailCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
+import { useWork } from '../useWork'
 import { t } from '../i18n'
 import { subjectOf } from './threads'
 import { describe } from '../times'
@@ -15,23 +16,15 @@ const autoSent = new Set<string>()
 export function ReceiptAsk({ summary, message }: { summary: Summary; message: Message }) {
   const asks = message.asksReceipt!
   const [how, setHow] = useState(answered.get(summary.id))
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState('')
+  const { busy: sending, error, run } = useWork()
 
-  async function answer(send: boolean, automatically = false) {
-    setSending(true)
-    setError('')
-    try {
+  const answer = (send: boolean, automatically = false) =>
+    run(async () => {
       await call('POST /api/receipt', { accountId: summary.accountId, folder: summary.folder, uid: summary.uid, send, automatically })
       const done = send ? 'sent' : 'refused'
       answered.set(summary.id, done)
       setHow(done)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setSending(false)
-    }
-  }
+    })
 
   useEffect(() => {
     if (!asks.auto || answered.has(summary.id) || autoSent.has(summary.id)) return

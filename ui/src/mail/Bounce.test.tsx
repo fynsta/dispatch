@@ -74,6 +74,18 @@ describe('mail that came back', () => {
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
   })
 
+  it('says why a booking couldn’t be canceled', async () => {
+    const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
+    server.on('POST booking/cancel', () => {
+      throw new Error('The calendar can’t be reached.')
+    })
+    server.on('POST bounce/invitation', () => ({ ...EVENT, booking: 'abcdefghjk' }))
+    render(<BounceCard bounce={bounce({ invitation: { ...EVENT, booking: 'abcdefghjk' } })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    expect(await screen.findByText('The calendar can’t be reached.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeEnabled()
+  })
+
   it('asks again for the event', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('POST bounce/invitation', () => ({ ...EVENT, booking: 'abcdefghjk' }))

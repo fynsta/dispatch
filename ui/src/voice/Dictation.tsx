@@ -1,6 +1,7 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { call } from '../api'
+import { useWork } from '../useWork'
 import { size } from '../../../server/text/sizes.ts'
 import { commandOf, fitted, withNames, type Command } from './spoken'
 import { LANGUAGES, locale, t, tn, tx } from '../i18n'
@@ -287,27 +288,24 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
 
 function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceState | undefined; onVoice: (voice: VoiceState) => void; onSetup?: () => void }) {
   const { got, start, stop } = useDownload()
-  const [error, setError] = useState('')
+  const { error, run } = useWork()
   const problem = d.problem!
 
-  async function fetchModel(what: VoiceDownload, engine?: VoiceEngine) {
-    setError('')
-    try {
+  const fetchModel = (what: VoiceDownload, engine?: VoiceEngine) =>
+    run(async () => {
       if (engine) onVoice(await call('PUT /api/voice', { engine }))
       if (!(await start(what))) return
       onVoice(await call('GET /api/voice'))
       d.clear()
       d.start('language' in what ? what.language : undefined)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
+    })
 
-  async function useProvider() {
-    onVoice(await call('PUT /api/voice', { engine: 'provider' }))
-    d.clear()
-    onSetup?.()
-  }
+  const pickProvider = () =>
+    run(async () => {
+      onVoice(await call('PUT /api/voice', { engine: 'provider' }))
+      d.clear()
+      onSetup?.()
+    })
 
   const dismiss = (
     <button className="ghost small" onClick={() => (stop(), d.clear())}>
@@ -337,7 +335,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
           </button>
         )}
         {!got && (
-          <button className="ghost small" onClick={useProvider}>
+          <button className="ghost small" onClick={pickProvider}>
             {t('Use a speech provider')}
           </button>
         )}

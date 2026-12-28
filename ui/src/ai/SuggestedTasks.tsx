@@ -4,6 +4,7 @@ import { t, tx } from '../i18n'
 import { useListKeys } from '../listKeys'
 import { dueText } from '../tasks/tasks'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import type { Summary } from '../../../server/api/mail.ts'
 import type { TaskSuggestion } from '../../../server/api/ai.ts'
 
@@ -11,7 +12,7 @@ const ARROW_OF: Record<string, string> = { j: 'ArrowDown', k: 'ArrowUp' }
 
 export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { items: Summary[]; subject: string; onMake: (s: TaskSuggestion) => Promise<void>; onEdit: (s: TaskSuggestion) => void; onClose: () => void }) {
   const [suggestions, setSuggestions] = useState<TaskSuggestion[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { working, error, setError, run } = useWork<number>()
   const [picked, setPicked] = useState(0)
   const [made, setMade] = useState<Set<number>>(new Set())
   const panel = useRef<HTMLElement>(null)
@@ -21,14 +22,10 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
 
   async function make(i: number) {
     const s = suggestions?.[i]
-    if (!s || made.has(i)) return
-    try {
-      await onMake(s)
-      setMade((m) => new Set([...m, i]))
-      setPicked((p) => Math.min(p + 1, (suggestions?.length ?? 1) - 1))
-    } catch (e) {
-      setError((e as Error).message)
-    }
+    if (!s || working === i || made.has(i)) return
+    if (!(await run(() => onMake(s), i))) return
+    setMade((m) => new Set([...m, i]))
+    setPicked((p) => Math.min(p + 1, suggestions.length - 1))
   }
 
   const move = useListKeys({ count: suggestions?.length ?? 0, index: picked, onIndex: setPicked })

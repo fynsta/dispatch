@@ -95,6 +95,18 @@ describe('WritingSettings', () => {
       expect(server.requests('DELETE templates/t1')).toHaveLength(1)
       expect(onTemplates).toHaveBeenLastCalledWith([])
     })
+
+    it('says why one couldn’t be renamed', async () => {
+      const server = new FakeServer({ accounts }).install()
+      server.on('PATCH templates/t1', () => {
+        throw new Error('The disk is full.')
+      })
+      const { onTemplates, user } = setup({}, [template()])
+      await user.type(screen.getByLabelText('Template name'), '-2027')
+      await user.tab()
+      expect(await screen.findByText('The disk is full.')).toBeInTheDocument()
+      expect(onTemplates).not.toHaveBeenCalled()
+    })
   })
 
   it('turns spelling off and on at once, on unless set off', async () => {

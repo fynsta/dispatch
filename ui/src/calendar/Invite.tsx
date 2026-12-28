@@ -5,6 +5,7 @@ import { dayOf } from '../../../server/text/dates.ts'
 import { call, itemOf } from '../api'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { listed, locale, number, t, tn, tx } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { clock, dayText, dayWithin, describe, spanText, spanWithinDay, startDate } from '../times'
@@ -124,8 +125,7 @@ export function InviteCard({
   const [proposed, setProposed] = useFollowing(invite.proposed)
   const [proposing, setProposing] = useState(false)
   const [changing, setChanging] = useState(false)
-  const [sending, setSending] = useState<string | null>(null)
-  const [error, setError] = useState('')
+  const { busy: sending, error, run } = useWork()
   const versions = versionsOf(invite)
   const over = isOver(versions.after)
   const answerable = askable(invite) && !over && !invite.change?.cancelled && !isOwn(invite.organizer)
@@ -135,33 +135,20 @@ export function InviteCard({
 
   async function rsvp(to: Rsvp, tell: boolean) {
     const previous = answer
-    setSending(to)
     setAnswer(to)
-    setError('')
-    try {
-      await call('POST /api/rsvp', { ...itemOf(summary), answer: to, tell })
-      setChanging(false)
-      onAnswered?.()
-    } catch (e) {
-      setAnswer(previous)
-      setError((e as Error).message)
-    } finally {
-      setSending(null)
-    }
+    if (!(await run(() => call('POST /api/rsvp', { ...itemOf(summary), answer: to, tell })))) return setAnswer(previous)
+    setChanging(false)
+    onAnswered?.()
   }
 
-  async function propose(time: Span, comment: string) {
-    setError('')
-    try {
+  const propose = (time: Span, comment: string) =>
+    run(async () => {
       const done = await call('POST /api/rsvp/propose', { ...itemOf(summary), ...time, comment })
       setAnswer(done.answer)
       setProposed(time)
       setProposing(false)
       setChanging(false)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
+    })
 
   if (invite.cancelled) return <CancelledCard invite={invite} onShow={onShow} onRemove={onRemove} gone={gone} />
   if (invite.method === 'COUNTER') return <ProposalCard invite={invite} summary={summary} clashes={clashes} onShow={onShow} />
@@ -188,7 +175,7 @@ export function InviteCard({
       actions={
         answering ? (
           <div className="invite-respond">
-            <GoingButtons answer={answer} organizer={invite.organizer} disabled={sending !== null} onAnswer={rsvp} />
+            <GoingButtons answer={answer} organizer={invite.organizer} disabled={sending} onAnswer={rsvp} />
             {timed && (
               <button className="link" aria-expanded={proposing} onClick={() => setProposing(!proposing)}>
                 {t('Propose a new time…')}
@@ -377,18 +364,12 @@ const PROPOSED = phrase('New time proposed')
 
 function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; summary: Summary; clashes: Occurrence[]; onShow?: (invite: Invite) => void }) {
   const [outcome, setOutcome] = useFollowing(invite.outcome ?? null)
-  const [error, setError] = useState('')
+  const { error, run } = useWork()
   const who = invite.proposer && displayName(invite.proposer)
 
   async function answer(move: boolean) {
     setOutcome(move ? 'moved' : 'kept')
-    setError('')
-    try {
-      await call('POST /api/proposal', { ...itemOf(summary), move })
-    } catch (e) {
-      setOutcome(null)
-      setError((e as Error).message)
-    }
+    if (!(await run(() => call('POST /api/proposal', { ...itemOf(summary), move })))) setOutcome(null)
   }
 
   return (

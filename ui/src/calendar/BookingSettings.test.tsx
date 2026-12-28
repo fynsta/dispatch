@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BookingSettings } from './BookingSettings'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
@@ -10,13 +10,16 @@ const CALENDARS = [
   { id: 'holidays', name: 'Holidays', source: 'a', hidden: true },
 ] as CalendarInfo[]
 let saved: unknown[]
+let refused: string | null
 beforeEach(() => {
   saved = []
+  refused = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       const path = String(url).replace(/^\/api\//, '')
       const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (refused && init?.method === 'PUT') return new Response(JSON.stringify({ error: refused }), { status: 500, headers: { 'content-type': 'application/json' } })
       if (path === 'booking' && init?.method === 'PUT') return (saved.push(JSON.parse(String(init.body))), json({}))
       if (path === 'booking')
         return json({
@@ -51,6 +54,16 @@ describe('Busy in', () => {
     fireEvent.click(box('Side project'))
     await settle()
     expect(saved.at(-1)).toEqual({ busy: { holidays: true } })
+  })
+
+  it('says why a change wasn’t saved, and takes it back', async () => {
+    refused = 'The disk is full.'
+    render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
+    fireEvent.click(await screen.findByRole('switch', { name: 'Side project' }))
+    expect(screen.getByRole('switch', { name: 'Side project' })).not.toBeChecked()
+    expect(await screen.findByText('The disk is full.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Side project' })).toBeChecked())
+    expect(screen.getByText('The disk is full.')).toBeInTheDocument()
   })
 })
 

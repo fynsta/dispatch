@@ -2,6 +2,7 @@ import { MailX } from 'lucide-react'
 import { useState } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { t, tn } from '../i18n'
 import { spanText } from '../times'
 import { Note } from '../components/Note'
@@ -32,9 +33,8 @@ type Props = {
 }
 
 export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
-  const [cancelling, setCancelling] = useState(false)
+  const { busy: cancelling, error, run } = useWork()
   const [cancelled, setCancelled] = useState(false)
-  const [error, setError] = useState('')
   const [one] = bounce.recipients
   const many = bounce.recipients.length > 1
   const title = notDelivered(bounce, { t, tn })
@@ -44,18 +44,11 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
   const booked = Boolean(invitation?.booking)
   const event = invitation && { summary: invitation.summary || t('Untitled event'), when: spanText(invitation, { inSentence: true }) }
 
-  async function cancel() {
-    setCancelling(true)
-    setError('')
-    try {
+  const cancel = () =>
+    run(async () => {
       await call('POST /api/booking/cancel', { token: invitation!.booking!, untold: bounce.recipients.map((r) => r.address) })
       setCancelled(true)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setCancelling(false)
-    }
-  }
+    })
 
   const actions = [
     invitation && booked && !cancelled && (
