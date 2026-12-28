@@ -1,8 +1,8 @@
 import { ChevronRight, Keyboard, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { t, tx } from '../i18n'
-import { changesOf, clash, clashes, commanded, sameKeys, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
-import { DEFAULT_KEYMAP, findsShortcut, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
+import { changesOf, clash, clashes, commanded, isGlobal, sameKeys, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
+import { DEFAULT_KEYMAP, findsShortcut, keymapOf, keyOf, refused, refusedGlobally, shown as asShown, spokenKey } from '../keys'
 import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
 import { SheetSearch } from '../components/SheetSearch'
@@ -71,7 +71,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
 
   function give({ id, replacing }: Recording, key: string) {
     setRecording(null)
-    const why = refused(key)
+    const why = isGlobal(id) ? refusedGlobally(key) : refused(key)
     if (why) return setNotice(why)
     const mine = keysOf(id)
     if (mine.includes(key) && key !== replacing) return setNotice(t('{key} is already {name}’s', { key: spokenKey(key), name: label(id) }))
@@ -94,7 +94,7 @@ export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Key
     const key = keyOf(e.nativeEvent)
     if (!key) return
     if (recording.first) return give(recording, `${recording.first} ${key}`)
-    if (commanded(key) || key.includes('⌥') || key.length > 2) return give(recording, key)
+    if (isGlobal(recording.id) || commanded(key) || key.includes('⌥') || key.length > 2) return give(recording, key)
     setRecording({ ...recording, first: key })
     if (!Object.values(keymap).flat().some((k) => k.startsWith(`${key} `))) wait.current = setTimeout(() => give(recording, key), SEQUENCE_WAIT)
   }

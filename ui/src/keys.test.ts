@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clashes, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
-import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown } from './keys'
+import { clashes, globalKeysOf, keymap, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
+import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, refusedGlobally, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
 
@@ -60,6 +60,25 @@ describe('the keymap', () => {
 
   it('gives no shortcut a key it refuses', () => {
     expect(SHORTCUTS.flatMap((s) => s.keys).filter((key) => refused(key))).toEqual([])
+  })
+
+  it('has the keys that work from any app, which hold two of ⌘, ⌃ and ⌥ and are no sequence', () => {
+    expect(globalKeysOf(DEFAULT_KEYMAP)).toEqual(['⌃⌥B'])
+    expect(globalKeysOf(keymapOf({ capture: ['⌃⌥B', '⌥⌘N', '⌃⇧⌘↵', '⌃⌥F5'] }))).toEqual(['⌃⌥B', '⌥⌘N', '⌃⇧⌘↵', '⌃⌥F5'])
+    expect(globalKeysOf(keymapOf({ capture: ['B', '⌥N', '⌘Z', '⇧⌘S', '⌃⌥G B', '⌥⌘ü'] }))).toEqual([])
+    expect(globalKeysOf(keymapOf({ capture: [] }))).toEqual([])
+  })
+
+  // On Windows Ctrl+Alt is AltGr, and AltGr+B types { on Hungarian, Czech and Polish keyboards.
+  it('has a key off the Mac that also holds ⇧', () => {
+    expect(globalKeysOf(keymap({}, false))).toEqual(['⌥⇧⌘B'])
+  })
+
+  it('refuses a key that can’t work from any app', () => {
+    expect(refusedGlobally('⌃⌥B')).toBeUndefined()
+    for (const key of ['B', '⇧B', '⌥N', '⌘Z', '⇧⌘S', '⌃S']) expect(refusedGlobally(key)).toBe(`${key} needs two of ⌘, ⌃ and ⌥ to work from any app`)
+    expect(refusedGlobally('⌥⌘ü')).toBe('⌥⌘ü can’t work from any app')
+    expect(refusedGlobally('⌘Q')).toBe('⌘Q is the Mac’s')
   })
 
   it('finds the shortcut a key runs where it is pressed', () => {
@@ -160,6 +179,7 @@ describe('off the Mac', () => {
     expect(shown('No folders yet; ⌘K → New folder makes one.', 'linux')).toBe('No folders yet; Ctrl+K → New folder makes one.')
     expect(shown('G I', 'windows')).toBe('G I')
     expect(shown('⌘K', 'mac')).toBe('⌘K')
+    expect(shown('⌘', 'windows')).toBe('Ctrl')
   })
 
   it('hides the sidebar with Ctrl+Shift+S, and refuses Alt+F4', async () => {
@@ -173,6 +193,8 @@ describe('off the Mac', () => {
       for (const [id, ks] of defaults) for (const key of ks) expect(clashes(keys.DEFAULT_KEYMAP, id, key)).toEqual([])
       expect(keys.refused('⌥F4')).toBe('Alt+F4 is the system’s')
       expect(keys.refused('⌘Q')).toBe('Ctrl+Q is the system’s')
+      expect(keys.DEFAULT_KEYMAP.capture.map((key) => keys.refusedGlobally(key))).toEqual([undefined])
+      expect(keys.refusedGlobally('⇧B')).toBe('Shift+B needs two of Ctrl, Win and Alt to work from any app')
     } finally {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       vi.resetModules()

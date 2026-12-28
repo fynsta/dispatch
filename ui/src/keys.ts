@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect } from 'react'
-import { byId, keymap, spelledKey, type Keymap } from '../../server/keys.ts'
+import { byId, holdsTwo, keymap, mayBeGlobal, spelledKey, type Keymap } from '../../server/keys.ts'
 import { hasWords } from '../../server/text/fold.ts'
 import { t } from './i18n'
 import { mac, system } from './platform'
@@ -17,6 +17,13 @@ export function refused(key: string): string | undefined {
   const vars = { key: shown(first) }
   if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first === 'Tab' || first === '⇧Tab' || ZOOM.includes(first)) return t('{key} always does what it does', vars)
   return mac ? t('{key} is the Mac’s', vars) : t('{key} is the system’s', vars)
+}
+
+export function refusedGlobally(key: string): string | undefined {
+  const why = refused(key)
+  if (why || mayBeGlobal(key)) return why
+  const vars = { key: spokenKey(key), command: shown('⌘'), control: shown('⌃'), option: shown('⌥') }
+  return holdsTwo(key) ? t('{key} can’t work from any app', vars) : t('{key} needs two of {command}, {control} and {option} to work from any app', vars)
 }
 
 // Chromium sets isComposing, and keyCode 229 whatever the key.
@@ -90,7 +97,7 @@ export function composerKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 
 export function shown(text: string, on = system): string {
   if (on === 'mac') return text
   const modifiers = { '⌘': 'Ctrl', '⌃': on === 'windows' ? 'Win' : 'Super', '⌥': 'Alt', '⇧': 'Shift' }
-  return text.replace(/[⌃⌥⇧⌘]+(?:Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (written) => spelledKey(written, modifiers))
+  return text.replace(/[⌃⌥⇧⌘]+(?:Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.|$)/gu, (written) => spelledKey(written, modifiers))
 }
 
 export const spokenKey = (key: string) => {

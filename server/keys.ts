@@ -2,7 +2,7 @@ import { phrase } from './text/i18n.ts'
 import type { Switched } from './sections.ts'
 
 export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'
-type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
+type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched; global?: true }
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
@@ -93,6 +93,7 @@ export const SHORTCUTS: Shortcut[] = [
   actAnywhere('undo', phrase('Undo'), 'Z', '⌘Z'),
   act('compose', phrase('Compose'), 'C'),
   actAnywhereIn('calendar')('new-event', phrase('New event'), 'B'),
+  { ...actAnywhereIn('calendar')('capture', phrase('New event, from any app'), '⌃⌥B'), global: true },
   actAnywhereIn('tasks')('new-task', phrase('New task'), '⇧T'),
   actAnywhereIn('people')('new-contact', phrase('New contact'), '⇧P'),
   shortcut(phrase('Act'), MAIL, 'tasks')('task', phrase('Task from this conversation'), 'T'),
@@ -256,8 +257,8 @@ const FIXED: Record<Place, Record<string, string>> = {
   people: arrowsFor('people-'),
 }
 
-// Ctrl+Windows is reserved by the system.
-const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [] }
+// Ctrl+Windows is reserved by the system, and Ctrl+Alt is AltGr there, which types { with B on some keyboards.
+const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [], capture: ['⌥⇧⌘B'] }
 
 export const extensionShortcut = (extension: string, command: string) => `extension ${extension} ${command}`
 export const isExtensionShortcut = (id: string) => id.startsWith('extension ')
@@ -274,7 +275,7 @@ export function spelledKey(key: string, modifiers: Record<Modifier, string>, nam
   const held = /^[⌃⌥⇧⌘]*/u.exec(key)![0]
   const rest = key.slice(held.length)
   const words: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', ...names }
-  return [...Object.entries(modifiers).filter(([mod]) => held.includes(mod)).map(([, word]) => word), words[rest] ?? rest].join('+')
+  return [...Object.entries(modifiers).filter(([mod]) => held.includes(mod)).map(([, word]) => word), words[rest] ?? rest].filter(Boolean).join('+')
 }
 
 export const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])
@@ -304,3 +305,10 @@ export function shortcutFor(keymap: Keymap, key: string, ...places: Place[]): st
 }
 
 export const commanded = (key: string): boolean => /[⌘⌃]/.test(key)
+
+export const holdsTwo = (key: string): boolean => /^[⌃⌥⇧⌘]*/u.exec(key)![0].replace('⇧', '').length > 1
+// Electron names no key for a letter such as ü.
+const hasElectronName = (key: string) => /^[⌃⌥⇧⌘]*(?:[!-~]|[↵⌫⌦←→↑↓]|\w{2,})$/u.test(key)
+export const mayBeGlobal = (key: string): boolean => holdsTwo(key) && hasElectronName(key)
+export const isGlobal = (id: string): boolean => Boolean(byId.get(id)?.global)
+export const globalKeysOf = (keymap: Keymap): string[] => SHORTCUTS.filter((s) => s.global).flatMap((s) => keymap[s.id]).filter(mayBeGlobal)

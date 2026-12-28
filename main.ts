@@ -13,6 +13,7 @@ import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
 import { forget, tell } from './desktop/connections.ts'
+import { globalKeys } from './desktop/globalKeys.ts'
 import { menuBar } from './desktop/menu.ts'
 import { trayItem, unreadDot, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
@@ -123,10 +124,17 @@ function show(event?: ServerEvent | null) {
   if (event) server.tell(event, mains.get(window))
 }
 
+const overOtherApps = () => mac && app.focus({ steal: true })
+
 function bringForward() {
-  if (mac) app.focus({ steal: true })
+  overOtherApps()
   show()
 }
+
+const captureKeys = globalKeys(() => {
+  overOtherApps()
+  deliver({ type: 'command', id: 'capture' })
+})
 
 const zoom = keptZoom(() => join(app.getPath('userData'), 'zoom.json'))
 
@@ -266,6 +274,7 @@ async function installCommand() {
 let loggedOut = false
 app.on('will-quit', (event) => {
   removePreviews()
+  captureKeys.set([])
   if (server) for (const [name, as, secret] of connections()) forget(app.getPath('userData'), name, as, secret)
   if (loggedOut || !server) return
   event.preventDefault()
@@ -311,6 +320,7 @@ app.whenReady().then(async () => {
           theme: (theme) => (nativeTheme.themeSource = theme),
           updates,
           keys: menu.keys,
+          globalKeys: captureKeys.set,
           menuBar: tray.enable,
           fitPopover: tray.fit,
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), tray.menu()),

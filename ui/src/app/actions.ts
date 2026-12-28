@@ -181,6 +181,8 @@ function keyHere(id: string, s: ActionScope) {
   return s.data.keymap[shown]?.find((key) => shortcutFor(s.data.keymap, key, ...places) === shown)
 }
 
+const openEventLine = (s: ActionScope) => s.calendar.dialogs.actions.create()
+
 const inSection = (section: SectionId, group: string, label: (id: string) => string) => (id: string): Action => ({
   group,
   label: () => label(id),
@@ -237,9 +239,10 @@ const ACTION_BY_ID: Record<string, Action> = {
     run: (s) => {
       const mail = mailRead(s)
       if (mail) s.calendar.eventFrom(mail, s.people.peopleHere)
-      else s.calendar.dialogs.actions.create()
+      else openEventLine(s)
     },
   },
+  capture: { group: CALENDAR, label: () => labelOf('capture'), available: (s) => s.calendar.calendarOn, run: openEventLine },
   'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar…'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
   'new-task': { group: TASKS, label: () => t('New task…'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
   task: onTargets('task', TASKS),

@@ -2540,6 +2540,7 @@ describe('the Mac app', () => {
       login: { on: vi.fn(() => false), set: vi.fn() },
       theme: vi.fn(),
       menuBar: vi.fn(),
+      globalKeys: vi.fn(),
       fitPopover: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
@@ -2553,12 +2554,14 @@ describe('the Mac app', () => {
     let app
     let themeAtStart
     let menuBarAtStart
+    let globalKeysAtStart
 
     beforeAll(async () => {
       const listen = vi.spyOn(Server.prototype, 'listen')
       const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
       themeAtStart = [...desktop.theme.mock.calls]
       menuBarAtStart = [...desktop.menuBar.mock.calls]
+      globalKeysAtStart = [...desktop.globalKeys.mock.calls]
       app = {
         server: listen.mock.contexts[0],
         base: new URL(started.url).origin,
@@ -2962,6 +2965,22 @@ describe('the Mac app', () => {
       desktop.menuBar.mockClear()
       await call('settings', { undoSend: 10 })
       expect(desktop.menuBar).not.toHaveBeenCalled()
+    })
+
+    it('has the keys that work from any app as Settings has them, and none with the calendar off', async () => {
+      expect(globalKeysAtStart).toEqual([[[process.platform === 'darwin' ? '⌃⌥B' : '⌥⇧⌘B']]])
+      await call('settings', { keys: { capture: ['⌥⌘N', '⌃⌥N'] } })
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith(['⌥⌘N', '⌃⌥N'])
+      await call('settings', { calendar: false })
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith([])
+      await call('settings', { calendar: true })
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith(['⌥⌘N', '⌃⌥N'])
+      await call('settings', { keys: { capture: [] } })
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith([])
+      desktop.globalKeys.mockClear()
+      await call('settings', { undoSend: 10 })
+      expect(desktop.globalKeys).not.toHaveBeenCalled()
+      await call('settings', { keys: {} })
     })
 
     it('shows an attachment in Quick Look', async () => {

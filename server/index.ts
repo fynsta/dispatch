@@ -7,6 +7,7 @@ import { onSettingsChanged, settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import { bookingPages as servePages } from './calendar/bookingapp.ts'
 import * as link from './link.ts'
+import { globalKeysOf, keymap } from './keys.ts'
 import { eventStream } from './eventStream.ts'
 import * as log from './log.ts'
 import { setPlatform, type Platform } from './platform.ts'
@@ -93,9 +94,10 @@ export async function startServer({
   for (const id of cache.keptAccounts()) if (!findAccount(id)) cache.forget(id)
   listAccounts().forEach((account: MailAccount) => log.info('account', servers(account)))
   const shownByApp = (changes: object) => {
-    const { appearance, keys, menuBar, language } = settings()
+    const { appearance, keys, calendar, menuBar, language } = settings()
     if ('appearance' in changes) desktop?.theme?.(appearance.theme)
     if ('keys' in changes) desktop?.keys?.(keys)
+    if ('keys' in changes || 'calendar' in changes) desktop?.globalKeys?.(calendar ? globalKeysOf(keymap(keys ?? {}, process.platform === 'darwin')) : [])
     if ('menuBar' in changes) desktop?.menuBar?.(menuBar)
     if ('language' in changes) (setLanguage(language), desktop?.language?.(language))
   }
