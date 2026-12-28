@@ -47,7 +47,7 @@ function inlineText(text: string): string {
 
 const ADDRESS_OR_ESCAPE = new RegExp(String.raw`(${URL_PATTERN})|\\(${ESCAPABLE})`, 'g')
 
-export const plainOf = (markdown: string | null | undefined) =>
+export const withoutEscapes = (markdown: string | null | undefined) =>
   (markdown ?? '').replace(ADDRESS_OR_ESCAPE, (whole, address, escaped) => address ?? escaped)
 
 export type Line = { text: string; align: Align | null }

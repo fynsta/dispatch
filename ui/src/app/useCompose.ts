@@ -256,8 +256,7 @@ export function useCompose({
       if (!accountId) return
       const from = accountId === kept ? keptFrom : undefined
       const draft = newDraft(accountId, from)
-      const text = fields.to ? withFirstName(fields.text, fields.to) : fields.text
-      const started = { ...draft, ...fields, text: text + draft.text }
+      const started = { ...draft, ...fields, text: withFirstName(fields.text, fields.to) + draft.text }
       if (composing) openWindow(started)
       else showDraft({ draft: started })
     } catch (e) {

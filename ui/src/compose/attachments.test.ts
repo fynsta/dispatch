@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { blankDraft } from './drafts'
-import { filesToShed } from './largest'
+import { filesToShed } from './attachments'
 
 it('sheds no more files than it takes when a size is unknown', () => {
   const file = (filename: string, bytes: number, size = bytes) => ({ filename, contentType: 'application/pdf', size, content: 'A'.repeat((bytes * 4) / 3) })

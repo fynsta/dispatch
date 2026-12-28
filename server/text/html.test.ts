@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { htmlToText, wordsOfHtml } from './html.ts'
 import { htmlToMarkdown, notesToMarkdown } from './htmlToMarkdown.ts'
 import { quoteOf } from '../mail/drafts.ts'
-import { firstLineOf, linkMarkdown, pictureMarkdown, plainOf } from './markdown.ts'
+import { firstLineOf, linkMarkdown, pictureMarkdown, withoutEscapes } from './markdown.ts'
 import { inlineToHtml, isFormatted, markdownToHtml } from './markdownToHtml.ts'
 import { htmlIfFormatted, messageHtml } from '../mail/messageHtml.ts'
 
@@ -126,7 +126,7 @@ describe('isFormatted', () => {
     expect(htmlIfFormatted('Yes', '<p>Anna wrote:</p>')).toContain('Anna wrote:')
     expect(htmlIfFormatted('Yes')).toBeNull()
     expect(isFormatted('\\*not italic\\* and > 2\\. Mai')).toBe(false)
-    expect(plainOf('\\*not italic\\*, C:\\\\Users, https://example.com/\\_a')).toBe('*not italic*, C:\\Users, https://example.com/\\_a')
+    expect(withoutEscapes('\\*not italic\\*, C:\\\\Users, https://example.com/\\_a')).toBe('*not italic*, C:\\Users, https://example.com/\\_a')
   })
 })
 

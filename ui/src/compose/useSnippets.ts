@@ -63,8 +63,6 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
     if (typed?.name !== typing?.name) setChoice(0)
   }
 
-  const addressed = (text: string, to: string) => (to ? withFirstName(text, to) : text)
-
   function replaceTyped({ start, end }: Typing, markdown: string, rest: (d: Draft) => Partial<Draft> = () => ({})) {
     const text = fittingAt(latest.current.text.slice(0, start), markdown)
     setDraft((d) => ({ ...d, ...rest(d), text: d.text.slice(0, start) + text + d.text.slice(end) }))
@@ -75,7 +73,7 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
     if (!at) return
     setTyping(null)
     if ('template' in offer) return applyTemplate(offer.template.id, at)
-    replaceTyped(at, 'emoji' in offer ? offer.emoji.char : addressed(offer.snippet.text, draft.to))
+    replaceTyped(at, 'emoji' in offer ? offer.emoji.char : withFirstName(offer.snippet.text, draft.to))
   }
 
   async function applyTemplate(id: string, at: Typing) {
@@ -86,7 +84,7 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
       return setError((e as Error).message)
     }
     if (template.cc || template.bcc) showCopies()
-    replaceTyped(at, addressed(template.text, latest.current.to || template.to), (d) => ({
+    replaceTyped(at, withFirstName(template.text, latest.current.to || template.to), (d) => ({
       to: d.to || template.to,
       cc: d.cc || template.cc,
       bcc: d.bcc || template.bcc,

@@ -73,7 +73,8 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
   const list = (field: Parameters<typeof peopleIn>[0]) => peopleIn(field).filter((entry) => entry.address).map(formatPerson).join(', ')
   const from = parsed.from?.value[0]?.address?.toLowerCase()
   const elsewhere = draftOfHtml(parsed.html)
-  const header = (name: string) => parsed.headers?.get(name)
+  const quote = quoteOf(parsed.html) || elsewhere?.quote
+  const header = (name: string) => String(parsed.headers?.get(name) ?? '')
   return {
     accountId: account.id,
     ...(from && from !== account.email && { from }),
@@ -84,9 +85,9 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
     text: elsewhere ? elsewhere.text : (parsed.text ?? '').replace(/\n$/, ''),
     inReplyTo: parsed.inReplyTo,
     references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
-    ...(header('x-forwarded-message-id') && { forwarding: String(header('x-forwarded-message-id')) }),
+    ...(header('x-forwarded-message-id') && { forwarding: header('x-forwarded-message-id') }),
     ...(header('disposition-notification-to') && { receipt: true }),
-    ...(isTime(String(header('x-dispatch-remind') ?? '')) && { remind: String(header('x-dispatch-remind')) }),
+    ...(isTime(header('x-dispatch-remind')) && { remind: header('x-dispatch-remind') }),
     ...(header('x-dispatch-sign') && { sign: header('x-dispatch-sign') === 'yes' }),
     attachments: parsed.attachments
       .filter((attachment) => !attachment.related || (attachment.cid && parsed.text?.includes(`cid:${attachment.cid}`)))
@@ -97,8 +98,7 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
         content: attachment.content.toString('base64'),
         ...(attachment.related && { cid: attachment.cid }),
       })),
-    ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
-    ...(elsewhere?.quote && { quote: elsewhere.quote }),
+    ...(quote && { quote }),
     ...(parsed.security?.encrypted?.ok && { encrypt: true }),
     saved: { accountId: account.id, folder, uid: Number(uid), ...(uidvalidity && { uidvalidity }) },
   }

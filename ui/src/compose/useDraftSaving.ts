@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
-import { signatureFor } from './signatures'
+import { signatureBlockOf } from './signatures'
 import { ownText } from './forgotten'
 import type { Draft, Saved } from '../../../server/api/compose.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
@@ -36,7 +36,7 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
     const answering = Boolean(initial.inReplyTo || initial.forwarding || initial.forward)
     const filledIn = initial.linked ?? (answering ? initial : undefined)
     const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || d[field] === filledIn?.[field]
-    const signature = signatureFor(signatures, d)
+    const signature = signatureBlockOf(signatures, d)
     const text = signature ? d.text.replace(signature, '') : d.text
     const own = (answering ? ownText(text) : text).trim()
     return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signature.trim() || !own || own === initial.linked?.text.trim())

@@ -16,7 +16,7 @@ import { ComposerFiles } from './ComposerFiles'
 import { ComposerNotes } from './ComposerNotes'
 import { ComposerAsk } from './ComposerAsk'
 import { ComposerFoot } from './ComposerFoot'
-import { ownEnd, signatureFor } from './signatures'
+import { ownEnd, signatureBlockOf } from './signatures'
 import type { Edit, RichText } from './editor/richText'
 import { nudgeKey } from './nudgeAsk'
 import { t } from '../i18n'
@@ -115,7 +115,7 @@ export function Composer(props: Props) {
   const { status, setStatus } = saving
   const security = useMessageSecurity({ accounts, draft, setDraft, setStatus })
   const { sendingAccount, canSign, toggleSign, toggleEncrypt, toggleProtect } = security
-  const signature = signatureFor(signatures, draft)
+  const signature = signatureBlockOf(signatures, draft)
   const writer = useWriteWithAi({ ai, draft, setDraft, signature, body, caret, names: peopleNamed })
   const { writing, openWriting } = writer
   const files = useComposerFiles({
@@ -213,7 +213,7 @@ export function Composer(props: Props) {
     onSendLater(d, at, saved)
   }
 
-  const going = () => saving.going(draft, withRecipientsName({ ...draft, ...security.sealing }))
+  const going = () => saving.going(draft, { ...draft, ...security.sealing, text: withFirstName(draft.text, draft.to || draft.cc || draft.bcc) })
 
   async function popOut() {
     if (!onPopOut) return
@@ -371,9 +371,4 @@ export function Composer(props: Props) {
       )}
     </div>
   )
-}
-
-function withRecipientsName(d: Draft) {
-  const recipients = d.to || d.cc || d.bcc
-  return recipients ? { ...d, text: withFirstName(d.text, recipients) } : d
 }

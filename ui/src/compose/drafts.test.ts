@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../../../server/text/markdownToHtml.ts'
 import { ownBy } from '../../../server/text/addresses.ts'
-import { blankDraft, forwardAllDraft, identityFor, replyAs, replyDraft, withFirstName } from './drafts'
+import { blankDraft, forwardAllDraft, forwardDraft, identityFor, replyAs, replyDraft, withFirstName } from './drafts'
 import { signatureBlock, signatureOf, swapSignature } from './signatures'
 import { keptTime } from '../times'
 import type { Account, Identity } from '../../../server/api/accounts.ts'
@@ -118,7 +118,7 @@ describe('replyDraft', () => {
     const secret = message({ security: { encrypted: { ok: true } } })
     const certified = { ...account, smime: { addresses: ['me@example.com'], sign: true } }
     expect(replyDraft('reply', secret, certified).encrypt).toBe(true)
-    expect(replyDraft('forward', secret, certified).encrypt).toBe(true)
+    expect(forwardDraft(secret, certified).encrypt).toBe(true)
     expect(replyDraft('reply', secret, account).encrypt).toBeUndefined()
     expect(replyDraft('reply', message(), certified).encrypt).toBeUndefined()
   })
@@ -126,14 +126,14 @@ describe('replyDraft', () => {
   it('does not add Re: or Fwd: twice, whatever their case', () => {
     expect(replyDraft('reply', message({ subject: 'RE: Lunch' }), account).subject).toBe('RE: Lunch')
     expect(replyDraft('all', message({ subject: 're: Lunch' }), account).subject).toBe('re: Lunch')
-    expect(replyDraft('forward', message({ subject: 'FWD: Lunch' }), account).subject).toBe('FWD: Lunch')
+    expect(forwardDraft(message({ subject: 'FWD: Lunch' }), account).subject).toBe('FWD: Lunch')
   })
 
   it('does not stack Re: or Fwd: on German prefixes', () => {
     for (const subject of ['AW: Lunch', 'Antwort: Lunch', 'SV: Lunch', 'Re[2]: Lunch', 'Re : Lunch']) expect(replyDraft('reply', message({ subject }), account).subject).toBe(subject)
-    for (const subject of ['WG: Lunch', 'FW: Lunch', 'TR: Lunch']) expect(replyDraft('forward', message({ subject }), account).subject).toBe(subject)
+    for (const subject of ['WG: Lunch', 'FW: Lunch', 'TR: Lunch']) expect(forwardDraft(message({ subject }), account).subject).toBe(subject)
     expect(replyDraft('reply', message({ subject: 'WG: Lunch' }), account).subject).toBe('Re: WG: Lunch')
-    expect(replyDraft('forward', message({ subject: 'AW: Lunch' }), account).subject).toBe('Fwd: AW: Lunch')
+    expect(forwardDraft(message({ subject: 'AW: Lunch' }), account).subject).toBe('Fwd: AW: Lunch')
     expect(replyDraft('reply', message({ subject: 'Reunion' }), account).subject).toBe('Re: Reunion')
   })
 
@@ -190,7 +190,7 @@ describe('replyDraft', () => {
 
   it('forwards the message under a header, to nobody yet', () => {
     const m = message()
-    const draft = replyDraft('forward', m, account, 'Sig')
+    const draft = forwardDraft(m, account, 'Sig')
     expect(draft.subject).toBe('Fwd: Lunch')
     expect(draft.to).toBe('')
     expect(draft.cc).toBe('')
@@ -213,7 +213,7 @@ describe('replyDraft', () => {
 
   it('forwards formatted mail as its HTML under the header', () => {
     const m = message({ html: '<p>Lunch at <b>noon</b>?</p>' })
-    const draft = replyDraft('forward', m, account)
+    const draft = forwardDraft(m, account)
     expect(draft.text).toBe('')
     expect(draft.quote).toBe(
       `<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(m)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><p>Lunch at <b>noon</b>?</p>`,
@@ -232,8 +232,7 @@ describe('replyDraft', () => {
   it('quotes and forwards plain text as written', () => {
     const lines = ['2. Mai passt', '*wichtig*', '# 3 Leute', '- ja', '> nein', '__init__ und C:\\_x', 'Siehe https://example.com/_a_ und ~~so~~ [1](2)']
     const m = message({ from: { name: '1. FC *Anna*', address: 'anna@example.com' }, subject: '**Lunch**', text: lines.join('\n') })
-    for (const kind of ['reply', 'forward'] as const) {
-      const draft = replyDraft(kind, m, account)
+    for (const [kind, draft] of Object.entries({ reply: replyDraft('reply', m, account), forward: forwardDraft(m, account) })) {
       const html = draft.quote ?? markdownToHtml(draft.text)
       expect(html, kind).not.toMatch(/<(?:ol|ul|li|em|strong|s|h\d)\b/)
       const shown = html.replace(/<a href="https:\/\/example.com\/_a_">https:\/\/example.com\/_a_<\/a>/, 'https://example.com/_a_').replace(/<[^>]*>/g, '')

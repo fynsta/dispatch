@@ -128,7 +128,13 @@ function append(to: Written, { markdown, text, anchors, textAnchors }: Written, 
   to.text += text
 }
 
-function lineIn(style: Style, pieces: Piece[], inCell: boolean): Written {
+function codeFence(text: string) {
+  const ticks = '`'.repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)) + 1)
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
+  return [ticks + pad, pad + ticks]
+}
+
+function lineIn(style: Style,pieces: Piece[], inCell: boolean): Written {
   const line = nothing()
   const open: { mark: Mark; opening: string }[] = []
   const closeTo = (depth: number) => {
@@ -148,11 +154,10 @@ function lineIn(style: Style, pieces: Piece[], inCell: boolean): Written {
     if (node.type === image) line.markdown += pictureMarkdown(node.attrs.alt, node.attrs.src)
     else if (node.type === hard_break) breakLine(line)
     else if (code) {
-      const ticks = '`'.repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)) + 1)
-      const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
-      line.markdown += ticks + pad
+      const [opening, closing] = codeFence(text)
+      line.markdown += opening
       write(text, pm)
-      line.markdown += pad + ticks
+      line.markdown += closing
     } else write(text, pm, syntaxIn(text, line.markdown, pieces[i + 1], { inLink: isLinked(pieces[i]), inCell }))
   })
   closeTo(0)
@@ -202,7 +207,7 @@ export function serialize(doc: Node): Written {
         out.markdown += x ? ' | ' : '| '
         cell.forEach((line, at, i) => {
           if (i) breakLine(out, CELL_LINE)
-          writeLine(line,pos + 1 + offset + 1 + inner + 1 + at + 1, true)
+          writeLine(line, pos + 1 + offset + 1 + inner + 1 + at + 1, true)
         })
       })
       out.markdown += ' |'
@@ -221,7 +226,7 @@ export function serialize(doc: Node): Written {
     else
       node.forEach((item, offset, i) => {
         const marker = node.type === ordered_list ? `${node.attrs.order + i}. ` : '- '
-        writeBlocks(item,pos + 1 + offset, (i ? rest : first) + marker, rest + ' '.repeat(marker.length))
+        writeBlocks(item, pos + 1 + offset, (i ? rest : first) + marker, rest + ' '.repeat(marker.length))
       })
   }
 

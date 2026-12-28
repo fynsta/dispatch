@@ -28,8 +28,7 @@ export function filesToShed(d: Draft, limit: number) {
   return shed
 }
 
-export const largestFile = (d: Draft) =>
-  filesSent(d).reduce<Attachment | undefined>((largest, a) => (!largest || bytesOf(a) > bytesOf(largest) ? a : largest), undefined)
+export const largestFile = (d: Draft): Attachment | undefined => filesSent(d).toSorted((a, b) => bytesOf(b) - bytesOf(a))[0]
 
 export const withoutFile = (d: Draft, file: Attachment): Draft => ({
   ...d,

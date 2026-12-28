@@ -112,9 +112,8 @@ function adoptSignatures(account: Account, sendAs: SendAs[]) {
 export async function pushSignatures(account: Account, before: Record<string, string>, after: Record<string, string>) {
   if (!providerOf(account).sendAs) return null
   const own = await sendAs(account)
-  const emails = [account.email, ...own.map((identity) => identity.email)].filter((email, index, all) => all.indexOf(email) === index)
   let failed = null
-  for (const email of emails) {
+  for (const email of new Set([account.email, ...own.map((identity) => identity.email)])) {
     const key = signatureKey(account, email)
     if ((before[key] ?? '') === (after[key] ?? '')) continue
     try {

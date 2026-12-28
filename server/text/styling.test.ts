@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstLineOf, plainOf, withoutTags } from './markdown.ts'
+import { firstLineOf, withoutEscapes, withoutTags } from './markdown.ts'
 import { isFormatted, markdownToHtml } from './markdownToHtml.ts'
 import { TEXT_COLORS, textColorIn } from './textcolors.ts'
 import { writtenToText } from './html.ts'
@@ -17,7 +17,7 @@ describe('underline and color', () => {
   it('leave other tags and escaped ones as text', () => {
     expect(markdownToHtml('<font color="puce">a</font> <b>b</b>')).not.toMatch(/<(?!\/?p>)/)
     expect(markdownToHtml('\\<u>a\\</u>')).toBe('<p>&lt;u&gt;a&lt;/u&gt;</p>')
-    expect(plainOf('\\<u>a\\</u>')).toBe('<u>a</u>')
+    expect(withoutEscapes('\\<u>a\\</u>')).toBe('<u>a</u>')
   })
 
   it('leave no tags in plain text', () => {

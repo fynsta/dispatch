@@ -48,20 +48,19 @@ export function pasteFormattedText(view: EditorView, text: string, html: string)
 export function withTablesAsGrids(html: string) {
   if (!/<table\b/i.test(html) || html.includes('data-pm-slice')) return html
   const page = new DOMParser().parseFromString(html, 'text/html')
-  for (const table of page.querySelectorAll('table')) {
-    const own = (tags: string) => [...table.querySelectorAll(tags)].filter((part) => part.closest('table') === table)
-    const grid = gridOf(table)
-    table.before(...own('caption').map(asLine))
-    if (!grid) {
-      table.replaceWith(...own('td, th').map(asLine))
-      continue
-    }
-    table.toggleAttribute('data-header', hasHeader(grid))
-    own('tr').forEach((row, y) => row.replaceChildren(...grid[y]))
-    table.querySelectorAll('td, th').forEach(alignLineIn)
-    for (const block of table.querySelectorAll('ul, ol, li, blockquote, h1, h2, h3, h4, h5, h6')) block.replaceWith(asLine(block))
-  }
+  page.querySelectorAll('table').forEach(asGridOrLines)
   return [...page.head.querySelectorAll('style')].map((style) => style.outerHTML).join('') + page.body.innerHTML
+}
+
+function asGridOrLines(table: Element) {
+  const own = (tags: string) => [...table.querySelectorAll(tags)].filter((part) => part.closest('table') === table)
+  const grid = gridOf(table)
+  table.before(...own('caption').map(asLine))
+  if (!grid) return table.replaceWith(...own('td, th').map(asLine))
+  table.toggleAttribute('data-header', hasHeader(grid))
+  own('tr').forEach((row, y) => row.replaceChildren(...grid[y]))
+  table.querySelectorAll('td, th').forEach(alignLineIn)
+  for (const block of table.querySelectorAll('ul, ol, li, blockquote, h1, h2, h3, h4, h5, h6')) block.replaceWith(asLine(block))
 }
 
 function alignLineIn(cell: Element) {

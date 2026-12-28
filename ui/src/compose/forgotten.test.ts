@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { replyDraft } from './drafts'
+import { forwardDraft, replyDraft } from './drafts'
 import { signatureBlock } from './signatures'
 import { mentionsAttachment, ownText } from './forgotten'
 import { setLanguage } from '../i18n'
@@ -85,9 +85,9 @@ describe('mentionsAttachment', () => {
   })
 
   it('ignores a forwarded message', () => {
-    expect(mentionsAttachment(replyDraft('forward', message(), account).text)).toBe(false)
-    expect(mentionsAttachment(replyDraft('forward', message(), account, 'Me').text)).toBe(false)
-    expect(mentionsAttachment(`FYI, see attached.${replyDraft('forward', message(), account).text}`)).toBe(true)
+    expect(mentionsAttachment(forwardDraft(message(), account).text)).toBe(false)
+    expect(mentionsAttachment(forwardDraft(message(), account, 'Me').text)).toBe(false)
+    expect(mentionsAttachment(`FYI, see attached.${forwardDraft(message(), account).text}`)).toBe(true)
   })
 
   it('ignores a quoted reply and forward in German', () => {
@@ -96,7 +96,7 @@ describe('mentionsAttachment', () => {
       const reply = replyDraft('reply', message(), account, 'Me')
       expect(reply.text).toContain('schrieb Anna <anna@example.com>:')
       expect(mentionsAttachment(reply.text)).toBe(false)
-      const forward = replyDraft('forward', message(), account)
+      const forward = forwardDraft(message(), account)
       expect(forward.quote).toContain('Weitergeleitete Nachricht')
       expect(mentionsAttachment(forward.text)).toBe(false)
       expect(mentionsAttachment(`Anbei zur Info.${forward.text}`)).toBe(true)

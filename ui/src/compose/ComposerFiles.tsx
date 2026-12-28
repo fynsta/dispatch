@@ -3,7 +3,7 @@ import { AddedFileCard } from '../components/FileCard'
 import { locale, t, tn } from '../i18n'
 import { size } from '../../../server/text/sizes.ts'
 import { isPicture } from '../../../server/mail/filekinds.ts'
-import { filesOf } from './largest'
+import { filesOf } from './attachments'
 import { dataUrlOf } from '../files'
 import { FileViewer } from '../mail/FileViewer'
 import type { useComposerFiles } from './useComposerFiles'
@@ -19,29 +19,27 @@ type Props = {
 
 export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
   const { arriving, uploading, cloud, removeFile, openFileMenu, previewOf, viewing, stopViewing, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
+  const attached = filesOf(draft.attachments)
   const sizes = { size: size(total, { t, locale }), limit: size(limit, { t, locale }) }
   const offerLinks = canShare && !uploading.length && overLimit.length > 0
   return (
     <>
-      {(filesOf(draft.attachments).length > 0 || arriving.length > 0) && (
+      {(attached.length > 0 || arriving.length > 0) && (
         <div className="files">
           {arriving.map((name, i) => (
             <AddedFileCard key={`arriving ${i}`} file={{ filename: name, contentType: '', size: 0 }} busy={t('Attaching…')} />
           ))}
-          {draft.attachments.map(
-            (a, i) =>
-              !a.cid && (
-                <AddedFileCard
-                  key={i}
-                  file={a}
-                  picture={isPicture(a.contentType) ? dataUrlOf(a) : undefined}
-                  busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
-                  onLook={previewOf(a)}
-                  onRemove={() => removeFile(i)}
-                  onContextMenu={(e) => openFileMenu(e, i)}
-                />
-              ),
-          )}
+          {attached.map((a, i) => (
+            <AddedFileCard
+              key={i}
+              file={a}
+              picture={isPicture(a.contentType) ? dataUrlOf(a) : undefined}
+              busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
+              onLook={previewOf(a)}
+              onRemove={() => removeFile(a)}
+              onContextMenu={(e) => openFileMenu(e, a)}
+            />
+          ))}
           {total > 0 && (
             <span className={tooLarge ? 'files-total over' : 'files-total'}>
               {t('{size} of {limit}', sizes)}

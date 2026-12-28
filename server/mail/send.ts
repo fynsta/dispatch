@@ -28,7 +28,7 @@ import type { Draft } from '../api/compose.ts'
 import type { Server } from '../api/accounts.ts'
 import { markdownToHtml } from '../text/markdownToHtml.ts'
 import { htmlIfFormatted, sentFiles } from './messageHtml.ts'
-import { plainOf } from '../text/markdown.ts'
+import { withoutEscapes } from '../text/markdown.ts'
 import { isLoopback } from '../net/public-only.ts'
 import { saveToSent } from './drafts.ts'
 import { phrase } from '../text/i18n.ts'
@@ -107,7 +107,7 @@ function contentOf({ text, quote, attachments = [] }: Outgoing) {
     content: Buffer.from(content, 'base64'),
     ...(cid && { cid, contentDisposition: 'inline' as const }),
   }))
-  return { html, text: html ? [writtenToText(markdownToHtml(text)), htmlToText(quote)].filter(Boolean).join('\n\n') : plainOf(text), files: [...files, ...parts] }
+  return { html, text: html ? [writtenToText(markdownToHtml(text)), htmlToText(quote)].filter(Boolean).join('\n\n') : withoutEscapes(text), files: [...files, ...parts] }
 }
 
 export async function compose(account: MailAccount, draft: Outgoing, { keepBcc = false, forDrafts = false, encryptTo }: { keepBcc?: boolean; forDrafts?: boolean; encryptTo?: string[] } = {}): Promise<Buffer> {
@@ -300,10 +300,10 @@ async function sendSmtp(account: MailAccount, raw: Buffer, { from, recipients, t
 }
 
 function withBcc(raw: Buffer, bcc?: string) {
-  if (!addresses(bcc).length) return raw
+  if (!bcc || !addresses(bcc).length) return raw
   const node = new MimeNode()
   node.keepBcc = true
-  node.setHeader('Bcc', (bcc as string))
+  node.setHeader('Bcc', bcc)
   const line = (node.buildHeaders().match(/^Bcc:.*(?:\r\n[ \t].*)*/m) as RegExpMatchArray)[0]
   return Buffer.concat([Buffer.from(`${line}\r\n`), raw])
 }

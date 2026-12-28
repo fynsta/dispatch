@@ -13,7 +13,7 @@ export function swapSignature(text: string, before?: string, after?: string) {
 export const signatureOf = (signatures: Record<string, string>, accountId: string, from?: string) =>
   (from && signatures[`${accountId} ${from}`]?.trim()) || signatures[accountId]
 
-export const signatureFor = (signatures: Record<string, string>, d: Pick<Draft, 'accountId' | 'from'>) => signatureBlock(signatureOf(signatures, d.accountId, d.from))
+export const signatureBlockOf = (signatures: Record<string, string>, d: Pick<Draft, 'accountId' | 'from'>) => signatureBlock(signatureOf(signatures, d.accountId, d.from))
 
 export function ownEnd(text: string, signature: string) {
   const at = signature ? text.lastIndexOf(signature) : -1

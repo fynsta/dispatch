@@ -3,11 +3,10 @@ import { forwardedStart } from '../../../server/mail/quoting.ts'
 import { PICTURES } from '../../../server/text/markdown.ts'
 
 export function ownText(text: string) {
-  const lines = text.split('\n')
   const forward = forwardedStart(text)
-  const aboveForward = forward < 0 ? text : text.slice(0, forward)
-  const end = lines.findIndex((line) => /^--\s*$/.test(line))
-  const above = aboveForward.split('\n').slice(0, end < 0 ? undefined : end)
+  const lines = (forward < 0 ? text : text.slice(0, forward)).split('\n')
+  const signature = lines.findIndex((line) => /^--\s*$/.test(line))
+  const above = signature < 0 ? lines : lines.slice(0, signature)
   const quoted = (line?: string) => line?.trimStart().startsWith('>')
   return above
     .filter(

@@ -16,7 +16,7 @@ import type { Account } from '../../../server/api/accounts.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
-import { filesOf } from '../compose/largest'
+import { filesOf } from '../compose/attachments'
 import { subjectOf } from '../mail/threads'
 
 export const writingSection: SectionEntry = {

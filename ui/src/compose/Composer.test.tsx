@@ -6,7 +6,7 @@ import { recipientsIn } from '../../../test/recipients'
 import { framed } from '../../../test/frames'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { Composer } from './Composer'
-import { replyDraft } from './drafts'
+import { forwardDraft, replyDraft } from './drafts'
 import { signatureBlock } from './signatures'
 import type { RichText } from './editor/richText'
 import { parse } from '../typedTimes'
@@ -1496,7 +1496,7 @@ describe('write with AI', () => {
 
   it('gives the model the plain-text mail a forward passes on', async () => {
     const mail = { subject: 'Lunch', from: { name: 'Anna', address: 'anna@example.com' }, replyTo: [], to: [], cc: [], date: '2026-10-20T10:00:00.000Z', references: [], html: null, text: 'Can we meet on Thursday?', attachments: [], unsubscribe: 'none' }
-    const { server } = open(replyDraft('forward', mail as Message, me, 'Fynn'), { ai: true, signatures: { a1: 'Fynn' } })
+    const { server } = open(forwardDraft(mail as Message, me, 'Fynn'), { ai: true, signatures: { a1: 'Fynn' } })
     server.on('POST ai/write', () => new Response('{"text":"See below."}\n'))
     press(body(), 'j', { metaKey: true })
     press(line(), 'Enter')

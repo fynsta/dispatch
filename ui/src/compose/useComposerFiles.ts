@@ -9,7 +9,7 @@ import { useFilePicker } from '../useFilePicker'
 import { locale, t } from '../i18n'
 import { useAsked } from '../useCalled'
 import type { Edit, RichText } from './editor/richText'
-import { filesLimit, filesOf, filesSize, filesToShed, largestAccepted } from './largest'
+import { filesLimit, filesOf, filesSize, filesToShed, largestAccepted, withoutFile } from './attachments'
 import { size } from '../../../server/text/sizes.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Draft } from '../../../server/api/compose.ts'
@@ -82,7 +82,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
           const at = ownEnd(d.text)
           const above = d.text.slice(0, at).trimEnd()
           const line = `${linkMarkdown(file.filename, link)} (${size(file.size, { t, locale })})`
-          return { ...d, text: `${above}${above ? '\n\n' : ''}${line}${d.text.slice(at) || '\n'}`, attachments: d.attachments.filter((a) => a !== file) }
+          return withoutFile({ ...d, text: `${above}${above ? '\n\n' : ''}${line}${d.text.slice(at) || '\n'}` }, file)
         })
       } catch (e) {
         setUnshared({ error: e as ServerError, files: files.slice(i) })
@@ -95,7 +95,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   }
 
   const add = (added: Attachment[]) => setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
-  const removeFile = (at: number) => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, i) => i !== at) }))
+  const removeFile = (file: Attachment) => setDraft((d) => withoutFile(d, file))
 
   async function attach(list: FileList | File[] | null) {
     add(await Promise.all([...(list ?? [])].map(readFile)))
@@ -116,13 +116,13 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   }
 
   const { open, menu: fileMenu } = useContextMenu()
-  function openFileMenu(e: MouseEvent, at: number) {
-    const preview = previewOf(draft.attachments[at])
+  function openFileMenu(e: MouseEvent, file: Attachment) {
+    const preview = previewOf(file)
     open(e, [
       ...(preview ? [{ id: 'file-look', label: t('Preview'), group: '', keys: 'Space', run: preview }] : []),
-      { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => removeFile(at) },
-      ...(canShare && !uploading.includes(draft.attachments[at])
-        ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([draft.attachments[at]]) }]
+      { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => removeFile(file) },
+      ...(canShare && !uploading.includes(file)
+        ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([file]) }]
         : []),
     ])
   }

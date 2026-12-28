@@ -49,11 +49,26 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     setWriting({ mode: draft.text.slice(0, end).trim() ? 'rewrite' : draft.inReplyTo ? 'reply' : 'new', start: 0, end })
   }
 
+  function requestFor(instruction: string, { mode, start, end }: Writing, tidy: boolean): WriteRequest {
+    const { accountId, from, to, cc, subject, quote, inReplyTo, forwarding, forward, text } = draft
+    const original = quote || !(inReplyTo || forwarding || forward) ? '' : quotedBelow(text)
+    const own = text.slice(0, ownEnd(text, signature)).trimEnd()
+    return {
+      accountId, from, to, cc, subject, quote, instruction, tidy,
+      ...(original && { original }),
+      ...(inReplyTo && { inReplyTo }),
+      ...(forwarding && { forwarding }),
+      ...(tidy && { names: names() }),
+      replying: Boolean(inReplyTo),
+      text: mode === 'rewrite' || mode === 'selection' ? own : '',
+      selected: mode === 'selection' ? text.slice(start, end) : '',
+    }
+  }
+
   async function write(instruction: string, given: Writing | null = writing, tidy = false) {
     if (!given) return
     const { mode, start, end } = given
     const before = draft.text
-    const own = before.slice(0, ownEnd(before, signature)).trimEnd()
     const stop = (stopper.current = new AbortController())
     const fitting = (written: string) => fittingAt(before.slice(0, start), mode === 'selection' ? written : written.trim())
     const placed = (written: string) => before.slice(0, start) + fitting(written) + before.slice(end)
@@ -62,10 +77,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signature, body, caret, na
     setRunning(true)
     setWriteError(null)
     try {
-      const { accountId, from, to, cc, subject, quote, inReplyTo, forwarding } = draft
-      const original = quote || !(inReplyTo || forwarding || draft.forward) ? '' : quotedBelow(before)
-      const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), ...(inReplyTo && { inReplyTo }), ...(forwarding && { forwarding }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: names() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
-      await apiStream('POST /api/ai/write', asked, stop.signal, (text) => {
+      await apiStream('POST /api/ai/write', requestFor(instruction, given, tidy), stop.signal, (text) => {
         if (!text) return
         written += text
         setDraft((d) => ({ ...d, text: placed(written) }))
