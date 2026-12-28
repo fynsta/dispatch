@@ -744,6 +744,7 @@ export const GERMAN = {
     '{provider} hat Dispatch keinen Zugriff gegeben. Wenn du deinen Admin um Genehmigung gebeten hast, melde dich noch einmal an, sobald sie erteilt ist.',
   'Google hasn’t given Dispatch access to your mail. Sign in again and allow it to read, compose and send your email.':
     'Google hat Dispatch keinen Zugriff auf deine Nachrichten gegeben. Melde dich noch einmal an und erlaube Dispatch, deine Nachrichten zu lesen, zu verfassen und zu senden.',
+  'This address is already added with {provider}. Remove that account first.': 'Diese Adresse ist schon über {provider} hinzugefügt. Entferne zuerst dieses Konto.',
   'The sign-in was refused.': 'Die Anmeldung wurde abgelehnt.',
   'Called off': 'Abgebrochen',
   '{provider} has signed Dispatch out of this account. Sign in again.': '{provider} hat Dispatch von diesem Konto abgemeldet. Melde dich noch einmal an.',

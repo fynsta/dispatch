@@ -3,8 +3,8 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../../test/platform.ts'
-import { getSecret, setSecret } from '../secrets.ts'
-import { listAccounts, saveAccount } from './accounts.ts'
+import { getSecret, hasSecret, setSecret } from '../secrets.ts'
+import { listAccounts, removeAccount, saveAccount } from './accounts.ts'
 import { GRAPH_SEND_SCOPE } from './graph.ts'
 import { accessToken, finishSignIn, hasScope, permissions, signInStatus, startSignIn } from './oauth.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_WRITE_SCOPE } from './google.ts'
@@ -233,6 +233,29 @@ describe('finishSignIn', () => {
     expect(listAccounts()).toEqual([])
   })
 
+  it.each([
+    ['google', 'microsoft', 'Google'],
+    ['microsoft', 'google', 'Microsoft'],
+  ])('keeps a %s account when its address signs in with %s', async (kind, provider, title) => {
+    const kept = saveAccount({ kind, name: 'Me', email: 'me@company.example', username: 'me@company.example', imap: {}, smtp: {} })
+    setSecret(kept.id, 'refresh-1')
+    const { state } = startSignIn(provider, '', 4517)
+    reply({ scope: GRANTED, id_token: idToken({ email: 'me@company.example' }), refresh_token: 'refresh-2', access_token: 'a', expires_in: 3600 })
+    const error = `This address is already added with ${title}. Remove that account first.`
+    await expect(finishSignIn({ state, code: 'c' })).rejects.toThrow(error)
+    expect(signInStatus(state)).toMatchObject({ status: 'failed', error })
+    expect(listAccounts()).toEqual([expect.objectContaining({ id: kept.id, kind })])
+    expect(getSecret(kept.id)).toBe('refresh-1')
+  })
+
+  it('turns an account with a password into one signed in', async () => {
+    const { id } = saveAccount({ kind: 'password', name: 'Me', email: 'me@company.example', username: 'me@company.example', imap: {}, smtp: {} })
+    const { state } = startSignIn('microsoft', '', 4517)
+    reply({ id_token: idToken({ email: 'me@company.example' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    await finishSignIn({ state, code: 'c' })
+    expect(listAccounts()).toEqual([expect.objectContaining({ id, kind: 'microsoft' })])
+  })
+
   it('fails with the provider’s reason for other errors', async () => {
     const { state } = startSignIn('google', '', 4517)
     await expect(finishSignIn({ state, error: 'invalid_scope', error_description: 'Some requested scopes were invalid.' })).rejects.toThrow('Some requested scopes were invalid.')
@@ -371,6 +394,27 @@ describe('accessToken', () => {
     reply({ access_token: 'for-b', expires_in: 3600 })
     expect(await accessToken(a)).toBe('for-a')
     expect(await accessToken(b)).toBe('for-b')
+  })
+
+  it('keeps no refresh token for an account removed while it refreshed', async () => {
+    const a = account('microsoft')
+    fetch.mockImplementationOnce(async () => {
+      await removeAccount(a.id)
+      return { ok: true, status: 200, json: async () => ({ access_token: 'one', refresh_token: 'refresh-2', expires_in: 3600 }) }
+    })
+    await expect(accessToken(a)).rejects.toMatchObject({ code: 'NO_ACCOUNT' })
+    expect(hasSecret(a.id)).toBe(false)
+  })
+
+  it('forgets a removed account’s access tokens', async () => {
+    const a = account('microsoft')
+    reply({ access_token: 'imap', expires_in: 3600 })
+    reply({ access_token: 'graph', expires_in: 3600 })
+    await accessToken(a)
+    await accessToken(a, GRAPH_SEND_SCOPE)
+    await removeAccount(a.id)
+    await expect(accessToken(a)).rejects.toThrow('No password or sign-in')
+    await expect(accessToken(a, GRAPH_SEND_SCOPE)).rejects.toThrow('No password or sign-in')
   })
 
   it('fails without a stored refresh token', async () => {

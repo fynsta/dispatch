@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { readData, writeData } from '../files.ts'
 import { getAccount, listAccounts, saveAccountWithSecret, type Account } from './accounts.ts'
 import { getSecret, setSecret } from '../secrets.ts'
+import { onForget } from '../forget.ts'
 import { handOver } from '../link.ts'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.ts'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, notConsented, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.ts'
@@ -80,9 +81,15 @@ export const PERMISSIONS: Record<Provider, Permission[]> = {
 const scopesOf = (provider: Provider, ids: string[]) => PERMISSIONS[provider].filter((permission) => ids.includes(permission.id)).flatMap((permission) => permission.scopes)
 
 const signIns: Map<string, SignIn> = new Map()
-const accessTokens = expiring<string, Tokens>((tokens) => tokens.expires_in * SECOND_MS - MINUTE_MS)
-const tokenKey = (account: Pick<Account, 'id'>, scope: string = '') => `${account.id} ${scope}`
-const keepToken = (account: Pick<Account, 'id'>, scope: string | undefined, tokens: Tokens) => accessTokens.set(tokenKey(account, scope), tokens)
+const tokensByScope = () => expiring<string, Tokens>((tokens) => tokens.expires_in * SECOND_MS - MINUTE_MS)
+const accessTokens: Map<string, ReturnType<typeof tokensByScope>> = new Map()
+const keptToken = (account: Pick<Account, 'id'>, scope = '') => accessTokens.get(account.id)?.get(scope)
+function keepToken(account: Pick<Account, 'id'>, scope = '', tokens: Tokens) {
+  const kept = accessTokens.get(account.id) ?? tokensByScope()
+  kept.set(scope, tokens)
+  accessTokens.set(account.id, kept)
+}
+onForget((id) => accessTokens.delete(id))
 const refreshing: Map<string, Promise<string>> = new Map()
 
 export type OauthClients = Partial<Record<Provider, { clientId?: string; clientSecret?: string }>>
@@ -172,8 +179,12 @@ export async function finishSignIn({ state, code, error, error_description }: { 
     }
     const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url').toString())
     const email = (claims.email ?? claims.preferred_username).toLowerCase()
+    const existing = listAccounts().find((account) => account.email === email)
+    if (existing && existing.kind !== 'password' && existing.kind !== signIn.provider) {
+      throw new Error(t('This address is already added with {provider}. Remove that account first.', { provider: PROVIDERS[existing.kind].title }))
+    }
     const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
-    const name = listAccounts().find((existing: Account) => existing.email === email)?.name || claims.name || ''
+    const name = existing?.name || claims.name || ''
     const account = saveAccountWithSecret({ ...servers, kind: signIn.provider, name, email, username: email }, tokens.refresh_token)
     keepToken(account, undefined, tokens)
     Object.assign(signIn, { status: 'done', accountId: account.id })
@@ -188,9 +199,9 @@ export async function finishSignIn({ state, code, error, error_description }: { 
 
 export async function accessToken(account: Pick<Account, 'id' | 'kind' | 'via'>, scope?: string): Promise<string> {
   if (account.via) return accessToken(getAccount(account.via), scope)
-  const key = tokenKey(account, scope)
-  const cached = accessTokens.get(key)
-  if (cached) return cached.access_token
+  const kept = keptToken(account, scope)
+  if (kept) return kept.access_token
+  const key = `${account.id} ${scope ?? ''}`
   if (!refreshing.has(key)) refreshing.set(key, refresh(account, scope).finally(() => refreshing.delete(key)))
   return (refreshing.get(key) as Promise<string>)
 }
@@ -200,9 +211,10 @@ async function refresh(account: Pick<Account, 'id' | 'kind'>, scope?: string) {
     log.warn('oauth: could not refresh an access token', { account: account.id, provider: account.kind, for: scope ?? 'mail', error })
     throw error
   })
+  const stillAdded = getAccount(account.id)
   // Microsoft rotates refresh tokens.
-  if (tokens.refresh_token) setSecret(account.id, tokens.refresh_token)
-  keepToken(account, scope, tokens)
+  if (tokens.refresh_token) setSecret(stillAdded.id, tokens.refresh_token)
+  keepToken(stillAdded, scope, tokens)
   log.info('oauth: refreshed an access token', { account: account.id, for: scope ?? 'mail', rotated: Boolean(tokens.refresh_token) })
   return tokens.access_token
 }
@@ -211,7 +223,7 @@ const GRANTS: Record<string, string> = { [GOOGLE_CONTACTS_READ_SCOPE]: GOOGLE_CO
 
 export async function hasScope(account: Pick<Account, 'id' | 'kind' | 'via'>, scope: string) {
   await accessToken(account)
-  const granted = (accessTokens.get(tokenKey(account))?.scope ?? '').split(' ')
+  const granted = (keptToken(account)?.scope ?? '').split(' ')
   return granted.includes(scope) || granted.includes(GRANTS[scope])
 }
 
