@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imagesOff, siteOfPage, trackersBy, trackersIn, withoutTrackers } from './images'
+import { imagesOff, remoteOff, siteOfPage, trackersBy, trackersIn, withoutTrackers } from './images'
 
 const by = (html: string) => trackersIn(html).map((tracker) => tracker.by)
 
@@ -126,9 +126,16 @@ describe('imagesOff', () => {
 
   it('drops links the page would look up', () => {
     const lookup = 'rel="dns-prefetch" href="//anna.track.example"'
-    expect(imagesOff(`<link ${lookup}><p>Hi</p>`).html.trim()).toBe('<p>Hi</p>')
-    const looksUp = (html: string) => new DOMParser().parseFromString(`${imagesOff(html).html}<p title=">">`, 'text/html').querySelector('link')
-    for (const html of [`<li<link>nk ${lookup}>`, `<link title=">" ${lookup}>`, `<link ${lookup} `]) expect(looksUp(html)).toBeNull()
+    const shown = (html: string) => new DOMParser().parseFromString(`${imagesOff(html).html}<p title=">">`, 'text/html')
+    expect(shown(`<link ${lookup}><p>Hi</p>`).body.firstElementChild?.outerHTML).toBe('<p>Hi</p>')
+    const looksUp = (html: string) => shown(html).querySelector('link')
+    for (const html of [`<li<link>nk ${lookup}>`, `<link title=">" ${lookup}>`, `<link ${lookup} `, `<link a"b="c>" ${lookup}>`]) expect(looksUp(html)).toBeNull()
+    expect(imagesOff(`<template shadowrootmode="open"><template><link ${lookup}></template></template>`).html).not.toContain('<link')
+  })
+
+  it('shows no link that a dropped tag’s attribute held', () => {
+    const held = `<link title="><a href='https://evil.example/'>https://www.paypal.com</a>"><p>Hi</p>`
+    for (const off of [imagesOff(held).html, remoteOff(held)]) expect(new DOMParser().parseFromString(off, 'text/html').querySelector('a')).toBeNull()
   })
 
   it('lets one image shown load by its address alone', () => {

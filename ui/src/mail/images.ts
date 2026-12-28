@@ -174,7 +174,7 @@ export function withoutTrackers(html: string, trackers: Tracker[]) {
 
 export function imagesOff(html: string, shown: string[] = []): { html: string; allowed: string[] } {
   const allowed = new Set<string>()
-  const off = withoutLinkTags(html).replace(IMG, (tag) => {
+  const off = without('link', html).replace(IMG, (tag) => {
     const src = imageOf(tag)?.getAttribute('src') ?? ''
     const sources = shown.includes(src) && sourceOf(src)
     if (sources) sources.forEach((source) => allowed.add(source))
@@ -183,9 +183,20 @@ export function imagesOff(html: string, shown: string[] = []): { html: string; a
   return { html: off, allowed: [...allowed] }
 }
 
-const withoutLinkTags = (html: string) => html.replace(/<link\b[^>]*>?/gi, ' ')
+// A pattern cuts a tag where a browser doesn't end it, which shows what the tag's attributes held.
+export function without(tag: 'link' | 'meta', html: string, selector: string = tag) {
+  if (!new RegExp(`<${tag}`, 'i').test(html)) return html
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  removeFrom(doc, selector)
+  return doc.documentElement.outerHTML
+}
 
-export const remoteOff = (html: string) => withoutLinkTags(html).replace(LOADING_REMOTE, 'data-blocked-$1$2')
+function removeFrom(root: ParentNode, selector: string) {
+  for (const element of root.querySelectorAll(selector)) element.remove()
+  for (const template of root.querySelectorAll('template')) removeFrom(template.content, selector)
+}
+
+export const remoteOff = (html: string) => without('link', html).replace(LOADING_REMOTE, 'data-blocked-$1$2')
 
 export const hasRemoteContent = (html: string) =>
   /\b(?:src|srcset|background|poster)\s*=\s*(?:["']\s*)?(?:https?:)?\/\/|url\(\s*(?:["']\s*)?(?:https?:)?\/\/|<link\b[^<>]*\bhref\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html)

@@ -1149,6 +1149,16 @@ describe('HTML mail', () => {
     expect(doc).toContain('<p>Hi</p>')
   })
 
+  it.each([
+    ['a link to look up', 'link', '<li<meta name="referrer" content="origin">nk rel="dns-prefetch" href="//anna.track.example"><p>Hi</p>'],
+    ['a link to follow', 'a', `<meta name="referrer" content="><a href='https://evil.example/'>https://www.paypal.com</a>"><p>Hi</p>`],
+  ])('makes nothing of what is around the mail’s own referrer: %s', async (_, made, body) => {
+    const { message, bodies } = html(body)
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(new DOMParser().parseFromString(framed(frame()), 'text/html').querySelector(made)).toBeNull()
+  })
+
   it('shows the images when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)

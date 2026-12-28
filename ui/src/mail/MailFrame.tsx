@@ -9,7 +9,7 @@ import { decodedUri } from '../../../server/net/hosts.ts'
 import { addressOf, hrefOf } from '../../../server/text/anchors.ts'
 import { forwardSenderOf } from './forwards'
 import { linkText } from './links'
-import { imagesOff } from './images'
+import { imagesOff, without } from './images'
 import { NO_LOOKUPS, nothingRemote, WEB_ONLY } from './framePolicy'
 import type { Props } from './Reader'
 import { playersIn } from '../components/VideoPlayer'
@@ -147,7 +147,7 @@ export function MailFrame({
   const [height, setHeight] = useState(240)
   const off = useMemo(() => (images ? null : imagesOff(html, shown)), [html, images, shown])
   // The last referrer meta in a page wins, so the mail's own would override the frame's.
-  const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
+  const page = useMemo(() => without('meta', dark ? darken(off?.html ?? html) : (off?.html ?? html), 'meta[name=referrer i]'), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize]
   const policy = off ? nothingRemote(off.allowed) : WEB_ONLY
   const source = '<!doctype html>' + policy + frameStyle(dark, size) + page
