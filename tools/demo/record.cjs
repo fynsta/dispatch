@@ -169,6 +169,10 @@ app.whenReady().then(async () => {
     const features = DEMO_MEDIA.split(',').map((f) => f.split(':').map((s) => s.trim())).map(([name, value]) => ({ name, value }))
     await debug.sendCommand('Emulation.setEmulatedMedia', { features })
   }
+  win.webContents.on('render-process-gone', (_e, { reason, exitCode }) => {
+    console.error(`Driver failed: the page is gone (${reason}, ${exitCode})`)
+    app.exit(1)
+  })
   let latest = null
   let changed = Date.now()
   win.webContents.on('paint', (_e, dirty, image) => {
@@ -187,8 +191,8 @@ app.whenReady().then(async () => {
         .then(() => answers[kind](JSON.parse(payload)))
         .then((value) => tell(value), (e) => tell(null, e.message))
     }
-    const mouse = /^demo-mouse:([\d.]+) ([\d.]+)$/.exec(event.message ?? '')
-    if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Number(mouse[1]), y: Number(mouse[2]) })
+    const mouse = /^demo-mouse:([\d.]+) ([\d.]+) (mouseMoved|mousePressed|mouseReleased) (none|left)$/.exec(event.message ?? '')
+    if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { x: Number(mouse[1]), y: Number(mouse[2]), type: mouse[3], button: mouse[4], clickCount: 1 })
     const wheel = /^demo-wheel:([\d.]+) ([\d.]+) (-?[\d.]+) (-?[\d.]+)$/.exec(event.message ?? '')
     if (wheel) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: Number(wheel[1]), y: Number(wheel[2]), deltaX: Number(wheel[3]), deltaY: Number(wheel[4]) })
     const fileDrag = /^demo-filedrag:(dragEnter|dragOver|drop|dragCancel) (-?[\d.]+) (-?[\d.]+) (.+)$/.exec(event.message ?? '')

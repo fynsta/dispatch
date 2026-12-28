@@ -118,7 +118,8 @@ window.demo = (() => {
     return { left: r.left + f.left, top: r.top + f.top, width: r.width, height: r.height }
   }
 
-  const mouseTo = (x, y) => console.log(`demo-mouse:${x} ${y}`)
+  const mouse = (type, x, y, button) => console.log(`demo-mouse:${x} ${y} ${type} ${button}`)
+  const mouseTo = (x, y) => mouse('mouseMoved', x, y, 'none')
   function placePointer(x, y) {
     pointer.style.opacity = 1
     pointer.style.left = `${x - 4}px`
@@ -213,6 +214,26 @@ window.demo = (() => {
     await sleep(400)
     pointer.style.transition = moving
     pointer.style.opacity = 0
+  }
+
+  async function sweep(start, ...stops) {
+    pointerTo(...start)
+    await sleep(500)
+    mouse('mousePressed', ...start, 'left')
+    let at = start
+    for (const stop of stops) {
+      const from = at
+      for (let step = 1; step <= 30; step++) {
+        at = between(from, stop, step / 30)
+        placePointer(...at)
+        mouse('mouseMoved', ...at, 'left')
+        await sleep(25)
+      }
+      await sleep(500)
+    }
+    mouse('mouseReleased', ...at, 'left')
+    pointer.style.opacity = 0
+    await sleep(400)
   }
 
   async function dragFile(path, stops, end = 'drop') {
@@ -508,6 +529,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, until, $, shot, savedContacts, contactChanged, slowDown, answer, guest, fileOf, reminders, spotlight, shortcut, keydown, keyHere, setValue, paste, button, row, heading, menu, menuItem, paletteItems, field, recipients, body, top, pickFiles, saved, nextPdf, network, deliver, act, nextWindow, showing, inWindow, sent, notifications, dismissNotifications, menuBarPopover },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, sweep, dragFile, showPage, showWindow, consent, speak, compose }).map(([name, fn]) => [name, act(fn)])),
   }
 })()
