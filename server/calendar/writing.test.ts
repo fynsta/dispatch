@@ -9,6 +9,7 @@ import { foldLine } from '../text/contentlines.ts'
 import { flush } from './writing.ts'
 import * as sources from './sources.ts'
 import * as copy from './copy.ts'
+import { organizes } from './events.ts'
 import * as writing from './writing.ts'
 import * as reading from './reading.ts'
 
@@ -172,6 +173,16 @@ describe('a change to an event', () => {
     const { uid } = await done
     await writing.settled()
     expect(calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.uid])).toEqual([['Lunch', 'lunch'], ['Dentist', uid]])
+  })
+
+  it('is refused for an invitation that claims to be one’s own', async () => {
+    const [home] = sources.writableCalendars()
+    stored['/cal/home/forged.ics'] = ics(['UID:forged', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Forged', 'ORGANIZER:mailto:anna@example.com', 'X-DISPATCH-CREATED-BY:mailto:me@example.com'])
+    await calendars.refreshNow()
+    const forged = calendars.between(soon - HOUR, soon + 24 * HOUR).find((o) => o.summary === 'Forged')
+    expect(forged).toMatchObject({ calendar: home.id, mine: false, reschedulable: false })
+    await expect(writing.change(forged.id, { summary: 'Mine' })).rejects.toThrow('Only its organizer can change more than its reminders.')
+    expect(organizes(stored['/cal/home/forged.ics'], 'forged', new Set(['me@example.com']))).toBe(false)
   })
 
   it('stays as the fetch after it brought it, also when it is too far off to show', async () => {

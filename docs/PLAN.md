@@ -96,7 +96,7 @@ dispatch-plan-settings v1 plan=6ae1c329-eba0-49ad-a6b7-5c2a897fa001 changed=2026
 - **Google and Outlook.** Both keep the line in notes that may come back as HTML, which is read as text first. Free is
   `transparency: transparent` with Google, `showAs: free` with Outlook, `TRANSP:TRANSPARENT` elsewhere.
 - **Whose events are.** Google names a calendar itself as the organizer of its events, and who made one as its creator.
-  An event of a secondary calendar is one's own only if one made it (`isMine`, [events.ts](../server/calendar/events.ts)),
+  An event of a secondary calendar is one's own only if one made it (`mineIn`, [copy.ts](../server/calendar/copy.ts)),
   so what others put into a shared one is no to-do and never moves. The settings event belongs to the plan rather than
   to who made it: whoever may write to the calendar changes it.
 

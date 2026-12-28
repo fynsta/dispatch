@@ -467,7 +467,12 @@ export function guestsOf(ics: string, uid: string, own: Set<string>) {
 
 export const isMine = (event: Component, own: Set<string>) => {
   const organizer = first(event, 'ORGANIZER')
-  return !organizer || [organizer, first(event, CREATED_BY)].some((line) => line && own.has(addressOf(line)))
+  return !organizer || own.has(addressOf(organizer))
+}
+
+export function isMadeBy(event: Component, own: Set<string>) {
+  const creator = first(event, CREATED_BY)
+  return Boolean(creator && own.has(addressOf(creator)))
 }
 
 export function organizes(ics: string, uid: string, own: Set<string>) {
