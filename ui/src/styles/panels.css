@@ -110,6 +110,7 @@
   column-gap: var(--s2);
   height: auto;
   padding: 6px var(--end) 6px var(--s2);
+  contain-intrinsic-block-size: auto calc(var(--row) + 22px);
 }
 
 .split.right .listed .list-row > .line {
@@ -129,6 +130,7 @@
 .split.right .listed .roomy .list-row {
   grid-template-columns: 16px 32px minmax(0, 1fr) auto;
   padding-block: var(--s3);
+  contain-intrinsic-block-size: auto calc(var(--row) + 39px);
 }
 
 .split.right .listed .roomy .list-row > .line {

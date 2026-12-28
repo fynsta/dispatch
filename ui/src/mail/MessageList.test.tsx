@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MessageList } from './MessageList'
@@ -7,6 +7,7 @@ import { threadsOf, type Thread } from './threads'
 import { mailId } from '../list/entries'
 import { applyAppearance } from '../appearance'
 import { DEFAULT_SETTINGS } from '../../../server/api/settings.ts'
+import { MINUTE_MS } from '../../../server/text/dates.ts'
 import type { Person } from '../../../server/api/person.ts'
 import type { Summary } from '../../../server/api/mail.ts'
 
@@ -53,10 +54,10 @@ const quickOf = (acted: (label: string, thread: Thread) => void = () => {}) => (
 function setup(threads: Thread[], props: Partial<Props> = {}) {
   const acted = vi.fn()
   const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), onOpenFile: vi.fn(), quick: quickOf(acted) }
-  const view = render(
+  const list = (shown: Thread[], changed: Partial<Props>) => (
     <MessageList
-      threads={threads}
-      selectedId={threads[0] ? mailId(threads[0]) : null}
+      threads={shown}
+      selectedId={shown[0] ? mailId(shown[0]) : null}
       checked={() => false}
       selecting={false}
       isOwn={(p) => p.address === me.address}
@@ -65,14 +66,18 @@ function setup(threads: Thread[], props: Partial<Props> = {}) {
       empty="All done. Inbox is empty."
       {...handlers}
       {...props}
-    />,
+      {...changed}
+    />
   )
+  const view = render(list(threads, {}))
   const rows = () => [...view.container.querySelectorAll<HTMLElement>('.list-row')]
-  return { ...handlers, acted, view, rows, user: userEvent.setup() }
+  const again = (shown: Thread[], changed: Partial<Props> = {}) => view.rerender(list(shown, changed))
+  return { ...handlers, acted, view, rows, again, user: userEvent.setup() }
 }
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('MessageList', () => {
@@ -223,6 +228,34 @@ describe('MessageList', () => {
       <MessageList threads={threads} selectedId={mailId(threads[1])} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onOpenFile={vi.fn()} quick={quickOf()} />,
     )
     expect(said()).toHaveTextContent(/^Anna Schmidt, Older, /)
+  })
+
+  it('draws only the rows a new selection changes', () => {
+    const threads = threadsOf([message({ from: anna }), message({ from: ben }), message({ from: carla })])
+    const isOwn = vi.fn((p: Person) => p.address === me.address)
+    const { again } = setup(threads, { isOwn })
+    isOwn.mockClear()
+    again(threads, { selectedId: mailId(threads[1]) })
+    expect(isOwn.mock.calls.flat()).not.toContain(threads[2].latest.from)
+  })
+
+  it('runs the list’s newest handlers from a row drawn before them', async () => {
+    const threads = threadsOf([message(), message()])
+    const { rows, again, user } = setup(threads, { selectedId: null })
+    const onOpen = vi.fn()
+    again(threads.slice(1), { onOpen })
+    await user.click(rows()[0])
+    expect(onOpen).toHaveBeenCalledWith(0)
+  })
+
+  it('keeps a row’s date current as the day turns', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 1, 23, 59, 30) })
+    const [thread] = threadsOf([message()])
+    const { rows } = setup([thread])
+    const today = shortDate(thread.date)
+    act(() => void vi.advanceTimersByTime(MINUTE_MS))
+    expect(shortDate(thread.date)).not.toBe(today)
+    expect(rows()[0].querySelector('.date')).toHaveTextContent(shortDate(thread.date))
   })
 
   it('says which conversations are picked while picking', () => {

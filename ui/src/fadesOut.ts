@@ -17,7 +17,8 @@ export function useFadingRef<T extends HTMLElement>() {
 
 function fadeOut(element: HTMLElement) {
   const ghost = element.cloneNode(true) as HTMLElement
-  const pairs = [...element.querySelectorAll<HTMLElement>('*')].map((was, i) => [was, ghost.querySelectorAll<HTMLElement>('*')[i]] as const)
+  const copies = ghost.querySelectorAll<HTMLElement>('*')
+  const pairs = [...element.querySelectorAll<HTMLElement>('*')].map((was, i) => [was, copies[i]] as const)
   for (const [was, copy] of pairs) {
     if (was instanceof HTMLInputElement || was instanceof HTMLTextAreaElement || was instanceof HTMLSelectElement) (copy as typeof was).value = was.value
     if (was === document.activeElement) copy.classList.add('was-focused')

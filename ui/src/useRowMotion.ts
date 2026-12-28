@@ -12,17 +12,16 @@ export function fadeIn(row: HTMLElement) {
 }
 
 export function useRowMotion(box: RefObject<HTMLElement | null>, ghosts: RefObject<HTMLElement | null>, list: unknown) {
-  const placed = useRef(new Map<string, Placed>())
-  const listed = useRef(list)
+  const drawn = useRef(list)
+  // React runs no hook between rendering and changing the page, so where the rows were is read while rendering
+  const before = box.current && drawn.current !== list && moves() ? placesIn(box.current) : null
 
   useLayoutEffect(() => {
-    const before = placed.current
-    placed.current = box.current ? placesIn(box.current) : new Map()
-    if (listed.current === list) return
-    listed.current = list
-    const now = placed.current
+    drawn.current = list
+    if (!before || !box.current) return
+    const now = placesIn(box.current)
     const kept = [...now.keys()].filter((id) => before.has(id)).length
-    if (!box.current || !kept || kept < now.size / 2 || !moves()) return
+    if (!kept || kept < now.size / 2) return
     const shown = onScreen(box.current)
     for (const [id, { row, top }] of now) {
       const was = before.get(id)
@@ -31,7 +30,7 @@ export function useRowMotion(box: RefObject<HTMLElement | null>, ghosts: RefObje
     const arrived = [...now].filter(([id, { top }]) => !before.has(id) && shown(top))
     if (arrived.length <= 5) for (const [, { row }] of arrived) fadeIn(row)
     for (const [id, gone] of before) if (!now.has(id) && shown(gone.top)) slideAway(gone, ghosts.current)
-  })
+  }, [list])
 }
 
 function placesIn(box: HTMLElement) {

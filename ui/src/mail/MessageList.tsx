@@ -1,13 +1,14 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { classes } from '../classes'
-import type { DragEvent, MouseEvent, ReactNode } from 'react'
+import { memo, useRef, type DragEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { isFeed } from './threadFacts'
 import { firstNameOf } from '../../../server/text/addresses.ts'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { size as bytesText } from '../../../server/text/sizes.ts'
-import { locale, t } from '../i18n'
+import { locale, t, useLanguage } from '../i18n'
 import { fullDate, shortDate } from '../times'
+import { useNow } from '../useNow'
 import { subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
@@ -33,7 +34,7 @@ type Props = {
   isOwn: (person: Person) => boolean
   accountTag?: (accountId: string) => AccountTag | undefined
   folderLabel?: (thread: Thread) => string | undefined
-  labels?: (thread: Thread) => { name: string; color?: string }[]
+  labels?: (thread: Thread) => Tag[]
   onLabel?: (thread: Thread, path: string) => void
   feedIcon?: (thread: Thread) => string | null | undefined
   wake?: (thread: Thread) => string | undefined
@@ -71,7 +72,17 @@ type OpenedOut = {
   onToggle: (thread: Thread, open: boolean) => void
 }
 
-type QuickActions = Record<'done' | 'read' | 'delete' | 'star', { label: string; available: boolean; run: () => void }>
+type QuickId = 'done' | 'read' | 'delete' | 'star'
+
+type QuickLooks = { label: string; available: boolean }
+
+type QuickActions = Record<QuickId, QuickLooks & { run: () => void }>
+
+const looks = ({ label, available }: QuickLooks) => ({ label, available })
+
+const looksOf = ({ done, read, delete: deleting, star }: QuickActions) => ({ done: looks(done), read: looks(read), delete: looks(deleting), star: looks(star) })
+
+type Tag = { name: string; color?: string }
 
 type AccountTag = { label: string; account: Account }
 
@@ -79,15 +90,18 @@ type Files = Thread['files']
 
 type Marks = { wakes?: string; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; task?: string; bytes?: string }
 
-export function MessageList({ threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, showsBytes, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onOpen, onOpenFile, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, quick, sent }: Props) {
+export function MessageList(props: Props) {
+  const { threads, selectedId, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, showsBytes, task, openedOut, onOpenMessage, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, entries, entryRow, onMenu, onDrag, onMore, quick, sent } = props
+  const list = useRef(props)
+  list.current = props
   const groups = useGroupAddresses()
   const { density, listing } = useAppearance()
+  const now = useNow()
   const roomy = density === 'comfortable'
 
   const shown = entries ?? threads.map(mailEntry)
   if (!shown.length && loading) return <div className="empty"><span className="spinner" /></div>
   if (!shown.length && !hasMore) return <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
-  const indexOf = new Map(threads.map((thread, i) => [thread.id, i]))
 
   const marksOf = (thread: Thread): Marks => ({
     wakes: wake?.(thread),
@@ -101,66 +115,34 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
   const current = shown.find((e) => e.id === selectedId)
 
   function conversationRow(thread: Thread, id: string) {
-    const i = indexOf.get(thread.id)!
     const marks = marksOf(thread)
-    const { files, latest } = thread
-    const { foundIn } = latest
-    const otherFiles = files.filter((file) => file.name !== foundIn?.name)
-    const opens = listing === 'messages' && !!openedOut && thread.count(marks.size) > 1
-    const open = opens && openedOut.isOpen(thread)
-    const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
+    const opened = listing === 'messages' && thread.count(marks.size) > 1 ? openedOut : undefined
+    const open = opened?.isOpen(thread)
     return (
       <>
-        <ListRow
+        <ConversationRow
+          thread={thread}
           id={id}
-          className={`list-row${thread.seen ? '' : ' unread'}`}
-          aria-label={spoken(thread, marks, isOwn, sent)}
           selected={id === selectedId}
           checked={checked(thread)}
           selecting={selecting}
-          onClick={() => onOpen(i)}
-          onCheck={(range) => onCheck(i, range)}
-          pick={{ key: 'select' }}
-          onMouseEnter={() => onHover?.(thread)}
-          onMenu={onMenu && ((x, y) => onMenu(i, x, y))}
+          marks={marks}
+          labels={labels?.(thread) ?? []}
+          folder={folderLabel?.(thread)}
+          account={accountTag?.(thread.accountId)}
+          feedIcon={feedIcon?.(thread)}
+          quick={looksOf(quick(thread))}
+          open={open}
+          isOwn={isOwn}
+          sent={sent}
+          groups={groups}
+          now={now}
+          hasMenu={!!onMenu}
           draggable={!!onDrag}
-          onDragStart={onDrag && ((e) => onDrag(i, e))}
-          onDragEnd={onDragEnd}
-        >
-          {roomy && <SenderAvatar person={thread.face(isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
-          <span className="sender">
-            {marks.answered && <TitledIcon icon={Reply} className="answered" size={12} label={t('Answered')} />}
-            {marks.forwarded && <TitledIcon icon={Forward} className="answered" size={12} label={t('Forwarded')} />}
-            {opens && <MessagesOpener open={open} onToggle={() => openedOut.onToggle(thread, !open)} />}
-            <People thread={thread} isOwn={isOwn} sent={sent} size={marks.size} groups={groups} />
-            {marks.drafted && <span className="draft-tag">{t('Draft')}</span>}
-          </span>
-          <span className="line">
-            <span className="subject">
-              <Marked text={subjectOf(thread.subject)} />
-            </span>
-            {thread.latest.origin && <ForwardedFrom origin={thread.latest.origin} isOwn={isOwn} />}
-            {foundIn && <RowFile file={foundIn} onOpen={() => onOpenFile(latest, foundIn.name)} />}
-            {tips.length < 2 && (
-              <span className="snippet" title="">
-                <Marked text={thread.latest.snippet} />
-              </span>
-            )}
-            {roomy && otherFiles.length > 0 && <RowFiles files={otherFiles} onOpenFile={onOpenFile} />}
-            <RowAction thread={thread} />
-          </span>
-          {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
-          <span className="row-end">
-            <RowTags thread={thread} labels={labels?.(thread) ?? []} folder={folderLabel?.(thread)} account={accountTag?.(thread.accountId)} onLabel={onLabel} />
-            {!roomy && files.length > 0 && <TitledIcon icon={Paperclip} className="has-files" size={13} label={attachmentCount(files.length)} />}
-            {marks.task && <TitledIcon icon={CircleCheck} className="has-task" size={13} label={marks.task} />}
-            {marks.bytes && <span className="row-bytes">{marks.bytes}</span>}
-            <RowDate thread={thread} wakes={marks.wakes} />
-            <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
-          </span>
-          <QuickButtons thread={thread} actions={quick(thread)} />
-        </ListRow>
-        {open && <RowMessages thread={thread} messages={openedOut.messagesOf(thread)} isOwn={isOwn} onOpen={(m) => onOpenMessage?.(i, m.id)} />}
+          opensLabels={!!onLabel}
+          list={list}
+        />
+        {opened && open && <RowMessages thread={thread} messages={opened.messagesOf(thread)} isOwn={isOwn} onOpen={(m) => onOpenMessage?.(threads.indexOf(thread), m.id)} />}
       </>
     )
   }
@@ -174,10 +156,101 @@ export function MessageList({ threads, selectedId, checked, selecting, isOwn, ac
       label={t('Conversations')}
       multiselectable={selecting}
       banner={banner}
-      announce={current?.kind === 'mail' ? spoken(current.thread, marksOf(current.thread), isOwn, sent) : ''}
+      announce={current?.kind === 'mail' ? spoken(current.thread, marksOf(current.thread), isOwn, sent, now) : ''}
       more={{ has: hasMore, load: onMore }}
     />
   )
+}
+
+type RowProps = Pick<Props, 'selecting' | 'isOwn' | 'sent'> & {
+  thread: Thread
+  id: string
+  selected: boolean
+  checked: boolean
+  marks: Marks
+  labels: Tag[]
+  folder: string | undefined
+  account: AccountTag | undefined
+  feedIcon: string | null | undefined
+  quick: Record<QuickId, QuickLooks>
+  open: boolean | undefined
+  groups: Map<string, GroupAddress>
+  now: Date
+  hasMenu: boolean
+  draggable: boolean
+  opensLabels: boolean
+  list: RefObject<Props>
+}
+
+const ConversationRow = memo(function ConversationRow({ thread, id, selected, checked, selecting, marks, labels, folder, account, feedIcon, quick, open, isOwn, sent, groups, now, hasMenu, draggable, opensLabels, list }: RowProps) {
+  useLanguage()
+  const { density, listing } = useAppearance()
+  const roomy = density === 'comfortable'
+  const index = () => list.current.threads.indexOf(thread)
+  const { files, latest } = thread
+  const { foundIn } = latest
+  const otherFiles = files.filter((file) => file.name !== foundIn?.name)
+  const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
+  return (
+    <ListRow
+      id={id}
+      className={`list-row${thread.seen ? '' : ' unread'}`}
+      aria-label={spoken(thread, marks, isOwn, sent, now)}
+      selected={selected}
+      checked={checked}
+      selecting={selecting}
+      onClick={() => list.current.onOpen(index())}
+      onCheck={(range) => list.current.onCheck(index(), range)}
+      pick={{ key: 'select' }}
+      onMouseEnter={() => list.current.onHover?.(thread)}
+      onMenu={hasMenu ? (x, y) => list.current.onMenu?.(index(), x, y) : undefined}
+      draggable={draggable}
+      onDragStart={(e) => list.current.onDrag?.(index(), e)}
+      onDragEnd={() => list.current.onDragEnd?.()}
+    >
+      {roomy && <SenderAvatar person={thread.face(isOwn, sent)} feed={latest.feed} icon={feedIcon} small />}
+      <span className="sender">
+        {marks.answered && <TitledIcon icon={Reply} className="answered" size={12} label={t('Answered')} />}
+        {marks.forwarded && <TitledIcon icon={Forward} className="answered" size={12} label={t('Forwarded')} />}
+        {open !== undefined && <MessagesOpener open={open} onToggle={() => list.current.openedOut?.onToggle(thread, !open)} />}
+        <People thread={thread} isOwn={isOwn} sent={sent} size={marks.size} groups={groups} />
+        {marks.drafted && <span className="draft-tag">{t('Draft')}</span>}
+      </span>
+      <span className="line">
+        <span className="subject">
+          <Marked text={subjectOf(thread.subject)} />
+        </span>
+        {latest.origin && <ForwardedFrom origin={latest.origin} isOwn={isOwn} />}
+        {foundIn && <RowFile file={foundIn} onOpen={() => list.current.onOpenFile(latest, foundIn.name)} />}
+        {tips.length < 2 && (
+          <span className="snippet" title="">
+            <Marked text={latest.snippet} />
+          </span>
+        )}
+        {roomy && otherFiles.length > 0 && <RowFiles files={otherFiles} onOpenFile={(message, name) => list.current.onOpenFile(message, name)} />}
+        <RowAction thread={thread} />
+      </span>
+      {tips.length > 1 && <RowTips tips={tips} isOwn={isOwn} />}
+      <span className="row-end">
+        <RowTags labels={labels} folder={folder} account={account} onLabel={opensLabels ? (path) => list.current.onLabel?.(thread, path) : undefined} />
+        {!roomy && files.length > 0 && <TitledIcon icon={Paperclip} className="has-files" size={13} label={attachmentCount(files.length)} />}
+        {marks.task && <TitledIcon icon={CircleCheck} className="has-task" size={13} label={marks.task} />}
+        {marks.bytes && <span className="row-bytes">{marks.bytes}</span>}
+        <RowDate thread={thread} wakes={marks.wakes} now={now} />
+        <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
+      </span>
+      <QuickButtons thread={thread} actions={quick} onRun={(action) => list.current.quick(thread)[action].run()} />
+    </ListRow>
+  )
+}, alike)
+
+const isData = (value: unknown): value is Record<string, unknown> => Array.isArray(value) || (!!value && Object.getPrototypeOf(value) === Object.prototype)
+
+function alike(was: unknown, now: unknown): boolean {
+  if (was === now) return true
+  if (!isData(was) || !isData(now) || Array.isArray(was) !== Array.isArray(now)) return false
+  const keys = Object.keys(was)
+  return keys.length === Object.keys(now).length && keys.every((key) => alike(was[key], now[key]))
 }
 
 function TitledIcon({ icon: Icon, label, className, size }: { icon: LucideIcon; label: string; className: string; size: number }) {
@@ -235,19 +308,18 @@ function RowTips({ tips, isOwn }: { tips: Summary[]; isOwn: (person: Person) => 
 }
 
 type RowTagsProps = {
-  thread: Thread
-  labels: { name: string; color?: string }[]
+  labels: Tag[]
   folder?: string
   account?: AccountTag
-  onLabel?: (thread: Thread, path: string) => void
+  onLabel?: (path: string) => void
 }
 
-function RowTags({ thread, labels, folder, account, onLabel }: RowTagsProps) {
+function RowTags({ labels, folder, account, onLabel }: RowTagsProps) {
   if (!account && !folder && !labels.length) return null
   return (
     <span className="tags">
       {labels.map((l) => (
-        <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
+        <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(l.name))} />
       ))}
       {folder && <span className="tag">{folder}</span>}
       {account && (
@@ -260,7 +332,7 @@ function RowTags({ thread, labels, folder, account, onLabel }: RowTagsProps) {
   )
 }
 
-function RowDate({ thread, wakes }: { thread: Thread; wakes?: string }) {
+function RowDate({ thread, wakes, now }: { thread: Thread; wakes?: string; now: Date }) {
   if (wakes) {
     return (
       <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
@@ -271,11 +343,11 @@ function RowDate({ thread, wakes }: { thread: Thread; wakes?: string }) {
   if (thread.woke) {
     return (
       <span className="date wakes woke" title={t('Back from snoozing')}>
-        <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date) })}
+        <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date, { now }) })}
       </span>
     )
   }
-  return <span className="date">{shortDate(thread.date)}</span>
+  return <span className="date">{shortDate(thread.date, { now })}</span>
 }
 
 function RowMessages({ thread, messages, isOwn, onOpen }: { thread: Thread; messages: Summary[]; isOwn: (person: Person) => boolean; onOpen: (message: Summary) => void }) {
@@ -292,10 +364,10 @@ function RowMessages({ thread, messages, isOwn, onOpen }: { thread: Thread; mess
   )
 }
 
-function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActions }) {
+function QuickButtons({ thread, actions, onRun }: { thread: Thread; actions: Record<QuickId, QuickLooks>; onRun: (action: QuickId) => void }) {
   const key = useKey()
-  const button = (id: keyof typeof actions, icon: ReactNode) => (
-    <button title={titled(actions[id].label, key(id))} aria-label={actions[id].label} disabled={!actions[id].available} onClick={actions[id].run}>
+  const button = (id: QuickId, icon: ReactNode) => (
+    <button title={titled(actions[id].label, key(id))} aria-label={actions[id].label} disabled={!actions[id].available} onClick={() => onRun(id)}>
       {icon}
     </button>
   )
@@ -310,7 +382,7 @@ function QuickButtons({ thread, actions }: { thread: Thread; actions: QuickActio
 
 const whoLine = (to: boolean, names: string) => (to ? t('To {names}', { names }) : names)
 
-function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, bytes }: Marks, isOwn: (person: Person) => boolean, sent?: boolean) {
+function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, task, bytes }: Marks, isOwn: (person: Person) => boolean, sent: boolean | undefined, now: Date) {
   const { files, latest: { foundIn } } = thread
   const count = thread.count(size)
   const who = thread.who(isOwn, sent)
@@ -328,7 +400,7 @@ function spoken(thread: Thread, { size, drafted, answered, forwarded, wakes, tas
     bytes,
     foundIn && t('Found in {name}', { name: foundIn.name }),
     task && t('Task: {task}', { task }),
-    wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
+    wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date, { now }),
     thread.woke && t('Back from snoozing'),
   ]
     .filter(Boolean)

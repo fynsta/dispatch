@@ -50,6 +50,14 @@ it('does not glide a row again when the list changes mid-glide', () => {
   expect(animate).not.toHaveBeenCalled()
 })
 
+it('measures no row while the list stays the same', () => {
+  const ids = ['a', 'b', 'c']
+  const { rerender } = render(<Rows ids={ids} />)
+  const measured = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+  rerender(<Rows ids={ids} />)
+  expect(measured).not.toHaveBeenCalled()
+})
+
 it('moves nothing when most of the list is new', () => {
   const { container, rerender } = render(<Rows ids={['a', 'b', 'c']} />)
   rerender(<Rows ids={['a', 'x', 'y', 'z']} />)

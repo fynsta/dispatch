@@ -18,6 +18,8 @@
   border-radius: var(--radius);
   cursor: default;
   color: var(--muted);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--row);
 }
 
 .roomy .list-row {
@@ -26,6 +28,7 @@
   column-gap: var(--s3);
   height: auto;
   padding-block: 10px;
+  contain-intrinsic-block-size: auto calc(var(--row) + 14px);
 }
 
 .roomy .list-row > .pick,

@@ -1,5 +1,5 @@
 import { locale, t } from './i18n'
-import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, describe as sharedDescribe, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
+import { clock as sharedClock, clockSpan as sharedClockSpan, dateFormat, dayText as sharedDayText, describe as sharedDescribe, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
 import { addDays, addMonths, dayOf, HOUR_MS, laterToday, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
 import { weekStart } from './weekStart'
 import { morning } from './morning'
@@ -60,24 +60,26 @@ export const dayText = (date: Date, now = new Date(), { inSentence = false } = {
 
 export const describe = (date: Date, now = new Date(), { inSentence = false } = {}) => sharedDescribe(date, now, { t, locale }, inSentence)
 
-export const shortWeekday = (day: Date) => day.toLocaleDateString(locale(), { weekday: 'short' })
+const dated = (date: Date, options: Intl.DateTimeFormatOptions) => dateFormat(locale(), options).format(date)
 
-export const keptDay =(date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+export const shortWeekday = (day: Date) => dated(day, { weekday: 'short' })
+
+export const keptDay = (date: Date) => dated(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
 export const keptTime = (date: Date) => t('{day}, {time}', { day: keptDay(date), time: clock(date) })
 
 export const fullDate = (iso: string) => keptTime(new Date(iso))
 
-export function shortDate(iso: string, { inSentence = false } = {}) {
+export function shortDate(iso: string, { inSentence = false, now = new Date() } = {}) {
   const date = new Date(iso)
-  return sameDay(date, new Date()) ? clock(date) : dayText(date, new Date(), { inSentence })
+  return sameDay(date, now) ? clock(date) : dayText(date, now, { inSentence })
 }
 
-export const monthText = (date: Date, now = new Date()) => date.toLocaleDateString(locale(), { month: 'long', year: yearOf(date, now) })
+export const monthText = (date: Date, now = new Date()) => dated(date, { month: 'long', year: yearOf(date, now) })
 
-export const weekdayName = (day: number) => new Date(2026, 10, 1 + day).toLocaleDateString(locale(), { weekday: 'long' })
+export const weekdayName = (day: number) => dated(new Date(2026, 10, 1 + day), { weekday: 'long' })
 
-export const monthName = (month: number) => new Date(2026, month - 1, 1).toLocaleDateString(locale(), { month: 'long' })
+export const monthName = (month: number) => dated(new Date(2026, month - 1, 1), { month: 'long' })
 
 export type Span = { start: string; end?: string | null; allDay?: boolean }
 
