@@ -227,6 +227,8 @@ export const COMPOSING = {
   protect: '⇧⌘L',
   attach: '⇧⌘A',
   'pop-out': '⇧⌘O',
+  cc: '⇧⌘C',
+  bcc: '⇧⌘B',
   find: '⌘F',
   replace: '⌥⌘F',
   'find-next': '⌘G',

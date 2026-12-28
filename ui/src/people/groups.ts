@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { useAsked } from '../useCalled'
 import { cached } from '../cached'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import type { GroupAddress } from '../../../server/api/people.ts'
 import type { Person } from '../../../server/api/person.ts'
 
@@ -33,4 +33,6 @@ export function groupOf(to: Person[], isOwn: (p: Person) => boolean, groups: Map
   }
 }
 
-export const groupKind = (kind: GroupAddress['kind']) => (kind === 'microsoft365' ? t('Microsoft 365 group') : kind === 'distribution' ? t('Distribution list') : t('Group'))
+const groupKind = (kind: GroupAddress['kind']) => (kind === 'microsoft365' ? t('Microsoft 365 group') : kind === 'distribution' ? t('Distribution list') : t('Group'))
+
+export const aboutGroup = ({ kind, size }: Pick<GroupAddress, 'kind' | 'size'>) => [groupKind(kind), size != null && tn(size, '{n} person', '{n} people')].filter(Boolean).join(' · ')

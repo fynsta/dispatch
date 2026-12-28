@@ -1,6 +1,7 @@
 import { addressesIn, addressIn, domainOf, entriesIn, formatPerson, lineWithout, localOf, personIn } from '../../../server/text/addresses.ts'
 import { organisationOf } from '../../../server/net/hosts.ts'
 import { oneEditApart } from '../../../server/text/typos.ts'
+import { eachLine, type RecipientLines } from './recipients'
 import type { Contact } from '../../../server/api/people.ts'
 import type { Draft } from '../../../server/api/compose.ts'
 
@@ -52,7 +53,7 @@ export function typoOf(address: string, contacts: Contact[]): string | undefined
 }
 
 export function nudgesFor(
-  draft: Pick<Draft, 'to' | 'cc' | 'bcc' | 'inReplyTo' | 'answering'>,
+  draft: RecipientLines & Pick<Draft, 'inReplyTo' | 'answering'>,
   { from, isOwn, contacts }: { from: string; isOwn: (p: { address: string }) => boolean; contacts: Contact[] },
 ): Nudge[] {
   const to = addressesIn(draft.to)
@@ -83,12 +84,10 @@ export function nudgesFor(
   return nudges
 }
 
-export const corrected = (line = '', typed: string, suggestion: string) =>
+const corrected = (line: string, typed: string, suggestion: string) =>
   entriesIn(line).map((r) => (addressIn(r) !== typed ? r : formatPerson({ ...personIn(r), address: suggestion }))).join(', ')
 
-type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
-
-export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Exclude<Nudge, { about: 'from' }>): Lines | undefined {
+export function fixed(draft: RecipientLines & Pick<Draft, 'answering'>, nudge: Exclude<Nudge, { about: 'from' }>): RecipientLines | undefined {
   const sender = draft.answering?.sender
   if (nudge.about === 'many') return sender ? { to: sender, cc: '', bcc: draft.bcc } : undefined
   if (nudge.about === 'list') {
@@ -97,10 +96,6 @@ export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Exclude<Nu
     if (to || cc) return { to, cc, bcc: draft.bcc }
     return sender ? { to: sender, cc, bcc: draft.bcc } : undefined
   }
-  if (nudge.about === 'typo') {
-    const fix = (line: string) => corrected(line, nudge.typed, nudge.suggestion)
-    return { to: fix(draft.to), cc: fix(draft.cc), bcc: fix(draft.bcc) }
-  }
-  const out = (line: string) => lineWithout(line, nudge.addresses)
-  return { to: out(draft.to), cc: out(draft.cc), bcc: out(draft.bcc) }
+  if (nudge.about === 'typo') return eachLine(draft, (line) => corrected(line, nudge.typed, nudge.suggestion))
+  return eachLine(draft, (line) => lineWithout(line, nudge.addresses))
 }

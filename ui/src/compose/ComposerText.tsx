@@ -53,7 +53,7 @@ export function ComposerText({ draft, setDraft, body, placed, files, links, offe
         imageSrc={files.imageSrc}
         nameOf={links.documentName}
         onFiles={(dropped, area) => (files.setFilesOver(false), files.insertFiles(dropped, area))}
-        onBlur={() => offers.setTyping(null)}
+        onBlur={offers.stopOffering}
         onMouseDown={(e, area) => {
           if (placed.current) return
           e.preventDefault()

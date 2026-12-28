@@ -61,7 +61,7 @@ describe('a contact group’s people in To and Cc', () => {
     open({ to: line(10) }, {}, (s) => (s.groups = [club]))
     await act(async () => {})
     expect(exposed()).toBeNull()
-    type(field('To')!, line(12))
+    type(field('To')!, `${line(12)},`)
     await waitFor(() => expect(exposed()).toHaveTextContent('12 people'))
     fireEvent.click(within(exposed() as HTMLElement).getByRole('button', { name: 'Leave them' }))
     expect(exposed()).toBeNull()
@@ -212,6 +212,7 @@ describe('saving', () => {
   it('saves a reply sent to someone else with nothing written, as that was written', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open({ to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>' })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
     type(field('To')!, 'ben@example.com')
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(server.requests('POST drafts').map((r) => r.body.to)).toEqual(['ben@example.com'])
@@ -317,6 +318,17 @@ describe('sending', () => {
     expect(onSend).not.toHaveBeenCalled()
     type(field('To')!, 'anna@example.com, ben@example.com')
     expect(screen.queryByText(/email address/)).toBeNull()
+  })
+
+  it('goes to the field that needs a recipient, or has one that isn’t an address', async () => {
+    open({ to: 'ben@example.com', cc: 'carla@' })
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }))
+    expect(field('Cc')).toHaveFocus()
+    expect(field('Cc')).toHaveValue('carla@')
+    cleanup()
+    open()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(field('To')).toHaveFocus()
   })
 
   it('says a word left without an address isn’t one, though a named address follows it', () => {
@@ -803,20 +815,54 @@ describe('fields', () => {
     expect(field('From')).toBeUndefined()
   })
 
-  it('shows Cc and Bcc when asked', () => {
+  it('opens Cc or Bcc from its button, ready to type in', async () => {
     open()
     expect(field('Cc')).toBeUndefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Cc Bcc' }))
-    expect(field('Cc')).toBeInTheDocument()
-    expect(field('Bcc')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cc Bcc' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Cc' }))
+    expect(field('Cc')).toHaveFocus()
+    expect(field('Bcc')).toBeUndefined()
+    expect(screen.queryByRole('button', { name: 'Cc' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Bcc' }))
+    expect(field('Bcc')).toHaveFocus()
   })
 
-  it('shows Cc and Bcc at once when the draft has copies', () => {
+  it('goes to Cc with ⇧⌘C and to Bcc with ⇧⌘B, from the message too', async () => {
+    open({ to: 'ben@example.com', text: 'Hi' })
+    await userEvent.click(body())
+    fireEvent.keyDown(body(), { key: 'b', metaKey: true, shiftKey: true })
+    expect(field('Bcc')).toHaveFocus()
+    fireEvent.keyDown(field('Bcc')!, { key: 'c', metaKey: true, shiftKey: true })
+    expect(field('Cc')).toHaveFocus()
+    fireEvent.keyDown(field('Cc')!, { key: 'b', metaKey: true, shiftKey: true })
+    expect(field('Bcc')).toHaveFocus()
+    expect(body()).toHaveValue('Hi')
+  })
+
+  it('shows the copies a draft has, and keeps the field once they are taken out', async () => {
     open({ cc: 'carla@example.com' })
     expect(recipientsIn('Cc')).toBe('carla@example.com')
-    expect(recipientsIn('Bcc')).toBe('')
-    expect(screen.queryByRole('button', { name: 'Cc Bcc' })).toBeNull()
+    expect(field('Bcc')).toBeUndefined()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove carla@example.com' }))
+    expect(recipientsIn('Cc')).toBe('')
+  })
+
+  it('goes from To to Subject to the message with Tab, and back', async () => {
+    open()
+    await userEvent.tab()
+    expect(field('Subject')).toHaveFocus()
+    await userEvent.tab()
+    expect(body()).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Bold' })).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(field('Subject')).toHaveFocus()
+  })
+
+  it('goes on to the message with ↵ in Subject', async () => {
+    open()
+    await userEvent.type(field('Subject')!, 'Plans{Enter}')
+    expect(body()).toHaveFocus()
+    expect(field('Subject')).toHaveValue('Plans')
   })
 
   it('starts a new message in To', () => {
@@ -945,7 +991,7 @@ describe('snippets', () => {
     await userEvent.keyboard(';name{Enter}')
     expect(body()).toHaveValue('Hi {first_name}, thanks')
     type(field('Subject')!, 'Hello')
-    await userEvent.click(screen.getByRole('button', { name: 'Cc Bcc' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Bcc' }))
     type(field('Bcc')!, 'Lena Berg <lena@example.com>')
     await userEvent.click(body())
     await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
@@ -1937,6 +1983,15 @@ describe('asking before sending', () => {
     send()
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0]).toMatchObject({ to: '', cc: 'Anna <anna@example.com>' })
+  })
+
+  it('stops asking once the recipients are changed by hand', async () => {
+    const user = userEvent.setup()
+    open({ to: 'tom@gmial.com, ', subject: 'Lunch', text: 'Hello' })
+    send()
+    expect(asked()).toHaveTextContent('Did you mean tom@gmail.com rather than tom@gmial.com?')
+    await user.click(screen.getByRole('button', { name: 'Remove tom@gmial.com' }))
+    expect(asked()).toBeNull()
   })
 
   describe('before a reply reaches more people than it should', () => {

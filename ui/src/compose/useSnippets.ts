@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import { fold } from '../../../server/text/fold.ts'
 import { fittingAt } from '../../../server/text/markdown.ts'
-import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { call } from '../api'
 import { withFirstName } from './drafts'
 import { emojiNamed, type Emoji } from './emoji'
-import { signatureOf, swapSignature } from './signatures'
 import type { RichText } from './editor/richText'
-import { t } from '../i18n'
 import { stepOf, stepped } from '../listKeys'
 import type * as React from 'react'
 import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.ts'
@@ -24,22 +21,15 @@ const EMOJI_NAME_FROM = 2
 type Scope = {
   snippets: Snippet[]
   templates: TemplateInfo[]
-  draft: Draft
+  latest: React.RefObject<Draft>
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   caret: React.RefObject<[number, number] | null>
   setError: (error: string) => void
-  latest: React.RefObject<Draft>
-  showCopies: () => void
-  onSaveTemplate: ((name: string, draft: Draft) => Promise<void>) | undefined
-  body: React.RefObject<RichText | null>
-  signatures: Record<string, string>
-  setStatus: (status: string) => void
 }
 
-export function useSnippets({ snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus }: Scope) {
+export function useSnippets({ snippets, templates, latest, setDraft, caret, setError }: Scope) {
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
-  const [naming, setNaming] = useState<string | null>(null)
   const offersFor = (typed: Typing | null): Offer[] => {
     if (!typed) return []
     if (typed.mark !== SNIPPET_MARK) return emojiNamed(typed.name, MOST_OFFERED).map((emoji) => ({ emoji }))
@@ -73,7 +63,7 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
     if (!at) return
     setTyping(null)
     if ('template' in offer) return applyTemplate(offer.template.id, at)
-    replaceTyped(at, 'emoji' in offer ? offer.emoji.char : withFirstName(offer.snippet.text, draft.to))
+    replaceTyped(at, 'emoji' in offer ? offer.emoji.char : withFirstName(offer.snippet.text, latest.current.to))
   }
 
   async function applyTemplate(id: string, at: Typing) {
@@ -83,7 +73,6 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
     } catch (e) {
       return setError((e as Error).message)
     }
-    if (template.cc || template.bcc) showCopies()
     replaceTyped(at, withFirstName(template.text, latest.current.to || template.to), (d) => ({
       to: d.to || template.to,
       cc: d.cc || template.cc,
@@ -91,19 +80,6 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
       subject: d.subject || template.subject,
       attachments: [...d.attachments, ...template.attachments],
     }))
-  }
-
-  async function saveTemplate(name: string) {
-    if (!onSaveTemplate || !name.trim()) return
-    setNaming(null)
-    body.current?.focus()
-    const { quote, inReplyTo, references, forwarding, forward, saved, remind, ...rest } = draft
-    try {
-      await onSaveTemplate(name, { ...rest, text: swapSignature(draft.text, signatureOf(signatures, draft.accountId, draft.from), undefined).trimEnd() })
-      setStatus(t('Saved as the template ;{name}', { name: snippetName(name) }))
-    } catch (e) {
-      setError((e as Error).message)
-    }
   }
 
   function onOfferKey(e: globalThis.KeyboardEvent, area: RichText) {
@@ -118,5 +94,5 @@ export function useSnippets({ snippets, templates, draft, setDraft, caret, setEr
     e.stopPropagation()
   }
 
-  return { typing, setTyping, choice, setChoice, naming, setNaming, offered, notice, insert, saveTemplate, onOfferKey }
+  return { offered, choice, setChoice, notice, insert, onOfferKey, stopOffering: () => setTyping(null) }
 }

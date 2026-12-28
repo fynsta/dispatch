@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { corrected, fixed, MANY_RECIPIENTS, nudgesFor, typoOf, type Answering } from './nudges'
+import { fixed, MANY_RECIPIENTS, nudgesFor, typoOf, type Answering } from './nudges'
 import { ownBy } from '../../../server/text/addresses.ts'
 
 const me = 'mila@firma.de'
@@ -76,13 +76,14 @@ describe('nudgesFor', () => {
   })
 })
 
-describe('corrected', () => {
-  it('changes an address, keeping names', () => {
-    expect(corrected('Lena <lena.vogl@firma.de>, ben@x.com', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('Lena <lena.vogel@firma.de>, ben@x.com')
-    expect(corrected('lena.vogl@firma.de', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
+describe('a mistyped address put right', () => {
+  const corrected = (to: string) => fixed({ to, cc: '', bcc: '' }, { about: 'typo', typed: 'lena.vogl@firma.de', suggestion: 'lena.vogel@firma.de' })?.to
+  it('keeps names', () => {
+    expect(corrected('Lena <lena.vogl@firma.de>, ben@x.com')).toBe('Lena <lena.vogel@firma.de>, ben@x.com')
+    expect(corrected('lena.vogl@firma.de')).toBe('lena.vogel@firma.de')
   })
   it('drops a name that was only the wrong address', () => {
-    expect(corrected('lena.vogl@firma.de <lena.vogl@firma.de>', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
+    expect(corrected('lena.vogl@firma.de <lena.vogl@firma.de>')).toBe('lena.vogel@firma.de')
   })
 })
 

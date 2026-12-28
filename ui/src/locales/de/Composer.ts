@@ -11,7 +11,6 @@ export default {
   'Drop to attach': 'Zum Anhängen loslassen',
   'Open in its own window': 'In eigenem Fenster öffnen',
   'Close and keep the draft': 'Schließen und Entwurf behalten',
-  'Cc Bcc': 'Kopie, Blindkopie',
   Bcc: 'Blindkopie',
   'Write your message…': 'Schreib deine Nachricht …',
   'Type ; for a snippet or template.': 'Tippe ; für einen Textbaustein oder eine Vorlage.',

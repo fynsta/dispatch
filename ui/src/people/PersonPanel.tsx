@@ -10,7 +10,7 @@ import { displayName, firstNameOf } from '../../../server/text/addresses.ts'
 import { theirTime } from '../dates'
 import { placed, useZones, whereTip } from '../calendar/zones'
 import { ZonePicker } from '../calendar/ZonePicker'
-import { groupKind } from './groups'
+import { aboutGroup } from './groups'
 import { fullDate, monthText, shortDate } from '../times'
 import { Avatar } from '../components/Avatar'
 import { hueFor } from '../../../server/colors.ts'
@@ -358,7 +358,7 @@ function GroupFact({ group, accounts, onAllowed }: { group: Group; accounts: Acc
         <Users size={15} />
       </dt>
       <dd>
-        <div>{[groupKind(group.kind), group.size != null && tn(group.size, '{n} person', '{n} people')].filter(Boolean).join(' · ')}</div>
+        <div>{aboutGroup(group)}</div>
         <div className="muted small">{membershipText(group)}</div>
         {allowIn && <AllowAccess account={allowIn} permission="group-members" onAllowed={() => onAllowed?.()} />}
       </dd>

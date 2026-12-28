@@ -52,6 +52,17 @@ describe('underline, color and alignment in Markdown', () => {
 })
 
 describe('the editor', () => {
+  it('goes along the formatting buttons with ← and →, round from either end', () => {
+    open('so very good', 'very')
+    const tool = (name: string) => screen.getByRole('button', { name })
+    act(() => tool('Bold').focus())
+    fireEvent.keyDown(tool('Bold'), { key: 'ArrowRight' })
+    expect(tool('Italic')).toHaveFocus()
+    fireEvent.keyDown(tool('Italic'), { key: 'ArrowLeft' })
+    fireEvent.keyDown(tool('Bold'), { key: 'ArrowLeft' })
+    expect(tool('Alignment')).toHaveFocus()
+  })
+
   it('underlines with ⌘U', () => {
     open('so very good', 'very')
     fireEvent.keyDown(area(), { key: 'u', metaKey: true })

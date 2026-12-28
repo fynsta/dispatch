@@ -57,20 +57,15 @@ function pair(to: string, cc: string) {
   const { AddressInput } = module
   function Fields() {
     const [values, setValues] = useState({ To: to, Cc: cc })
-    const field = (label: 'To' | 'Cc', other: 'To' | 'Cc', place: 'above' | 'below') => (
-      <div data-field={label}>
-        <AddressInput
-          label={label}
-          value={values[label]}
-          onChange={(v) => setValues((all) => ({ ...all, [label]: v }))}
-          others={[{ label: other, place, value: values[other], onChange: (v) => setValues((all) => ({ ...all, [other]: v })) }]}
-        />
-      </div>
-    )
+    const field = (label: 'To' | 'Cc') => ({ label, value: values[label], onChange: (value: string) => setValues((all) => ({ ...all, [label]: value })) })
     return (
       <>
-        {field('To', 'Cc', 'below')}
-        {field('Cc', 'To', 'above')}
+        <div data-field="To">
+          <AddressInput {...field('To')} below={[field('Cc')]} />
+        </div>
+        <div data-field="Cc">
+          <AddressInput {...field('Cc')} above={[field('To')]} />
+        </div>
       </>
     )
   }
@@ -225,6 +220,35 @@ describe('AddressInput', () => {
     expect(input).toHaveValue('')
   })
 
+  it('leaves no suggestions fading over the fields below once one is picked', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { input, container, user } = setup()
+    await user.type(input, 'ben')
+    fireEvent.mouseDown(screen.getByText('Ben Anders'))
+    expect(container.querySelector('.suggestions')).toBeNull()
+  })
+
+  it('leaves the selection to the keys while the pointer only rests on the suggestions', async () => {
+    const { input, options, selected, user } = setup()
+    await user.type(input, 'an')
+    const second = screen.getAllByRole('option')[1]
+    fireEvent.mouseOver(second)
+    expect(selected()).toBe(options()[0])
+    fireEvent.mouseMove(second)
+    expect(selected()).toBe(options()[1])
+  })
+
+  it('opens the suggestions again with ↓, or with a click into what was typed', async () => {
+    const { input, options, selected, user } = setup()
+    await user.type(input, 'an{Escape}{ArrowDown}')
+    expect(selected()).toBe('Annabel Leeannabel@example.org')
+    act(() => input.blur())
+    act(() => input.focus())
+    expect(options()).toEqual([])
+    await user.click(input)
+    expect(options()).toHaveLength(3)
+  })
+
   it('closes the suggestions on Escape and when the field loses focus', async () => {
     const { input, options, user } = setup()
     await user.type(input, 'an{Escape}')
@@ -233,6 +257,25 @@ describe('AddressInput', () => {
     expect(options()).not.toEqual([])
     fireEvent.blur(input)
     expect(options()).toEqual([])
+  })
+
+  it('keeps a half-typed address open while another window is in front', async () => {
+    const { input, chips, user } = setup()
+    await user.type(input, 'anna@uni.example')
+    fireEvent.blur(input)
+    fireEvent.focus(input)
+    expect(input).toHaveValue('anna@uni.example')
+    expect(chips()).toEqual([])
+  })
+
+  it('leaves the cursor in the field clicked after a recipient is emptied', async () => {
+    const { field, user } = pair('anna@example.com, ben@example.com, ', '')
+    act(() => document.querySelector<HTMLElement>('[data-field="To"] .recipient')!.focus())
+    await user.keyboard('{Shift>}{Enter}{/Shift}')
+    await user.clear(screen.getByRole('textbox', { name: 'Address' }))
+    await user.click(field('Cc'))
+    expect(chipsIn('To')).toEqual(['ben@example.com'])
+    expect(field('Cc')).toHaveFocus()
   })
 
   it('leaves ⌘Enter to the composer', async () => {
@@ -261,12 +304,53 @@ describe('AddressInput', () => {
     expect(changes).toEqual([])
   })
 
-  it('makes a chip of the address typed when a comma or semicolon follows it', async () => {
-    const { input, chips, changes, user } = setup()
-    await user.type(input, 'x@example.com;y@example.com,')
-    expect(chips()).toEqual(['x@example.com', 'y@example.com'])
-    expect(changes.at(-1)).toBe('x@example.com, y@example.com, ')
+  it('keeps a reply’s recipient a chip when the field is entered', async () => {
+    const { input, chips, changes, user } = setup('Anna <anna@example.com>')
+    await user.click(input)
+    expect(chips()).toEqual(['Anna'])
     expect(input).toHaveValue('')
+    await user.keyboard('ben{Enter}')
+    expect(changes.at(-1)).toBe('Anna <anna@example.com>, Ben Anders <ben@example.com>, ')
+  })
+
+  it('keeps an address being typed as text until it is done', async () => {
+    const { input, chips, user } = setup('Anna <anna@example.com>')
+    await user.type(input, 'x@example.com')
+    expect(chips()).toEqual(['Anna'])
+    expect(input).toHaveValue('x@example.com')
+  })
+
+  it('makes a chip of the address typed when a comma, semicolon or space follows it', async () => {
+    const { input, chips, changes, user } = setup()
+    await user.type(input, 'x@example.com;y@example.com,z@example.com ')
+    expect(chips()).toEqual(['x@example.com', 'y@example.com', 'z@example.com'])
+    expect(changes.at(-1)).toBe('x@example.com, y@example.com, z@example.com, ')
+    expect(input).toHaveValue('')
+  })
+
+  it('names a known address typed or pasted whole', async () => {
+    const { input, chips, user } = setup()
+    await user.type(input, 'Ben@example.com,anna@example.com{Enter}')
+    await user.paste('carla@example.com')
+    expect(chips()).toEqual(['Ben Anders', 'Anna Schmidt', 'Carla'])
+  })
+
+  it('leaves out an address the field already has', async () => {
+    const { input, chips, user } = setup('Anna <anna@example.com>, ')
+    await user.type(input, 'anna@example.com,')
+    await user.paste('ANNA@example.com; x@example.com')
+    expect(chips()).toEqual(['Anna', 'x@example.com'])
+    expect(input).toHaveValue('')
+  })
+
+  it('makes a chip of an address pasted alone, and of each between spaces', async () => {
+    const { input, chips, changes, user } = setup()
+    await user.click(input)
+    await user.paste('X.Berg@example.com')
+    await user.paste('mailto:y@example.com')
+    await user.paste('v@example.com w@example.com')
+    expect(chips()).toEqual(['x.berg@example.com', 'y@example.com', 'v@example.com', 'w@example.com'])
+    expect(changes.at(-1)).toBe('X.Berg@example.com, y@example.com, v@example.com, w@example.com, ')
   })
 
   it('makes a chip of each address pasted', async () => {
@@ -288,20 +372,31 @@ describe('AddressInput', () => {
   it('takes a name pasted as “Weber, Jonas <…>” as one person’s, first name first', async () => {
     const { input, chips, changes, user } = setup()
     await user.click(input)
-    await user.paste('Weber, Jonas <jonas@example.com>, anna@example.com')
-    expect(chips()).toEqual(['Jonas Weber', 'anna@example.com'])
-    expect(changes.at(-1)).toBe('Jonas Weber <jonas@example.com>, anna@example.com, ')
+    await user.paste('Weber, Jonas <jonas@example.com>, x@example.com')
+    expect(chips()).toEqual(['Jonas Weber', 'x@example.com'])
+    expect(changes.at(-1)).toBe('Jonas Weber <jonas@example.com>, x@example.com, ')
   })
 
-  it('takes a whole address typed on Enter or Tab, not one that merely starts with it, unless it is picked', async () => {
+  it('takes a whole address typed, not one that merely starts with it, unless it is picked', async () => {
     serve([{ name: 'Tom Long', address: 'tom@example.com.au', weight: 9, yours: [] }])
     vi.resetModules()
     module = await import('./AddressInput')
-    const { input, chips, user } = setup()
-    await user.type(input, 'tom@example.com{Enter}')
+    const { input, chips, options, selected, user } = setup()
+    await user.type(input, 'tom@example.com')
+    expect(options()).toHaveLength(1)
+    expect(selected()).toBeUndefined()
+    await user.keyboard('{Enter}')
     expect(chips()).toEqual(['tom@example.com'])
     await user.type(input, 'tom@example.com{ArrowDown}{Enter}')
     expect(chips()).toEqual(['tom@example.com', 'Tom Long'])
+  })
+
+  it('takes the person selected for an address only half typed', async () => {
+    const { input, chips, selected, user } = setup()
+    await user.type(input, 'ben@exam')
+    expect(selected()).toBe('Ben Andersben@example.com')
+    await user.keyboard('{Enter}')
+    expect(chips()).toEqual(['Ben Anders'])
   })
 
   it('makes a chip of what is typed on Enter with nobody suggested', async () => {
@@ -421,6 +516,23 @@ describe('AddressInput', () => {
       expect(chipsIn('Cc')).toEqual(['Anna'])
     })
 
+    it('moves a chip after those already in the other field, once', async () => {
+      const { field, user } = pair('Anna <anna@example.com>, Ben <ben@example.com>', 'Carla <carla@example.com>, Anna <anna@example.com>')
+      await user.click(field('To'))
+      await user.keyboard('{ArrowLeft}{Alt>}{ArrowDown}{ArrowDown}{/Alt}')
+      expect(chipsIn('To')).toEqual([])
+      expect(chipsIn('Cc')).toEqual(['Carla', 'Anna', 'Ben'])
+    })
+
+    it('goes back to the field when a chip is taken away with its ×', async () => {
+      const { input, chips, user } = setup(value)
+      await user.click(input)
+      await user.keyboard('{ArrowLeft}')
+      await user.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
+      expect(chips()).toEqual(['Ben', 'Carla'])
+      expect(input).toHaveFocus()
+    })
+
     it('offers to edit, copy and take away a chip from its menu', async () => {
       const { chips, user } = setup(value)
       fireEvent.contextMenu(screen.getByText('Ben'))
@@ -512,6 +624,16 @@ describe('AddressInput', () => {
       await user.clear(input)
       await user.type(input, 'fam')
       expect(options()).toEqual(['The Family1 person · iCloud'])
+    })
+
+    it('adds whom the directories have after everyone else, leaving the selection where it is', async () => {
+      serve(people, [{ name: 'Annalena Family', addresses: ['al@example.com'], organization: null, department: null, title: null }], [family])
+      vi.resetModules()
+      module = await import('./AddressInput')
+      const { input, options, user } = setup()
+      await user.type(input, 'family')
+      await screen.findByText('Annalena Family')
+      expect(options()).toEqual(['The Family1 person · iCloud', 'Annalena Familyal@example.com'])
     })
 
     it('puts in every member on Enter, those without a name as their address', async () => {

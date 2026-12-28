@@ -1,0 +1,19 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "contacts": {
+    "mila@gmail.test": {
+      "saved": [
+        { "name": "Lukas Meier", "email": "lukas@test.local" },
+        { "name": "Moritz Albers Lindqvist", "email": "moritz@test.local" },
+        { "name": "Clara Henning-Rau", "email": "clara@test.local" },
+        { "name": "Ines Varela", "email": "ines@test.local" }
+      ]
+    }
+  },
+  "messages": [
+    { "from": "Lukas Meier <lukas@test.local>", "subject": "Board meeting", "text": "Hi Mila,\n\nsee you on Thursday.\n\nLukas", "minutesAgo": 240 },
+    { "from": "Moritz Albers Lindqvist <moritz@test.local>", "subject": "Signatures", "text": "Hi Mila,\n\nI have signed.\n\nMoritz", "minutesAgo": 180 },
+    { "from": "Sophie Brandt <sophie@test.local>", "subject": "Contract draft", "text": "Hi Mila,\n\ncould you send the draft to everyone who has to sign?\n\nSophie", "minutesAgo": 60 }
+  ]
+}

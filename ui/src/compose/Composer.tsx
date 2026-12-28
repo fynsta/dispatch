@@ -8,10 +8,12 @@ import { WriteBar } from '../ai/WriteBar'
 import { Dictated, DictationStrip } from '../voice/Dictation'
 import { remindChoices, sendChoices } from '../times'
 import { withFirstName } from './drafts'
-import { ComposerFields, ComposerHead } from './ComposerFields'
+import { ComposerFields } from './ComposerFields'
+import { ComposerHead } from './ComposerHead'
 import { ComposerFind } from './ComposerFind'
 import { ComposerText } from './ComposerText'
-import { SnippetChoices, TemplateNaming } from './SnippetChoices'
+import { SnippetChoices } from './SnippetChoices'
+import { TemplateNaming } from './TemplateNaming'
 import { ComposerFiles } from './ComposerFiles'
 import { ComposerNotes } from './ComposerNotes'
 import { ComposerAsk } from './ComposerAsk'
@@ -26,6 +28,7 @@ import { COMPOSING } from '../../../server/keys.ts'
 import { useFind } from './useFind'
 import { useWriteWithAi } from './useWriteWithAi'
 import { useSnippets } from './useSnippets'
+import { useTemplateSaving } from './useTemplateSaving'
 import { senderChoices } from './senders'
 import { useDraftSaving, type Stored } from './useDraftSaving'
 import { certified, useMessageSecurity } from './useMessageSecurity'
@@ -34,6 +37,7 @@ import { useDictatedText } from './useDictatedText'
 import { useGroupExposure } from './useGroupExposure'
 import { useClosedLinks } from './useClosedLinks'
 import { usePreSendQuestions, type Asking } from './usePreSendQuestions'
+import { useRecipientFields } from './useRecipientFields'
 import type { Account, Identity } from '../../../server/api/accounts.ts'
 import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.ts'
 import { addressedTo } from '../../../server/text/addresses.ts'
@@ -84,8 +88,7 @@ export function Composer(props: Props) {
   const [discarding, setDiscarding] = useState(false)
   const [sharing, setSharing] = useState(false)
   const shared = useRef<string[]>([])
-  const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
-  const showCopies = () => setCopies(true)
+  const recipients = useRecipientFields({ draft, setDraft })
   const [error, setError] = useState(initialError)
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
@@ -124,12 +127,12 @@ export function Composer(props: Props) {
   })
   const { arriving } = files
   const waiting = files.waiting || writer.running
-  const exposure = useGroupExposure({ draft, setDraft, showCopies, bccRequest, onExposed })
+  const exposure = useGroupExposure({ draft, setDraft, bccRequest, onExposed })
   const links = useClosedLinks(draft, signature)
   const questions = usePreSendQuestions({
     draft, setDraft, signature, setAsking, sendingAccount, fromAddress: security.fromAddress, senderFor: choices.senderFor, sendAs: choices.sendAs, isOwn, nudges,
     arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
-    unencryptable: security.unencryptable, body, subject, pickFiles: files.picker.open,
+    unencryptable: security.unencryptable, body, subject, goToRecipients: recipients.goTo, pickFiles: files.picker.open,
   })
 
   const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])
@@ -141,7 +144,8 @@ export function Composer(props: Props) {
   const { d, afterword, tidy, undoDictation } = useDictatedText({
     voice, ai, listen, draft, latest, setDraft, body, subject, placed, quoteText, names: peopleNamed, apply, tidyUp: writer.tidyUp,
   })
-  const offers = useSnippets({ snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus })
+  const offers = useSnippets({ snippets, templates, latest, setDraft, caret, setError })
+  const template = useTemplateSaving({ draft, signatures, onSaveTemplate, body, setError, setStatus })
   const finder = useFind({ draft, body, running: writer.running })
   const { findBar, go, openFind, closeFind } = finder
 
@@ -175,8 +179,6 @@ export function Composer(props: Props) {
     body.current?.setSelectionRange(...caret.current)
     caret.current = null
   })
-
-  const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => (setDraft((d) => ({ ...d, [field]: value })), questions.setAddressError(''))
 
   const toggleReceipt = () => setDraft(({ receipt, ...d }) => (receipt ? d : { ...d, receipt: true }))
 
@@ -242,7 +244,7 @@ export function Composer(props: Props) {
 
   function onEscape() {
     if (asking) questions.backTo('body')
-    else if (offers.naming !== null) (offers.setNaming(null), backToText())
+    else if (template.name !== null) template.closeNaming()
     else if (findBar) closeFind()
     else close()
   }
@@ -258,6 +260,8 @@ export function Composer(props: Props) {
     [COMPOSING.protect]: toggleProtect,
     [COMPOSING.attach]: files.picker.open,
     [COMPOSING['pop-out']]: onPopOut && popOut,
+    [COMPOSING.cc]: () => recipients.goTo('cc'),
+    [COMPOSING.bcc]: () => recipients.goTo('bcc'),
     [COMPOSING.find]: () => openFind('find'),
     [COMPOSING.replace]: () => openFind('replace'),
     [COMPOSING['find-next']]: () => (findBar ? go(1) : openFind('find')),
@@ -296,11 +300,10 @@ export function Composer(props: Props) {
           draft={draft}
           initial={initial}
           senders={choices}
-          setAddress={setAddress}
-          copies={copies}
-          setCopies={setCopies}
+          recipients={recipients}
           subject={subject}
           onSubject={(text) => setDraft((d) => ({ ...d, subject: text }))}
+          onDone={backToText}
           spellcheck={spellcheck}
         />
         {writing && <WriteBar mode={writing.mode} running={writer.running} error={writer.writeError} onAsk={(instruction) => writer.write(instruction)} onClose={writer.closeWriting} voice={voice} tidying={writing.tidy} />}
@@ -323,7 +326,7 @@ export function Composer(props: Props) {
         <SnippetChoices offers={offers} />
         <ComposerFiles draft={draft} files={files} account={sendingAccount} fromAddress={security.fromAddress} />
         <ComposerNotes draft={draft} links={links} exposure={exposure} security={security} inside={files.inside} error={questions.addressError || error} />
-        <TemplateNaming offers={offers} />
+        <TemplateNaming template={template} />
         <ComposerAsk asking={asking} questions={questions} files={files} links={links} onAnyway={() => anyway(asking?.then === 'later' ? pickSendTime : () => send(asking?.done))} />
         <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
         <ComposerFoot
@@ -338,7 +341,7 @@ export function Composer(props: Props) {
           onPick={setPicking}
           onReceipt={toggleReceipt}
           onShare={bookingLink ? () => setSharing(true) : undefined}
-          onTemplate={onSaveTemplate && (() => (setAsking(null), offers.setNaming('')))}
+          onTemplate={onSaveTemplate && (() => (setAsking(null), template.openNaming()))}
           onWrite={ai ? openWriting : undefined}
           status={waitingFor || status}
           onDiscard={askToDiscard}

@@ -33,11 +33,14 @@ export function suggest(list: Contact[], text: string, taken: Set<string>) {
     .map(({ c }) => c)
 }
 
+const groupRank = ({ name }: ContactGroup, text: string) => bestRank(text, (term) => nameRank(fold(name), term))
+
+export const groupStartsWith = (group: ContactGroup, text: string) => groupRank(group, text) === 0
+
 export function suggestGroups(list: ContactGroup[], text: string, taken: Set<string>) {
   if (!text.trim()) return []
-  const rank = (g: ContactGroup) => bestRank(text, (term) => nameRank(fold(g.name), term))
   return list
-    .map((g) => ({ g, rank: rank(g) }))
+    .map((g) => ({ g, rank: groupRank(g, text) }))
     .filter(({ g, rank }) => rank >= 0 && g.members.some((m) => !isTaken(taken, m.address)))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, 3)

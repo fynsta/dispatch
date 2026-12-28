@@ -8,19 +8,19 @@ async ({ sleep, $, say, press, keydown, typeIn, click, rightClick, pointAt, fiel
   await compose()
   await click($('.composer .field .link'))
 
-  await say('Tab completes a suggestion and stays in the field')
+  await say('↵ takes a suggestion and stays in the field')
   await typeIn(field('To'), 'soph')
   await sleep(500)
-  await press('Tab', () => here('Tab'))
+  await press('↵', () => here('Enter'))
   await typeIn(field('To'), 'luk')
   await sleep(500)
-  await press('Tab', () => here('Tab'))
-  seen.push(`after Tab twice: ${fields()}`)
+  await press('↵', () => here('Enter'))
+  seen.push(`after ↵ twice: ${fields()}`)
   await click(field('Cc'))
   for (const name of ['mor', 'clara', 'ines']) {
     await typeIn(field('Cc'), name)
     await sleep(400)
-    await press('Tab', () => here('Tab'))
+    await press('↵', () => here('Enter'))
   }
   seen.push(`filled: ${fields()}`)
 

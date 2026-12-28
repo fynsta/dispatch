@@ -1,35 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { clamp } from '../../../server/numbers.ts'
-import { fold, variants } from '../../../server/text/fold.ts'
-import { addressIn, entriesEnd, entriesIn, formatPerson, isRecipient, personIn, typedRecipients } from '../../../server/text/addresses.ts'
-import { isTaken, loadContacts, loadGroups, suggest, suggestGroups } from '../people/suggestions'
-import { groupKind, loadGroupAddresses } from '../people/groups'
-import { t, tn } from '../i18n'
+import { addressIn, domainOf, entriesEnd, formatPerson, isAddress, isRecipient, personIn, typedRecipients } from '../../../server/text/addresses.ts'
+import { useRecipientSuggestions, type Suggestion } from '../people/useRecipientSuggestions'
+import { t } from '../i18n'
 import { keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
-import { useDirectory } from '../people/directory'
 import { Avatar } from '../components/Avatar'
-import { ContextMenu, menuPlace, type MenuPlace } from '../components/ContextMenu'
+import { useContextMenu } from '../components/ContextMenu'
 import { Suggestions } from '../components/Suggestions'
 import { RemoveMark } from '../components/RemoveMark'
 import type { Command } from '../components/Palette'
 import { RecipientEditor, type Part } from './RecipientEditor'
+import { lineOf, partsOf, withRecipients, type Stage } from './recipients'
 import { toClipboard } from '../clipboard'
-import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.ts'
 
-const listed = (entries: string[]) => entries.map((e) => `${e}, `).join('')
+const isFullyTyped = (text: string) => isRecipient(text) && /\.[^.]{2,}$/.test(domainOf(addressIn(text)))
 
-function withRecipients(value: string, entries: string[]) {
-  const cut = entriesEnd(value)
-  return listed([...entriesIn(value.slice(0, cut)), ...entries]) + value.slice(cut)
-}
-
-export type OtherField = { label: string; place: 'above' | 'below'; value: string; onChange: (value: string) => void }
+type NearbyField = { label: string; value: string; onChange: (value: string) => void }
 
 let dragged: { entry: string; index: number; field: HTMLElement; leave: () => void } | null = null
-
-type Suggestion = { kind: 'person'; person: Contact } | { kind: 'group'; group: ContactGroup }
-const suggestionKey = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `group ${s.group.id}`)
 
 export function AddressInput({
   value,
@@ -38,7 +27,9 @@ export function AddressInput({
   label,
   placeholder,
   aside,
-  others = [],
+  above = [],
+  below = [],
+  ref,
 }: {
   value: string
   onChange: (value: string) => void
@@ -46,155 +37,145 @@ export function AddressInput({
   label?: string
   placeholder?: string
   aside?: (address: string) => ReactNode
-  others?: OtherField[]
+  above?: NearbyField[]
+  below?: NearbyField[]
+  ref?: RefObject<HTMLInputElement | null>
 }) {
-  const [people, setPeople] = useState<Contact[]>([])
-  const [groupList, setGroupList] = useState<ContactGroup[]>([])
-  const [groupAddresses, setGroupAddresses] = useState<Map<string, GroupAddress>>(new Map())
-  const [open, setOpen] = useState(false)
-  const [index, setIndex] = useState(0)
-  const [moved, setMoved] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
+  const ownRef = useRef<HTMLInputElement>(null)
+  const input = ref ?? ownRef
   const box = useRef<HTMLSpanElement>(null)
-  const [focused, setFocused] = useState(Boolean(autoFocus))
+  const [stage, setStage] = useState<Stage>(autoFocus ? 'entered' : 'away')
+  const [open, setOpen] = useState(false)
+  const [chosen, setChosen] = useState<number | null>(null)
   const [editing, setEditing] = useState<{ index: number; part: Part } | null>(null)
-  const [menu, setMenu] = useState<{ index: number; at: MenuPlace } | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
-  const focusNext = useRef<number | 'input' | null>(null)
-  const chipAt = (i: number) => box.current?.querySelector<HTMLElement>(`.recipient[data-index="${i}"]`)
+  const menu = useContextMenu({ withKeys: true })
+
+  const { entries, typed } = partsOf(value, stage)
+  const term = typed.trim()
+  const { suggestions, withKnownName } = useRecipientSuggestions(term, entries, open)
+  const fullyTyped = isFullyTyped(term)
+  const index = chosen ?? (fullyTyped ? -1 : 0)
+  const move = useListKeys({ count: suggestions.length, index, onIndex: setChosen, wrap: true, field: fullyTyped })
+
+  const inInput = entries.length
+  const focusAt = (i: number) => (box.current?.querySelector<HTMLElement>(`.recipient[data-index="${i}"]`) ?? input.current)?.focus()
+  const focusNext = useRef<number | null>(null)
   useLayoutEffect(() => {
-    const next = focusNext.current
-    if (next === null) return
+    if (focusNext.current === null) return
+    focusAt(focusNext.current)
     focusNext.current = null
-    ;(next === 'input' ? input.current : chipAt(next))?.focus()
   })
 
-  useEffect(() => {
-    Promise.all([loadContacts(), loadGroupAddresses()]).then(([found, groups]) => {
-      const known = new Set(found.map((c) => c.address))
-      setPeople([...found, ...[...groups.values()].filter((g) => !known.has(g.address)).map((g) => ({ name: g.name, address: g.address, weight: 0, yours: [] }))])
-      setGroupAddresses(groups)
-    })
-    loadGroups().then(setGroupList)
-  }, [])
+  const put = (list: string[], text = typed) => onChange(lineOf(list) + text)
+  const add = (added: string[], text = '') => put([...entries, ...added], text)
 
-  const cut = entriesEnd(value)
-  const chips = entriesIn(value.slice(0, cut))
-  const typed = value.slice(cut)
-  const term = typed.trim()
-  const shown = focused || !term ? chips : [...chips, term]
-  const left = focused ? typed.trimStart() : ''
-  const [found, setFound] = useState<{ term: string; people: Contact[] }>({ term: '', people: [] })
-  const asking = open && term.length >= 2 && !term.includes('@') && found.term !== term ? term : null
-  useDirectory(asking, (list) => setFound({ term: asking!, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0, yours: [] })) }))
-  const taken = new Set(chips.map(addressIn))
-  const knownPeople = open ? suggest(people, typed, taken) : []
-  const directoryPeople = open && found.term === term ? found.people.filter((p) => !isTaken(taken, p.address) && !knownPeople.some((k) => k.address === p.address)) : []
-  const matchingGroups = open ? suggestGroups(groupList, typed, taken) : []
-  const leadingGroups = matchingGroups.filter((g) => variants(term).some((v) => fold(g.name).startsWith(v)))
-  const matches: Suggestion[] = [
-    ...leadingGroups.map((group) => ({ kind: 'group' as const, group })),
-    ...[...knownPeople, ...directoryPeople].map((person) => ({ kind: 'person' as const, person })),
-    ...matchingGroups.filter((g) => !leadingGroups.includes(g)).map((group) => ({ kind: 'group' as const, group })),
-  ].slice(0, 8)
-  const move = useListKeys({ count: matches.length, index, onIndex: setIndex, wrap: true })
+  function showSuggestions() {
+    setOpen(true)
+    setChosen(null)
+  }
 
-  function pick(s: Suggestion) {
-    const added = s.kind === 'person' ? [s.person] : s.group.members.filter((m) => !isTaken(taken, m.address))
-    onChange(listed([...chips, ...added.map(formatPerson)]))
+  function pick({ people }: Suggestion) {
+    add(people.map(formatPerson))
     setOpen(false)
   }
 
   function type(text: string) {
-    const end = entriesEnd(text)
-    onChange(end ? listed([...chips, ...typedRecipients(text.slice(0, end))]) + text.slice(end).trimStart() : value.slice(0, cut) + text)
-  }
-
-  function settle() {
-    if (term) onChange(listed([...chips, term]))
+    const line = /\s$/.test(text) && isRecipient(text) ? `${text},` : text
+    const end = entriesEnd(line)
+    setStage('typing')
+    add(typedRecipients(line.slice(0, end)).map(withKnownName), line.slice(end).trimStart())
   }
 
   // A one-line input would otherwise join pasted lines.
   function paste(e: ClipboardEvent<HTMLInputElement>) {
-    const text = e.clipboardData.getData('text/plain')
-    if (!/[,;\n]/.test(text.trim())) return
-    e.preventDefault()
+    const text = e.clipboardData.getData('text/plain').trim()
+    const words = text.split(/\s+/).map((word) => word.replace(/^mailto:/i, ''))
+    const pasted = words.every(isAddress) ? words.join(', ') : text
     const field = e.currentTarget
-    type(`${typed.slice(0, field.selectionStart ?? typed.length)}${text.trim()}${typed.slice(field.selectionEnd ?? typed.length)}\n`)
+    const line = `${typed.slice(0, field.selectionStart ?? typed.length)}${pasted}${typed.slice(field.selectionEnd ?? typed.length)}`
+    if (!/[,;\n]/.test(pasted) && !isRecipient(line)) return
+    e.preventDefault()
+    type(`${line}\n`)
   }
 
-  const setList = (list: string[]) => onChange(listed(list) + left)
-
-  const remove = (i: number) => setList(shown.filter((_, n) => n !== i))
+  function remove(i: number) {
+    if (box.current!.contains(document.activeElement)) focusNext.current = inInput
+    put(entries.toSpliced(i, 1))
+  }
 
   function removeSelecting(i: number, next: number) {
     remove(i)
-    focusNext.current = shown.length > 1 ? clamp(next, 0, shown.length - 2) : 'input'
+    focusNext.current = clamp(next, 0, entries.length - 2)
   }
 
   function reorder(from: number, to: number) {
-    const list = shown.filter((_, n) => n !== from)
-    list.splice(to, 0, shown[from])
-    setList(list)
+    focusNext.current = to
+    put(entries.toSpliced(from, 1).toSpliced(to, 0, entries[from]))
   }
 
-  function sendTo(other: OtherField, i: number) {
-    other.onChange(withRecipients(other.value, [shown[i]]))
+  function moveTo(field: NearbyField, i: number) {
+    field.onChange(withRecipients(field.value, [entries[i]]))
     removeSelecting(i, i)
   }
-
-  const nearest = (place: OtherField['place']) => (place === 'above' ? others.filter((o) => o.place === 'above').at(-1) : others.find((o) => o.place === 'below'))
-
-  const copy = (i: number) => void toClipboard(shown[i])
 
   function edited(i: number, entry: string | undefined, back: boolean) {
     setEditing(null)
     if (back) focusNext.current = i
-    if (entry === '') removeSelecting(i, i)
-    else if (entry !== undefined && entry !== shown[i]) setList(shown.map((e, n) => (n === i ? entry : e)))
+    if (entry === '' && back) removeSelecting(i, i)
+    else if (entry === '') remove(i)
+    else if (entry !== undefined && entry !== entries[i]) put(entries.with(i, entry))
   }
 
-  function onChipKeyDown(e: KeyboardEvent<HTMLElement>, i: number) {
-    const last = shown.length - 1
-    const key = keyOf(e)
-    const other = key === '⌥↑' ? nearest('above') : key === '⌥↓' ? nearest('below') : undefined
-    if (key === '←') chipAt(i - 1)?.focus()
-    else if (key === '→') (i < last ? chipAt(i + 1) : input.current)?.focus()
-    else if ((key === '⌥←' && i > 0) || (key === '⌥→' && i < last)) {
-      focusNext.current = key === '⌥←' ? i - 1 : i + 1
-      reorder(i, focusNext.current)
-    } else if (other) sendTo(other, i)
-    else if (key === '⌫' || key === '⌦') removeSelecting(i, key === '⌫' ? i - 1 : i)
-    else if (key === '↵' || key === '⇧↵' || key === 'F2') setEditing({ index: i, part: key === '⇧↵' ? 'address' : 'name' })
-    else if (key === '⌘C') copy(i)
-    else if (key === 'Esc') input.current?.focus()
-    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) return (input.current?.focus(), e.stopPropagation())
-    else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
-  function menuFor(i: number): Command[] {
+  function commandsFor(i: number): Command[] {
     const edit = (part: Part) => () => setEditing({ index: i, part })
     return [
       { id: 'recipient-edit-name', label: t('Edit name'), keys: '↵', group: 'edit', run: edit('name') },
       { id: 'recipient-edit-address', label: t('Edit address'), keys: '⇧↵', group: 'edit', run: edit('address') },
-      { id: 'recipient-copy', label: t('Copy'), keys: '⌘C', group: 'edit', run: () => copy(i) },
-      ...others.map((o) => ({
-        id: `recipient-move-${o.label}`,
-        label: t('Move to {field}', { field: o.label }),
-        keys: o === nearest('above') ? '⌥↑' : o === nearest('below') ? '⌥↓' : undefined,
+      { id: 'recipient-copy', label: t('Copy'), keys: '⌘C', group: 'edit', run: () => void toClipboard(entries[i]) },
+      ...[...above, ...below].map((field) => ({
+        id: `recipient-move-${field.label}`,
+        label: t('Move to {field}', { field: field.label }),
+        keys: field === above.at(-1) ? '⌥↑' : field === below[0] ? '⌥↓' : undefined,
         group: 'move',
-        run: () => sendTo(o, i),
+        run: () => moveTo(field, i),
       })),
       { id: 'recipient-remove', label: t('Remove'), keys: '⌫', group: 'remove', danger: true, run: () => removeSelecting(i, i - 1) },
     ]
   }
 
+  function onChipKeyDown(e: KeyboardEvent<HTMLElement>, i: number) {
+    const key = keyOf(e)
+    const command = key && commandsFor(i).find(({ keys }) => keys === key)
+    if (command) command.run()
+    else if (key === '←') focusAt(Math.max(0, i - 1))
+    else if (key === '→') focusAt(i + 1)
+    else if (key === '⌥←' && i > 0) reorder(i, i - 1)
+    else if (key === '⌥→' && i < entries.length - 1) reorder(i, i + 1)
+    else if (key === '⌦') removeSelecting(i, i)
+    else if (key === 'F2') setEditing({ index: i, part: 'name' })
+    else if (key === 'Esc') focusAt(inInput)
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) return (focusAt(inInput), e.stopPropagation())
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  function leave(e: FocusEvent) {
+    const windowOnly = document.activeElement === e.currentTarget
+    setOpen(false)
+    if (!windowOnly) setStage('away')
+  }
+
   function startDrag(e: DragEvent, i: number) {
-    dragged = { entry: shown[i], index: i, field: box.current!, leave: () => remove(i) }
+    dragged = { entry: entries[i], index: i, field: box.current!, leave: () => remove(i) }
     e.dataTransfer.effectAllowed = 'move'
-    e.dataTransfer.setData('text/plain', shown[i])
+    e.dataTransfer.setData('text/plain', entries[i])
+  }
+
+  function endDrag() {
+    dragged = null
+    setDropAt(null)
   }
 
   function dragOver(e: DragEvent, at: number) {
@@ -209,29 +190,21 @@ export function AddressInput({
     e.preventDefault()
     if (dragged.field === box.current) reorder(dragged.index, dropAt > dragged.index ? dropAt - 1 : dropAt)
     else {
-      setList(shown.toSpliced(dropAt, 0, dragged.entry))
+      put(entries.toSpliced(dropAt, 0, dragged.entry))
       dragged.leave()
     }
-    dragged = null
-    setDropAt(null)
+    endDrag()
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    const field = e.currentTarget
-    const atStart = field.selectionStart === 0 && field.selectionEnd === 0
+    const { selectionStart, selectionEnd } = e.currentTarget
+    const atStart = selectionStart === 0 && selectionEnd === 0
     const taking = (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || (e.key === 'Tab' && !e.shiftKey)
-    if (!matches.length) {
-      if (taking && term) settle()
-      else if ((e.key === 'Backspace' || e.key === 'ArrowLeft') && chips.length && atStart) chipAt(chips.length - 1)?.focus()
-      else return
-    } else if (move(e)) setMoved(true)
-    else if (taking) {
-      const whole = !moved && isRecipient(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())
-      if (whole) settle()
-      else pick(matches[index])
-    }
-    else if (e.key === 'Escape') setOpen(false)
-    else return
+    if (taking && term) suggestions[index] ? pick(suggestions[index]) : add([withKnownName(term)])
+    else if (e.key === 'Escape' && suggestions.length) setOpen(false)
+    else if (e.key === 'ArrowDown' && term && !open) showSuggestions()
+    else if ((e.key === 'Backspace' || e.key === 'ArrowLeft') && entries.length && atStart) focusAt(entries.length - 1)
+    else if (!move(e)) return
     if (e.key === 'Tab') return
     e.preventDefault()
     e.stopPropagation()
@@ -241,11 +214,11 @@ export function AddressInput({
     <span
       ref={box}
       className="address"
-      onDragOver={(e) => dragOver(e, shown.length)}
+      onDragOver={(e) => dragOver(e, entries.length)}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropAt(null)}
       onDrop={drop}
     >
-      {shown.map((entry, i) => {
+      {entries.map((entry, i) => {
         const person = personIn(entry)
         const valid = isRecipient(entry)
         if (editing?.index === i) return <RecipientEditor key={`${i} ${entry}`} entry={entry} part={editing.part} onDone={(changed, back) => edited(i, changed, back)} />
@@ -262,10 +235,10 @@ export function AddressInput({
             onClick={(e) => e.preventDefault()}
             onDoubleClick={() => setEditing({ index: i, part: person.name ? 'name' : 'address' })}
             onKeyDown={(e) => onChipKeyDown(e, i)}
-            onContextMenu={(e) => (e.preventDefault(), e.currentTarget.focus(), setMenu({ index: i, at: menuPlace(e) }))}
+            onContextMenu={(e) => (e.currentTarget.focus(), menu.open(e, commandsFor(i)))}
             onDragStart={(e) => startDrag(e, i)}
             onDragOver={(e) => dragOver(e, i)}
-            onDragEnd={() => ((dragged = null), setDropAt(null))}
+            onDragEnd={endDrag}
           >
             {valid && <Avatar person={person} small />}
             <span className="recipient-name">{person.name || person.address}</span>
@@ -274,41 +247,29 @@ export function AddressInput({
           </span>
         )
       })}
-      {menu && <ContextMenu {...menu.at} items={menuFor(menu.index)} withKeys onClose={() => setMenu(null)} />}
+      {menu.menu}
       <input
         ref={input}
-        value={left}
+        value={typed}
         autoFocus={autoFocus}
         aria-label={label}
-        placeholder={shown.length ? undefined : placeholder}
-        data-drop={dropAt === shown.length || undefined}
+        placeholder={entries.length ? undefined : placeholder}
+        data-drop={dropAt === entries.length || undefined}
         spellCheck={false}
-        onChange={(e) => (type(e.target.value), setOpen(true), setIndex(0), setMoved(false))}
+        onChange={(e) => (type(e.target.value), showSuggestions())}
         onPaste={paste}
         onKeyDown={onKeyDown}
-        onFocus={() => setFocused(true)}
-        onBlur={() => (setOpen(false), setFocused(false))}
+        onClick={showSuggestions}
+        onFocus={() => setStage((s) => (s === 'typing' ? s : 'entered'))}
+        onBlur={leave}
       />
-      <Suggestions items={matches} index={index} keyOf={suggestionKey} onIndex={(i) => (setIndex(i), setMoved(true))} onPick={pick}>
-        {(s) => {
-          if (s.kind === 'group')
-            return (
-              <>
-                <span>{s.group.name}</span>
-                <span className="muted">
-                  {tn(s.group.members.length, '{n} person', '{n} people')} · {s.group.where}
-                </span>
-              </>
-            )
-          const group = groupAddresses.get(s.person.address)
-          const note = group ? [groupKind(group.kind), group.size != null && tn(group.size, '{n} person', '{n} people'), s.person.name && s.person.address].filter(Boolean).join(' · ') : s.person.name && s.person.address
-          return (
-            <>
-              <span>{s.person.name || s.person.address}</span>
-              {note && <span className="muted">{note}</span>}
-            </>
-          )
-        }}
+      <Suggestions items={suggestions} index={index} keyOf={({ key }) => key} onIndex={setChosen} onPick={pick}>
+        {({ name, note }) => (
+          <>
+            <span>{name}</span>
+            {note && <span className="muted">{note}</span>}
+          </>
+        )}
       </Suggestions>
     </span>
   )

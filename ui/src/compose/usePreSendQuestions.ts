@@ -9,6 +9,7 @@ import { mentionsAttachment } from './forgotten'
 import { filesOf, largestFile, withoutFile } from './attachments'
 import { nudgeKey } from './nudgeAsk'
 import { fixed, nudgesFor, type Nudge } from './nudges'
+import { eachLine, RECIPIENT_FIELDS, type RecipientField } from './recipients'
 import type { Sender } from './senders'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { ClosedLink, Draft } from '../../../server/api/compose.ts'
@@ -39,15 +40,17 @@ type Scope = {
   unencryptable: { problem: string } | null
   body: React.RefObject<RichText | null>
   subject: React.RefObject<HTMLInputElement | null>
+  goToRecipients: (field: RecipientField) => void
   pickFiles: () => void
 }
 
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, signature, setAsking, sendingAccount, fromAddress, senderFor, sendAs, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, pickFiles } = scope
+  const { draft, setDraft, signature, setAsking, sendingAccount, fromAddress, senderFor, sendAs, isOwn, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, goToRecipients, pickFiles } = scope
   const waived = useRef(new Set<Concern['about']>())
   const [addressError, setAddressError] = useState('')
 
-  useEffect(() => void setAsking(null), [draft.text, draft.subject, draft.attachments])
+  useEffect(() => void setAddressError(''), [draft.to, draft.cc, draft.bcc])
+  useEffect(() => void setAsking(null), [draft.to, draft.cc, draft.bcc, draft.text, draft.subject, draft.attachments])
   useEffect(() => void waived.current.delete('size'), [draft.attachments])
 
   const [contacts, setContacts] = useState<Contact[]>([])
@@ -58,11 +61,15 @@ export function usePreSendQuestions(scope: Scope) {
   const refused = sendingAccount?.sendRefused && (!draft.from || draft.from.toLowerCase() === sendingAccount.email) ? sendingAccount : undefined
 
   function addressed() {
-    const entries = [draft.to, draft.cc, draft.bcc].flatMap((line) => entriesIn(line ?? ''))
+    const entries = RECIPIENT_FIELDS.flatMap((field) => entriesIn(draft[field]))
     const wrong = notAddresses(entries)
-    if (!entries.length) setAddressError(t('Add at least one recipient.'))
-    else if (wrong) setAddressError(wrong)
-    else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable.problem }))
+    if (!entries.length) {
+      setAddressError(t('Add at least one recipient.'))
+      goToRecipients('to')
+    } else if (wrong) {
+      setAddressError(wrong)
+      goToRecipients(RECIPIENT_FIELDS.find((field) => notAddresses(entriesIn(draft[field])))!)
+    } else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable.problem }))
     else return true
     return false
   }
@@ -101,7 +108,7 @@ export function usePreSendQuestions(scope: Scope) {
 
   const answer = (change: (d: Draft) => Draft) => answered(() => setDraft(change))
 
-  const removeNoReply = () => answer((d) => ({ ...d, to: lineWithout(d.to, noReply), cc: lineWithout(d.cc, noReply), bcc: lineWithout(d.bcc, noReply) }))
+  const removeNoReply = () => answer((d) => ({ ...d, ...eachLine(d, (line) => lineWithout(line, noReply)) }))
 
   function removeLargest() {
     const largest = largestFile(draft)
@@ -126,5 +133,5 @@ export function usePreSendQuestions(scope: Scope) {
     if (where === 'files') pickFiles()
   }
 
-  return { addressError, setAddressError, asksFirst, waive, noReply, refused, removeNoReply, removeLargest, fixFor, fixOn, backTo }
+  return { addressError, asksFirst, waive, noReply, refused, removeNoReply, removeLargest, fixFor, fixOn, backTo }
 }

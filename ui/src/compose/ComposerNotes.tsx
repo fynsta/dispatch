@@ -15,7 +15,7 @@ type Props = {
   error: string
 }
 
-export function ComposerNotes({ draft, links: { closed, closedText }, exposure: { exposed, moveToBcc, setExposureSettled }, security, inside, error }: Props) {
+export function ComposerNotes({ draft, links: { closed, closedText }, exposure: { exposed, moveToBcc, leaveExposed }, security, inside, error }: Props) {
   const { sendingAccount, fromAddress, canSign, encrypting, unencryptable, lookForKeys, toggleProtect, protecting, copyPassword, copied, looked } = security
   return (
     <>
@@ -37,7 +37,7 @@ export function ComposerNotes({ draft, links: { closed, closedText }, exposure: 
           <button className="link" onClick={moveToBcc}>
             {t('Move to Bcc')}
           </button>
-          <button className="link" onClick={() => setExposureSettled(true)}>
+          <button className="link" onClick={leaveExposed}>
             {t('Leave them')}
           </button>
         </div>
