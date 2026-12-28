@@ -1,6 +1,5 @@
 import { Plus, Send, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import { useSavedOnClose } from './useSavedOnClose'
+import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { addressKey, isAddress } from '../../../server/text/addresses.ts'
 import { accountName } from '../../../server/accounts/names.ts'
 import { Action } from '../components/Action'
@@ -20,8 +19,8 @@ export const identitiesSection: SectionEntry = {
   find: [{ label: phrase('Send-as addresses'), also: 'aliases identities from' }],
 }
 
-type Typed = { name: string; email: string }
-type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>
+type Changes = Pick<Settings, 'identities' | 'signatures'>
+type Typed = Changes['identities'][string][number]
 
 const hintFor = (account: Account) => {
   const { sendAs, exchange } = providerOf(account)
@@ -32,15 +31,17 @@ const hintFor = (account: Account) => {
       : t('An alias or another address your mail server accepts as the sender.')
 }
 
-const cleaned = (typed: Record<string, Typed[]>) =>
-  Object.fromEntries(
-    Object.entries(typed).map(([id, list]) => [
+const cleaned = ({ identities, signatures }: Changes): Changes => ({
+  identities: Object.fromEntries(
+    Object.entries(identities).map(([id, list]) => [
       id,
       list
         .map((i) => ({ name: i.name.trim(), email: addressKey(i.email) }))
         .filter((i, n, all) => isAddress(i.email) && all.findIndex((other) => other.email === i.email) === n),
     ]),
-  )
+  ),
+  signatures,
+})
 
 export function IdentitySettings({
   accounts,
@@ -53,17 +54,16 @@ export function IdentitySettings({
   settings: Settings
   onSave: (changes: Changes) => void
 }) {
-  const [typed, setTyped] = useState<Record<string, Typed[]>>(settings.identities)
-  const [signatures, setSignatures] = useState(settings.signatures)
-  useSavedOnClose({ typed, signatures }, (now) => ({ identities: cleaned(now.typed), signatures: now.signatures }), onSave)
+  const [typed, setTyped] = useSavedWhileTyping<Changes>({ identities: settings.identities, signatures: settings.signatures }, cleaned, onSave)
 
-  const edit = (id: string, i: number, change: Partial<Typed>) => setTyped((all) => ({ ...all, [id]: (all[id] ?? []).map((one, j) => (j === i ? { ...one, ...change } : one)) }))
+  const relist = (id: string, change: (list: Typed[]) => Typed[]) => setTyped((all) => ({ ...all, identities: { ...all.identities, [id]: change(all.identities[id] ?? []) } }))
+  const edit = (id: string, i: number, change: Partial<Typed>) => relist(id, (list) => list.map((one, j) => (j === i ? { ...one, ...change } : one)))
   const signature = (account: Account, email: string) => (
     <TextArea
       rows={2}
       aria-label={t('Signature for {email}', { email })}
-      value={signatures[`${account.id} ${email}`] ?? ''}
-      onChange={(e) => setSignatures((all) => ({ ...all, [`${account.id} ${email}`]: e.target.value }))}
+      value={typed.signatures[`${account.id} ${email}`] ?? ''}
+      onChange={(e) => setTyped((all) => ({ ...all, signatures: { ...all.signatures, [`${account.id} ${email}`]: e.target.value } }))}
       placeholder={t('Signature: the same as {email}’s', { email: account.email })}
     />
   )
@@ -84,7 +84,7 @@ export function IdentitySettings({
                 {signature(a, i.email)}
               </div>
             ))}
-            {(typed[a.id] ?? []).map((one, i) => (
+            {(typed.identities[a.id] ?? []).map((one, i) => (
               <div key={i} className="identity-edit">
                 <TextBox value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
                 <TextBox
@@ -99,14 +99,14 @@ export function IdentitySettings({
                   icon={<Trash2 size={15} />}
                   label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
                   tip={t('Remove')}
-                  onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
+                  onClick={() => relist(a.id, (list) => list.filter((_, j) => j !== i))}
                 />
                 {isAddress(one.email.trim())
                   ? signature(a, addressKey(one.email))
                   : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
               </div>
             ))}
-            <button className="settings-card-add" onClick={() => setTyped((all) => ({ ...all, [a.id]: [...(all[a.id] ?? []), { name: a.name, email: '' }] }))}>
+            <button className="settings-card-add" onClick={() => relist(a.id, (list) => [...list, { name: a.name, email: '' }])}>
               <Plus size={15} /> {t('Add address')}
             </button>
           </Group>

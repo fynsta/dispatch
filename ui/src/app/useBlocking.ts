@@ -17,14 +17,12 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
     if (openThread?.messages.some((m) => ids.has(m.id))) close()
   }
 
-  const refreshBlocked = () => refreshSettings('blocked')
-
   const allMailFrom = async (address: string) => (await everything({ q: `from:${address}` })).filter((m) => m.from.address?.toLowerCase() === address)
 
   async function blockPerson(address: string, name: string) {
     try {
       await call('POST /api/block', { address })
-      await refreshBlocked()
+      await refreshSettings()
       const gone = await allMailFrom(address)
       dropMail(new Set(gone.map((m) => m.id)))
       const moved = gone.length ? call('POST /api/move', { items: gone.map(itemOf), to: 'spam' }) : Promise.resolve({ undo: [] as Moved[] })
@@ -46,12 +44,12 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
     }
   }
 
-  const unblock = async (address: string) => (await call('POST /api/unblock', { address }), await refreshBlocked())
+  const unblock = async (address: string) => (await call('POST /api/unblock', { address }), await refreshSettings())
 
   async function unblockPerson(address: string, name = address) {
     try {
       await unblock(address)
-      remember({ run: async () => (await call('POST /api/block', { address }), await refreshBlocked(), listAgain(), notify(t('Blocked {name}', { name }))) })
+      remember({ run: async () => (await call('POST /api/block', { address }), await refreshSettings(), listAgain(), notify(t('Blocked {name}', { name }))) })
       notify(t('{name} is no longer blocked', { name }), true)
     } catch (e) {
       notify((e as Error).message)
@@ -66,5 +64,5 @@ export function useBlocking({ listAgain }: { listAgain: () => void }) {
     ]
   }
 
-  return { unblockPerson, refreshBlocked, blockingCommands }
+  return { unblockPerson, blockingCommands }
 }

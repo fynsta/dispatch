@@ -1,0 +1,7 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@fieldwork.test" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Pitch Night rehearsal", "text": "Hi Mila,\n\nsee you on Thursday for the rehearsal.\n\nLena", "minutesAgo": 90 }
+  ]
+}

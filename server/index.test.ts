@@ -469,7 +469,10 @@ describe('accounts', () => {
     mail.forget.mockReturnValueOnce(new Promise((resolve) => (closed = resolve)))
     const stream = await events()
     expect((await api(`accounts/${one.id}`, undefined, 'DELETE')).body).toEqual({})
-    expect(await stream.next()).toEqual({ type: 'accounts' })
+    let event
+    do event = await stream.next()
+    while (event.type === 'settings')
+    expect(event).toEqual({ type: 'accounts' })
     stream.close()
     expect(listAccounts()).toEqual([])
     expect(cached.keptAccounts()).toEqual([one.id])
@@ -751,8 +754,8 @@ describe('folders of the user’s own', () => {
     const refused = await api('folders/empty', { accountId: one.id, path: 'INBOX' })
     expect(refused.body.error).toBe('Only Trash can be cleared.')
     await settled()
-    expect(mail.emptyFolder).toHaveBeenCalledTimes(1)
-    expect(mail.emptyFolder).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash')
+    expect(mail.deleteForGood).toHaveBeenCalledTimes(1)
+    expect(mail.deleteForGood).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash', [])
   })
 
   it('clears Trash after what waits for the account before it', async () => {
@@ -764,7 +767,7 @@ describe('folders of the user’s own', () => {
     expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).status).toBe(200)
     await settled()
     expect(mail.setFlag).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash', [5], '\\Seen', true)
-    expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.emptyFolder.mock.invocationCallOrder[0])
+    expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.deleteForGood.mock.invocationCallOrder[0])
   })
 
   it('says what deleting one takes, deletes it, and says why it would not', async () => {
@@ -1212,7 +1215,7 @@ describe('drafts', () => {
     const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
     await settled()
     expect(mail.discardDraft).toHaveBeenCalled()
-    expect((await api('drafts/undelete', { undo: body.undo })).body).toEqual({ restored: [] })
+    expect(await api('drafts/undelete', { undo: body.undo })).toMatchObject({ status: 404, body: { error: 'That can’t be undone.' } })
     expect(mail.saveDraft).not.toHaveBeenCalled()
   })
 
@@ -1705,6 +1708,13 @@ describe('events', () => {
     stream.close()
   })
 
+  it('tells the windows when settings change', async () => {
+    const stream = await events()
+    await api('settings', { undoSend: 10 })
+    expect(await stream.next()).toEqual({ type: 'settings' })
+    stream.close()
+  })
+
   it('announces new mail to the window, the caller and the schedule', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(2)
@@ -1799,6 +1809,7 @@ describe('events', () => {
     onNew(watched, messages, { uidvalidity: '1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     await api('settings', { notifications: { sound: false } })
+    expect(await stream.next()).toEqual({ type: 'settings' })
     onNew(watched, messages, { uidvalidity: '1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledTimes(1)

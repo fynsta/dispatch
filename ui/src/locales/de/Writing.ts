@@ -9,6 +9,7 @@ export default {
   'Hi {first_name},': 'Hallo {first_name},',
   'Thanks for…': 'danke für …',
   'Add snippet': 'Textbaustein hinzufügen',
+  'Add a name to save this snippet.': 'Gib einen Namen ein, um diesen Textbaustein zu speichern.',
   'No snippets yet.': 'Noch keine Textbausteine.',
   'Remove template': 'Vorlage entfernen',
   'To {to}': 'An {to}',

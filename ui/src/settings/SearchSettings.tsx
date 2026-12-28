@@ -1,7 +1,6 @@
 import { Bell, BellOff, Filter, GripVertical, Plus, Search, Trash2 } from 'lucide-react'
 import { classes } from '../classes'
-import { useState } from 'react'
-import { useSavedOnClose } from './useSavedOnClose'
+import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { t, tx } from '../i18n'
 import { shown, useKey } from '../keys'
 import { savedOf, splittable, viewOf } from '../search/searches'
@@ -37,9 +36,8 @@ const cleaned = (list: SavedSearch[]) =>
   list.filter((s) => s.query.trim()).map((s) => ({ ...s, name: s.name.trim() || s.query.trim(), query: s.query.trim() }))
 
 export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShown, onSplitsShown }: Props) {
-  const [list, setList] = useState(searches)
+  const [list, setList] = useSavedWhileTyping(searches, cleaned, onSave)
   const hint = useKey()
-  useSavedOnClose(list, cleaned, onSave)
 
   const edit = (id: string, change: Partial<SavedSearch>) => setList((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)))
   const splits = list.filter((s) => s.split)

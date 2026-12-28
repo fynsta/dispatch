@@ -158,7 +158,7 @@ export function feedActions({
   function renameFeedFolder(from: string) {
     const rename = async (name: string) => {
       const made = await call('POST /api/feeds/folders/rename', { from, name })
-      await refreshSettings('sidebar')
+      await refreshSettings()
       return made
     }
     askRename(setOverlay, from, t('Folder'), (name) => void changeFeeds(() => rename(name), (made) => followRenamed(from, made.name)))

@@ -18,7 +18,7 @@ import type { Account, Identity } from '../../../server/api/accounts.ts'
 import type { Folders, Label, Summary } from '../../../server/api/mail.ts'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { useOwnAddresses } from '../useOwnAddresses'
-import { DEFAULT_SHOWN_SETTINGS, type Settings, type SettingsChange, type ShownSettings } from '../../../server/api/settings.ts'
+import { DEFAULT_SHOWN_SETTINGS, type Settings, type SettingsChange } from '../../../server/api/settings.ts'
 import { defaultSendingAccountOf } from '../../../server/accounts/sending.ts'
 import type { Desktop, Unread } from '../../../server/api/desktop.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
@@ -92,22 +92,33 @@ function useAppData() {
   )
   const { isOwn, inOwnOrganisation } = useOwnAddresses(accounts ?? NO_ACCOUNTS, identities)
 
+  const settingsAsked = useRef(0)
+  const settingsSaving = useRef(0)
+  const refreshSettings = useCallback(async () => {
+    const asked = ++settingsAsked.current
+    const fresh = await call('GET /api/settings').catch(() => null)
+    if (asked !== settingsAsked.current || settingsSaving.current) return
+    if (fresh) setSettings(fresh)
+    setSettingsLoaded(true)
+  }, [])
   const saveSettings = useCallback(
     (changes: SettingsChange, saved?: () => void) => {
+      settingsSaving.current++
       setSettings((s) => ({ ...s, ...changes }))
-      call('POST /api/settings', changes).then(saved, (e) => notify(e.message))
+      call('POST /api/settings', changes)
+        .then(saved, (e) => notify(e.message))
+        .finally(() => {
+          settingsSaving.current--
+          refreshSettings()
+        })
     },
-    [notify],
+    [notify, refreshSettings],
   )
   const addToSetting = useCallback(
     (key: ListSetting, value: string, saved?: () => void) => saveSettings({ [key]: [...new Set([...settings[key], value])] }, saved),
     [settings, saveSettings],
   )
   const notifyEach = useCallback((errors: { email: string; error: string }[]) => errors.forEach((e) => notify(`${e.email}: ${e.error}`)), [notify])
-  const refreshSettings = useCallback(async (...keys: (keyof ShownSettings)[]) => {
-    const fresh = await call('GET /api/settings')
-    setSettings((before) => ({ ...before, ...Object.fromEntries(keys.map((key) => [key, fresh[key]])) }))
-  }, [])
 
   const labels = useMemo(
     () => Object.fromEntries((accounts ?? []).map((a) => [a.id, labelsAreFolders(a) ? labelsIn(folders[a.id] ?? NO_FOLDERS) : (categories[a.id] ?? []).toSorted((x, y) => inNameOrder(x.name, y.name))])),
@@ -153,7 +164,7 @@ function useAppData() {
     call('GET /api/identities')
       .then(async (found) => {
         setIdentities(found)
-        if (hasGoogle.current) await refreshSettings('signatures')
+        if (hasGoogle.current) await refreshSettings()
       })
       .catch(() => {})
   }, [refreshSettings])
@@ -175,10 +186,7 @@ function useAppData() {
     refreshOutbox()
     refreshDownloading()
     refreshDesktop()
-    call('GET /api/settings')
-      .then(setSettings)
-      .catch(() => {})
-      .finally(() => setSettingsLoaded(true))
+    refreshSettings()
   }, [refreshAccounts])
 
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null

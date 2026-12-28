@@ -75,7 +75,7 @@ export function folderActions({
   reload: () => void
   refresh: () => Promise<void>
 }) {
-  const foldersChanged = () => Promise.all([refreshFolders(), refreshSettings('sidebar')])
+  const foldersChanged = () => Promise.all([refreshFolders(), refreshSettings()])
 
   const markMailRead = ({ places, name }: Marked) =>
     markAllRead(

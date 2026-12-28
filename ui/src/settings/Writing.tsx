@@ -1,7 +1,7 @@
 import { Paperclip, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { useSavedOnClose } from './useSavedOnClose'
+import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { useWork } from '../useWork'
 import { t, tn, tx } from '../i18n'
 import { DictationSettings } from './Dictation'
@@ -49,8 +49,7 @@ type Props = {
 }
 
 export function WritingSettings({ settings, accounts, defaultSendingAccount, templates, onSave, onTemplates, onVoice }: Props) {
-  const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets)
-  useSavedOnClose(snippets, cleaned, (after) => onSave({ snippets: after }))
+  const [snippets, setSnippets] = useSavedWhileTyping(settings.snippets, cleaned, (after) => onSave({ snippets: after }))
 
   const edit = (i: number, change: Partial<Snippet>) => setSnippets((list) => list.map((s, j) => (j === i ? { ...s, ...change } : s)))
 
@@ -92,6 +91,7 @@ export function WritingSettings({ settings, accounts, defaultSendingAccount, tem
             </label>
             <Action icon={<Trash2 size={15} />} label={t('Remove snippet')} tip={t('Remove')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))} />
             <TextArea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
+            {s.text.trim() && !snippetName(s.name) && <p className="snippet-note small">{t('Add a name to save this snippet.')}</p>}
           </div>
         ))}
         {!snippets.length && <CardEmpty>{t('No snippets yet.')}</CardEmpty>}

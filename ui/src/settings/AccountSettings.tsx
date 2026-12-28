@@ -1,7 +1,7 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
-import { useSavedOnClose } from './useSavedOnClose'
+import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
 import { accountColor, accountHue, COLORS, hexOfHue } from '../../../server/colors.ts'
@@ -100,14 +100,13 @@ export function AccountSettings({
 }) {
   const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
   const shared = accounts.filter((a) => a.via === account.id)
-  const initial: Fields = { label: account.label ?? '', name: account.name, color: accountHue(account), pictogram: accountPictogram(account), signature }
-  const [fields, setFields] = useState(initial)
+  const stored: Fields = { label: account.label ?? '', name: account.name, color: accountHue(account), pictogram: accountPictogram(account), signature }
   const [removing, setRemoving] = useState(false)
   const removed = useRef(false)
-  useSavedOnClose(fields, (f) => ({ ...f, label: f.label.trim(), name: f.name.trim() }), (after) => {
+  const [fields, setFields] = useSavedWhileTyping(stored, (f) => ({ ...f, label: f.label.trim(), name: f.name.trim() }), (after) => {
     if (removed.current) return
-    const changed = Object.fromEntries(ACCOUNT_FIELDS.filter((field) => after[field] !== initial[field]).map((field) => [field, after[field]])) as AccountChanges['account']
-    onSave({ account: changed, ...(after.signature !== initial.signature && { signature: after.signature }) })
+    const changed = Object.fromEntries(ACCOUNT_FIELDS.filter((field) => after[field] !== stored[field]).map((field) => [field, after[field]])) as AccountChanges['account']
+    onSave({ account: changed, ...(after.signature !== stored.signature && { signature: after.signature }) })
   })
 
   const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }))

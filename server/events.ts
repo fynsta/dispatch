@@ -20,6 +20,8 @@ export const ServerEvent = v.variant('type', [
   v.object({ type: v.literal('folders'), accountId: v.string() }),
   // An account changed on its own, e.g. a shared mailbox after sending from it was refused.
   v.object({ type: v.literal('accounts') }),
+  // Settings changed, here or in another window.
+  v.object({ type: v.literal('settings') }),
   // `alert`: also sounds with the window in the background; `booking`: a booking was made or cancelled on the Dispatch server.
   v.object({ type: v.literal('notice'), text: v.string(), alert: v.optional(v.boolean()), booking: v.optional(v.boolean()) }),
   // The Dispatch server's state changed (it answered or failed); bookings may have come or gone.

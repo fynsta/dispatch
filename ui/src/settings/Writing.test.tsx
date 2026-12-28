@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import { WritingSettings } from './Writing'
 import { DEFAULT_SHOWN_SETTINGS, type ShownSettings } from '../../../server/api/settings.ts'
@@ -18,6 +18,8 @@ function setup(set: Partial<ShownSettings> = {}, templates: TemplateInfo[] = [],
   return { onSave, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 
+afterEach(() => vi.useRealTimers())
+
 describe('WritingSettings', () => {
   it('shows the snippets', () => {
     setup({ snippets: [{ name: 'thanks', text: 'Thanks, {first_name}!' }] })
@@ -25,15 +27,36 @@ describe('WritingSettings', () => {
     expect(screen.getByDisplayValue('Thanks, {first_name}!')).toBeInTheDocument()
   })
 
-  it('saves the changes once as it closes', async () => {
-    const { onSave, close, view, user } = setup({ snippets: [{ name: 'thanks', text: 'Thanks!' }] })
-    await user.click(screen.getByRole('button', { name: /Add snippet/ }))
-    await user.click(screen.getByRole('button', { name: /Add snippet/ }))
+  it('saves shortly after typing stops, and not again as it closes', () => {
+    vi.useFakeTimers()
+    const { onSave, close } = setup({ snippets: [{ name: 'hi', text: 'Hello' }] })
+    fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Hello the' } })
+    act(() => void vi.advanceTimersByTime(500))
+    fireEvent.change(screen.getByDisplayValue('Hello the'), { target: { value: 'Hello there' } })
+    act(() => void vi.advanceTimersByTime(500))
+    expect(onSave).not.toHaveBeenCalled()
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ snippets: [{ name: 'hi', text: 'Hello there' }] })
+    close()
+    expect(onSave).toHaveBeenCalledOnce()
+  })
+
+  it('says that a snippet without a name isn’t kept', () => {
+    setup({ snippets: [{ name: 'hi', text: 'Hello' }] })
+    expect(screen.queryByText('Add a name to save this snippet.')).toBeNull()
+    fireEvent.change(screen.getByPlaceholderText('name'), { target: { value: ';' } })
+    expect(screen.getByText('Add a name to save this snippet.')).toBeInTheDocument()
+  })
+
+  it('saves the changes once as it closes', () => {
+    const { onSave, close, view } = setup({ snippets: [{ name: 'thanks', text: 'Thanks!' }] })
+    fireEvent.click(screen.getByRole('button', { name: /Add snippet/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Add snippet/ }))
     const names = screen.getAllByPlaceholderText('name')
     const texts = view.container.querySelectorAll('.snippet-edit textarea')
-    await user.type(names[1], ';;see you')
-    await user.type(texts[1], 'See you soon')
-    await user.type(names[2], 'blank')
+    fireEvent.change(names[1], { target: { value: ';;see you' } })
+    fireEvent.change(texts[1], { target: { value: 'See you soon' } })
+    fireEvent.change(names[2], { target: { value: 'blank' } })
     expect(onSave).not.toHaveBeenCalled()
     close()
     expect(onSave).toHaveBeenCalledOnce()

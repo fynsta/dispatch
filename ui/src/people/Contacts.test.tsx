@@ -67,7 +67,7 @@ const info = (c: Correspondent): PersonInfo => ({
 async function start(settings = {}, accounts = [me], routes: (server: FakeServer) => void = () => {}, list = people) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
   const server = new FakeServer({ accounts, mail: [mail({ subject: 'Hello', from: anna, to: [self], date: day(10) })] })
-  server.on('GET settings', () => settings)
+  server.settings = settings
   server.on('GET people', () => list)
   server.on('GET person', ({ params }) => info(list.find((c) => c.address === params.get('address'))!))
   routes(server)

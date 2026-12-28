@@ -60,7 +60,7 @@ export function usePeople({
   look: QuickLook
   trust: (address: string) => void
 }) {
-  const { accounts, accountIds, settings, saveSettings, notify, inOwnOrganisation, isOwn, k } = useData()
+  const { accounts, accountIds, settings, saveSettings, refreshSettings, notify, inOwnOrganisation, isOwn, k } = useData()
   const { setOverlay, remember } = useScreen()
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
   const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands, groupingCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
@@ -89,7 +89,7 @@ export function usePeople({
   const [duplicates, setDuplicates] = useState(0)
   useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, peopleVersion], (groups) => setDuplicates(groups.length))
 
-  const { unblockPerson, refreshBlocked, blockingCommands } = useBlocking({ listAgain: list.listAgain })
+  const { unblockPerson, blockingCommands } = useBlocking({ listAgain: list.listAgain })
   const { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands } = useContactSaving({
     people,
     setPeople,
@@ -191,7 +191,7 @@ export function usePeople({
   }
 
   function peopleChanged() {
-    refreshBlocked().catch(() => {})
+    refreshSettings()
     groupsChanged()
     askAgain()
     list.listAgain()

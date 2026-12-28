@@ -134,7 +134,7 @@ export async function startServer({
     next()
   })
 
-  onSettingsChanged({ changed: (changes) => (shownByApp(changes), running.restart(changes)) })
+  onSettingsChanged({ changed: (changes) => (shownByApp(changes), running.restart(changes), broadcast({ type: 'settings' })) })
   const ctx: Context = { ...running, broadcast, desktop, listening: () => listeningPort, openExternal, tell }
   accountsRoutes(app, ctx)
   trustRoutes(app)
