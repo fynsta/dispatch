@@ -118,6 +118,7 @@ export function change({ key, ...changes }: VoiceChange) {
     if (!changes.provider || !speech.known(changes.provider)) throw new Error(t('Dispatch doesn’t know that speech provider.'))
     next.provider = changes.provider
     next.providerModel = null
+    delete next.url
   }
   for (const field of (['providerModel', 'url'] as const)) {
     const value = changes[field]

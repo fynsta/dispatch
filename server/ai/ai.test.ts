@@ -104,6 +104,11 @@ describe('Settings → AI', () => {
     expect(ai.change({ provider: 'anthropic' })).toMatchObject({ key: '1111', model: 'Sonnet', quick: 'Haiku' })
   })
 
+  it('leaves the other server’s address behind when the provider changes', () => {
+    ai.change({ on: true, provider: 'other', model: 'llama', url: stub.url })
+    expect(ai.change({ provider: 'openai', key: 'sk-oa-1' })).toMatchObject({ provider: 'openai', url: null })
+  })
+
   it('needs no key for a server on this Mac, only its address', () => {
     ai.change({ on: true, provider: 'other', model: 'llama' })
     expect(() => ai.allow()).toThrow('Enter the server’s address')

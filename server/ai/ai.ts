@@ -93,6 +93,7 @@ export function change({ key, ...changes }: AiChange) {
     next.provider = changes.provider
     next.model = AI_PROVIDERS[changes.provider].model ?? null
     next.quick = AI_PROVIDERS[changes.provider].quick ?? null
+    delete next.url
   }
   for (const field of (['model', 'quick', 'url', 'style'] as const)) if (typeof changes[field] === 'string') next[field] = changes[field].trim()
   if (Array.isArray(changes.left)) next.left = changes.left.map(String)

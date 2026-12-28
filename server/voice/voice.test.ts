@@ -170,6 +170,11 @@ describe('Settings → Writing → Dictation', () => {
     expect(voice.change({ key: '' })).toMatchObject({ key: null, needs: 'provider', why: 'Add your Groq key in Settings → Writing.' })
   })
 
+  it('leaves the other server’s address behind when the provider changes', () => {
+    voice.change({ engine: 'provider', provider: 'other', url: stub.url })
+    expect(voice.change({ provider: 'groq', key: 'gsk_1' })).toMatchObject({ provider: 'groq', url: null })
+  })
+
   it('needs Whisper’s model downloaded, and Whisper itself', () => {
     expect(voice.change({ engine: 'whisper' })).toMatchObject({ engine: 'whisper', needs: 'helper' })
     process.env.DISPATCH_WHISPER = '/somewhere/whisper-server'
