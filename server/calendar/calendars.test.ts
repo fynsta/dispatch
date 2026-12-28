@@ -9,7 +9,6 @@ import * as contacts from '../contacts/saved.ts'
 import { noDetails } from '../contacts/details.ts'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import { saveAnswer } from './answers.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
@@ -690,7 +689,7 @@ describe('accounts’ calendars', () => {
     expect(reading.answerOf('other', 'lunch')).toBeNull()
     expect(new CalendarMail(account, message).invite()).toMatchObject({ answer: 'accepted', event: calendars.occurrenceOf(sources.list()[0].id, 'lunch').id })
 
-    saveAnswer('acc lunch', { answer: 'declined', calendar: reading.answerOf('acc', 'lunch') })
+    new CalendarMail(account, message).keepAnswer('declined')
     expect(new CalendarMail(account, message).invite().answer).toBe('declined')
     answered('TENTATIVE')
     await calendars.refreshNow()
@@ -765,13 +764,13 @@ describe('accounts’ calendars', () => {
 
     calendarSays('ACCEPTED')
     await calendars.refreshNow()
-    saveAnswer('acc lunch', { answer: 'accepted', calendar: 'accepted' })
+    new CalendarMail(account, message).keepAnswer('accepted')
     expect(new CalendarMail(account, message).invite().answer).toBe('accepted')
     calendarSays('NEEDS-ACTION')
     await calendars.refreshNow()
     expect(new CalendarMail(account, message).invite().answer).toBeNull()
 
-    saveAnswer('acc lunch', { answer: 'tentative', calendar: null })
+    new CalendarMail(account, message).keepAnswer('tentative')
     expect(new CalendarMail(account, message).invite().answer).toBe('tentative')
   })
 
@@ -1633,6 +1632,20 @@ describe('reminders', () => {
       `${calendars.between(soon - 86_400_000, soon + 86_400_000).find((o) => o.summary === 'Day').start}T09:00:00`,
     ).getTime()
     expect(from('reminded', calendars.due(nine - 1, nine))).toEqual(['Day at nine'])
+  })
+
+  it('come at the start of an event without a length', async () => {
+    saveAccount({ id: 'reminded', kind: 'password', email: 'reminded@example.com', name: 'Reminded', imap: {}, smtp: {} })
+    const alarmAtStart = ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'END:VALARM']
+    held = ics([['UID:tablet', `DTSTART:${stamp(at(60))}`, 'SUMMARY:Take tablet', ...alarmAtStart], ['UID:water', `DTSTART:${stamp(at(90))}`, 'SUMMARY:Drink water', 'X-DISPATCH-NO-ALARM:TRUE']], [])
+    await calendars.refreshNow()
+    const water = calendars.between(at(89), at(91)).find((o) => o.summary === 'Drink water')
+    saveCalendarChoices({ reminders: { [water.calendar]: { water: [0] } } })
+    const twentySecondsAround = (minutes) => [at(minutes) - 5000, at(minutes) + 15_000]
+    expect(from('reminded', calendars.due(...twentySecondsAround(60)))).toEqual(['Take tablet'])
+    expect(from('reminded', calendars.due(...twentySecondsAround(90)))).toEqual(['Drink water'])
+    expect(from('reminded', calendars.due(at(59), at(75)))).toEqual([])
+    saveCalendarChoices({ reminders: {} })
   })
 
   it('come at the time an alarm names, as a task’s do', async () => {

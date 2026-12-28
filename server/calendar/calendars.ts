@@ -401,14 +401,17 @@ function alarmAt(o: OccurrenceRow, ms: number) {
 
 export type Due = OccurrenceFields & { meeting: string | null }
 
+const SHORTEST_REMINDED = MINUTE_MS
+
 export function due(since: number, until: number): Due[] {
   const hiddenIds = new Set(calendarChoices().hidden)
+  const isNotOver = `max(end_ms, start_ms + ${SHORTEST_REMINDED}) > ?`
   const ask = data().prepare(
-    `SELECT * FROM occurrences WHERE end_ms > ? AND start_ms - coalesce(lead, CASE WHEN all_day THEN NULL ELSE ? END) <= ? + 3600000
+    `SELECT * FROM occurrences WHERE ${isNotOver} AND start_ms - coalesce(lead, CASE WHEN all_day THEN NULL ELSE ? END) <= ? + 3600000
      AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
   )
   const askOurs = data().prepare(
-    `SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND end_ms > ? AND start_ms <= ? AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined')`,
+    `SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND ${isNotOver} AND start_ms <= ? AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined')`,
   )
   const keptRows = Object.entries(calendarChoices().reminders ?? {}).flatMap(([calendar, uids]) =>
     Object.entries(uids).flatMap(([uid, minutes]) =>
