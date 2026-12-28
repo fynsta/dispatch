@@ -9,7 +9,7 @@ export function foldMap(text: string): { text: string; from: (start: number, end
   let folded = ''
   for (let i = 0; i < text.length; ) {
     const letter = String.fromCodePoint(text.codePointAt(i) as number)
-    const piece = fold(letter)
+    const piece = /\s/.test(letter) ? (folded.endsWith(' ') ? '' : ' ') : fold(letter)
     if (!piece && ends.length) ends[ends.length - 1] = i + letter.length
     for (const c of piece) {
       starts.push(i)
@@ -36,7 +36,7 @@ const WORDLIKE = /[\p{L}\p{N}]/u
 export function placesOf(text: string, queries: string[], { wordStart = false } = {}): [number, number][] {
   const { text: haystack, from } = foldMap(text)
   const places: [number, number][] = []
-  for (const needle of queries.flatMap(variants)) {
+  for (const needle of queries.flatMap((query) => variants(query.replace(/\s+/g, ' ')))) {
     if (!needle) continue
     for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) {
       if (!wordStart || !WORDLIKE.test(haystack[at - 1] ?? '')) places.push([at, at + needle.length])

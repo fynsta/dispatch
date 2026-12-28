@@ -1,45 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { FindBar } from '../components/FindBar'
 import { t } from '../i18n'
-import { drawPage, linksIn, openPdf, writePageAnnotations, writePageText, type Canvases, type Fields } from './pdf'
+import { drawPage, openPdf, putBlankAt, putBlankBeside, servicesOf, type Drawing, type Services } from './pdf'
+import { closeNotes, isOnNote } from './pdfAnnotations'
 import { usePdfFind } from './usePdfFind'
 import { resizeAround, useZoom } from './zoom'
 
 const MAX_ZOOM = 4
 const SETTLED_MS = 200
 
-function Page({ pdf, number, zoom, shared, onDrawn }: { pdf: PDFDocumentProxy; number: number; zoom: number; shared: Omit<Fields, 'canvases'>; onDrawn: () => void }) {
+function Page({ pdf, number, zoom, services, onDrawn }: { pdf: PDFDocumentProxy; number: number; zoom: number; services: Services; onDrawn: () => void }) {
   const holder = useRef<HTMLDivElement>(null)
   const [ratio, setRatio] = useState<number | null>(null)
 
   useEffect(() => {
     let gone = false
     let near: IntersectionObserver | undefined
-    let drawing: RenderTask | undefined
+    let drawing: Drawing | undefined
 
     function draw(page: PDFPageProxy) {
-      const sheet = document.createElement('canvas')
-      const text = document.createElement('div')
-      text.className = 'pdf-text'
-      const annotations = document.createElement('div')
-      annotations.className = 'pdf-annotations'
-      const scale = holder.current!.clientWidth / page.getViewport({ scale: 1 }).width
-      const viewport = page.getViewport({ scale: scale * devicePixelRatio })
-      const shown = page.getViewport({ scale })
-      sheet.width = viewport.width
-      sheet.height = viewport.height
-      const canvases: Canvases = new Map()
-      drawing = drawPage(page, sheet, viewport, canvases)
-      const fields = drawing.promise.then(() => writePageAnnotations(page, annotations, shown, { ...shared, canvases }))
-      Promise.all([fields, writePageText(page, text, shown)]).then(
-        () => (holder.current?.replaceChildren(sheet, text, annotations), onDrawn()),
+      const begun = drawPage(page, holder.current!.clientWidth, services)
+      drawing = begun
+      begun.layers.then(
+        (layers) => drawing === begun && (holder.current!.replaceChildren(...layers), onDrawn()),
         () => {},
       )
     }
 
-    function free() {
+    function stop() {
       drawing?.cancel()
+      drawing = undefined
+    }
+
+    function free() {
+      stop()
       holder.current!.replaceChildren()
     }
 
@@ -56,21 +51,28 @@ function Page({ pdf, number, zoom, shared, onDrawn }: { pdf: PDFDocumentProxy; n
     return () => {
       gone = true
       near?.disconnect()
-      drawing?.cancel()
+      stop()
     }
   }, [pdf, number, zoom])
 
   return <div ref={holder} className="pdf-page" role="group" style={ratio ? { aspectRatio: ratio } : undefined} aria-label={t('Page {n}', { n: number })} />
 }
 
-export function PdfPages({ url, label, onFilled }: { url: string; label: string; onFilled: (save: () => Promise<Uint8Array<ArrayBuffer>>) => void }) {
+type Props = {
+  url: string
+  label: string
+  onFilled: (save: () => Promise<Uint8Array<ArrayBuffer>>) => void
+  onOpenFile: (filename: string, content: Uint8Array<ArrayBuffer>) => void
+}
+
+export function PdfPages({ url, label, onFilled, onOpenFile }: Props) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [failed, setFailed] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [drawnAt, setDrawnAt] = useState(1)
   const box = useRef<HTMLDivElement>(null)
   const sheets = useRef<HTMLDivElement>(null)
-  const shared = useMemo(() => pdf && { links: linksIn(pdf, (page) => sheets.current!.children[page - 1]?.scrollIntoView()), storage: pdf.annotationStorage }, [pdf])
+  const services = useMemo(() => pdf && servicesOf(pdf, (page) => sheets.current!.children[page - 1]?.scrollIntoView(), onOpenFile), [pdf])
   const [drawn, setDrawn] = useState(0)
   const pageDrawn = useCallback(() => setDrawn((n) => n + 1), [])
   const find = usePdfFind(pdf, box, sheets, drawn)
@@ -89,7 +91,7 @@ export function PdfPages({ url, label, onFilled }: { url: string; label: string;
   useZoom(box, (by, x, y) => resizeAround(box.current!, sheets.current!, x, y, () => setZoom((now) => (by === null ? 1 : Math.min(Math.max(now * by, 1), MAX_ZOOM)))))
 
   if (failed) return <div className="error">{t('This file couldn’t be shown.')}</div>
-  if (!pdf || !shared) return <span className="spinner" />
+  if (!pdf || !services) return <span className="spinner" />
   return (
     <div className="pdf-viewer">
       {find.shown && (
@@ -107,10 +109,22 @@ export function PdfPages({ url, label, onFilled }: { url: string; label: string;
           onClose={find.close}
         />
       )}
-      <div className="pdf-pages" ref={box} role="document" aria-label={label} tabIndex={-1}>
+      <div
+        className="pdf-pages"
+        ref={box}
+        role="document"
+        aria-label={label}
+        tabIndex={-1}
+        onPointerDown={(e) => {
+          putBlankAt(e.target as Element, e.clientX, e.clientY)
+          if (!isOnNote(e.target as Element)) closeNotes(e.currentTarget)
+        }}
+        onPointerMove={(e) => e.buttons === 1 && putBlankBeside(e.target as Element)}
+        onKeyDownCapture={(e) => e.key === 'Escape' && closeNotes(e.currentTarget) && e.stopPropagation()}
+      >
         <div className="pdf-sheets" ref={sheets} style={{ '--zoom': zoom } as CSSProperties} onInput={() => onFilled(() => pdf.saveDocument())}>
           {Array.from({ length: pdf.numPages }, (_, i) => (
-            <Page key={i} pdf={pdf} number={i + 1} zoom={drawnAt} shared={shared} onDrawn={pageDrawn} />
+            <Page key={i} pdf={pdf} number={i + 1} zoom={drawnAt} services={services} onDrawn={pageDrawn} />
           ))}
         </div>
       </div>

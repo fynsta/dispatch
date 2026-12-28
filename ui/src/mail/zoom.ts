@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { inAnotherDialog } from '../components/Dialog'
 import { zoomOf } from '../keys'
 
 const KEY_STEP = 1.25
@@ -25,7 +26,7 @@ export function useZoom(box: RefObject<HTMLElement | null>, zoomed: (by: number 
     }
     const keys = (e: KeyboardEvent) => {
       const step = zoomOf(e)
-      if (step === undefined) return
+      if (step === undefined || inAnotherDialog(e.target, scroller)) return
       e.preventDefault()
       const { left, top, width, height } = scroller.getBoundingClientRect()
       zoomed(step ? KEY_STEP ** step : null, left + width / 2, top + height / 2)

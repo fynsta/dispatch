@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { inAnotherDialog } from '../components/Dialog'
 import { matchesIn } from '../find'
 import { Keys, keyOf } from '../keys'
 import { stepped } from '../listKeys'
@@ -8,12 +9,17 @@ import { pageText } from '../../../server/mail/pdfPages.ts'
 
 type Found = { page: number; start: number; end: number }
 
-function rangeIn(layer: Element, { start, end }: Found) {
+const WORDS = '.textLayer, .annotationTextContent'
+const LINE_START = 'br, .annotationTextContent > span'
+
+function rangeIn(page: Element, { start, end }: Found) {
   const range = document.createRange()
-  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (node) =>
+    node.parentElement!.closest(WORDS) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+  )
   let at = 0
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.nodeName === 'BR') at += 1
+    if (node instanceof Element && node.matches(LINE_START)) at += 1
     if (!(node instanceof Text)) continue
     if (start >= at && start < at + node.length) range.setStart(node, start - at)
     if (end > at && end <= at + node.length) return (range.setEnd(node, end - at), range)
@@ -64,7 +70,7 @@ export function usePdfFind(pdf: PDFDocumentProxy | null, box: RefObject<HTMLElem
   }
 
   useLayoutEffect(() => {
-    const keys = (e: KeyboardEvent) => keymap['find-in']?.includes(keyOf(e) ?? '') && (e.preventDefault(), open())
+    const keys = (e: KeyboardEvent) => keymap['find-in']?.includes(keyOf(e) ?? '') && !inAnotherDialog(e.target, box.current) && (e.preventDefault(), open())
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
@@ -76,10 +82,7 @@ export function usePdfFind(pdf: PDFDocumentProxy | null, box: RefObject<HTMLElem
   useLayoutEffect(() => {
     const root = sheets.current
     if (!root || !found.length) return
-    const ranges = found.map((match) => {
-      const layer = root.children[match.page - 1]?.querySelector('.pdf-text')
-      return layer && rangeIn(layer, match)
-    })
+    const ranges = found.map((match) => rangeIn(root.children[match.page - 1], match))
     const shown = ranges.flatMap((range) => (range ? [{ range, frame: null }] : []))
     const current = ranges[at]
     mark(root, shown, shown.findIndex((match) => match.range === current))

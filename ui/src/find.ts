@@ -1,4 +1,5 @@
 import { placesOf } from '../../server/text/fold.ts'
+import { escapeRegExp } from '../../server/text/patterns.ts'
 
 export type Match = [start: number, end: number]
 
@@ -8,12 +9,9 @@ export function matchesIn(text: string, query: string, matchCase = false): Match
   if (!query) return []
   text = straight(text)
   query = straight(query)
-  if (matchCase) {
-    const found: Match[] = []
-    for (let at = text.indexOf(query); at >= 0; at = text.indexOf(query, at + query.length)) found.push([at, at + query.length])
-    return found
-  }
-  return placesOf(text, [query])
+  if (!matchCase) return placesOf(text, [query])
+  const phrase = new RegExp(query.split(/\s+/).map(escapeRegExp).join('\\s+'), 'g')
+  return Array.from(text.matchAll(phrase), (found) => [found.index, found.index + found[0].length])
 }
 
 export function nearest(matches: Match[], at: number): number {

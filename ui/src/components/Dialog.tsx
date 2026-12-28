@@ -6,6 +6,11 @@ import { Action } from './Action'
 
 export const CloseButton = ({ onClick }: { onClick: () => void }) => <Action className="close" icon={<X size={16} />} label={t('Close')} keys="Esc" onClick={onClick} />
 
+export function inAnotherDialog(target: EventTarget | null, own: Element | null) {
+  const dialog = (target as Element | null)?.closest?.('.dialog')
+  return Boolean(own && dialog && !dialog.contains(own))
+}
+
 const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'
 
 export function Dialog({

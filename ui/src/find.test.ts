@@ -17,6 +17,21 @@ describe('matchesIn', () => {
     expect(matchesIn("it's", 'it’s', true)).toEqual([[0, 4]])
   })
 
+  it('finds a phrase across a line end', () => {
+    const text = 'the garden \n  room, the garden room'
+    const places = [
+      [4, 18],
+      [24, 35],
+    ]
+    expect(matchesIn(text, 'garden room')).toEqual(places)
+    expect(matchesIn(text, 'garden  room')).toEqual(places)
+    expect(matchesIn(text, 'garden room', true)).toEqual(places)
+  })
+
+  it('takes a query as it is typed, not as a pattern', () => {
+    expect(matchesIn('1.5 (net) or 1x5', '1.5 (net)', true)).toEqual([[0, 9]])
+  })
+
   it('finds nothing for nothing, and doesn’t overlap', () => {
     expect(matchesIn('text', '')).toEqual([])
     expect(matchesIn('aaaa', 'aa')).toEqual([

@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src", "../extensions"]
+  "include": ["src", "../extensions", "../server/pdfjs.d.ts"]
 }

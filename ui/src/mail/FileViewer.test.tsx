@@ -42,18 +42,22 @@ const texts = ['Revenue by region', 'Costs and revenue']
 const page = (number: number) => ({
   pageNumber: number,
   getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
-  render: () => ({ promise: Promise.resolve(drawn.push(number)), cancel: () => {} }),
 })
+function drawing(number: number, ...annotations: HTMLElement[]) {
+  drawn.push(number)
+  const text = Object.assign(document.createElement('div'), { className: 'textLayer', textContent: texts[number - 1] })
+  return { layers: Promise.resolve([document.createElement('canvas'), text, ...annotations]), cancel: () => {} }
+}
 const filledIn = new Map<string, object>()
 const withNameField = () =>
   standIn(pdf, {
-    writePageAnnotations: async (page, container, _, { storage }) => {
-      if (page.pageNumber !== 1) return
+    drawPage: (page, _, { annotationStorage: storage }) => {
+      if (page.pageNumber !== 1) return drawing(page.pageNumber)
       const field = document.createElement('input')
       field.setAttribute('aria-label', 'Name')
       field.value = (storage.getValue('name', { value: '' }) as { value: string }).value
       field.addEventListener('input', () => storage.setValue('name', { value: field.value }))
-      container.append(field)
+      return drawing(1, field)
     },
   })
 const opened = (more = {}) => async () => ({
@@ -71,12 +75,7 @@ beforeEach(() => {
   drawn.length = 0
   watched.clear()
   filledIn.clear()
-  standIn(pdf, {
-    openPdf: opened(),
-    drawPage: (page, canvas, viewport) => page.render({ canvas, viewport }),
-    writePageText: async (page, container) => void (container.textContent = texts[page.pageNumber - 1]),
-    writePageAnnotations: async () => {},
-  })
+  standIn(pdf, { openPdf: opened(), drawPage: (page) => drawing(page.pageNumber) })
   standIn(pdfPages, { pageText: async (page) => texts[page.pageNumber - 1] })
   vi.stubGlobal(
     'IntersectionObserver',
@@ -104,15 +103,24 @@ describe('a file shown in the window', () => {
   })
 
   it('frees a PDF’s page out of view, and draws it again when back', async () => {
-    vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(450)
     render(<FileViewer files={files} at={0} onClose={() => {}} />)
     const first = await screen.findByRole('group', { name: 'Page 1' })
-    await vi.waitFor(() => expect(first.querySelector('canvas')).toHaveProperty('width', 450 * devicePixelRatio))
+    await vi.waitFor(() => expect(first.querySelector('canvas')).not.toBeNull())
     scrolled(first, false)
     expect(first.querySelector('canvas')).toBeNull()
     scrolled(first, true)
-    await vi.waitFor(() => expect(first.querySelector('canvas')).toHaveProperty('width', 450 * devicePixelRatio))
+    await vi.waitFor(() => expect(first.querySelector('canvas')).not.toBeNull())
     expect(drawn.filter((n) => n === 1)).toHaveLength(2)
+  })
+
+  it('leaves a PDF’s page out of view empty when its drawing ends late', async () => {
+    const late = Promise.withResolvers<HTMLElement[]>()
+    standIn(pdf, { drawPage: () => ({ layers: late.promise, cancel: () => {} }) })
+    render(<FileViewer files={files} at={0} onClose={() => {}} />)
+    const first = await screen.findByRole('group', { name: 'Page 1' })
+    scrolled(first, false)
+    await act(async () => late.resolve([document.createElement('canvas')]))
+    expect(first).toBeEmptyDOMElement()
   })
 
   it('zooms a PDF by pinching, and draws it again once the pinch ends', async () => {
@@ -159,7 +167,7 @@ describe('a file shown in the window', () => {
     const chapters = { getDestination: async (name: string) => (name === 'results' ? [{ num: 12, gen: 0 }, { name: 'XYZ' }] : null), getPageIndex: async () => 1 }
     standIn(pdf, {
       openPdf: opened(chapters),
-      writePageAnnotations: async (_, container, __, { links }) => {
+      drawPage: (page, _, { linkService: links }) => {
         const web = document.createElement('a')
         links.addLinkAttributes(web, 'https://example.com/terms')
         web.textContent = 'Terms'
@@ -167,7 +175,7 @@ describe('a file shown in the window', () => {
         inside.href = links.getDestinationHash('results')
         inside.onclick = () => (links.goToDestination('results'), false)
         inside.textContent = 'Results'
-        container.append(web, inside)
+        return drawing(page.pageNumber, web, inside)
       },
     })
     render(<FileViewer files={files} at={0} onClose={() => {}} />)

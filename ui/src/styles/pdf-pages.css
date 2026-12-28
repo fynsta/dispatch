@@ -1,0 +1,128 @@
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  justify-self: stretch;
+  min-height: 0;
+}
+
+.pdf-find {
+  margin: var(--s2) var(--s3) 0;
+}
+
+.pdf-pages {
+  flex: 1;
+  padding: var(--s3);
+  overflow: auto;
+}
+
+.pdf-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: calc(min(100%, 900px) * var(--zoom));
+  margin-inline: auto;
+}
+
+.pdf-page {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+.pdf-page > canvas {
+  display: block;
+  width: 100%;
+}
+
+.pdf-page ::highlight(find) {
+  color: transparent;
+  background-color: color-mix(in srgb, var(--find-mark), transparent 50%);
+}
+
+.pdf-page ::highlight(find-current) {
+  color: transparent;
+  background-color: color-mix(in srgb, var(--find-mark-current), transparent 30%);
+}
+
+.annotationLayer {
+  --input-hover-border-color: color-mix(in srgb, #000 30%, transparent);
+  --input-focus-border-color: var(--accent);
+}
+
+.annotationLayer section:not(.popupTriggerArea, .mediaAnnotation) {
+  pointer-events: none;
+}
+
+.annotationLayer section > :is(a, input, textarea, select, .popupTriggerArea) {
+  pointer-events: auto;
+}
+
+.pdf-pages:has(.textLayer:active) .annotationLayer * {
+  pointer-events: none;
+}
+
+.pdf-pages:has(.textLayer:active) .endOfContent {
+  top: 0;
+  user-select: text;
+}
+
+.annotationLayer :is(.linkAnnotation, .linkAnnotation > a) {
+  background-color: transparent;
+}
+
+.annotationLayer :is(input, textarea, select) {
+  font: revert-layer;
+}
+
+.annotationLayer .annotationTextContent {
+  --unit: calc(var(--total-scale-factor) * 1px);
+  bottom: calc(var(--last-baseline) * var(--unit) - 0.3em);
+  left: calc(var(--left) * var(--unit));
+  height: auto;
+  opacity: 1;
+  forced-color-adjust: none;
+  font: calc(var(--font-height) * var(--unit)) / 1.2 sans-serif;
+  white-space: pre;
+}
+
+.annotationLayer .annotationTextContent span {
+  display: block;
+}
+
+.annotationLayer .popupAnnotation {
+  max-width: min(320px, 45%);
+}
+
+.annotationLayer .popup {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  outline: 0;
+  background: #fff;
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: pop var(--fast) var(--ease-out);
+}
+
+.annotationLayer .popupAnnotation.focused .popup {
+  box-shadow: var(--shadow), var(--focus-ring);
+}
+
+.annotationLayer .popup * {
+  margin: 0;
+  font-size: inherit;
+}
+
+.annotationLayer .popup .title + .popupDate {
+  margin-left: var(--s2);
+}
+
+.annotationLayer .popupContent {
+  padding-top: var(--s1);
+  border: 0;
+}

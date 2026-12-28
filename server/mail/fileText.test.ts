@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
+import { annotatedPdf } from '../../test/annotated-pdf.ts'
 import { docxOf, pdfOf, zipOf } from '../../test/files.ts'
 import { MB } from '../text/sizes.ts'
 import { FILE_MOST, TEXT_MOST, textOfFile } from './fileText.ts'
@@ -9,6 +10,11 @@ vi.setConfig({ testTimeout: 30_000 })
 describe('the text of a file', () => {
   it('is each page’s of a PDF', async () => {
     expect(await textOfFile(await pdfOf('Rental agreement\nNotice period: three months', 'Signed in Zurich'))).toBe('Rental agreement\nNotice period: three months\nSigned in Zurich')
+  })
+
+  it('is what a PDF’s text boxes say too, and not its notes', async () => {
+    const pdf = await annotatedPdf('Lunch is in the garden', { Subtype: 'FreeText', Contents: 'Book the large\nroom' }, { Subtype: 'Text', Contents: 'Is it free?' })
+    expect(await textOfFile(Buffer.from(pdf))).toBe('Lunch is in the garden\nBook the large\nroom')
   })
 
   it('is empty for a PDF without a text layer', async () => {

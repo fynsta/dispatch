@@ -85,7 +85,20 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
   const [shown, setShown] = useState(at)
   const { filename, url, look, saves } = files[shown]
   const [filled, setFilled] = useState<{ save: () => Promise<Uint8Array<ArrayBuffer>> } | null>(null)
+  const [attached, setAttached] = useState<Shown | null>(null)
   const many = files.length > 1
+
+  function openAttached(name: string, content: Uint8Array<ArrayBuffer>) {
+    const file = new Blob([content])
+    const look = lookOf({ filename: name, contentType: '' })
+    if (look) setAttached({ filename: name, url: URL.createObjectURL(file), look, saves: true })
+    else downloadBlob(file, name)
+  }
+
+  function closeAttached() {
+    URL.revokeObjectURL(attached!.url)
+    setAttached(null)
+  }
 
   function step(by: number) {
     setFilled(null)
@@ -108,29 +121,32 @@ export function FileViewer({ files, at, onClose }: { files: Shown[]; at: number;
   }
 
   return (
-    <Dialog className="sheet file-viewer" label={filename} onClose={onClose} onKeyDown={onKeyDown}>
-      <div className="file-viewer-head">
-        <FileName filename={filename} className="file-viewer-name" />
-        {many && (
-          <>
-            <span className="muted small">{t('{n} of {total}', { n: shown + 1, total: files.length })}</span>
-            <Action icon={<ChevronLeft size={16} />} label={t('Previous file')} keys="←" onClick={() => step(-1)} />
-            <Action icon={<ChevronRight size={16} />} label={t('Next file')} keys="→" onClick={() => step(1)} />
-          </>
-        )}
-        {saves && (
-          <a className="icon file-viewer-save" href={url} download={filename} aria-label={t('Save…')} title={t('Save…')} onClick={saveFilled}>
-            <Download size={16} />
-          </a>
-        )}
-      </div>
-      <div className="file-viewer-body" key={url}>
-        {look === 'picture' && <Picture url={url} alt={filename} />}
-        {look === 'pdf' && <PdfPages url={url} label={filename} onFilled={(save) => setFilled((now) => now ?? { save })} />}
-        {look === 'text' && <Text url={url} />}
-        {look === 'audio' && <audio src={url} controls />}
-        {look === 'video' && <VideoPlayer src={url} />}
-      </div>
-    </Dialog>
+    <>
+      <Dialog className="sheet file-viewer" label={filename} onClose={onClose} onKeyDown={onKeyDown}>
+        <div className="file-viewer-head">
+          <FileName filename={filename} className="file-viewer-name" />
+          {many && (
+            <>
+              <span className="muted small">{t('{n} of {total}', { n: shown + 1, total: files.length })}</span>
+              <Action icon={<ChevronLeft size={16} />} label={t('Previous file')} keys="←" onClick={() => step(-1)} />
+              <Action icon={<ChevronRight size={16} />} label={t('Next file')} keys="→" onClick={() => step(1)} />
+            </>
+          )}
+          {saves && (
+            <a className="icon file-viewer-save" href={url} download={filename} aria-label={t('Save…')} title={t('Save…')} onClick={saveFilled}>
+              <Download size={16} />
+            </a>
+          )}
+        </div>
+        <div className="file-viewer-body" key={url}>
+          {look === 'picture' && <Picture url={url} alt={filename} />}
+          {look === 'pdf' && <PdfPages url={url} label={filename} onFilled={(save) => setFilled((now) => now ?? { save })} onOpenFile={openAttached} />}
+          {look === 'text' && <Text url={url} />}
+          {look === 'audio' && <audio src={url} controls />}
+          {look === 'video' && <VideoPlayer src={url} />}
+        </div>
+      </Dialog>
+      {attached && <FileViewer files={[attached]} at={0} onClose={closeAttached} />}
+    </>
   )
 }
