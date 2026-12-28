@@ -6,10 +6,11 @@ import { MAIL_COLOURS, quoteStyle } from './mailColours'
 import { t } from '../i18n'
 import { inField } from '../keys'
 import { decodedUri } from '../../../server/net/hosts.ts'
+import { addressOf, hrefOf } from '../../../server/text/anchors.ts'
 import { forwardSenderOf } from './forwards'
 import { linkText } from './links'
 import { imagesOff } from './images'
-import { nothingRemote, WEB_ONLY } from './framePolicy'
+import { NO_LOOKUPS, nothingRemote, WEB_ONLY } from './framePolicy'
 import type { Props } from './Reader'
 import { playersIn } from '../components/VideoPlayer'
 import videoPlayerStyle from '../styles/video-player.css?raw'
@@ -20,7 +21,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   const scheme = dark ? 'dark' : 'light'
   const colours = MAIL_COLOURS[scheme]
   const { ink, page, link, line, muted } = colours
-  return `<base target="_blank"><meta name="referrer" content="no-referrer"><style>
+  return `<base target="_blank"><meta name="referrer" content="no-referrer">${NO_LOOKUPS}<style>
   :root { color-scheme: ${scheme}; }
   /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
   ${appFont}
@@ -198,23 +199,22 @@ export function MailFrame({
       window.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable, modifierCapsLock }))
     }
     doc.oncontextmenu = (e) => {
-      const target = e.target as Element | null
-      const link = target?.closest?.('a[href]:not([href^="#"])') as HTMLAnchorElement | null
-      const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
+      const link = linkAt(e.target)
+      const address = link?.place === null ? link.address : null
+      const image = (e.target as Element | null)?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       const at = frame.current!.getBoundingClientRect()
-      if (link?.matches('.dispatch-forwarded-from') && onPersonMenu) (e.preventDefault(), onPersonMenu(forwardSenderOf(link), { x: at.left + e.clientX, y: at.top + e.clientY }))
-      else if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
-      else if (link && onLink) (e.preventDefault(), onLink(link.href, at.left + e.clientX, at.top + e.clientY))
+      if (link?.element.matches(FORWARD_SENDER) && onPersonMenu) (e.preventDefault(), onPersonMenu(forwardSenderOf(link.element as HTMLAnchorElement), { x: at.left + e.clientX, y: at.top + e.clientY }))
+      else if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, address ?? undefined))
+      else if (address && onLink) (e.preventDefault(), onLink(address, at.left + e.clientX, at.top + e.clientY))
       else if (onSelection && doc.getSelection()?.toString().trim()) (e.preventDefault(), onSelection(doc.getSelection()!.toString().trim(), at.left + e.clientX, at.top + e.clientY))
     }
     doc.onclick = (e) => {
       const target = e.target as Element | null
+      const link = linkAt(target)
       // Left alone, a link to a place in the mail would load the app's own page in the frame.
-      const place = target?.closest?.('a[href^="#"]')
-      if (place) return void (e.preventDefault(), goTo(doc, place.getAttribute('href')!.slice(1)))
-      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
-      if (link?.matches('.dispatch-forwarded-from') && onPerson) return void (e.preventDefault(), onPerson(forwardSenderOf(link)))
-      if (link && onOpen?.(link.href)) return void e.preventDefault()
+      if (link && link.place !== null) return void (e.preventDefault(), goTo(doc, link.place))
+      if (link?.element.matches(FORWARD_SENDER) && onPerson) return void (e.preventDefault(), onPerson(forwardSenderOf(link.element as HTMLAnchorElement)))
+      if (link?.address && onOpen?.(link.address)) return void e.preventDefault()
       if (link) return
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage) return void (e.preventDefault(), onShowImage(image))
@@ -230,21 +230,20 @@ export function MailFrame({
     doc.addEventListener('wheel', pinch, { passive: false })
     // A middle click opens a link in a new window without a click event.
     doc.onauxclick = (e) => {
-      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-      if (link && e.button === 1 && onOpen?.(link.href)) e.preventDefault()
+      const address = linkAt(e.target)?.address
+      if (address && e.button === 1 && onOpen?.(address)) e.preventDefault()
     }
     doc.onmousemove = (e) => {
       const at = frame.current!.getBoundingClientRect()
-      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-      const href = link?.getAttribute('href') ?? ''
-      if (link?.matches('[role="doc-noteref"], .footnote-anchor, .footnote-ref, sup > a[href^="#"]') && href.startsWith('#')) {
-        const place = placeIn(doc, href.slice(1))
+      const link = linkAt(e.target)
+      if (link && link.place !== null && link.element.matches('[role="doc-noteref"], .footnote-anchor, .footnote-ref, sup > a')) {
+        const place = placeIn(doc, link.place)
         const content = place?.closest('.footnote')?.querySelector('.footnote-content') ?? place
         const note = content?.cloneNode(true) as Element | undefined
         note?.querySelectorAll('[role="doc-backlink"], .footnote-backref, .reversefootnote, .dispatch-back').forEach((back) => back.remove())
         onHover?.(note?.textContent?.trim() || null, at.left + e.clientX, at.top + e.clientY, true)
       } else if (!link && translated.current) onHover?.(originalAt(pieces.current, e.target as Element), at.left + e.clientX, at.top + e.clientY, true)
-      else onHover?.(href.startsWith('#') ? null : link?.href ?? null, at.left + e.clientX, at.top + e.clientY)
+      else onHover?.(link?.place === null ? link.address : null, at.left + e.clientX, at.top + e.clientY)
     }
     doc.documentElement.onmouseleave = () => onHover?.(null)
     return () => doc.removeEventListener('wheel', pinch)
@@ -289,8 +288,18 @@ function goTo(doc: Document, id: string) {
   highlighted.classList.add('dispatch-arrived')
 }
 
+const LINK = ':is(a, area)[*|href]'
+const FORWARD_SENDER = '.dispatch-forwarded-from'
+
+const placeOf = (link: Element) => hrefOf(link)?.match(/^#(.*)/s)?.[1] ?? null
+
+function linkAt(target: EventTarget | null) {
+  const element = (target as Element | null)?.closest?.(LINK)
+  return element ? { element, place: placeOf(element), address: addressOf(element, element.baseURI) } : null
+}
+
 export function opensOutside(doc: Document) {
-  for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
+  for (const link of doc.querySelectorAll(LINK)) if (placeOf(link) === null) link.setAttribute('target', '_blank')
 }
 
 export function readOnly(doc: Document) {

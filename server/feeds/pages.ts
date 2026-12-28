@@ -5,14 +5,14 @@ import { escapeHtml as escape } from '../text/escape.ts'
 export const absolute = (href: unknown, base?: string) => (href ? (webUrl(href, base)?.href ?? null) : null)
 
 export function feedLinks(html: string, url: string) {
-  const found: { url: string; title: string }[] = []
+  const titles = new Map<string, string>()
   for (const attribute of linkTags(html)) {
     if (!/\balternate\b/i.test(attribute('rel') ?? '')) continue
     if (!/^application\/(?:rss\+xml|atom\+xml|feed\+json|json)$/i.test(attribute('type')?.trim() ?? '')) continue
     const href = absolute(decodeEntities(attribute('href') ?? ''), url)
-    if (href && !found.some((f) => f.url === href)) found.push({ url: href, title: decodeEntities(attribute('title') ?? '') })
+    if (href && !titles.has(href)) titles.set(href, decodeEntities(attribute('title') ?? ''))
   }
-  return found
+  return [...titles].map(([url, title]) => ({ url, title }))
 }
 
 export function iconLinks(html: string, url: string) {
@@ -30,7 +30,7 @@ export function iconLinks(html: string, url: string) {
 }
 
 function* linkTags(html: string): Generator<(name: string) => string | undefined> {
-  for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+  for (const [tag] of html.matchAll(/<link\b[^<>]*>/gi)) {
     yield (name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined)
   }
 }
@@ -68,7 +68,7 @@ export function srcset(value: string, resolve: (address: string) => string) {
     rest = rest.slice(rest.indexOf(word) + word.length)
     const size = address === word ? (rest.match(/^[^,]*/) as RegExpMatchArray)[0] : ''
     rest = rest.slice(size.length)
-    pictures.push([resolve(address), size.replace(/\s+$/, ''), before])
+    pictures.push([resolve(address), size.trimEnd(), before])
   }
   return pictures
 }

@@ -1,6 +1,7 @@
 import { isFeed } from './threadFacts'
 import { formatPerson } from '../../../server/text/addresses.ts'
 import { language, t, tn } from '../i18n'
+import { NO_LOOKUPS } from './framePolicy'
 import { remoteOff, trackersIn, withoutTrackers } from './images'
 import { subjectOf } from './threads'
 import { MAIL_COLOURS, quoteStyle } from './mailColours'
@@ -23,7 +24,7 @@ export function printDocument(subject: string, printed: Printed[]): { html: stri
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
-<meta http-equiv="x-dns-prefetch-control" content="off">
+${NO_LOOKUPS}
 <title>${title}</title>
 <style>${PAGE_STYLE}</style>
 </head>

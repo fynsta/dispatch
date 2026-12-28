@@ -57,6 +57,16 @@ describe('preheaderOf', () => {
     expect(preheaderOf(`${open}<div style="display:none">Too far</div>`)).toBe('')
   })
 
+  it('reads on after a hidden line never closed', () => {
+    expect(preheaderOf('<p style="display:none"><P>Hi</p >there<DIV class="x Preheader">Your receipt</Div>')).toBe('Your receipt')
+  })
+
+  it.each(['<p class=', '<p style="display:none">', '<p style="display:none"></p>', 'class=', 'display ', '<td class="'])('reads mail made of %s at once', (part) => {
+    const started = performance.now()
+    preheaderOf(`<p ${part.repeat(200 * 1024 / part.length)}`)
+    expect(performance.now() - started).toBeLessThan(5000)
+  })
+
   it('is empty for mail without one', () => {
     expect(preheaderOf('<p>Hello</p><div style="display:block">Shown</div>')).toBe('')
     expect(preheaderOf('')).toBe('')

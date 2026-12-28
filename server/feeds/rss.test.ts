@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFeed } from './rss.ts'
-import { feedLinks, iconLinks } from './pages.ts'
+import { feedLinks, iconLinks, srcset } from './pages.ts'
 import { readArticle } from './article.ts'
 import { readOpml, toOpml } from './opml.ts'
 import { stripTags } from '../text/html.ts'
@@ -527,6 +527,16 @@ describe('finding feeds', () => {
       { url: 'https://example.com/feed.xml', title: 'Posts & notes' },
       { url: 'https://other.example/atom', title: '' },
     ])
+  })
+
+  it.each([
+    ['links never closed', () => iconLinks('<link'.repeat(20_000), 'https://example.test/')],
+    ['many feeds', () => feedLinks(Array.from({ length: 40_000 }, (_, i) => `<link rel=alternate type=application/rss+xml href=/${i}>`).join(''), 'https://example.test/')],
+    ['a long gap in a srcset', () => srcset(`a.png${' '.repeat(60_000)}x`, (address) => address)],
+  ])('reads a page with %s at once', (_, read) => {
+    const started = performance.now()
+    read()
+    expect(performance.now() - started).toBeLessThan(5000)
   })
 })
 

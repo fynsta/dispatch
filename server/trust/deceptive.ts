@@ -1,5 +1,5 @@
 import { parse } from 'tldts'
-import { asciiHost } from '../net/hosts.ts'
+import { asciiHost, webUrl } from '../net/hosts.ts'
 import { linksIn } from '../text/html.ts'
 import { IGNORABLE } from '../text/patterns.ts'
 import type { Incoming } from './incoming.ts'
@@ -30,7 +30,7 @@ export function deceptiveLinks(incoming: Incoming) {
   const senderClick = (url: URL) => home(url.hostname) === sender && brandedClick(url.pathname + url.search)
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(html)) {
-    if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
+    if (!webUrl(href)) continue
     const text = shownText(anchor).replace(IGNORABLE, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
     const textHost = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
     if (!textHost) continue
@@ -40,7 +40,7 @@ export function deceptiveLinks(incoming: Incoming) {
     const says = home(asciiHost(textHost) || textHost)
     const destination = new URL(destinationOf(href)), goes = home(destination.hostname)
     if (says === goes || says === sender || senderClick(destination) || isTracker(destination.href)) continue
-    if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
+    if (!found.some((f) => f.href === href)) found.push({ href, says, goes })
   }
   return found
 }

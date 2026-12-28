@@ -174,7 +174,7 @@ export function withoutTrackers(html: string, trackers: Tracker[]) {
 
 export function imagesOff(html: string, shown: string[] = []): { html: string; allowed: string[] } {
   const allowed = new Set<string>()
-  const off = html.replace(IMG, (tag) => {
+  const off = withoutLinkTags(html).replace(IMG, (tag) => {
     const src = imageOf(tag)?.getAttribute('src') ?? ''
     const sources = shown.includes(src) && sourceOf(src)
     if (sources) sources.forEach((source) => allowed.add(source))
@@ -183,7 +183,9 @@ export function imagesOff(html: string, shown: string[] = []): { html: string; a
   return { html: off, allowed: [...allowed] }
 }
 
-export const remoteOff = (html: string) => html.replace(/<link\b[^>]*>/gi, '').replace(LOADING_REMOTE, 'data-blocked-$1$2')
+const withoutLinkTags = (html: string) => html.replace(/<link\b[^>]*>?/gi, ' ')
+
+export const remoteOff = (html: string) => withoutLinkTags(html).replace(LOADING_REMOTE, 'data-blocked-$1$2')
 
 export const hasRemoteContent = (html: string) =>
   /\b(?:src|srcset|background|poster)\s*=\s*(?:["']\s*)?(?:https?:)?\/\/|url\(\s*(?:["']\s*)?(?:https?:)?\/\/|<link\b[^<>]*\bhref\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html)

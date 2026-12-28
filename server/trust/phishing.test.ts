@@ -519,6 +519,26 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(incoming(parsed))).toEqual([{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }])
   })
 
+  it.each([
+    ['a line break in its scheme', '<a href="ht&#10;tps://evil.example/login">https://www.paypal.com</a>'],
+    ['no slashes', '<a href="https:evil.example/login">https://www.paypal.com</a>'],
+    ['backslashes', '<a href="https:\\\\evil.example/login">https://www.paypal.com</a>'],
+    ['the mail’s base', '<base href="https://evil.example/"><a href="/login">https://www.paypal.com</a>'],
+    ['nothing but the mail’s base', '<base href="https://evil.example/login"><a href="">https://www.paypal.com</a>'],
+    ['the first base with an address', '<base target="_top"><base href="https://evil.example/"><base href="https://www.paypal.com/"><a href="/login">https://www.paypal.com</a>'],
+    ['an SVG link', '<svg width="300" height="40"><a xlink:href="https://evil.example/login" target="_blank"><text y="20">https://www.paypal.com</text></a></svg>'],
+  ])('follows a link as a browser does, with %s', async (_, html) => {
+    expect(deceptiveLinks(incoming(await mail(html)))).toEqual([{ href: 'https://evil.example/login', says: 'paypal.com', goes: 'evil.example' }])
+  })
+
+  it.each(['', '<base href="data:text/html,x">'])('follows a link without a scheme after “%s”', async (base) => {
+    expect(deceptiveLinks(incoming(await mail(`${base}<a href="//evil.example/login">https://www.paypal.com</a>`)))).toEqual([{ href: 'http://evil.example/login', says: 'paypal.com', goes: 'evil.example' }])
+  })
+
+  it('says nothing of a link that goes nowhere', async () => {
+    for (const href of ['/login', '#top', 'https://', 'mailto:anna@example.org']) expect(deceptiveLinks(incoming(await mail(`<a href="${href}">www.paypal.com</a>`)))).toEqual([])
+  })
+
   it('leaves out mail the user sent', async () => {
     const parsed = await mail('<a href="https://lindqvist-partner.test/x">openhoff.eu</a>', 'Me <Me@gmail.com>')
     expect(deceptiveLinks(incoming(parsed, gmail, ['me@gmail.com']))).toEqual([])

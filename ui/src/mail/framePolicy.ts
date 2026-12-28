@@ -7,6 +7,8 @@ const policyOf = (sources: Record<string, string[]>) =>
 
 export const nothingRemote = (allowed: string[] = []) => policyOf({ 'img-src': ['data:', 'blob:', ...allowed], 'style-src': ["'unsafe-inline'"], 'font-src': ['data:', ...APP_FONT_FILES] })
 
+export const NO_LOOKUPS = '<meta http-equiv="x-dns-prefetch-control" content="off">'
+
 // A source without a port matches only its scheme's own, which leaves out Dispatch's server on this computer.
 const WEB = ['http://*', 'https://*']
 export const WEB_ONLY = policyOf({ 'img-src': ['data:', 'blob:', ...WEB], 'media-src': ['data:', 'blob:', ...WEB], 'style-src': ["'unsafe-inline'", ...WEB], 'font-src': ['data:', ...WEB, ...APP_FONT_FILES] })

@@ -1,6 +1,8 @@
-import { convert } from 'html-to-text'
+import { compile, convert } from 'html-to-text'
 import { Parser } from 'htmlparser2'
 import { parseHTML } from 'linkedom'
+import { webUrl } from '../net/hosts.ts'
+import { addressOf } from './anchors.ts'
 
 export function parseHtml(html: string) {
   const { document } = parseHTML(html)
@@ -15,7 +17,16 @@ export function parseHtml(html: string) {
 
 export const parseHtmlFragment = (html: string) => parseHtml(`<!doctype html><html><body>${html}</body></html>`)
 
-export const linksIn = (html: string) => [...parseHtmlFragment(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
+const NOWHERE = new URL('http://nowhere.invalid/')
+
+export function linksIn(html: string) {
+  const document = parseHtmlFragment(html)
+  const base = webUrl(document.querySelector('base[href]')?.getAttribute('href'), NOWHERE.href) ?? NOWHERE
+  return [...document.querySelectorAll('a, area')].flatMap((element) => {
+    const href = addressOf(element, base.href)
+    return href && new URL(href).host !== NOWHERE.host ? [{ href, element }] : []
+  })
+}
 
 const DEEPEST_CONVERTED = 1000
 
@@ -26,19 +37,18 @@ export const htmlToText = (html: string | null | undefined): string => unlessToo
 export const writtenToText = (html: string): string =>
   unlessTooDeep(html, (html) => convertToText(html, [{ selector: 'table', format: 'dataTable', options: { uppercaseHeaderCells: false } }]))
 
-export const wordsOfHtml = (html: string): string =>
-  unlessTooDeep(html, (html) =>
-    convert(html, {
-      wordwrap: false,
-      selectors: [
-        { selector: 'a', options: { ignoreHref: true } },
-        { selector: 'img', format: 'skip' },
-        { selector: 'style', format: 'skip' },
-        { selector: 'td', format: 'block' },
-        { selector: 'th', format: 'block' },
-      ],
-    }),
-  )
+const convertToWords = compile({
+  wordwrap: false,
+  selectors: [
+    { selector: 'a', options: { ignoreHref: true } },
+    { selector: 'img', format: 'skip' },
+    { selector: 'style', format: 'skip' },
+    { selector: 'td', format: 'block' },
+    { selector: 'th', format: 'block' },
+  ],
+})
+
+export const wordsOfHtml = (html: string): string => unlessTooDeep(html, convertToWords)
 
 function deepestNesting(html: string) {
   let depth = 0

@@ -124,6 +124,13 @@ describe('imagesOff', () => {
     expect(allowed).toEqual([])
   })
 
+  it('drops links the page would look up', () => {
+    const lookup = 'rel="dns-prefetch" href="//anna.track.example"'
+    expect(imagesOff(`<link ${lookup}><p>Hi</p>`).html.trim()).toBe('<p>Hi</p>')
+    const looksUp = (html: string) => new DOMParser().parseFromString(`${imagesOff(html).html}<p title=">">`, 'text/html').querySelector('link')
+    for (const html of [`<li<link>nk ${lookup}>`, `<link title=">" ${lookup}>`, `<link ${lookup} `]) expect(looksUp(html)).toBeNull()
+  })
+
   it('lets one image shown load by its address alone', () => {
     const { html, allowed } = imagesOff(
       '<img src="https://images.shop.example/a.png?w=600" srcset="https://images.shop.example/a@2x.png 2x"><img src="https://images.shop.example/b.png">',

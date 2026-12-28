@@ -62,6 +62,12 @@ describe('local URL reputation', () => {
     expect(store.match({ html: '<p>See https://e.com/bad.</p>' })).toHaveLength(1)
     expect(store.match({ html: '<a href="https://e.com/good">https://e.com/bad</a>' })).toHaveLength(0)
   })
+  it('checks the links of image maps and drawings', async () => {
+    const store = create({ fetcher: () => Promise.resolve(response([row('https://e.com/bad')])) })
+    store.start(true); await store.refresh()
+    expect(store.match({ html: '<img usemap="#m" src="cid:button"><map name="m"><area shape="default" href="https://e.com/bad"></map>' })).toHaveLength(1)
+    expect(store.match({ html: '<svg><a xlink:href="https://e.com/bad"><text>Open</text></a></svg>' })).toHaveLength(1)
+  })
   it('rejects an already stale response', async () => {
     const store = create({ fetcher: () => Promise.resolve(response([row('https://e.com/bad')], now - 2 * 86400_000)) })
     store.start(true); await store.refresh()
