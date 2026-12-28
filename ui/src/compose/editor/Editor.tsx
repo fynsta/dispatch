@@ -1,26 +1,27 @@
+import { Link } from 'lucide-react'
 import { baseKeymap, chainCommands } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
-import { undoInputRule } from 'prosemirror-inputrules'
+import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
-import type { Node } from 'prosemirror-model'
+import type { MarkType, Node } from 'prosemirror-model'
 import { splitListItem } from 'prosemirror-schema-list'
 import { EditorState, Plugin, PluginKey, type Selection, type Transaction } from 'prosemirror-state'
 import { isInTable, tableEditing } from 'prosemirror-tables'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { EDITING } from '../../../../server/keys.ts'
+import { URL_PATTERN } from '../../../../server/text/links.ts'
+import { t } from '../../i18n'
 import { keyOf } from '../../keys'
 import { toPosition } from './anchors'
 import { EditorTools } from './EditorTools'
 import { FORMATS, indentLess, indentMore, splitKeepingAlignment, type Format } from './formats'
-import { LinkField } from './LinkField'
 import { BARE_ADDRESS, insertingLink, linkAt, linkSelectedAddress, namingLink, settingLink, type LinkRange } from './links'
 import { parseMarkdown } from './parseMarkdown'
 import { copiedText, fittingSelection, pasteFormattedText, sliceOfText, withTablesAsGrids } from './pasting'
 import { asRichText, between, changingTo, written, type RichText } from './richText'
 import { schema } from './schema'
 import { roomAroundTables, TABLE_COMMANDS, TABLE_KEYS } from './tables'
-import { typingRules } from './typingRules'
 
 type Props = {
   value: string
@@ -43,7 +44,41 @@ type Props = {
   after?: ReactNode
 }
 
-const { paragraph, list_item } = schema.nodes
+const { strong, em, strike, code, link } = schema.marks
+const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
+
+function markRule(pattern: RegExp, type: MarkType) {
+  return new InputRule(pattern, (state, match, start, end) => {
+    const inner = match[1]
+    const before = match[0].slice(0, match[0].indexOf(inner))
+    const innerStart = start + before.length
+    const from = innerStart - before.match(/[*_~`]+$/)![0].length
+    const tr = state.tr.delete(innerStart + inner.length, end).delete(from, innerStart)
+    return tr.addMark(from, from + inner.length, type.create()).removeStoredMark(type)
+  })
+}
+
+const linkRule = new InputRule(new RegExp(String.raw`(?:^|\s)(${URL_PATTERN})([.,;:!?)\]']*\s)$`), (state, [match, url, after], start, end) => {
+  const from = start + match.indexOf(url)
+  const to = from + url.length
+  if (state.doc.rangeHasMark(from, to, link) || state.doc.rangeHasMark(from, to, code)) return null
+  return state.tr.insertText(after, to, end).addMark(from, to, link.create({ href: url }))
+})
+
+export const typingRules = inputRules({
+  rules: [
+    wrappingInputRule(/^\s*([-+*])\s$/, bullet_list),
+    wrappingInputRule(/^(\d+)\.\s$/, ordered_list, (match) => ({ order: Number(match[1]) }), (match, node) => node.childCount + node.attrs.order === Number(match[1])),
+    wrappingInputRule(/^\s*>\s$/, blockquote),
+    textblockTypeInputRule(/^(#{1,3})\s$/, heading, (match) => ({ level: match[1].length })),
+    markRule(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/, strong),
+    markRule(/(?:^|[^*\w])\*([^*\s](?:[^*]*[^*\s])?)\*$/, em),
+    markRule(/(?:^|[^_\p{L}\p{N}])_([^_\s](?:[^_]*[^_\s])?)_$/u, em),
+    markRule(/~~([^~\s](?:[^~]*[^~\s])?)~~$/, strike),
+    markRule(/`([^`]+)`$/, code),
+    linkRule,
+  ],
+})
 
 const EDITOR_KEYS = {
   'Mod-z': undo,
@@ -266,5 +301,36 @@ export function Editor(props: Props) {
       </div>
       {linking && <LinkField href={linking.href} left={linking.left} top={linking.top} onLink={setLink} onCancel={closeLink} onBlur={() => setLinking(null)} />}
     </div>
+  )
+}
+
+type LinkFieldProps = { href: string; left: number; top: number; onLink: (typed: string) => void; onCancel: () => void; onBlur: () => void }
+
+function LinkField({ href, left, top, onLink, onCancel, onBlur }: LinkFieldProps) {
+  return (
+    <form
+      className="rich-link"
+      style={{ left, top }}
+      aria-label={t('Link')}
+      onSubmit={(e) => (e.preventDefault(), onLink(new FormData(e.currentTarget).get('href') as string))}
+    >
+      <Link size={14} />
+      <input
+        name="href"
+        autoFocus
+        defaultValue={href}
+        placeholder={t('Address, or nothing for no link')}
+        aria-label={t('Address')}
+        spellCheck={false}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return
+          e.preventDefault()
+          e.stopPropagation()
+          onCancel()
+        }}
+        onBlur={onBlur}
+      />
+      <kbd>↵</kbd>
+    </form>
   )
 }
