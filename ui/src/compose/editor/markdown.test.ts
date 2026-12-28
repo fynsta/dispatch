@@ -84,12 +84,19 @@ describe('formatting written as Markdown', () => {
     expect(JSON.stringify(parseMarkdown(plainAsMarkdown(text)))).not.toContain('"image"')
   })
 
+  it.each(['[https://example.com/a](https://example.org/b)', '[see https://example.com/a](https://example.org/b)'])('links no address in the text %s to another', (text) => {
+    parseMarkdown(plainAsMarkdown(text)).descendants(({ marks, text }) => {
+      for (const { type, attrs } of marks) if (type === link) expect(attrs.href).toBe(text)
+    })
+    expect(parseMarkdown(plainAsMarkdown(text)).textContent).toBe(text)
+  })
+
   it('shows text that looks like a picture as written', () => {
     const text = '![x](https://example.com/p.png)'
     expect(parseMarkdown(plainAsMarkdown(text)).textContent).toBe(text)
   })
 
-  it.each(['Look!', 'an open [ and ', 'an open ![ and '])('keeps a link as it is after %j', (before) => {
+  it.each(['Look!', 'an open [ and ', 'an open ![ and ', 'C:\\'])('keeps a link as it is after %j', (before) => {
     const d = doc.create(null, p.create(null, [t(before), t('here', link.create({ href: 'https://example.com/a' }))]))
     expect(parseMarkdown(md(d)).eq(d)).toBe(true)
   })

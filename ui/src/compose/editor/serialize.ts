@@ -78,7 +78,9 @@ function lineSyntaxAt(line: string) {
 
 const isLinked = (piece: Piece | undefined) => Boolean(piece?.marks.some((mark) => mark.type === link))
 
-function syntaxIn(words: string, before: string, after: Piece | undefined, { inLink, inCell }: { inLink: boolean; inCell: boolean }) {
+const closesLabel = ({ text = '' }: Piece) => (text.match(new RegExp(URL_PATTERN, 'g')) ?? []).some((address) => address.includes(']('))
+
+function syntaxIn(words: string, before: string, after: Piece | undefined, { inLink, inCell, labelCloses }: { inLink: boolean; inCell: boolean; labelCloses: boolean }) {
   const addresses = inLink ? [] : [...words.matchAll(new RegExp(URL_PATTERN, 'g'))]
   const startsLine = !inCell && /^ *$/.test(before) ? lineSyntaxAt(before + words) - before.length : -1
   return (at: number) => {
@@ -89,12 +91,12 @@ function syntaxIn(words: string, before: string, after: Piece | undefined, { inL
     if (addresses.some(({ index, 0: address }) => at >= index && at < index + address.length)) return false
     if (char === '*' || char === '`') return true
     if (char === '<') return isTagAt(words, at)
-    if (char === '\\') return ESCAPED.test(next || '\\')
+    if (char === '\\') return at === words.length - 1 || ESCAPED.test(next)
     if (char === '~') return prev === '~' || next === '~'
     if (char === '_') return !WORD.test(prev || ' ') || !WORD.test(next || ' ')
     if (char === '!') return next === '[' || (at === words.length - 1 && !inLink && isLinked(after))
     if (char === ']') return inLink || next === '('
-    return char === '[' && inLink
+    return char === '[' && (inLink || labelCloses)
   }
 }
 
@@ -136,6 +138,7 @@ function codeFence(text: string) {
 
 function lineIn(style: Style,pieces: Piece[], inCell: boolean): Written {
   const line = nothing()
+  const labelCloses = pieces.some(closesLabel)
   const open: { mark: Mark; opening: string }[] = []
   const closeTo = (depth: number) => {
     for (const { mark, opening } of open.splice(depth).reverse()) line.markdown += mark.type === link ? `](${markdownHref(mark.attrs.href)})` : closingOf(opening)
@@ -158,7 +161,7 @@ function lineIn(style: Style,pieces: Piece[], inCell: boolean): Written {
       line.markdown += opening
       write(text, pm)
       line.markdown += closing
-    } else write(text, pm, syntaxIn(text, line.markdown, pieces[i + 1], { inLink: isLinked(pieces[i]), inCell }))
+    } else write(text, pm, syntaxIn(text, line.markdown, pieces[i + 1], { inLink: isLinked(pieces[i]), inCell, labelCloses }))
   })
   closeTo(0)
   return line
