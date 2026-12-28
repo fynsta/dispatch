@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnsweringWorker } from '../../../test/answering-worker'
 import { FakeServer, occurrence, Refusal } from '../../../test/fake-backend'
 import { CalendarStatistics } from './CalendarStatistics'
+import { BEGUN, type Search, type SearchMessage } from './matching'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
 
@@ -16,8 +18,34 @@ const accounts = [
 ] as unknown as Account[]
 const calendars = [calendar('home', 'a1', 'Sport'), calendar('work', 'a2', 'Team'), calendar('old', 'a1', 'Archive', { hidden: true })]
 
-beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now }))
-afterEach(cleanup)
+const searches: HeldWorker[] = []
+class HeldWorker {
+  term = ''
+  ended = false
+  onmessage: ((message: { data: SearchMessage }) => void) | null = null
+  onerror: (() => void) | null = null
+  onmessageerror: (() => void) | null = null
+  postMessage({ term }: Search) {
+    this.term = term
+    searches.push(this)
+  }
+  terminate() {
+    this.ended = true
+  }
+  says(data: SearchMessage) {
+    act(() => this.onmessage?.({ data }))
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now })
+  vi.stubGlobal('Worker', AnsweringWorker)
+  searches.length = 0
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function shown(change: (server: FakeServer) => void = () => {}) {
   const server = new FakeServer({ accounts: [] })
@@ -71,6 +99,115 @@ describe('the calendar statistics', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That is not a search pattern: try “gym” or “^gym$”.')
     expect(screen.getByRole('textbox', { name: 'Search term' })).toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByText(/\d match/)).toBeNull()
+  })
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const spinner = () => document.querySelector('.spinner')
+  const results = () => document.querySelector('.statistics-results')
+  const heldSearch = async (term: string) => {
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('Worker', HeldWorker)
+    const opened = shown()
+    search(term)
+    await pass(300)
+    return opened
+  }
+
+  it('say when a pattern takes too long, and end its search', async () => {
+    await heldSearch('gym')
+    searches[0].says(BEGUN)
+    await pass(900)
+    expect(spinner()).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await pass(100)
+    expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long: try a simpler one.')
+    expect(spinner()).toBeNull()
+    expect(results()).toBeNull()
+    expect(searches.map(({ term, ended }) => [term, ended])).toEqual([['gym', true]])
+  })
+
+  it('time a search only once it has begun', async () => {
+    await heldSearch('gym')
+    await pass(3000)
+    expect(screen.queryByRole('alert')).toBeNull()
+    searches[0].says(BEGUN)
+    searches[0].says([0, 1])
+    expect(screen.getByText('2 matches')).toBeTruthy()
+    await pass(3000)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('leave out an answer that comes after the limit', async () => {
+    await heldSearch('gym')
+    searches[0].says(BEGUN)
+    await pass(1000)
+    searches[0].says([0, 1])
+    expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long')
+    expect(results()).toBeNull()
+  })
+
+  it.each(['onerror', 'onmessageerror'] as const)('say when the search itself fails (%s)', async (failure) => {
+    await heldSearch('gym')
+    act(() => searches[0][failure]?.())
+    expect(screen.getByRole('alert')).toHaveTextContent('The titles could not be searched. Restart Dispatch and try again.')
+    expect(spinner()).toBeNull()
+    expect(searches[0].ended).toBe(true)
+  })
+
+  it('count again once a term that took too long is changed', async () => {
+    await heldSearch('gym')
+    searches[0].says(BEGUN)
+    await pass(1000)
+    expect(screen.getByRole('alert')).toBeTruthy()
+    search('tom')
+    expect(screen.queryByRole('alert')).toBeNull()
+    searches[1].says([1])
+    expect(screen.getByText('1 match')).toBeTruthy()
+  })
+
+  it('end the search before when the term changes', async () => {
+    await heldSearch('gym')
+    search('tom')
+    expect(searches.map(({ term, ended }) => [term, ended])).toEqual([['gym', true], ['tom', false]])
+  })
+
+  it('start no search for a term that is no pattern', async () => {
+    await heldSearch('gym(')
+    expect(searches).toEqual([])
+  })
+
+  it('keep the last results, marked as busy, while the next term is searched', async () => {
+    await heldSearch('gym')
+    searches[0].says([0, 1])
+    expect(results()).not.toHaveAttribute('aria-busy')
+    search('tom')
+    expect(screen.getByText('2 matches')).toBeTruthy()
+    expect(results()).toHaveAttribute('aria-busy', 'true')
+    expect(spinner()).toBeNull()
+    searches[1].says([1])
+    expect(screen.getByText('1 match')).toBeTruthy()
+    expect(results()).not.toHaveAttribute('aria-busy')
+  })
+
+  it('take counts from before the calendars were read again as no answer', async () => {
+    const { changed } = await heldSearch('gym')
+    searches[0].says([0, 1])
+    changed()
+    await pass(300)
+    expect(screen.getByText('2 matches')).toBeTruthy()
+    expect(results()).toHaveAttribute('aria-busy', 'true')
+    searches[1].says(BEGUN)
+    await pass(1000)
+    expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long')
+    expect(results()).toBeNull()
+  })
+
+  it('show no counts of another calendar while the one picked is searched', async () => {
+    await heldSearch('gym')
+    searches[0].says([0, 1])
+    pick('work')
+    expect(results()).toBeNull()
+    expect(spinner()).toBeTruthy()
   })
 
   it('show the range and no more when nothing matches', async () => {

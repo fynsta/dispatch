@@ -5,6 +5,7 @@
     "email": "mila@gmail.test"
   },
   "signature": "Mila Krause",
+  "settings": { "language": "en" },
   "calendars": {
     "mila@gmail.test": [
       {
@@ -13,6 +14,7 @@
         "events": [
           { "summary": "Gym", "day": -1, "at": "18:00", "minutes": 75 },
           { "summary": "Lunch with Anna", "day": -2, "at": "12:30", "minutes": 60 },
+          { "summary": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!", "day": -3, "at": "09:00", "minutes": 30 },
           { "summary": "Gym", "day": -4, "at": "18:00", "minutes": 75 },
           { "summary": "Gym with Tom", "day": -6, "at": "10:00", "minutes": 90 },
           { "summary": "Gym", "day": -8, "at": "18:00", "minutes": 75 },

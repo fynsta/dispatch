@@ -2,23 +2,14 @@ import { DAY_MS, addDays, addMonths, dayOf, isDay, shiftedBy } from '../../../se
 
 export type Asked = { days?: number; months?: number; from?: string; to?: string; sinceFirst?: boolean }
 type Range = { start: Date; end: Date }
-type Counted = { title: string; startMs: number }
+type Counted = { startMs: number }
 
 export const DAYS_ASKED = 365
 export const MOST_DAYS = 36_500
 export const MOST_MONTHS = 1200
 const DAYS_A_WEEK = 7
 const DAYS_A_MONTH = 30.44
-const LONGEST_TITLE = 300
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0]
-
-export function patternOf(term: string) {
-  try {
-    return new RegExp(term, 'iu')
-  } catch {
-    return null
-  }
-}
 
 const onTheWall = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds())
 
@@ -46,9 +37,9 @@ function monthsOf({ start, end }: Range, starts: Date[]) {
   return rows
 }
 
-export function statistics<E extends Counted>(events: E[], pattern: RegExp, range: Range, { months, from, sinceFirst }: Asked) {
+export function statistics<E extends Counted>(events: E[], range: Range, { months, from, sinceFirst }: Asked) {
   const matches = events
-    .filter((event) => event.startMs >= range.start.getTime() && event.startMs < range.end.getTime() && pattern.test(event.title.slice(0, LONGEST_TITLE)))
+    .filter((event) => event.startMs >= range.start.getTime() && event.startMs < range.end.getTime())
     .sort((a, b) => a.startMs - b.startMs)
   const starts = matches.map((event) => new Date(event.startMs))
   const start = sinceFirst && starts.length ? starts[0] : range.start

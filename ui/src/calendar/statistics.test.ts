@@ -1,31 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { patternOf, rangeOf, statistics, type Asked } from './statistics'
+import { rangeOf, statistics, type Asked } from './statistics'
 
 const now = new Date(2026, 9, 21, 10, 15)
-const on = (month: number, day: number, hour = 18, minute = 0, title = 'Gym') => ({ title, startMs: new Date(2026, month - 1, day, hour, minute).getTime() })
-const gym = patternOf('gym')!
-const counted = (events: ReturnType<typeof on>[], asked: Asked, at = now) => statistics(events, gym, rangeOf(asked, at)!, asked)
+const on = (month: number, day: number, hour = 18, minute = 0) => ({ startMs: new Date(2026, month - 1, day, hour, minute).getTime() })
+const counted = (events: ReturnType<typeof on>[], asked: Asked, at = now) => statistics(events, rangeOf(asked, at)!, asked)
 const startOf = (asked: Asked, at: Date) => rangeOf(asked, at)!.start
-
-describe('a search term', () => {
-  it('is a pattern for a title, whatever its case', () => {
-    const pattern = patternOf('^gym|climb')!
-    expect(pattern.test('Climbing with Tom')).toBe(true)
-    expect(pattern.test('GYM')).toBe(true)
-    expect(pattern.test('Buy a gym bag')).toBe(false)
-  })
-
-  it('reads an emoji as one character', () => {
-    expect(patternOf('[🏋🏃]')!.test('🎉 Party')).toBe(false)
-    expect(patternOf('^.Gym')!.test('🏋Gym')).toBe(true)
-  })
-
-  it('is none when it is no pattern', () => {
-    expect(patternOf('gym(')).toBeNull()
-    expect(patternOf('[a-')).toBeNull()
-    expect(patternOf('\\AGym')).toBeNull()
-  })
-})
 
 describe('the range', () => {
   it('is the last 365 days up to now when nothing else is said', () => {
@@ -77,9 +56,9 @@ describe('the range', () => {
 })
 
 describe('the statistics', () => {
-  it('count what matches by its title and starts within the range', () => {
-    const events = [on(9, 20, 18), on(10, 19, 7, 0, 'GYM with Tom'), on(10, 19, 12, 0, 'Lunch'), on(10, 20), on(10, 21, 18), on(11, 2)]
-    expect(counted(events, { days: 30 }).matches).toEqual([events[1], events[3]])
+  it('count what starts within the range', () => {
+    const events = [on(9, 20, 18), on(10, 19, 7), on(10, 20), on(10, 21, 18), on(11, 2)]
+    expect(counted(events, { days: 30 }).matches).toEqual([events[1], events[2]])
   })
 
   it('count what starts with the range, and not what starts as it ends', () => {
@@ -90,11 +69,6 @@ describe('the statistics', () => {
   it('list the matches by their start', () => {
     const events = [on(10, 20), on(10, 5), on(10, 12)]
     expect(counted(events, { days: 30 }).matches).toEqual([events[1], events[2], events[0]])
-  })
-
-  it('read no further into a title than its first 300 characters', () => {
-    const events = [on(10, 20, 18, 0, `${'x'.repeat(297)}gym`), on(10, 20, 19, 0, `${'x'.repeat(298)}gym`)]
-    expect(counted(events, { days: 30 }).matches).toEqual([events[0]])
   })
 
   it('say how many days the range has, and average a week over them', () => {
@@ -127,7 +101,7 @@ describe('the statistics', () => {
   })
 
   it('with no match keep the range, and have nothing to average', () => {
-    expect(counted([on(10, 19, 12, 0, 'Lunch')], { months: 2, sinceFirst: true })).toEqual({
+    expect(counted([], { months: 2, sinceFirst: true })).toEqual({
       start: new Date(2026, 7, 21, 10, 15),
       end: now,
       days: 61,

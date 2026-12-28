@@ -1,5 +1,6 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnsweringWorker } from '../../test/answering-worker'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { dragTo, firstShown, palette, railItem, subjects, title } from '../../test/app'
 import { App } from './App'
@@ -49,6 +50,7 @@ const agendaRows = () => [...document.querySelectorAll('.agenda-row .agenda-what
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 describe('the calendar’s sidebar', () => {
@@ -706,6 +708,7 @@ describe('events in search', () => {
 
 describe('the calendar statistics', () => {
   it('open from ⌘K over the calendar’s events, and close with Esc', async () => {
+    vi.stubGlobal('Worker', AnsweringWorker)
     const server = withCalendar()
     server.occurrences = [occurrence('Gym', at(-3, 18), at(-3, 19)), occurrence('Lunch', at(-2, 12), at(-2, 13)), occurrence('Gym', at(-1, 18), at(-1, 19))]
     await start(server)

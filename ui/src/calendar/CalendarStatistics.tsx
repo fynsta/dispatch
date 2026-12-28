@@ -1,5 +1,5 @@
 import { BarChart3 } from 'lucide-react'
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChoiceButtons, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
 import { CloseButton, Dialog } from '../components/Dialog'
@@ -10,7 +10,8 @@ import { keptDay, shortMonth, spanWithinDay, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
 import { calendarName, shownSummary, useCalendarLooks } from './calendar'
 import { EventName } from './EventName'
-import { DAYS_ASKED, MOST_DAYS, MOST_MONTHS, patternOf, rangeOf, statistics, type Asked } from './statistics'
+import { BEGUN, patternOf, type Search, type SearchMessage } from './matching'
+import { DAYS_ASKED, MOST_DAYS, MOST_MONTHS, rangeOf, statistics, type Asked } from './statistics'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
 import { OUTLOOK_BEHIND } from '../../../server/calendar/span.ts'
@@ -24,8 +25,27 @@ const MONTHS_ASKED = 6
 const MOST = { days: MOST_DAYS, months: MOST_MONTHS }
 const MOST_LISTED = 500
 const TYPING_PAUSE = 300
+const LONGEST_SEARCH = 1000
 
 const wholeOf = (typed: string) => (/^\d+$/.test(typed) ? Number(typed) : NaN)
+
+function startSearch(search: Search, found: (places: number[]) => void, failed: (problem: string) => void) {
+  const worker = new Worker(new URL('./matchingTitles.ts', import.meta.url), { type: 'module' })
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const stop = () => {
+    clearTimeout(limit)
+    worker.onmessage = worker.onerror = worker.onmessageerror = null
+    worker.terminate()
+  }
+  const fail = (problem: string) => (stop(), failed(problem))
+  worker.onmessage = ({ data }: MessageEvent<SearchMessage>) => {
+    if (data === BEGUN) limit = setTimeout(() => fail(t('That pattern takes too long: try a simpler one.')), LONGEST_SEARCH)
+    else (stop(), found(data))
+  }
+  worker.onerror = worker.onmessageerror = () => fail(t('The titles could not be searched. Restart Dispatch and try again.'))
+  worker.postMessage(search)
+  return stop
+}
 
 type Row = { label: string; length: number; shown: ReactNode }
 
@@ -70,8 +90,8 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
   const askedBy: Record<Mode, Asked> = { days: { days: wholeOf(days) }, months: { months: wholeOf(months) }, dates: { from, to: until } }
   const asked = { ...askedBy[mode], sinceFirst }
   const range = rangeOf(asked, now)
-  const pattern = term ? patternOf(term) : null
-  const unreadable = Boolean(term) && !pattern
+  const readable = Boolean(term && patternOf(term))
+  const unreadable = Boolean(term) && !readable
   const span = range && { from: range.start.toISOString(), to: range.end.toISOString() }
   const spanKey = span ? `${span.from}/${span.to}` : ''
   useCalled('GET /api/occurrences', span && term ? [span] : null, [spanKey, version, Boolean(term)], (occurrences) => (setLoaded({ span: spanKey, occurrences }), setFailed(null)), {
@@ -87,7 +107,21 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
     [loaded, calendar],
   )
   const ready = loaded?.span === spanKey
-  const stats = useMemo(() => (pattern && range && ready ? statistics(events, pattern, range, asked) : null), [events, term, spanKey, ready, mode, days, months, sinceFirst])
+  const scope = `${spanKey} ${calendar}`
+  const [answer, setAnswer] = useState<{ term: string; scope: string; events: typeof events; matches?: typeof events; problem?: string } | null>(null)
+  useEffect(() => {
+    if (!readable || !ready) return
+    const settle = (found: Pick<NonNullable<typeof answer>, 'matches' | 'problem'>) => setAnswer({ term, scope, events, ...found })
+    return startSearch(
+      { term, titles: events.map((event) => event.title) },
+      (found) => settle({ matches: found.map((at) => events[at]) }),
+      (problem) => settle({ problem }),
+    )
+  }, [events, term, scope, readable, ready])
+  const answered = answer?.term === term && answer.events === events && ready
+  const problem = answered ? answer.problem : undefined
+  const matches = readable && answer?.scope === scope ? answer.matches : undefined
+  const stats = useMemo(() => (matches && range ? statistics(matches, range, asked) : null), [matches, spanKey, mode, days, months, sinceFirst])
   const error = failed?.span === spanKey ? failed.message : null
   const fromOutlook = (c: CalendarInfo) => !c.birthdays && accounts.find((a) => a.id === c.source)?.kind === 'microsoft'
   const outlookCut = range && range.start.getTime() < now.getTime() - OUTLOOK_BEHIND && shown.some((c) => (!calendar || c.id === calendar) && fromOutlook(c))
@@ -139,6 +173,11 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
           {t('That is not a search pattern: try “gym” or “^gym$”.')}
         </p>
       )}
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
       {!range && (
         <p className="error" role="alert">
           {mode === 'dates' ? t('The start must be before the end.') : t('Enter a whole number from 1 to {most}.', { most: number(MOST[mode]) })}
@@ -149,9 +188,9 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
           {error}
         </p>
       )}
-      {pattern && range && !stats && !error && <span className="spinner" />}
+      {readable && range && !stats && !problem && !error && <span className="spinner" />}
       {stats && (
-        <div className="statistics-results">
+        <div className="statistics-results" aria-busy={!answered || undefined}>
           <p className="muted small">{t('{from} – {until} · {days}', { from: keptDay(stats.start), until: keptDay(new Date(stats.end.getTime() - 1)), days: tn(stats.days, '{n} day', '{n} days') })}</p>
           <p className="statistics-total">
             <strong>{tn(found, '{n} match', '{n} matches')}</strong>
