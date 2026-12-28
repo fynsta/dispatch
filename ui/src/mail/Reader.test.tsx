@@ -1089,7 +1089,7 @@ describe('HTML mail', () => {
     expect(frame()).toHaveAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox')
     const doc = framed(frame())
     expect(doc).toContain(NO_REMOTE)
-    expect(doc).toContain('<base target="_blank">')
+    expect(doc).toContain('<base href="http://nowhere.invalid/" target="_blank">')
     expect(doc).toContain('<h1>Sale</h1>')
   })
 
@@ -1520,6 +1520,13 @@ describe('links in mail', () => {
     expect(document.querySelector('.link-tip .site')).toHaveTextContent('en.wikipedia.org')
   })
 
+  it('opens no link that has only the mail’s own base to go by', async () => {
+    const { doc, click } = await inFrame('<base href="https://evil.example/"><a href="/login">Sign in</a>')
+    expect(doc.querySelector('a')!.href).toBe('http://nowhere.invalid/login')
+    expect(click(doc.querySelector('a')!)).toBe(false)
+    expect(window.open).not.toHaveBeenCalled()
+  })
+
   it('asks before opening a link in a doubtful message', async () => {
     const hints = ["This says it's from Elster, but it was sent from usac.edu.gt."]
     const { doc, click } = await inFrame(`<a href="${ELSTER}">Zum ELSTER-Zahlungsportal</a>`, { hints })
@@ -1570,7 +1577,6 @@ describe('links in mail', () => {
     ['in a drawing, as SVG 2 writes it', '<svg><a href="https://paypal-verify.example/login"><text class="target">www.paypal.com</text></a></svg>'],
     ['around a drawing with an anchor of its own', '<a href="https://paypal-verify.example/login"><svg><a><text class="target">www.paypal.com</text></a></svg></a>'],
     ['on an image map', '<img usemap="#m"><map name="m"><area class="target" shape="default" href="https://paypal-verify.example/login"></map>'],
-    ['relative to the mail’s base', '<base href="https://paypal-verify.example/"><a class="target" href="/login">www.paypal.com</a>'],
   ])('shows where a link %s goes, and asks before it opens', async (_, html) => {
     const address = 'https://paypal-verify.example/login'
     const { doc, click, point } = await inFrame(html, { deceptive: [{ href: address, says: 'paypal.com', goes: 'paypal-verify.example' }] })

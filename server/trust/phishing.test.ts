@@ -523,12 +523,16 @@ describe('links that say one address and go to another', () => {
     ['a line break in its scheme', '<a href="ht&#10;tps://evil.example/login">https://www.paypal.com</a>'],
     ['no slashes', '<a href="https:evil.example/login">https://www.paypal.com</a>'],
     ['backslashes', '<a href="https:\\\\evil.example/login">https://www.paypal.com</a>'],
-    ['the mail’s base', '<base href="https://evil.example/"><a href="/login">https://www.paypal.com</a>'],
-    ['nothing but the mail’s base', '<base href="https://evil.example/login"><a href="">https://www.paypal.com</a>'],
-    ['the first base with an address', '<base target="_top"><base href="https://evil.example/"><base href="https://www.paypal.com/"><a href="/login">https://www.paypal.com</a>'],
     ['an SVG link', '<svg width="300" height="40"><a xlink:href="https://evil.example/login" target="_blank"><text y="20">https://www.paypal.com</text></a></svg>'],
   ])('follows a link as a browser does, with %s', async (_, html) => {
     expect(deceptiveLinks(incoming(await mail(html)))).toEqual([{ href: 'https://evil.example/login', says: 'paypal.com', goes: 'evil.example' }])
+  })
+
+  it.each([
+    ['a path', '<base href="https://evil.example/"><a href="/login">https://www.paypal.com</a>'],
+    ['nothing', '<base href="https://evil.example/login"><a href="">https://www.paypal.com</a>'],
+  ])('goes by no base of the mail’s own for a link to %s', async (_, html) => {
+    expect(deceptiveLinks(incoming(await mail(html)))).toEqual([])
   })
 
   it.each(['', '<base href="data:text/html,x">'])('follows a link without a scheme after “%s”', async (base) => {

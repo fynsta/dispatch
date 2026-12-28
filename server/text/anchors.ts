@@ -1,6 +1,9 @@
 export const hrefOf = (anchor: Element) => (anchor.getAttribute('href') ?? anchor.getAttribute('xlink:href'))?.trim()
 
-export function addressOf(anchor: Element, base: string) {
+export const NOWHERE = new URL('http://nowhere.invalid/')
+
+export function addressOf(anchor: Element) {
   const href = hrefOf(anchor)
-  return href !== undefined && URL.canParse(href, base) ? new URL(href, base).href : null
+  const url = href !== undefined && URL.canParse(href, NOWHERE) ? new URL(href, NOWHERE) : null
+  return url && url.hostname !== NOWHERE.hostname ? url.href : null
 }

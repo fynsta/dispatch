@@ -1,7 +1,6 @@
 import { compile, convert } from 'html-to-text'
 import { Parser } from 'htmlparser2'
 import { parseHTML } from 'linkedom'
-import { webUrl } from '../net/hosts.ts'
 import { addressOf } from './anchors.ts'
 
 export function parseHtml(html: string) {
@@ -17,14 +16,10 @@ export function parseHtml(html: string) {
 
 export const parseHtmlFragment = (html: string) => parseHtml(`<!doctype html><html><body>${html}</body></html>`)
 
-const NOWHERE = new URL('http://nowhere.invalid/')
-
 export function linksIn(html: string) {
-  const document = parseHtmlFragment(html)
-  const base = webUrl(document.querySelector('base[href]')?.getAttribute('href'), NOWHERE.href) ?? NOWHERE
-  return [...document.querySelectorAll('a, area')].flatMap((element) => {
-    const href = addressOf(element, base.href)
-    return href && new URL(href).host !== NOWHERE.host ? [{ href, element }] : []
+  return [...parseHtmlFragment(html).querySelectorAll('a, area')].flatMap((element) => {
+    const href = addressOf(element)
+    return href ? [{ href, element }] : []
   })
 }
 

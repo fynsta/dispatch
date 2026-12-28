@@ -6,7 +6,7 @@ import { MAIL_COLOURS, quoteStyle } from './mailColours'
 import { t } from '../i18n'
 import { inField } from '../keys'
 import { decodedUri } from '../../../server/net/hosts.ts'
-import { addressOf, hrefOf } from '../../../server/text/anchors.ts'
+import { addressOf, hrefOf, NOWHERE } from '../../../server/text/anchors.ts'
 import { forwardSenderOf } from './forwards'
 import { linkText } from './links'
 import { imagesOff, without } from './images'
@@ -21,7 +21,8 @@ export const frameStyle = (dark: boolean, size: number) => {
   const scheme = dark ? 'dark' : 'light'
   const colours = MAIL_COLOURS[scheme]
   const { ink, page, link, line, muted } = colours
-  return `<base target="_blank"><meta name="referrer" content="no-referrer">${NO_LOOKUPS}<style>
+  // A page goes by its first <base>, so the mail's own, which the checks of its links can't be sure to find, never counts.
+  return `<base href="${NOWHERE.href}" target="_blank"><meta name="referrer" content="no-referrer">${NO_LOOKUPS}<style>
   :root { color-scheme: ${scheme}; }
   /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
   ${appFont}
@@ -208,13 +209,14 @@ export function MailFrame({
       else if (address && onLink) (e.preventDefault(), onLink(address, at.left + e.clientX, at.top + e.clientY))
       else if (onSelection && doc.getSelection()?.toString().trim()) (e.preventDefault(), onSelection(doc.getSelection()!.toString().trim(), at.left + e.clientX, at.top + e.clientY))
     }
+    const staysHere = (link: { address: string | null }) => !link.address || onOpen?.(link.address)
     doc.onclick = (e) => {
       const target = e.target as Element | null
       const link = linkAt(target)
       // Left alone, a link to a place in the mail would load the app's own page in the frame.
       if (link && link.place !== null) return void (e.preventDefault(), goTo(doc, link.place))
       if (link?.element.matches(FORWARD_SENDER) && onPerson) return void (e.preventDefault(), onPerson(forwardSenderOf(link.element as HTMLAnchorElement)))
-      if (link?.address && onOpen?.(link.address)) return void e.preventDefault()
+      if (link && staysHere(link)) return void e.preventDefault()
       if (link) return
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage) return void (e.preventDefault(), onShowImage(image))
@@ -230,8 +232,8 @@ export function MailFrame({
     doc.addEventListener('wheel', pinch, { passive: false })
     // A middle click opens a link in a new window without a click event.
     doc.onauxclick = (e) => {
-      const address = linkAt(e.target)?.address
-      if (address && e.button === 1 && onOpen?.(address)) e.preventDefault()
+      const link = linkAt(e.target)
+      if (link && e.button === 1 && staysHere(link)) e.preventDefault()
     }
     doc.onmousemove = (e) => {
       const at = frame.current!.getBoundingClientRect()
@@ -295,7 +297,7 @@ const placeOf = (link: Element) => hrefOf(link)?.match(/^#(.*)/s)?.[1] ?? null
 
 function linkAt(target: EventTarget | null) {
   const element = (target as Element | null)?.closest?.(LINK)
-  return element ? { element, place: placeOf(element), address: addressOf(element, element.baseURI) } : null
+  return element ? { element, place: placeOf(element), address: addressOf(element) } : null
 }
 
 export function opensOutside(doc: Document) {
