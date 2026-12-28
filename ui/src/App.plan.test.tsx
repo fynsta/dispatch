@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { account, FakeServer, mail, occurrence } from '../../test/fake-backend'
 import { firstShown } from '../../test/app'
 import { App } from './App'
+import { setLanguage } from './i18n'
 
 const me = account('a1', 'me@example.com', 'Me')
 
 let today = new Date()
 beforeEach(() => (today = new Date()))
+afterEach(() => setLanguage('en'))
 const at = (days: number, hour: number, minute = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, hour, minute).toISOString()
 const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
@@ -135,6 +137,14 @@ describe('the line that makes an event, with a plan calendar', () => {
     expect(read()).not.toContain('To-do')
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'home', summary: 'Study' } }]))
+  })
+
+  it('is read again when the language changes', async () => {
+    await start(withPlan())
+    await typed('Lernen morgen')
+    expect(read()).toContain('Lernen morgen')
+    act(() => setLanguage('de'))
+    expect(read()).not.toContain('Lernen morgen')
   })
 
   it('says neither without a plan calendar', async () => {

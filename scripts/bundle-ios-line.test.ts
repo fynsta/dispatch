@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { BUNDLE } from '../tools/ios-line.mjs'
 
 const context = createContext({})
+runInContext('delete globalThis.Intl', context)
 runInContext(readFileSync(BUNDLE, 'utf8'), context)
 
 const at = (days, hour = 0, minute = 0) => new Date(2026, 11, 14 + days, hour, minute).toISOString()
 
-function read(language, text) {
-  const asked = { text, by: { language, morning: 8, weekStart: 1, monthFirst: false }, where: { plan: 'plan', other: 'home', flipped: false }, now: at(0, 10, 15) }
-  return JSON.parse(runInContext(`{ const { text, by, where, now } = ${JSON.stringify(asked)}; JSON.stringify(dispatchLine.readLine(text, by, where, new Date(now))) }`, context))
+function read(language, text, now = `new Date('${at(0, 10, 15)}')`) {
+  const asked = { text, by: { language, morning: 8, weekStart: 1, monthFirst: false }, where: { plan: 'plan', other: 'home', flipped: false } }
+  return JSON.parse(runInContext(`{ const { text, by, where } = ${JSON.stringify(asked)}; JSON.stringify(dispatchLine.readLine(text, by, where, ${now})) }`, context))
 }
 
 const ROWS = [
@@ -26,5 +27,21 @@ describe('the bundled line, without a window or Node', () => {
   it.each(ROWS)('%s', (_, english, german, made) => {
     expect(read('en', english)).toMatchObject(made)
     expect(read('de', german)).toMatchObject(made)
+  })
+
+  it('knows the names of weekdays and months by itself', () => {
+    expect(read('en', 'Study tue 18:00')).toMatchObject({ summary: 'Study', start: at(1, 18) })
+    expect(read('en', 'Study Dec 24 18:00')).toMatchObject({ summary: 'Study', start: at(10, 18) })
+    expect(read('de', 'Lernen Di. 18:00')).toMatchObject({ summary: 'Lernen', start: at(1, 18) })
+    for (const march of ['5. Mär', '5. März', '5. Mrz']) expect(read('de', `Lernen ${march} 18:00`)).toMatchObject({ summary: 'Lernen', start: new Date(2027, 2, 5, 18).toISOString() })
+  })
+
+  it('reads English where it does not know the language', () => {
+    expect(read('fr', 'Study tomorrow 9:00')).toEqual(read('en', 'Study tomorrow 9:00'))
+    expect(read('de-AT', 'Lernen morgen 9:00')).toEqual(read('de', 'Lernen morgen 9:00'))
+  })
+
+  it('takes no time given as now', () => {
+    for (const now of ['null', 'undefined']) expect(Math.abs(Date.parse(read('en', 'Call grandma', now).placed.day) - Date.now())).toBeLessThan(60_000)
   })
 })

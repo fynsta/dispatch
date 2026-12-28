@@ -1,5 +1,6 @@
 import { day as dayOf, tokens } from '../query.ts'
-import { addDays, dayKey, isDayOf, namesIn, startOfDay, startOfWeek } from '../text/dates.ts'
+import { namesIn } from '../text/dateNames.ts'
+import { addDays, dayKey, isDayOf, startOfDay, startOfWeek } from '../text/dates.ts'
 import { settings } from '../settings.ts'
 import { fold, spelledOut } from '../text/fold.ts'
 import { TIME_WORDS, type TimeWords } from '../text/vocabulary.ts'

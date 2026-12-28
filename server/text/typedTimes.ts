@@ -1,4 +1,5 @@
-import { addDays, addMonths, ahead, DAY_MS, HOUR_MS, isDayOf, MINUTE_MS, namesIn, nextWeek, on, startOfDay, weekendDay } from './dates.ts'
+import { addDays, addMonths, ahead, DAY_MS, HOUR_MS, isDayOf, MINUTE_MS, nextWeek, on, startOfDay, weekendDay } from './dates.ts'
+import { namesIn } from './dateNames.ts'
 import type { Language } from './i18n.ts'
 import { TIME_WORDS } from './vocabulary.ts'
 import { anyOf } from './patterns.ts'

@@ -1,5 +1,5 @@
 import { CalendarPlus, Clock, MapPin, Repeat } from 'lucide-react'
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { t, tx } from '../i18n'
 import { clock, dayText, spanText } from '../times'
@@ -24,6 +24,11 @@ const FLIPS = {
 }
 
 const PLACED = { batch: phrase('{day}, with the quick tasks'), free: phrase('{day}, at the first free time'), from: phrase('{day}, at the first free time from {time}') }
+
+const NEEDS = {
+  name: phrase('Give the event a name, as “Lunch with Anna tomorrow 12:30”.'),
+  time: phrase('Give the event a time, as “tomorrow 12:30” or “fri 3pm”, or press Tab for the editor.'),
+}
 
 function draftOf(line: EventLine): Partial<EventDraft> {
   if (!line.start || !line.end) return { summary: line.summary, location: line.location }
@@ -69,10 +74,10 @@ export function QuickEvent({
 }) {
   const [text, setText] = useState('')
   const [flipped, setFlipped] = useState(false)
-  const line = useMemo(() => parseEvent(text), [text])
+  const line = parseEvent(text)
   const draft = draftOf(line)
   const planCalendar = writableOf(calendars).find((c) => c.id === plan)
-  const { todo, calendar, placed } = whatLineMakes(line, { plan: planCalendar, other: defaultCalendar(calendars.filter((c) => c !== planCalendar)), flipped })
+  const { todo, calendar, placed, needs } = whatLineMakes(line, { plan: planCalendar, other: defaultCalendar(calendars.filter((c) => c !== planCalendar)), flipped })
 
   function whenText() {
     if (placed) return placedText(placed)
@@ -89,9 +94,8 @@ export function QuickEvent({
   async function send(how: Sent) {
     if (!calendar) return
     if (how === 'tab') return onClose(), onEditor({ ...draft, calendar: calendar.id })
-    if (!line.summary.trim()) throw new Error(t('Give the event a name, as “Lunch with Anna tomorrow 12:30”.'))
+    if (needs) throw new Error(t(NEEDS[needs]))
     if (placed) await onPlan(todoOf(line, placed))
-    else if (!draft.start) throw new Error(t('Give the event a time, as “tomorrow 12:30” or “fri 3pm”, or press Tab for the editor.'))
     else await onMake(calendar.id, draft)
     onClose()
   }

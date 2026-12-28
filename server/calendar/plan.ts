@@ -118,5 +118,6 @@ export function whatLineMakes<Calendar>(line: EventLine, { plan, other, flipped 
         joinsBatch: joinsBatch({ minutes, repeat: line.repeat }),
       }
     : null
-  return { todo, calendar: todo ? plan : (other ?? plan), placed }
+  const needs: 'name' | 'time' | null = !line.summary.trim() ? 'name' : !placed && !line.start ? 'time' : null
+  return { todo, calendar: todo ? plan : (other ?? plan), placed, needs }
 }

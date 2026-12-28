@@ -1,5 +1,156 @@
 var dispatchLine = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	const MINUTE_MS = 6e4;
+	const HOUR_MS = 60 * MINUTE_MS;
+	const DAY_MS = 24 * HOUR_MS;
+	const daysIn$1 = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+	const isDayOf = (year, month, day) => Number.isInteger(month) && Number.isInteger(day) && month >= 1 && month <= 12 && day >= 1 && day <= daysIn$1(year ?? 2e3, month - 1);
+	const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+	const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+	function on(base, days, hour, minute = 0) {
+		const date = addDays(base, days);
+		date.setHours(hour, minute, 0, 0);
+		return date;
+	}
+	const startOfWeek = (date, first = 1) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7));
+	const ahead = (now, weekday) => (weekday - now.getDay() + 7) % 7 || 7;
+	const weekendDay = (now, hour) => on(now, now.getDay() % 6 === 0 ? 0 : ahead(now, 6), hour);
+	const nextWeek = (now, first, hour) => on(startOfWeek(now, first), 7, hour);
+	function addMonths(date, months, day = date.getDate()) {
+		const moved = new Date(date);
+		moved.setFullYear(date.getFullYear(), date.getMonth() + months, Math.min(day, new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate()));
+		return moved;
+	}
+	new RegExp(`^[-*+•]\\s+([☐☑])`, "u");
+	const joinsBatch = (todo) => !todo.repeat && todo.minutes <= 5;
+	const isAppointment = (line) => Boolean(line.location) || Boolean(line.repeat && line.timed);
+	function whatLineMakes(line, { plan, other, flipped }, now = /* @__PURE__ */ new Date()) {
+		const timed = Boolean(line.start) && !line.allDay;
+		const atClock = timed && !line.around;
+		const todo = Boolean(plan) && isAppointment({
+			...line,
+			timed: atClock
+		}) === flipped;
+		const minutes = line.length ? Math.round(line.length / MINUTE_MS) : 5;
+		const placed = todo && !line.location && minutes <= 720 && (line.repeat ? !atClock : !timed) ? {
+			day: (line.repeat && !line.dated ? null : line.start) ?? now,
+			from: timed ? line.start : null,
+			minutes,
+			repeat: line.repeat,
+			joinsBatch: joinsBatch({
+				minutes,
+				repeat: line.repeat
+			})
+		} : null;
+		const needs = !line.summary.trim() ? "name" : !placed && !line.start ? "time" : null;
+		return {
+			todo,
+			calendar: todo ? plan : other ?? plan,
+			placed,
+			needs
+		};
+	}
+	const TRANSLATED = ["en", "de"];
+	const isLanguage = (value) => TRANSLATED.includes(value);
+	function systemLanguage(preferred = []) {
+		return preferred.map((tag) => tag?.toLowerCase().split("-")[0]).find(isLanguage) ?? "en";
+	}
+	const NAMES = {
+		"en": {
+			"weekday": [
+				["sunday", 0],
+				["monday", 1],
+				["tuesday", 2],
+				["wednesday", 3],
+				["thursday", 4],
+				["friday", 5],
+				["saturday", 6],
+				["sun", 0],
+				["mon", 1],
+				["tue", 2],
+				["wed", 3],
+				["thu", 4],
+				["fri", 5],
+				["sat", 6],
+				["tues", 2],
+				["weds", 3],
+				["thur", 4],
+				["thurs", 4]
+			],
+			"month": [
+				["january", 0],
+				["february", 1],
+				["march", 2],
+				["april", 3],
+				["may", 4],
+				["june", 5],
+				["july", 6],
+				["august", 7],
+				["september", 8],
+				["october", 9],
+				["november", 10],
+				["december", 11],
+				["jan", 0],
+				["feb", 1],
+				["mar", 2],
+				["apr", 3],
+				["jun", 5],
+				["jul", 6],
+				["aug", 7],
+				["sep", 8],
+				["oct", 9],
+				["nov", 10],
+				["dec", 11],
+				["sept", 8]
+			]
+		},
+		"de": {
+			"weekday": [
+				["sonntag", 0],
+				["montag", 1],
+				["dienstag", 2],
+				["mittwoch", 3],
+				["donnerstag", 4],
+				["freitag", 5],
+				["samstag", 6],
+				["so", 0],
+				["mo", 1],
+				["di", 2],
+				["mi", 3],
+				["do", 4],
+				["fr", 5],
+				["sa", 6]
+			],
+			"month": [
+				["januar", 0],
+				["februar", 1],
+				["märz", 2],
+				["april", 3],
+				["mai", 4],
+				["juni", 5],
+				["juli", 6],
+				["august", 7],
+				["september", 8],
+				["oktober", 9],
+				["november", 10],
+				["dezember", 11],
+				["jan", 0],
+				["feb", 1],
+				["mär", 2],
+				["apr", 3],
+				["jun", 5],
+				["jul", 6],
+				["aug", 7],
+				["sep", 8],
+				["okt", 9],
+				["nov", 10],
+				["dez", 11],
+				["sept", 8],
+				["mrz", 2]
+			]
+		}
+	};
+	const namesIn = (language, kind) => new Map(NAMES[language][kind]);
 	const TIME_WORDS = {
 		en: {
 			in: "in",
@@ -139,78 +290,6 @@ var dispatchLine = (function(exports) {
 			months: { mrz: 2 }
 		}
 	};
-	const names = /* @__PURE__ */ new Map();
-	function namesIn(language, kind, { full = false } = {}) {
-		const key = `${language} ${kind} ${full}`;
-		if (!names.has(key)) {
-			const found = /* @__PURE__ */ new Map();
-			const count = kind === "month" ? 12 : 7;
-			const dateOf = (i) => kind === "month" ? new Date(Date.UTC(2e3, i, 20)) : new Date(Date.UTC(2023, 0, 1 + i));
-			for (const style of full ? ["long"] : ["long", "short"]) for (const withDay of [false, true]) {
-				const format = new Intl.DateTimeFormat(language, {
-					[kind]: style,
-					...withDay && { day: "numeric" },
-					timeZone: "UTC"
-				});
-				for (let i = 0; i < count; i++) {
-					const name = format.formatToParts(dateOf(i)).find((p) => p.type === kind)?.value;
-					if (name) found.set(name.toLowerCase().replace(/\.$/, ""), i);
-				}
-			}
-			const words = TIME_WORDS[language];
-			if (!full) for (const [name, i] of Object.entries((kind === "month" ? words?.months : words?.weekdays) ?? {})) found.set(name, i);
-			names.set(key, found);
-		}
-		return names.get(key);
-	}
-	const MINUTE_MS = 6e4;
-	const HOUR_MS = 60 * MINUTE_MS;
-	const DAY_MS = 24 * HOUR_MS;
-	const daysIn$1 = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-	const isDayOf = (year, month, day) => Number.isInteger(month) && Number.isInteger(day) && month >= 1 && month <= 12 && day >= 1 && day <= daysIn$1(year ?? 2e3, month - 1);
-	const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-	const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-	function on(base, days, hour, minute = 0) {
-		const date = addDays(base, days);
-		date.setHours(hour, minute, 0, 0);
-		return date;
-	}
-	const startOfWeek = (date, first = 1) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7));
-	const ahead = (now, weekday) => (weekday - now.getDay() + 7) % 7 || 7;
-	const weekendDay = (now, hour) => on(now, now.getDay() % 6 === 0 ? 0 : ahead(now, 6), hour);
-	const nextWeek = (now, first, hour) => on(startOfWeek(now, first), 7, hour);
-	function addMonths(date, months, day = date.getDate()) {
-		const moved = new Date(date);
-		moved.setFullYear(date.getFullYear(), date.getMonth() + months, Math.min(day, new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate()));
-		return moved;
-	}
-	new RegExp(`^[-*+•]\\s+([☐☑])`, "u");
-	const joinsBatch = (todo) => !todo.repeat && todo.minutes <= 5;
-	const isAppointment = (line) => Boolean(line.location) || Boolean(line.repeat && line.timed);
-	function whatLineMakes(line, { plan, other, flipped }, now = /* @__PURE__ */ new Date()) {
-		const timed = Boolean(line.start) && !line.allDay;
-		const atClock = timed && !line.around;
-		const todo = Boolean(plan) && isAppointment({
-			...line,
-			timed: atClock
-		}) === flipped;
-		const minutes = line.length ? Math.round(line.length / MINUTE_MS) : 5;
-		const placed = todo && !line.location && minutes <= 720 && (line.repeat ? !atClock : !timed) ? {
-			day: (line.repeat && !line.dated ? null : line.start) ?? now,
-			from: timed ? line.start : null,
-			minutes,
-			repeat: line.repeat,
-			joinsBatch: joinsBatch({
-				minutes,
-				repeat: line.repeat
-			})
-		} : null;
-		return {
-			todo,
-			calendar: todo ? plan : other ?? plan,
-			placed
-		};
-	}
 	const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 	const anyOf = (names) => [...names].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
 	function monthComesFirst(first, second, english) {
@@ -560,8 +639,12 @@ var dispatchLine = (function(exports) {
 		};
 		return null;
 	}
-	function readLine(text, by, where, now = /* @__PURE__ */ new Date()) {
-		const line = parseEvent(text, by, now);
+	function readLine(text, { language, ...by }, where, at) {
+		const now = at ?? /* @__PURE__ */ new Date();
+		const line = parseEvent(text, {
+			...by,
+			language: systemLanguage([language])
+		}, now);
 		return {
 			...line,
 			...whatLineMakes(line, where, now)
