@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { htmlToText, wordsOfHtml } from './html.ts'
 import { htmlToMarkdown, notesToMarkdown } from './htmlToMarkdown.ts'
 import { quoteOf } from '../mail/drafts.ts'
-import { firstLineOf, inline, isFormatted, linkMarkdown, markdownToHtml, messageHtml, pictureMarkdown, plainOf } from '../mail/markdown.ts'
+import { firstLineOf, linkMarkdown, pictureMarkdown, plainOf } from './markdown.ts'
+import { inlineToHtml, isFormatted, markdownToHtml } from './markdownToHtml.ts'
+import { htmlIfFormatted, messageHtml } from '../mail/messageHtml.ts'
 
 describe('wordsOfHtml', () => {
   it('keeps the words of table cells apart', () => {
@@ -12,38 +14,38 @@ describe('wordsOfHtml', () => {
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {
-    expect(inline('**bold**, __bold__, *italic*, _italic_, ~~gone~~ and `a*b*c`')).toBe(
+    expect(inlineToHtml('**bold**, __bold__, *italic*, _italic_, ~~gone~~ and `a*b*c`')).toBe(
       '<strong>bold</strong>, <strong>bold</strong>, <em>italic</em>, <em>italic</em>, <s>gone</s> and <code>a*b*c</code>',
     )
-    expect(inline('***both***')).toBe('<em><strong>both</strong></em>')
+    expect(inlineToHtml('***both***')).toBe('<em><strong>both</strong></em>')
   })
 
   it('leaves marks alone that are not around words', () => {
-    expect(inline('snake_case_name, 2 * 3 * 4, a ** b')).toBe('snake_case_name, 2 * 3 * 4, a ** b')
-    expect(inline('\\*not italic\\*')).toBe('*not italic*')
+    expect(inlineToHtml('snake_case_name, 2 * 3 * 4, a ** b')).toBe('snake_case_name, 2 * 3 * 4, a ** b')
+    expect(inlineToHtml('\\*not italic\\*')).toBe('*not italic*')
   })
 
   it('links, with the words given or the address itself', () => {
-    expect(inline('[the plan](https://example.com/plan?a=1&b=2), **[bold](example.com)**')).toBe(
+    expect(inlineToHtml('[the plan](https://example.com/plan?a=1&b=2), **[bold](example.com)**')).toBe(
       '<a href="https://example.com/plan?a=1&amp;b=2">the plan</a>, <strong><a href="https://example.com">bold</a></strong>',
     )
-    expect(inline('See https://example.com/a_b_c.')).toBe('See <a href="https://example.com/a_b_c">https://example.com/a_b_c</a>.')
-    expect(inline('[write](anna@example.com)')).toBe('<a href="mailto:anna@example.com">write</a>')
-    expect(inline('[docs](example.com:8080/x) [dev](localhost:3000)')).toBe('<a href="https://example.com:8080/x">docs</a> <a href="https://localhost:3000">dev</a>')
+    expect(inlineToHtml('See https://example.com/a_b_c.')).toBe('See <a href="https://example.com/a_b_c">https://example.com/a_b_c</a>.')
+    expect(inlineToHtml('[write](anna@example.com)')).toBe('<a href="mailto:anna@example.com">write</a>')
+    expect(inlineToHtml('[docs](example.com:8080/x) [dev](localhost:3000)')).toBe('<a href="https://example.com:8080/x">docs</a> <a href="https://localhost:3000">dev</a>')
   })
 
   it('refuses links that would run code', () => {
-    expect(inline('[click](javascript:alert(1))')).not.toContain('href')
-    expect(inline('![x](javascript:alert(1))')).not.toContain('<img')
+    expect(inlineToHtml('[click](javascript:alert(1))')).not.toContain('href')
+    expect(inlineToHtml('![x](javascript:alert(1))')).not.toContain('<img')
   })
 
   it('shows HTML as written, never as markup', () => {
-    expect(inline('<script>alert("x")</script> & <b>')).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;')
-    expect(inline('[a](https://x.com/"onmouseover="alert(1))')).not.toMatch(/"onmouseover/)
+    expect(inlineToHtml('<script>alert("x")</script> & <b>')).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;')
+    expect(inlineToHtml('[a](https://x.com/"onmouseover="alert(1))')).not.toMatch(/"onmouseover/)
   })
 
   it('shows images by their cid:', () => {
-    expect(inline('![photo.png](cid:abc@dispatch)')).toBe('<img src="cid:abc@dispatch" alt="photo.png" style="max-width:100%">')
+    expect(inlineToHtml('![photo.png](cid:abc@dispatch)')).toBe('<img src="cid:abc@dispatch" alt="photo.png" style="max-width:100%">')
   })
 })
 
@@ -121,7 +123,8 @@ describe('isFormatted', () => {
   })
 
   it('finds a quoted original but not a mark kept from formatting', () => {
-    expect(isFormatted('Yes', '<p>Anna wrote:</p>')).toBe(true)
+    expect(htmlIfFormatted('Yes', '<p>Anna wrote:</p>')).toContain('Anna wrote:')
+    expect(htmlIfFormatted('Yes')).toBeNull()
     expect(isFormatted('\\*not italic\\* and > 2\\. Mai')).toBe(false)
     expect(plainOf('\\*not italic\\*, C:\\\\Users, https://example.com/\\_a')).toBe('*not italic*, C:\\Users, https://example.com/\\_a')
   })

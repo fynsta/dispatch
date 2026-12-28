@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, type Command } from '../voice/spoken'
 import { addressIn } from '../../../server/text/addresses.ts'
-import type { RichText } from './Editor'
-import type { Edit } from './rich'
+import type { Edit, RichText } from './editor/richText'
 import type { Writing } from './useWriteWithAi'
 import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.ts'
@@ -28,6 +27,8 @@ type Scope = {
 }
 
 const AFTERWORD_SHOWN_MS = 12 * SECOND_MS
+
+const wordsIn = (text: string) => text.trim().split(/\s+/).length
 
 export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, body, subject, placed, quoteText, names, apply, tidyUp }: Scope) {
   const into = useRef<'body' | 'subject'>('body')
@@ -72,16 +73,19 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
     return () => clearTimeout(timer)
   }, [afterword])
 
+  function write(edit: Edit) {
+    const text = apply(edit)
+    said.current.push({ from: edit.from, text })
+    if (dictated.current) dictated.current.end = edit.from + text.length
+  }
+
   function hear(text: string) {
-    const words = text.trim().split(/\s+/).length
-    if (dictated.current) dictated.current.words += words
+    if (dictated.current) dictated.current.words += wordsIn(text)
     if (into.current === 'subject') return setDraft((d) => ({ ...d, subject: (d.subject + fitted(d.subject, text)).replace(/[.]$/, '') }))
     const area = body.current
     if (!area) return
     const at = area.selectionEnd
-    const insert = apply({ from: at, to: at, insert: fitted(area.value.slice(0, at), text) })
-    said.current.push({ from: at, text: insert })
-    if (dictated.current) dictated.current.end = at + insert.length
+    write({ from: at, to: at, insert: fitted(area.value.slice(0, at), text) })
   }
 
   function obey(command: Exclude<Command, 'stop'>) {
@@ -90,16 +94,13 @@ export function useDictatedText({ voice, ai, listen, draft, latest, setDraft, bo
     if (command === 'delete') {
       const last = said.current.pop()
       if (!last || area.value.slice(last.from, last.from + last.text.length) !== last.text) return
-      if (dictated.current) dictated.current.words = Math.max(0, dictated.current.words - last.text.trim().split(/\s+/).length)
+      if (dictated.current) dictated.current.words = Math.max(0, dictated.current.words - wordsIn(last.text))
       apply({ from: last.from, to: last.from + last.text.length, insert: '' })
       return
     }
     const at = area.selectionEnd
-    const edit = commandEdit(area.value.slice(0, at), command)
-    const from = at - edit.remove
-    const insert = apply({ from, to: at, insert: edit.insert })
-    said.current.push({ from, text: insert })
-    if (dictated.current) dictated.current.end = from + insert.length
+    const { remove, insert } = commandEdit(area.value.slice(0, at), command)
+    write({ from: at - remove, to: at, insert })
   }
 
   function tidy(done: { start: number; end: number } | null = undictate.standsIn(latest.current.text) ? afterword : null) {

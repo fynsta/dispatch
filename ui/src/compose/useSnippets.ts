@@ -1,19 +1,19 @@
 import { useState } from 'react'
 import { fold } from '../../../server/text/fold.ts'
-import { fittingAt } from '../../../server/mail/markdown.ts'
+import { fittingAt } from '../../../server/text/markdown.ts'
 import { snippetName } from '../../../server/mail/snippetnames.ts'
 import { call } from '../api'
 import { withFirstName } from './drafts'
 import { emojiNamed, type Emoji } from './emoji'
 import { signatureOf, swapSignature } from './signatures'
-import type { RichText } from './Editor'
+import type { RichText } from './editor/richText'
 import { t } from '../i18n'
 import { stepOf, stepped } from '../listKeys'
 import type * as React from 'react'
 import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.ts'
 import type { Snippet } from '../../../server/api/settings.ts'
 
-export type Typing = { start: number; end: number; name: string; mark: string }
+type Typing = { start: number; end: number; name: string; mark: string }
 export type Offer = { snippet: Snippet } | { template: TemplateInfo } | { emoji: Emoji }
 
 const SNIPPET_MARK = ';'
@@ -21,8 +21,22 @@ const MARKED = /(?:^|\s)([;:])([\p{L}\p{N}_+-]*)$/u
 const MOST_OFFERED = 6
 const EMOJI_NAME_FROM = 2
 
-export function useSnippets(scope: SnippetsScope) {
-  const { snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus } = scope
+type Scope = {
+  snippets: Snippet[]
+  templates: TemplateInfo[]
+  draft: Draft
+  setDraft: React.Dispatch<React.SetStateAction<Draft>>
+  caret: React.RefObject<[number, number] | null>
+  setError: (error: string) => void
+  latest: React.RefObject<Draft>
+  showCopies: () => void
+  onSaveTemplate: ((name: string, draft: Draft) => Promise<void>) | undefined
+  body: React.RefObject<RichText | null>
+  signatures: Record<string, string>
+  setStatus: (status: string) => void
+}
+
+export function useSnippets({ snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus }: Scope) {
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
   const [naming, setNaming] = useState<string | null>(null)
@@ -49,36 +63,36 @@ export function useSnippets(scope: SnippetsScope) {
     if (typed?.name !== typing?.name) setChoice(0)
   }
 
+  const addressed = (text: string, to: string) => (to ? withFirstName(text, to) : text)
+
+  function replaceTyped({ start, end }: Typing, markdown: string, rest: (d: Draft) => Partial<Draft> = () => ({})) {
+    const text = fittingAt(latest.current.text.slice(0, start), markdown)
+    setDraft((d) => ({ ...d, ...rest(d), text: d.text.slice(0, start) + text + d.text.slice(end) }))
+    caret.current = [start + text.length, start + text.length]
+  }
+
   function insert(offer: Offer, at = typing) {
     if (!at) return
-    if ('template' in offer) return applyTemplate(offer.template.id, at)
-    const text = fittingAt(draft.text.slice(0, at.start), 'emoji' in offer ? offer.emoji.char : draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text)
-    setDraft((d) => ({ ...d, text: d.text.slice(0, at.start) + text + d.text.slice(at.end) }))
-    caret.current = [at.start + text.length, at.start + text.length]
     setTyping(null)
+    if ('template' in offer) return applyTemplate(offer.template.id, at)
+    replaceTyped(at, 'emoji' in offer ? offer.emoji.char : addressed(offer.snippet.text, draft.to))
   }
 
   async function applyTemplate(id: string, at: Typing) {
-    setTyping(null)
     let template: Template
     try {
       template = await call('GET /api/templates/:id', { id })
     } catch (e) {
       return setError((e as Error).message)
     }
-    const to = latest.current.to || template.to
-    const text = fittingAt(latest.current.text.slice(0, at.start), to ? withFirstName(template.text, to) : template.text)
     if (template.cc || template.bcc) showCopies()
-    setDraft((d) => ({
-      ...d,
+    replaceTyped(at, addressed(template.text, latest.current.to || template.to), (d) => ({
       to: d.to || template.to,
       cc: d.cc || template.cc,
       bcc: d.bcc || template.bcc,
       subject: d.subject || template.subject,
-      text: d.text.slice(0, at.start) + text + d.text.slice(at.end),
       attachments: [...d.attachments, ...template.attachments],
     }))
-    caret.current = [at.start + text.length, at.start + text.length]
   }
 
   async function saveTemplate(name: string) {
@@ -107,19 +121,4 @@ export function useSnippets(scope: SnippetsScope) {
   }
 
   return { typing, setTyping, choice, setChoice, naming, setNaming, offered, notice, insert, saveTemplate, onOfferKey }
-}
-
-type SnippetsScope = {
-  snippets: Snippet[]
-  templates: TemplateInfo[]
-  draft: Draft
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  caret: React.RefObject<[number, number] | null>
-  setError: (error: string) => void
-  latest: React.RefObject<Draft>
-  showCopies: () => void
-  onSaveTemplate: ((name: string, draft: Draft) => Promise<void>) | undefined
-  body: React.RefObject<RichText | null>
-  signatures: Record<string, string>
-  setStatus: (status: string) => void
 }

@@ -18,9 +18,9 @@ type Props = {
 }
 
 export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
-  const { arriving, uploading, cloud, removeFile, openFileMenu, look, viewing, stopViewing, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
+  const { arriving, uploading, cloud, removeFile, openFileMenu, previewOf, viewing, stopViewing, total, limit, tooLarge, serverSaid, canShare, overLimit, shareAsLinks, unshared, fileMenu } = files
   const sizes = { size: size(total, { t, locale }), limit: size(limit, { t, locale }) }
-  const offerLinks = canShare && !uploading.length && overLimit().length > 0
+  const offerLinks = canShare && !uploading.length && overLimit.length > 0
   return (
     <>
       {(filesOf(draft.attachments).length > 0 || arriving.length > 0) && (
@@ -36,7 +36,7 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
                   file={a}
                   picture={isPicture(a.contentType) ? dataUrlOf(a) : undefined}
                   busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
-                  onLook={look(a)}
+                  onLook={previewOf(a)}
                   onRemove={() => removeFile(i)}
                   onContextMenu={(e) => openFileMenu(e, i)}
                 />
@@ -60,7 +60,7 @@ export function ComposerFiles({ draft, files, account, fromAddress }: Props) {
           {canShare ? t('Remove some, or share them as links to your {cloud}.', { cloud }) : t('Remove some, or share them as a link.')}
           {offerLinks && (
             <button className="link" onClick={() => shareAsLinks()}>
-              {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
+              {tn(overLimit.length, 'Share it as a link', 'Share them as links')}
             </button>
           )}
         </div>

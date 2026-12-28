@@ -98,7 +98,7 @@ report what someone would notice: what used to happen, and what happens now.
 
 Don't write the same rule, list or table twice. Before writing a check, a list of names or a helper, look for the one there
 is and use it. What both the server and the window need, such as what a folder's name may be, lives once, in a module under
-`server/` with no imports of the server's own, which `ui/src` imports. `server/text/fold.ts`, `server/mail/markdown.ts` and
+`server/` with no imports of the server's own, which `ui/src` imports. `server/text/fold.ts`, `server/text/markdown.ts` and
 `server/mail/foldernames.ts` are such modules: TypeScript the window's strict check reads as it is, so they are typed
 once, in the module itself. Its words are English, marked with `phrase`, and each side says them through its own `t`. To check something in the window before the server would, import the
 server's rule; don't copy it.

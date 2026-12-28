@@ -2,7 +2,7 @@ import { LayoutTemplate, Paperclip } from 'lucide-react'
 import { Suggestions } from '../components/Suggestions'
 import { t, tx } from '../i18n'
 import { filesOf } from './largest'
-import type { Offer, useSnippets } from './snippets'
+import type { Offer, useSnippets } from './useSnippets'
 
 const nameOf = (offer: Offer) => ('emoji' in offer ? offer.emoji.names[0] : 'snippet' in offer ? offer.snippet.name : offer.template.name)
 const kindOf = (offer: Offer) => ('emoji' in offer ? 'emoji' : 'template' in offer ? 'template' : 'snippet')

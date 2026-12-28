@@ -7,11 +7,12 @@ import { markForwards } from '../mail/forwards'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { COMPOSING } from '../../../server/keys.ts'
-import { Editor, type RichText } from './Editor'
+import { Editor } from './editor/Editor'
+import type { RichText } from './editor/richText'
 import { QuoteFrame } from './QuoteFrame'
 import type { useComposerFiles } from './useComposerFiles'
 import type { useClosedLinks } from './useClosedLinks'
-import type { useSnippets } from './snippets'
+import type { useSnippets } from './useSnippets'
 import type { useFind } from './useFind'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { Person } from '../../../server/api/person.ts'
@@ -51,7 +52,7 @@ export function ComposerText({ draft, setDraft, body, placed, files, links, offe
         found={found}
         imageSrc={files.imageSrc}
         nameOf={links.documentName}
-        onFiles={(dropped, area) => (files.setFilesOver(false), files.putIn(dropped, area))}
+        onFiles={(dropped, area) => (files.setFilesOver(false), files.insertFiles(dropped, area))}
         onBlur={() => offers.setTyping(null)}
         onMouseDown={(e, area) => {
           if (placed.current) return

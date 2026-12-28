@@ -1,10 +1,12 @@
 import { addressKey, answeringAs, entriesIn, firstNameOf, formatPerson, ownBy, peopleOnLine, personIn } from '../../../server/text/addresses.ts'
 import { signatureBlock, signatureOf } from './signatures'
-import { isFormatted, messageHtml, plainOf, QUOTE_STYLE } from '../../../server/mail/markdown.ts'
+import { QUOTE_STYLE } from '../../../server/text/markdownToHtml.ts'
+import { htmlIfFormatted } from '../../../server/mail/messageHtml.ts'
+import { plainOf } from '../../../server/text/markdown.ts'
 import { prefixed } from '../../../server/mail/subjects.ts'
 import { t } from '../i18n'
 import { keptTime } from '../times'
-import { plainAsMarkdown } from './rich'
+import { plainAsMarkdown } from './editor/serialize'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
 import type { Account, Identity } from '../../../server/api/accounts.ts'
 import type { Draft } from '../../../server/api/compose.ts'
@@ -164,6 +166,6 @@ export function sentAs(draft: Draft, account: Account, identities: Identity[], i
   const references = draft.references ?? []
   return {
     summary: { id, accountId: draft.accountId, folder: '', uid: 0, messageId: null, parents: references, threadId: null, from, to, subject: draft.subject, date, woke: null, seen: true, starred: false, draft: true, snippet: '' },
-    message: { subject: draft.subject, from, replyTo: [], to, cc: peopleOnLine(draft.cc), bcc: peopleOnLine(draft.bcc), date, references, html: isFormatted(draft.text, draft.quote) ? messageHtml(draft.text, draft.quote) : null, text: plainOf(draft.text), attachments: [], unsubscribe: 'none' },
+    message: { subject: draft.subject, from, replyTo: [], to, cc: peopleOnLine(draft.cc), bcc: peopleOnLine(draft.bcc), date, references, html: htmlIfFormatted(draft.text, draft.quote), text: plainOf(draft.text), attachments: [], unsubscribe: 'none' },
   }
 }

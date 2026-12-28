@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeEvents, FakeServer } from '../../../test/fake-backend'
-import type { RichText } from './Editor'
+import type { RichText } from './editor/richText'
 import { ComposeWindow } from './ComposeWindow'
 import { parse } from '../typedTimes'
 import type { Draft } from '../../../server/api/compose.ts'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markdownToHtml } from '../../../server/mail/markdown.ts'
+import { markdownToHtml } from '../../../server/text/markdownToHtml.ts'
 import { ownBy } from '../../../server/text/addresses.ts'
 import { blankDraft, forwardAllDraft, identityFor, replyAs, replyDraft, withFirstName } from './drafts'
 import { signatureBlock, signatureOf, swapSignature } from './signatures'

@@ -19,15 +19,15 @@ export const linksIn = (html: string) => [...parseHtmlFragment(html).querySelect
 
 const DEEPEST_CONVERTED = 1000
 
-const converted = (html: string, convert: (html: string) => string) => (deepestNesting(html) > DEEPEST_CONVERTED ? stripTags(html) : convert(html))
+const unlessTooDeep = (html: string, toText: (html: string) => string) => (deepestNesting(html) > DEEPEST_CONVERTED ? stripTags(html) : toText(html))
 
-export const htmlToText = (html: string | null | undefined): string => converted(String(html ?? ''), (html) => convertToText(preWrapLinesAsBreaks(html)))
+export const htmlToText = (html: string | null | undefined): string => unlessTooDeep(String(html ?? ''), (html) => convertToText(preWrapLinesAsBreaks(html)))
 
 export const writtenToText = (html: string): string =>
-  converted(html, (html) => convertToText(html, [{ selector: 'table', format: 'dataTable', options: { uppercaseHeaderCells: false } }]))
+  unlessTooDeep(html, (html) => convertToText(html, [{ selector: 'table', format: 'dataTable', options: { uppercaseHeaderCells: false } }]))
 
 export const wordsOfHtml = (html: string): string =>
-  converted(html, (html) =>
+  unlessTooDeep(html, (html) =>
     convert(html, {
       wordwrap: false,
       selectors: [

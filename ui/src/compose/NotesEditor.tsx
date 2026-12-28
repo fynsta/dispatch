@@ -1,5 +1,5 @@
 import { browse } from '../browser'
-import { Editor } from './Editor'
+import { Editor } from './editor/Editor'
 import { t } from '../i18n'
 
 export function NotesEditor({ value, onChange, onBlur, readOnly }: { value: string; onChange?: (notes: string) => void; onBlur?: () => void; readOnly?: boolean }) {

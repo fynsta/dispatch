@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { Editor, type RichText } from './Editor'
-import { parseMarkdown, serialize, toOffset, toPosition } from './rich'
+import { Editor } from './Editor'
+import type { RichText } from './richText'
+import { parseMarkdown } from './parseMarkdown'
+import { serialize } from './serialize'
+import { toOffset, toPosition } from './anchors'
 
 function Host({ start }: { start: string }) {
   const [value, setValue] = useState(start)

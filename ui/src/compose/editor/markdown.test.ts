@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { normalized, parseMarkdown, parser, plainAsMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition } from './rich'
+import { withLinesAsParagraphs } from './pasting'
+import { parseMarkdown, sliceOfMarkdown } from './parseMarkdown'
+import { parser, schema } from './schema'
+import { plainAsMarkdown, serialize } from './serialize'
+import { toOffset, toPosition } from './anchors'
 
 const { doc, paragraph: p, bullet_list, ordered_list, list_item, blockquote, heading, image } = schema.nodes
 const { strong, em, link, code, strike } = schema.marks
@@ -119,7 +123,7 @@ describe('pasting', () => {
   const pasted = (html: string) => {
     const div = document.createElement('div')
     div.innerHTML = html
-    const { content } = normalized(parser.parseSlice(div))
+    const { content } = withLinesAsParagraphs(parser.parseSlice(div))
     return md(content.firstChild!.isInline ? doc.create(null, p.create(null, content)) : doc.create(null, content))
   }
 

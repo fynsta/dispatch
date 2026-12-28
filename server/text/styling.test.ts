@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { firstLineOf, isFormatted, markdownToHtml, plainOf, withoutTags } from '../mail/markdown.ts'
-import { TEXT_COLORS, textColorIn } from '../mail/textcolors.ts'
+import { firstLineOf, plainOf, withoutTags } from './markdown.ts'
+import { isFormatted, markdownToHtml } from './markdownToHtml.ts'
+import { TEXT_COLORS, textColorIn } from './textcolors.ts'
 import { writtenToText } from './html.ts'
 import { htmlToMarkdown } from './htmlToMarkdown.ts'
 

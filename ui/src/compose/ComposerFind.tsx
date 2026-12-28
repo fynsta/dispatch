@@ -17,8 +17,8 @@ export function ComposerFind({ find, spellcheck, running }: { find: ReturnType<t
       count={find.matches.length}
       at={find.match}
       status={find.replaced === null ? undefined : tn(find.replaced, 'Replaced one', 'Replaced {n}', { n: find.replaced })}
-      onQuery={(query) => find.look({ query })}
-      onMatchCase={(matchCase) => find.look({ matchCase })}
+      onQuery={(query) => find.refine({ query })}
+      onMatchCase={(matchCase) => find.refine({ matchCase })}
       onGo={find.go}
       onClose={find.closeFind}
       actions={
@@ -31,7 +31,7 @@ export function ComposerFind({ find, spellcheck, running }: { find: ReturnType<t
     >
       {find.findBar === 'replace' && (
         <div className="find-replace">
-          <input className="text-frame-input" ref={find.replaceField} value={find.finding.replacement} onChange={(e) => find.look({ replacement: e.target.value })} onKeyDown={find.onReplaceKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
+          <input className="text-frame-input" ref={find.replaceField} value={find.finding.replacement} onChange={(e) => find.refine({ replacement: e.target.value })} onKeyDown={find.onReplaceKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
           <button className="ghost small" disabled={find.match < 0 || running} onClick={find.replace}>
             {t('Replace')} <kbd>↵</kbd>
           </button>

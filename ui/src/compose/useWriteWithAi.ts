@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { apiStream } from '../api'
 import { type WriteMode } from '../ai/WriteBar'
 import { ownEnd } from './signatures'
-import { type RichText } from './Editor'
+import type { RichText } from './editor/richText'
 import { t } from '../i18n'
 import { useUndoText } from './useUndoText'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { WriteRequest } from '../../../server/api/ai.ts'
-import { fittingAt } from '../../../server/mail/markdown.ts'
+import { fittingAt } from '../../../server/text/markdown.ts'
 
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 

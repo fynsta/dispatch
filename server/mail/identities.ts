@@ -10,7 +10,7 @@ import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import type { Identity } from '../api/accounts.ts'
-import { markdownToHtml } from './markdown.ts'
+import { markdownToHtml } from '../text/markdownToHtml.ts'
 import { providerOf } from './providers.ts'
 import { MINUTE_MS, SECOND_MS } from '../text/dates.ts'
 

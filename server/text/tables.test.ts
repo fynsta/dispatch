@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { htmlToText, parseHtmlFragment, writtenToText } from './html.ts'
 import { htmlToMarkdown } from './htmlToMarkdown.ts'
 import { gridOf, hasHeader } from './tables.ts'
-import { fittingAt, firstLineOf, isFormatted, markdownBlocks, markdownToHtml, messageHtml } from '../mail/markdown.ts'
+import { fittingAt, firstLineOf, markdownBlocks } from './markdown.ts'
+import { isFormatted, markdownToHtml } from './markdownToHtml.ts'
+import { messageHtml } from '../mail/messageHtml.ts'
 
 const tableOf = (html: string) => parseHtmlFragment(html).querySelector('table')!
 const wordsOf = (html: string) => gridOf(tableOf(html))?.map((row) => row.map((cell) => cell.textContent))

@@ -18,7 +18,7 @@ import type { Resource } from './copy.ts'
 import type { Answering, EventColor, Rsvp, Span, Which } from '../api/calendar.ts'
 import type { Calendar, Draft, Written } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
-import { formattedHtml } from '../mail/markdown.ts'
+import { formattedHtml } from '../text/markdownToHtml.ts'
 
 const API = 'https://www.googleapis.com/calendar/v3'
 const NO_ACCESS = phrase('Sign in again to let Dispatch read this account’s calendars.')

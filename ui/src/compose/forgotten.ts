@@ -1,6 +1,6 @@
 import { languagesOf, wordsFor } from '../../../server/text/languages.ts'
 import { forwardedStart } from '../../../server/mail/quoting.ts'
-import { PICTURES } from '../../../server/mail/markdown.ts'
+import { PICTURES } from '../../../server/text/markdown.ts'
 
 export function ownText(text: string) {
   const lines = text.split('\n')

@@ -17,8 +17,7 @@ import { ComposerNotes } from './ComposerNotes'
 import { ComposerAsk } from './ComposerAsk'
 import { ComposerFoot } from './ComposerFoot'
 import { ownEnd, signatureFor } from './signatures'
-import { type RichText } from './Editor'
-import type { Edit } from './rich'
+import type { Edit, RichText } from './editor/richText'
 import { nudgeKey } from './nudgeAsk'
 import { t } from '../i18n'
 import { composerKey, composingKey } from '../keys'
@@ -26,7 +25,7 @@ import { fadesOut } from '../fadesOut'
 import { COMPOSING } from '../../../server/keys.ts'
 import { useFind } from './useFind'
 import { useWriteWithAi } from './useWriteWithAi'
-import { useSnippets } from './snippets'
+import { useSnippets } from './useSnippets'
 import { senderChoices } from './senders'
 import { useDraftSaving, type Stored } from './useDraftSaving'
 import { certified, useMessageSecurity } from './useMessageSecurity'
@@ -214,7 +213,7 @@ export function Composer(props: Props) {
     onSendLater(d, at, saved)
   }
 
-  const going = () => saving.going(draft, named({ ...draft, ...security.sealing }))
+  const going = () => saving.going(draft, withRecipientsName({ ...draft, ...security.sealing }))
 
   async function popOut() {
     if (!onPopOut) return
@@ -236,8 +235,8 @@ export function Composer(props: Props) {
     await saving.close()
   }
 
-  function shareIn(text: string, id: string) {
-    shared.current.push(id)
+  function insertTimes(text: string, linkId: string) {
+    shared.current.push(linkId)
     setSharing(false)
     const area = body.current
     const from = area?.selectionStart ?? draft.text.length
@@ -287,7 +286,7 @@ export function Composer(props: Props) {
   const waitingFor = queued && (files.uploading.length ? t('Waiting for your {cloud}…', { cloud: files.cloud }) : t('Waiting for the attachments…'))
   const backToText = () => body.current?.focus()
   return (
-    <div ref={windowed ? undefined : fadesOut}className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
+    <div ref={windowed ? undefined : fadesOut} className={windowed ? 'window-scrim' : 'scrim'} {...files.dropping}>
       <div className={classes('composer', windowed && 'windowed', files.filesOver && 'taking-files')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
         {!windowed && <ComposerHead subject={draft.subject} onPopOut={onPopOut && popOut} onClose={close} />}
         <ComposerFields
@@ -355,7 +354,7 @@ export function Composer(props: Props) {
           to={addressedTo({ to: draft.to, cc: draft.cc })}
           accounts={accounts}
           accountId={draft.accountId}
-          onInsert={(text, link) => shareIn(text, link.id)}
+          onInsert={(text, link) => insertTimes(text, link.id)}
           onClose={() => (setSharing(false), backToText())}
         />
       )}
@@ -374,7 +373,7 @@ export function Composer(props: Props) {
   )
 }
 
-const named = (d: Draft) => {
-  const first = d.to || d.cc || d.bcc
-  return first && d.text.includes('{first_name}') ? { ...d, text: withFirstName(d.text, first) } : d
+function withRecipientsName(d: Draft) {
+  const recipients = d.to || d.cc || d.bcc
+  return recipients ? { ...d, text: withFirstName(d.text, recipients) } : d
 }

@@ -26,12 +26,14 @@ import { providerOf, type MailProvider } from './providers.ts'
 import type { MailAccount } from './imap.ts'
 import type { Draft } from '../api/compose.ts'
 import type { Server } from '../api/accounts.ts'
-import { isFormatted, markdownToHtml, messageHtml, plainOf, sentFiles } from './markdown.ts'
+import { markdownToHtml } from '../text/markdownToHtml.ts'
+import { htmlIfFormatted, sentFiles } from './messageHtml.ts'
+import { plainOf } from '../text/markdown.ts'
 import { isLoopback } from '../net/public-only.ts'
 import { saveToSent } from './drafts.ts'
 import { phrase } from '../text/i18n.ts'
 
-export type Outgoing = Partial<Draft> & { replyTo?: string; messageId?: string; icalEvent?: { method: string; content: string } }
+type Outgoing = Partial<Draft> & { replyTo?: string; messageId?: string; icalEvent?: { method: string; content: string } }
 
 export type Refused = Error & { refused?: string[] }
 
@@ -96,21 +98,22 @@ function withImageParts(html: string) {
   return { html: replaced, parts }
 }
 
+function contentOf({ text, quote, attachments = [] }: Outgoing) {
+  const written = htmlIfFormatted(text, quote)
+  const { html, parts } = written ? withImageParts(written) : { parts: [] }
+  const files = sentFiles(attachments, html ?? '').map(({ filename, contentType, content, cid }) => ({
+    filename,
+    contentType,
+    content: Buffer.from(content, 'base64'),
+    ...(cid && { cid, contentDisposition: 'inline' as const }),
+  }))
+  return { html, text: html ? [writtenToText(markdownToHtml(text)), htmlToText(quote)].filter(Boolean).join('\n\n') : plainOf(text), files: [...files, ...parts] }
+}
+
 export async function compose(account: MailAccount, draft: Outgoing, { keepBcc = false, forDrafts = false, encryptTo }: { keepBcc?: boolean; forDrafts?: boolean; encryptTo?: string[] } = {}): Promise<Buffer> {
-  const formatted = isFormatted(draft.text, draft.quote)
-  const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
-  const text = formatted ? [writtenToText(markdownToHtml(draft.text)), htmlToText(draft.quote)].filter(Boolean).join('\n\n') : plainOf(draft.text)
-  const files = sentFiles(draft.attachments ?? [], html ?? '')
+  const { html, text, files } = contentOf(draft)
   const password = !forDrafts && !draft.encrypt ? draft.protect?.password : null
-  const sealed = password
-    ? await protect(
-        {
-          text,
-          files: [...files.map((a) => ({ ...a, content: Buffer.from(a.content, 'base64') })), ...parts],
-        },
-        password,
-      )
-    : null
+  const sealed = password ? await protect({ text, files }, password) : null
   const from = await sender(account, draft.from)
   const lock = draft.encrypt ? await encryptingTo(account, forDrafts ? [] : (encryptTo ?? [draft.to, draft.cc].flatMap(addresses))) : null
   const signer = draft.sign && !forDrafts ? signingWith(account, from.address, lock?.method) : null
@@ -128,17 +131,7 @@ export async function compose(account: MailAccount, draft: Outgoing, { keepBcc =
     inReplyTo: draft.inReplyTo,
     references: draft.references,
     messageId: draft.messageId,
-    attachments: sealed
-      ? sealed.files
-      : [
-          ...files.map((a) => ({
-            filename: a.filename,
-            contentType: a.contentType,
-            content: Buffer.from(a.content, 'base64'),
-            ...(a.cid && { cid: a.cid, contentDisposition: 'inline' }),
-          })),
-          ...parts,
-        ],
+    attachments: sealed ? sealed.files : files,
     icalEvent: draft.icalEvent,
     headers: {
       ...(autocrypt && { Autocrypt: { prepared: true, value: autocrypt } }),
@@ -205,15 +198,25 @@ export type Went = { messageId: string; unsaved?: Refused }
 
 export async function send(account: MailAccount, written: Outgoing): Promise<Went> {
   const draft = eachOnce(written)
-  const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
-  if (!recipients.length) throw new Error(t('Add at least one recipient.'))
-  const apis = providerOf(account).sends !== 'smtp'
+  if (!recipientsOf(draft).length) throw new Error(t('Add at least one recipient.'))
   const { address } = await sender(account, draft.from)
   const messageId = draft.messageId ?? messageIdFor(address)
-  const hidden = draft.encrypt ? addresses(draft.bcc) : []
-  if (!hidden.length) return wentAs(messageId, await deliver(account, await compose(account, { ...draft, messageId }, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo, bcc: draft.bcc }))
+  const deliverIt = draft.encrypt && addresses(draft.bcc).length ? deliverHidingBcc : deliverToAll
+  const delivered = await deliverIt(account, { ...draft, messageId }, address)
+  return { messageId: delivered.messageId ?? messageId, ...(delivered.unsaved && { unsaved: delivered.unsaved }) }
+}
+
+const recipientsOf = (draft: Outgoing) => [draft.to, draft.cc, draft.bcc].flatMap(addresses)
+const sendsByApi = (account: MailAccount) => providerOf(account).sends !== 'smtp'
+
+const deliverToAll = async (account: MailAccount, draft: Outgoing, from: string) =>
+  deliver(account, await compose(account, draft, { keepBcc: sendsByApi(account) }), { from, recipients: recipientsOf(draft), inReplyTo: draft.inReplyTo, bcc: draft.bcc })
+
+async function deliverHidingBcc(account: MailAccount, draft: Outgoing, from: string): Promise<Delivered> {
+  const apis = sendsByApi(account)
+  const hidden = addresses(draft.bcc)
   const named = [draft.to, draft.cc].flatMap(addresses)
-  const main = { ...draft, bcc: '', messageId }
+  const main = { ...draft, bcc: '' }
   const copies = [
     ...(named.length ? [{ raw: await compose(account, main), recipients: named }] : []),
     ...(await Promise.all(
@@ -221,20 +224,19 @@ export async function send(account: MailAccount, written: Outgoing): Promise<Wen
     )),
   ]
   const [first, ...rest] = copies
-  const said = await deliver(account, first.raw, { from: address, recipients: first.recipients, inReplyTo: draft.inReplyTo })
+  const said = await deliver(account, first.raw, { from, recipients: first.recipients, inReplyTo: draft.inReplyTo })
   const refused = said.unsaved?.refused ? [said.unsaved] : []
   for (const copy of rest) {
-    const went = await deliver(account, copy.raw, { from: address, recipients: copy.recipients, inReplyTo: draft.inReplyTo, toSent: false }).then(
+    const went = await deliver(account, copy.raw, { from, recipients: copy.recipients, inReplyTo: draft.inReplyTo, toSent: false }).then(
       ({ unsaved }) => unsaved,
       (e) => Object.assign(e, { refused: copy.recipients }),
     )
     if (went?.refused) refused.push(went)
   }
-  const unsaved = refused.length ? Object.assign(new Error([...new Set(refused.map((r) => r.message))].join('; ')), { refused: refused.flatMap((r) => r.refused ?? []) }) : said.unsaved
-  return wentAs(messageId, { ...said, unsaved })
+  return refused.length ? { ...said, unsaved: refusing(refused.flatMap((r) => r.refused ?? []), refused.map((r) => r.message)) } : said
 }
 
-const wentAs = (chosen: string, { messageId, unsaved }: Delivered): Went => ({ messageId: messageId ?? chosen, ...(unsaved && { unsaved }) })
+const refusing = (refused: string[], reasons: string[]): Refused => Object.assign(new Error([...new Set(reasons)].join('; ')), { refused })
 
 export const deliver = (account: MailAccount, raw: Buffer, how: Delivery): Promise<Delivered> => delivering[providerOf(account).sends](account, raw, how)
 
@@ -286,7 +288,7 @@ async function sendSmtp(account: MailAccount, raw: Buffer, { from, recipients, t
   const { rejected = [], rejectedErrors = [] } = await transport(account, { user: loginOf(account), pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp?.host, recipients: recipients.length, refused: rejected.length })
   // Nodemailer sends as soon as the server accepts any recipient; the ones it refused did not get the message.
-  const refused = rejected.length ? Object.assign(new Error([...new Set(rejectedErrors.map((e) => e.response ?? e.message))].join('; ')), { refused: rejected }) : undefined
+  const refused = rejected.length ? refusing(rejected, rejectedErrors.map((e) => e.response ?? e.message)) : undefined
   if (!toSent) return refused
   try {
     await saveToSent(account, withBcc(raw, bcc))

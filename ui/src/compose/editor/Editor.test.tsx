@@ -3,9 +3,12 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { EditorState, Selection } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
-import { Editor, rules, type RichText } from './Editor'
-import { linkTarget } from '../../../server/mail/markdown.ts'
-import { parseMarkdown, serialize } from './rich'
+import { Editor } from './Editor'
+import { typingRules } from './typingRules'
+import type { RichText } from './richText'
+import { linkTarget } from '../../../../server/text/markdown.ts'
+import { parseMarkdown } from './parseMarkdown'
+import { serialize } from './serialize'
 
 function Host({ start = '' }: { start?: string }) {
   const [value, setValue] = useState(start)
@@ -15,7 +18,7 @@ function Host({ start = '' }: { start?: string }) {
 const text = () => screen.getByPlaceholderText('Write') as RichText
 
 function typing(start = '') {
-  const view = new EditorView(document.createElement('div'), { state: EditorState.create({ doc: parseMarkdown(start), plugins: [rules] }) })
+  const view = new EditorView(document.createElement('div'), { state: EditorState.create({ doc: parseMarkdown(start), plugins: [typingRules] }) })
   view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)))
   const typed = (chars: string) => {
     for (const c of chars) {

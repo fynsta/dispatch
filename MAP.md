@@ -68,7 +68,8 @@ Use these rather than writing another:
 | `ui/src/list/` | The entry list every section's list is made of |
 | `ui/src/search/` | The search field, results, suggestions, saved searches |
 | `ui/src/mail/` | The reader, message cards, the file viewer |
-| `ui/src/compose/` | The composer, its editor and hooks |
+| `ui/src/compose/` | The composer and its hooks |
+| `ui/src/compose/editor/` | The text editor: its schema, reading and writing Markdown, formats, tables, links, pasting |
 | `ui/src/calendar/`, `ui/src/tasks/`, `ui/src/people/` | Their sections, editors and menus |
 | `ui/src/ai/`, `ui/src/voice/`, `ui/src/extensions/` | The window's side of those areas |
 | `ui/src/settings/` | Settings, one file per section, the welcome, About |

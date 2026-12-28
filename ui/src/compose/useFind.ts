@@ -1,20 +1,18 @@
 import type * as React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { stepped } from '../listKeys'
-import type { RichText } from './Editor'
+import type { Edit, RichText } from './editor/richText'
 import { matchesIn, nearest, type Match } from '../find'
-import { textOf, type Edit } from './rich'
+import { textOf } from './editor/serialize'
 import type { Draft } from '../../../server/api/compose.ts'
 
-export function replaceOne(matches: Match[], i: number, replacement: string): Edit {
-  const [from, to] = matches[i]
-  return { from, to, insert: replacement }
+type Scope = {
+  draft: Draft
+  body: React.RefObject<RichText | null>
+  running: boolean
 }
 
-export function useFind(scope: UseFindScope) {
-  const {
-    draft, body, running
-  } = scope
+export function useFind({ draft, body, running }: Scope) {
   const [findBar, setFindBar] = useState<'find' | 'replace' | null>(null)
   const [finding, setFinding] = useState({ query: '', replacement: '', matchCase: false })
   const [current, setCurrent] = useState(0)
@@ -27,6 +25,8 @@ export function useFind(scope: UseFindScope) {
   const matches = useMemo(() => (findBar ? matchesIn(shownText, finding.query, finding.matchCase) : []), [findBar, shownText, finding.query, finding.matchCase])
   const match = matches.length ? Math.min(current, matches.length - 1) : -1
   const found = useMemo(() => (findBar ? { ranges: matches, current: match } : null), [findBar, matches, match])
+
+  const replacing = ([from, to]: Match): Edit => ({ from, to, insert: finding.replacement })
 
   function openFind(bar: 'find' | 'replace') {
     const area = body.current
@@ -43,14 +43,14 @@ export function useFind(scope: UseFindScope) {
   }
 
   useLayoutEffect(() => {
-    const field = focusing.current === 'replace' ? replaceField.current : focusing.current === 'find' ? findField.current : null
+    const field = focusing.current && (focusing.current === 'replace' ? replaceField : findField).current
     if (!field) return
     focusing.current = null
     field.focus()
     field.select()
   })
 
-  function look(change: Partial<typeof finding>) {
+  function refine(change: Partial<typeof finding>) {
     const next = { ...finding, ...change }
     setFinding(next)
     setReplaced(null)
@@ -70,7 +70,7 @@ export function useFind(scope: UseFindScope) {
 
   function replace() {
     if (match < 0 || running) return
-    const edit = replaceOne(matches, match, finding.replacement)
+    const edit = replacing(matches[match])
     const text = shownText.slice(0, edit.from) + edit.insert + shownText.slice(edit.to)
     body.current?.replaceText([edit])
     setCurrent(nearest(matchesIn(text, finding.query, finding.matchCase), edit.from + edit.insert.length))
@@ -79,7 +79,7 @@ export function useFind(scope: UseFindScope) {
 
   function replaceEvery() {
     if (running || !matches.length) return
-    body.current?.replaceText(matches.map(([from, to]) => ({ from, to, insert: finding.replacement })))
+    body.current?.replaceText(matches.map(replacing))
     setReplaced(matches.length)
     replaceField.current?.focus()
   }
@@ -99,11 +99,5 @@ export function useFind(scope: UseFindScope) {
     e.preventDefault()
     e.stopPropagation()
   }
-  return { findBar, finding, replaced, findField, replaceField, matches, match, found, openFind, look, go, replace, replaceEvery, closeFind, onReplaceKey }
-}
-
-export type UseFindScope = {
-  draft: Draft
-  body: React.RefObject<RichText | null>
-  running: boolean
+  return { findBar, finding, replaced, findField, replaceField, matches, match, found, openFind, refine, go, replace, replaceEvery, closeFind, onReplaceKey }
 }

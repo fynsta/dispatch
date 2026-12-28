@@ -47,9 +47,9 @@ function rowAbout(about: Concern['about'], questions: Props['questions'], files:
           <button className="ghost" onClick={removeLargest}>
             <X size={15} /> {t('Remove the largest')}
           </button>
-          {files.canShare && files.overLimit().length > 0 && (
+          {files.canShare && files.overLimit.length > 0 && (
             <button className="ghost" onClick={() => files.shareAsLinks()}>
-              <Link2 size={15} /> {tn(files.overLimit().length, 'Share it as a link', 'Share them as links')}
+              <Link2 size={15} /> {tn(files.overLimit.length, 'Share it as a link', 'Share them as links')}
             </button>
           )}
         </>

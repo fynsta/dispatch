@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { Editor, type RichText } from './Editor'
-import { parseMarkdown, serialize, textOf, toOffset, toPosition } from './rich'
+import { Editor } from './Editor'
+import type { RichText } from './richText'
+import { parseMarkdown } from './parseMarkdown'
+import { serialize, textOf } from './serialize'
+import { toOffset, toPosition } from './anchors'
 
 function Host({ start }: { start: string }) {
   const [value, setValue] = useState(start)
@@ -60,11 +63,11 @@ describe('a table in Markdown', () => {
 
   it('maps every place in its text to the Markdown and back', () => {
     const doc = parseMarkdown(`Hi\n| It\\|em | **Price** |\n| --- | --- |\n| Chairs <br>red |  |\nBye`)
-    const { anchors, plain } = serialize(doc)
+    const { anchors, textAnchors } = serialize(doc)
     doc.descendants((node, pos) => {
       if (!node.isTextblock) return
       for (let at = pos + 1; at <= pos + 1 + node.content.size; at++)
-        for (const kept of [anchors, plain]) expect(toPosition(kept, toOffset(kept, at))).toBe(at)
+        for (const kept of [anchors, textAnchors]) expect(toPosition(kept, toOffset(kept, at))).toBe(at)
     })
   })
 })

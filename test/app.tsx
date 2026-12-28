@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { expect } from 'vitest'
 import { account, day, FakeServer, mail } from './fake-backend'
 import { App } from '../ui/src/App'
-import type { RichText } from '../ui/src/compose/Editor'
+import type { RichText } from '../ui/src/compose/editor/richText'
 import { describe as describeTime } from '../ui/src/times'
 import { fieldRow } from './recipients'
 

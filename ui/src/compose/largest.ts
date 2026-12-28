@@ -1,6 +1,7 @@
 import { call } from '../api'
 import { MB } from '../../../server/text/sizes.ts'
-import { PICTURES, sentFiles } from '../../../server/mail/markdown.ts'
+import { PICTURES } from '../../../server/text/markdown.ts'
+import { sentFiles } from '../../../server/mail/messageHtml.ts'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { Attachment } from '../../../server/api/files.ts'
 
@@ -16,6 +17,17 @@ const bytesOf = (a: Attachment) => a.size || Math.ceil((a.content.length * 3) / 
 
 export const filesSize = (d: Draft) => filesSent(d).reduce((sum, a) => sum + bytesOf(a), 0)
 
+export function filesToShed(d: Draft, limit: number) {
+  const shed: Attachment[] = []
+  let left = filesSize(d)
+  for (const file of filesOf(d.attachments).sort((a, b) => b.size - a.size)) {
+    if (left <= limit) break
+    shed.push(file)
+    left -= file.size
+  }
+  return shed
+}
+
 export const largestFile = (d: Draft) =>
   filesSent(d).reduce<Attachment | undefined>((largest, a) => (!largest || bytesOf(a) > bytesOf(largest) ? a : largest), undefined)
 
@@ -27,7 +39,7 @@ export const withoutFile = (d: Draft, file: Attachment): Draft => ({
 
 export const filesLimit = (largest: number | null | undefined) => (largest ? Math.floor(largest / BASE64_FACTOR / MB) * MB : ASSUMED_LIMIT)
 
-export const largestOf = (accountId: string) =>
+export const largestAccepted = (accountId: string) =>
   call('GET /api/accounts/:id/largest', { id: accountId }).then(
     (r) => r.largest,
     () => null,

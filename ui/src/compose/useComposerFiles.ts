@@ -8,15 +8,14 @@ import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useFilePicker } from '../useFilePicker'
 import { locale, t } from '../i18n'
 import { useAsked } from '../useCalled'
-import { type RichText } from './Editor'
-import { filesLimit, filesOf, filesSize, largestOf } from './largest'
+import type { Edit, RichText } from './editor/richText'
+import { filesLimit, filesOf, filesSize, filesToShed, largestAccepted } from './largest'
 import { size } from '../../../server/text/sizes.ts'
-import type { Edit } from './rich'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Draft } from '../../../server/api/compose.ts'
 import type { Attachment } from '../../../server/api/files.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
-import { linkMarkdown, pictureMarkdown } from '../../../server/mail/markdown.ts'
+import { linkMarkdown, pictureMarkdown } from '../../../server/text/markdown.ts'
 
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
 
@@ -58,7 +57,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
 
   const hasFiles = draft.attachments.length > 0
   const [largest, setLargest] = useState<{ accountId: string; largest: number | null }>()
-  useAsked(hasFiles ? () => largestOf(draft.accountId) : null, [draft.accountId, hasFiles], (l) => setLargest({ accountId: draft.accountId, largest: l }))
+  useAsked(hasFiles ? () => largestAccepted(draft.accountId) : null, [draft.accountId, hasFiles], (l) => setLargest({ accountId: draft.accountId, largest: l }))
   const serverSaid = largest?.accountId === draft.accountId ? largest.largest : undefined
   const total = filesSize(draft)
   const limit = filesLimit(serverSaid)
@@ -69,18 +68,9 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   const [unshared, setUnshared] = useState<{ error: ServerError; files: Attachment[] } | null>(null)
   const [inside, setInside] = useState(false)
 
-  function overLimit() {
-    const going: Attachment[] = []
-    let left = total
-    for (const file of filesOf(draft.attachments).sort((a, b) => b.size - a.size)) {
-      if (left <= limit) break
-      going.push(file)
-      left -= file.size
-    }
-    return going
-  }
+  const overLimit = filesToShed(draft, limit)
 
-  async function shareAsLinks(files = overLimit()) {
+  async function shareAsLinks(files = overLimit) {
     unask()
     setUnshared(null)
     setUploading((u) => [...u, ...files])
@@ -112,7 +102,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   }
 
   const [viewing, setViewing] = useState<{ files: Shown[]; at: number } | null>(null)
-  function look(file: Attachment) {
+  function previewOf(file: Attachment) {
     const viewable = filesOf(draft.attachments).flatMap((a) => {
       const look = lookOf(a)
       return look ? [{ a, look }] : []
@@ -127,9 +117,9 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
 
   const { open, menu: fileMenu } = useContextMenu()
   function openFileMenu(e: MouseEvent, at: number) {
-    const lookAt = look(draft.attachments[at])
+    const preview = previewOf(draft.attachments[at])
     open(e, [
-      ...(lookAt ? [{ id: 'file-look', label: t('Preview'), group: '', keys: 'Space', run: lookAt }] : []),
+      ...(preview ? [{ id: 'file-look', label: t('Preview'), group: '', keys: 'Space', run: preview }] : []),
       { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => removeFile(at) },
       ...(canShare && !uploading.includes(draft.attachments[at])
         ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([draft.attachments[at]]) }]
@@ -144,7 +134,7 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
     return file?.content ? dataUrlOf(file) : undefined
   }
 
-  async function putIn(list: FileList | File[], area: RichText) {
+  async function insertFiles(list: FileList | File[], area: RichText) {
     const all = [...list]
     const images = all.filter((f) => f.type.startsWith('image/'))
     if (all.length > images.length) attach(all.filter((f) => !images.includes(f)))
@@ -176,8 +166,8 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, sendingAc
   }
 
   return {
-    picker, fileMenu, openFileMenu, removeFile, look, viewing, stopViewing, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
+    picker, fileMenu, openFileMenu, removeFile, previewOf, viewing, stopViewing, arriving, uploading, waiting: arriving.length > 0 || uploading.length > 0,
     serverSaid, total, limit, tooLarge, canShare, cloud, unshared, inside, overLimit, shareAsLinks,
-    attach, imageSrc, putIn, filesOver, setFilesOver, dropping,
+    attach, imageSrc, insertFiles, filesOver, setFilesOver, dropping,
   }
 }

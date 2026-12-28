@@ -1,9 +1,9 @@
 import { convert } from 'html-to-text'
 import { parseHtmlFragment, type Formatter } from './html.ts'
-import { alignOf, isBold, isItalic, isUnderlined, styleOf } from './formatting.ts'
+import { alignOf, BOLD, ITALIC, styleOf, UNDERLINED } from './formatting.ts'
 import { asLine, gridOf, hasHeader } from './tables.ts'
-import { alignTag, closing, colorTag, tableMarkdown } from '../mail/markdown.ts'
-import { TEXT_COLORS, textColorIn } from '../mail/textcolors.ts'
+import { alignTag, closingOf, colorTag, percentEncoded, tableMarkdown } from './markdown.ts'
+import { TEXT_COLORS, textColorIn } from './textcolors.ts'
 
 const MARK_OPENS = ''
 const MARK_CLOSES = ''
@@ -15,7 +15,7 @@ export function htmlToMarkdown(html: string | null | undefined): string {
   const { body } = parseHtmlFragment(html ?? '')
   alignmentAsTags(body)
   tablesAsMarkdown(body)
-  emphasisAsTags(body)
+  stylesAsTags(body)
   return withMarksPlaced(convert(body.innerHTML, { wordwrap: false, selectors: MARKDOWN_SELECTORS, formatters: MARKDOWN_FORMATTERS }))
 }
 
@@ -43,12 +43,6 @@ export function notesToMarkdown(notes: string) {
   return [htmlToMarkdown(body.innerHTML), text].filter(Boolean).join('\n\n')
 }
 
-const EMPHASIS = [
-  { tags: /^(b|strong)$/i, shows: isBold, property: 'font-weight', tag: 'b' },
-  { tags: /^(i|em)$/i, shows: isItalic, property: 'font-style', tag: 'i' },
-  { tags: /^u$/i, shows: isUnderlined, property: 'text-decoration', tag: 'u' },
-]
-
 function wrapInside(element: Element, tag: string, attributes: Record<string, string> = {}) {
   const mark = element.ownerDocument.createElement(tag)
   for (const [name, value] of Object.entries(attributes)) mark.setAttribute(name, value)
@@ -65,17 +59,18 @@ function alignmentAsTags(body: Element) {
   }
 }
 
-function emphasisAsTags(body: Element) {
+function stylesAsTags(body: Element) {
   for (const element of [...body.querySelectorAll('*')]) {
     const color = textColorIn(styleOf(element, 'color'))
     if (color) wrapInside(element, 'font', { color })
-    for (const { tags, shows, property, tag } of EMPHASIS) {
-      const shown = shows(element.tagName, styleOf(element, property))
-      if (tags.test(element.tagName) && !shown) {
+    for (const { tags, property, isShown } of [BOLD, ITALIC, UNDERLINED]) {
+      const tagged = tags.includes(element.tagName.toLowerCase())
+      const shown = isShown(element.tagName, styleOf(element, property))
+      if (tagged && !shown) {
         element.replaceWith(...element.childNodes)
         break
       }
-      if (!tags.test(element.tagName) && shown) wrapInside(element, tag)
+      if (!tagged && shown) wrapInside(element, tags[0])
     }
   }
 }
@@ -85,10 +80,10 @@ const markedBy = (mark: string, ...tags: string[]) => tags.map((selector) => ({ 
 const MARKDOWN_SELECTORS = [
   { selector: 'a', format: 'markdownLink' },
   { selector: 'img', format: 'markdownImage' },
-  ...markedBy('**', 'b', 'strong'),
-  ...markedBy('*', 'i', 'em'),
+  ...markedBy('**', ...BOLD.tags),
+  ...markedBy('*', ...ITALIC.tags),
   ...markedBy('~~', 's', 'del', 'strike'),
-  ...markedBy('<u>', 'u'),
+  ...markedBy('<u>', ...UNDERLINED.tags),
   ...TEXT_COLORS.flatMap(({ id }) => markedBy(colorTag(id), `font[color="${id}"]`)),
   ...(['center', 'right'] as const).flatMap((to) => markedBy(alignTag(to), `aligned[to="${to}"]`)),
   ...markedBy('`', 'code', 'tt'),
@@ -103,8 +98,7 @@ const MARKDOWN_FORMATTERS: Record<string, Formatter> = {
     const href = element.attribs.href ?? ''
     const text = element.children.map(textOf).join('').trim()
     if (!/^(?:https?|mailto):/i.test(href) || !text) return walk(element.children, builder)
-    const kept = href.replace(/[\s()<>]/g, (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
-    builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${kept})`)
+    builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${href.replace(/[\s()<>]/g, percentEncoded)})`)
   },
   markdownImage: (element, walk, builder) => {
     if (/^https?:/i.test(element.attribs.src ?? '')) builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
@@ -145,13 +139,13 @@ const MARKED = new RegExp(`${MARK_OPENS}${MARK}(\\s*)([\\s\\S]*?)(\\s*)${MARK_CL
 const LEFT_OPEN = new RegExp(`${MARK_OPENS}${MARK}`, 'g')
 const LEFT_CLOSED = new RegExp(`${MARK_CLOSES}${MARK}`, 'g')
 
-const placed = (mark: string, inside: string) => (mark.startsWith('<div') ? inside.replace(/^.+$/gm, `${mark}$&</div>`) : `${mark}${inside}${closing(mark)}`)
+const placed = (mark: string, inside: string) => (mark.startsWith('<div') ? inside.replace(/^.+$/gm, `${mark}$&</div>`) : `${mark}${inside}${closingOf(mark)}`)
 
 const withMarksPlaced = (converted: string) =>
   converted
     .replace(MARKED, (_, mark, lead, inside, trail) => (inside ? `${lead}${placed(mark, inside)}${trail}` : `${lead}${trail}`))
     .replace(LEFT_OPEN, '$1')
-    .replace(LEFT_CLOSED, (_, mark) => closing(mark))
+    .replace(LEFT_CLOSED, (_, mark) => closingOf(mark))
     .replace(/^( {0,3})(?=>|\||#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
     .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
     .replaceAll(BULLET, '- ')

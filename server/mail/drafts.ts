@@ -13,7 +13,7 @@ import { catchUpTo, expunge } from './changes.ts'
 import { parseHtmlFragment } from '../text/html.ts'
 import { htmlToMarkdown } from '../text/htmlToMarkdown.ts'
 import { messageIdIn } from '../text/mime.ts'
-import { QUOTE_START, WRITTEN_START } from './markdown.ts'
+import { QUOTE_START, WRITTEN_START } from './messageHtml.ts'
 import { cutFrom, quoteBeginning, quoteIn } from './quoting.ts'
 import * as cachePages from './cachePages.ts'
 
