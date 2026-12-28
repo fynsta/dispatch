@@ -1,4 +1,7 @@
 export default {
+  'Use Dispatch for': 'Dispatch verwenden für',
+  'Mail only': 'Nur Mail',
+  'Mail and Calendar': 'Mail und Kalender',
   'Report a bug': 'Fehler melden',
   'This link is listed as phishing. Open the message to review its warning.': 'Dieser Link ist als Phishing aufgeführt. Öffne die Nachricht, um die Warnung zu prüfen.',
   'Merge duplicate contacts…': 'Doppelte Kontakte zusammenführen …',

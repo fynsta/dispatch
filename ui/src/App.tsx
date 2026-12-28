@@ -343,7 +343,7 @@ function Main() {
       <div className="app">
         <div className="scrim welcome">
           <div className="sheet">
-            <Accounts accounts={[]} onChanged={() => (tour.setTouring('window'), refreshAccounts())} />
+            <Accounts accounts={[]} onChanged={() => (screen.closeOverlay(), screen.setUnderneath({ name: 'used-for' }), refreshAccounts())} />
           </div>
         </div>
       </div>

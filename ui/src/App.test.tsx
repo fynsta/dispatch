@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account, type Call } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, pickCommand, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, openAccountMenu, openAccountSettings, dragTo, chipNames } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, addAccount, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, pickCommand, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, openAccountMenu, openAccountSettings, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './appearance'
 import { setLanguage } from './i18n'
 import type { Summary } from '../../server/api/mail.ts'
@@ -16,6 +16,10 @@ afterEach(() => {
 
 const doha = { airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }
 const beforeDoha = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date(day(20)) })
+
+const firstRun = () => new FakeServer({ accounts: [], mail: [mail({ subject: 'Hello there', from: anna }), mail({ subject: 'Second one', from: anna, date: day(1) })] })
+const usedFor = () => screen.findByRole('alertdialog', { name: 'Use Dispatch for' })
+const calendarSaves = (server: FakeServer) => server.requests('POST settings').filter((c) => 'calendar' in c.body)
 
 describe('starting', () => {
   it('keeps the license and source in About', async () => {
@@ -33,14 +37,106 @@ describe('starting', () => {
     expect(screen.getByRole('textbox', { name: 'Your email address' })).toBeInTheDocument()
   })
 
+  it('asks what Dispatch is for once the first account is added, before the tour', async () => {
+    await start(firstRun())
+    await addAccount()
+    expect(within(await usedFor()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mail only M', 'Mail and Calendar C'])
+    expect(document.querySelector('.tour')).toBeNull()
+  })
+
+  it('turns the calendar off for mail only, then tours the window', async () => {
+    const server = firstRun()
+    await start(server)
+    await addAccount()
+    fireEvent.keyDown(await usedFor(), { key: 'm' })
+    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toBeInTheDocument()
+    await waitFor(() => expect(calendarSaves(server).map((c) => c.body)).toEqual([{ calendar: false }]))
+    expect(railItem(/^Tasks/)).toBeInTheDocument()
+    expect(within(document.querySelector<HTMLElement>('.section-rail')!).queryByRole('button', { name: /^Calendar/ })).toBeNull()
+  })
+
+  it.each([
+    ['Mail and Calendar', 'c'],
+    ['Esc', 'Escape'],
+  ])('leaves the calendar on after %s, then tours the window', async (_, key) => {
+    const server = firstRun()
+    await start(server)
+    await addAccount()
+    fireEvent.keyDown(await usedFor(), { key })
+    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(railItem(/^Calendar/)).toBeInTheDocument()
+    expect(calendarSaves(server)).toEqual([])
+  })
+
+  it.each<[string, () => void, () => void]>([
+    ['⌘K', () => press('k', { metaKey: true }), () => fireEvent.keyDown(palette().getByRole('combobox'), { key: 'Escape' })],
+    ['⌘,', () => press(',', { metaKey: true }), () => fireEvent.click(sheet().getByTitle('Close Esc'))],
+    ['a menu command', () => emit({ type: 'command', id: 'shortcuts' }), () => fireEvent.keyDown(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }), { key: 'Escape' })],
+    ['a link to a new message', () => emit({ type: 'mailto', url: 'mailto:anna@example.com' }), () => fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })],
+  ])('asks what Dispatch is for again once what %s opened is closed', async (_, open, close) => {
+    await start(firstRun())
+    await addAccount()
+    await usedFor()
+    act(open)
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    act(close)
+    fireEvent.keyDown(await usedFor(), { key: 'c' })
+    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toBeInTheDocument()
+  })
+
+  it('still asks what Dispatch is for over a message a notification opened', async () => {
+    const server = firstRun()
+    await start(server)
+    await addAccount()
+    await usedFor()
+    await screen.findByText('Hello there')
+    emit({ type: 'open', id: server.mail[0].id })
+    await waitFor(() => expect(reading()).not.toBeNull())
+    expect(await usedFor()).toBeInTheDocument()
+  })
+
+  it('asks what Dispatch is for when the last account is removed in Settings and another added', async () => {
+    const server = await start()
+    server.on('DELETE accounts/a1', () => {
+      server.accounts = []
+      return {}
+    })
+    openAccountSettings('me@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove account' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
+    await screen.findByPlaceholderText('you@example.com')
+    await waitFor(() => expect(document.querySelector('.welcome-start')).not.toBeNull())
+    await addAccount()
+    expect(await usedFor()).toBeInTheDocument()
+  })
+
+  it('turns a calendar that was off back on for mail and calendar', async () => {
+    const server = firstRun()
+    server.settings = { calendar: false }
+    await start(server)
+    await addAccount()
+    fireEvent.keyDown(await usedFor(), { key: 'c' })
+    await waitFor(() => expect(calendarSaves(server).map((c) => c.body)).toEqual([{ calendar: true }]))
+    expect(railItem(/^Calendar/)).toBeInTheDocument()
+  })
+
+  it('does not ask what Dispatch is for when another account is added', async () => {
+    const server = await start()
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Add account…' }))
+    await addAccount('me@work.org')
+    await waitFor(() => expect(server.accounts).toHaveLength(2))
+    await waitFor(() => expect(folderItems('me@work.org')).not.toEqual([]))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.querySelector('.tour')).toBeNull()
+  })
+
   it('tours the window once the first account is added', async () => {
-    const server = new FakeServer({ accounts: [], mail: [mail({ subject: 'Hello there', from: anna }), mail({ subject: 'Second one', from: anna, date: day(1) })] })
+    const server = firstRun()
     server.desktop.mailApp = 'other'
     await start(server)
-    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'me@example.com' } })
-    fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
-    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
-    fireEvent.submit(screen.getByLabelText('Password'))
+    await addAccount()
+    fireEvent.click(within(await usedFor()).getByRole('button', { name: /Mail and Calendar/ }))
     const card = () => screen.getByRole('dialog')
     expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toHaveTextContent('1 of 6')
     expect(card()).toHaveTextContent('Press J and K to go down and up the list.')
@@ -66,10 +162,8 @@ describe('starting', () => {
     const server = new FakeServer({ accounts: [] })
     server.on('GET messages', () => new Promise((resolve) => setTimeout(() => resolve({ messages: [hello], cursor: null, errors: [] }), 2000)))
     await start(server)
-    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'me@example.com' } })
-    fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
-    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
-    fireEvent.submit(screen.getByLabelText('Password'))
+    await addAccount()
+    fireEvent.click(within(await usedFor()).getByRole('button', { name: /Mail and Calendar/ }))
     expect(await screen.findByRole('dialog', {}, { timeout: 4000 })).toHaveTextContent('1 of 6')
   }, 8000)
 

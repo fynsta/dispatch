@@ -153,6 +153,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     const asked = await consent()
     seen.push(`first sign-in asked for: ${asked.scopes.map((x) => x.replace('https://www.googleapis.com/auth/', '')).join(', ')}`)
     await say('Everything Dispatch can do with the account is asked for once, on one page, and each can be unticked', 2600)
+    await click(await until('the question', () => button(/^Mail and Calendar/), 40000))
     await until('the inbox', () => row(/Northwind kickoff/), 40000)
     await sleep(900)
     await until('the first tour', () => $('.tour:not(.demo-spot) button.link'), 5000).catch(() => {})

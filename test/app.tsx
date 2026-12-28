@@ -54,6 +54,13 @@ export async function start(server = inbox()) {
   return server
 }
 
+export async function addAccount(email = 'me@example.com') {
+  fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: email } })
+  fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
+  fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
+  fireEvent.submit(screen.getByLabelText('Password'))
+}
+
 export const onScreen = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest('[hidden]'))
 export const firstShown = (selector: string) => onScreen(selector)[0] ?? null
 export const rows = () => onScreen('.list-row')
