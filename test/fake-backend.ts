@@ -155,6 +155,7 @@ export class FakeServer {
   streaks: Record<string, number> = {}
   movedFrom: Record<string, string> = {}
   moveHours: Record<string, Hours[]> = {}
+  staying: string[] = []
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
@@ -752,11 +753,13 @@ export class FakeServer {
       const id = params.get('id') ?? ''
       const planned = this.occurrences.find((o) => o.id === id)
       if (!planned) throw new Refusal('That event is not in the plan calendar.', 404)
-      return { from: this.movedFrom[id] ?? null, moves: Boolean(this.settings.planMoves), hours: this.moveHours[id] ?? null, usual: hoursToBeginWith(this.shownSettings.planMoveHours, planned.start) }
+      return { from: this.movedFrom[id] ?? null, moves: this.shownSettings.planMoves && !this.staying.includes(id), hours: this.moveHours[id] ?? null, usual: hoursToBeginWith(this.shownSettings.planMoveHours, planned.start, (planned.endMs - planned.startMs) / 60_000) }
     },
     'PUT plan/hours': ({ body }) => {
       if (!this.occurrences.some((o) => o.id === body.id)) throw new Refusal('That event is not in the plan calendar.', 404)
       this.changed.push({ hours: body })
+      if (body.hours) this.moveHours[body.id] = body.hours
+      else delete this.moveHours[body.id]
       return {}
     },
     'POST plan/back': ({ body }) => {

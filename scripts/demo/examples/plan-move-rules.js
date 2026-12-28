@@ -20,6 +20,20 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
     await sleep(500)
   }
 
+  async function giveOwnHours(name, from, end) {
+    await click(await until(`${name} in the week`, () => named(name), 10000))
+    const card = await until('its card', () => [...document.querySelectorAll('.event-detail')].find((c) => c.querySelector('h2')?.textContent === name), 10000)
+    await click(await until('the hours of its own', () => card.querySelector('.event-detail-hours input[type="checkbox"]'), 10000))
+    await until('its pairs of hours', () => times(card, 'Until').length, 10000)
+    seen.push(`${name} begins with the hours Settings gives its weekday: ${pairsIn(card)}`)
+    await sleep(1200)
+    await click(times(card, 'From')[0])
+    await sleep(1500)
+    await pick(times(card, 'From')[0], from)
+    await pick(times(card, 'Until')[0], end)
+    seen.push(`${name} moves only between: ${pairsIn(card)}`)
+  }
+
   await press('G C', () => (key('g'), key('c')))
   await until('the calendar', () => $('.calendar'), 10000)
   await until('the to-do of this morning', () => named('Call the bank'), 10000)
@@ -46,17 +60,18 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, setValue, palette,
   await typeIn(line, 'Stretch every day morning', 40)
   await sleep(1200)
   await press('↵', () => keydown(line, 'Enter'))
-  await click(await until('Stretch today', () => named('Stretch'), 10000))
-  const card = await until('its card', () => $('.event-detail'), 10000)
+  await until('Stretch today', () => named('Stretch'), 10000)
   const planned = whenOf('Stretch')
-  await click(await until('the hours of its own', () => card.querySelector('.event-detail-hours input[type="checkbox"]'), 10000))
-  await until('its hours', () => times(card, 'From')[0], 10000)
-  seen.push(`Stretch begins with the hours Settings gives its weekday: ${pairsIn(card)}`)
   const ownStart = `${String(Math.min(new Date().getHours() + 2, 22)).padStart(2, '0')}:00`
-  await pick(times(card, 'From')[0], ownStart)
-  await pick(times(card, 'Until')[0], '23:45')
-  seen.push(`Stretch moves only between: ${pairsIn(card)}`)
+  await giveOwnHours('Stretch', ownStart, '23:45')
   await sleep(1200)
+
+  await say('So can a to-do that does not repeat')
+  const inNextWeek = !named('Call the bank')
+  if (inNextWeek) await press('→', () => key('ArrowRight'))
+  await giveOwnHours('Call the bank', '09:00', '12:00')
+  await say('Left undone, it moves only in the morning', 2600)
+  if (inNextWeek) await press('←', () => key('ArrowLeft'))
 
   await palette('Manage calendars')
   await until('the hours for moving', () => dayRow('Monday'), 10000)

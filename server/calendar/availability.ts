@@ -1,5 +1,5 @@
 import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
-import { isDay, MINUTE_MS, nextDay, weekdayOf } from '../text/dates.ts'
+import { isDay, MINUTE_MS, minutesOfWall, nextDay, weekdayOf } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.ts'
 
 export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
@@ -61,6 +61,8 @@ export function stretches(hours: Hours[] = []) {
   }
   return joined
 }
+
+export const haveRoomFor = (minutes: number, hours: Hours[]) => stretches(hours).some(([from, until]) => minutesOfWall(until) - minutesOfWall(from) >= minutes)
 
 const DAY = { first: '00:00', second: '00:15', beforeLast: '23:30', last: '23:45' }
 

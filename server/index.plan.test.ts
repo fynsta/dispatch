@@ -275,6 +275,8 @@ describe('a to-do whose time is over', () => {
   const dayOf = (days) => dayKey(new Date(Date.parse(at(0, 0, days))))
   const everyDay = (pairs) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((weekday) => [weekday, pairs]))
   const on = (days, pairs) => ({ [weekdayOf(dayOf(days))]: pairs })
+  const giveHours = async (summary, hours) => api('plan/hours', { id: (await named(summary))[0].id, hours }, 'PUT')
+  const movingOf = async (summary, from, to) => (await api(`plan/moving?id=${encodeURIComponent((await named(summary, from, to))[0].id)}`)).body
 
   beforeEach(() => updateSettings({ planMoves: true }))
 
@@ -510,6 +512,95 @@ describe('a to-do whose time is over', () => {
     expect(await moved()).toEqual([])
   })
 
+  describe('that does not repeat, with hours of its own', () => {
+    beforeEach(study)
+
+    it('moves within them, whatever Settings gives', async () => {
+      updateSettings({ planMoveHours: everyDay([['08:00', '13:00']]) })
+      await giveHours('Study', [['16:00', '18:00']])
+      expect(await moved()).toEqual([{ summary: 'Study', start: at(16) }])
+    })
+
+    it('goes to them on the next day once they are over', async () => {
+      await giveHours('Study', [['09:00', '11:00']])
+      expect(await moved()).toEqual([{ summary: 'Study', start: at(9, 0, 1) }])
+    })
+
+    it('says them, after it has moved too', async () => {
+      await giveHours('Study', [['09:00', '11:00']])
+      expect(await movingOf('Study')).toMatchObject({ from: null, hours: [['09:00', '11:00']] })
+      await moved()
+      expect(await movingOf('Study', 1, 2)).toMatchObject({ from: at(8), hours: [['09:00', '11:00']] })
+    })
+
+    it('refuses hours it never fits in', async () => {
+      const tooShort = await giveHours('Study', [['09:00', '09:45'], ['14:00', '14:30']])
+      expect(tooShort.status).toBe(400)
+      expect(tooShort.body.error).toBe('Give hours long enough for its 60 minutes.')
+      expect((await movingOf('Study')).hours).toBeNull()
+      expect((await giveHours('Study', [['09:00', '09:30'], ['09:30', '10:00']])).status).toBe(200)
+    })
+
+    it('measures a batch by its open lines', async () => {
+      await kept('quick', 'Quick tasks · 1', at(10), at(10, 5), { description: '- ☑ Call grandma\n- ☐ Pay rent · 20m' })
+      expect((await giveHours('Quick tasks · 1', [['09:00', '09:15']])).status).toBe(400)
+      expect((await giveHours('Quick tasks · 1', [['09:00', '09:20']])).status).toBe(200)
+    })
+
+    it('begins with hours it fits in', async () => {
+      updateSettings({ planMoveHours: on(0, [['14:00', '14:30']]) })
+      expect((await movingOf('Study')).usual).toEqual([['08:00', '22:00']])
+    })
+  })
+
+  describe('that does not repeat, says whether it would move once over', () => {
+    const wouldMove = async (summary = 'Study') => (await movingOf(summary)).moves
+
+    it('while it is still ahead, and until it is ticked', async () => {
+      await study()
+      expect(await wouldMove()).toBe(true)
+      await api('plan/done', { id: (await named('Study'))[0].id, done: true })
+      expect(await wouldMove('✓ Study')).toBe(false)
+    })
+
+    it('not once it was put back, until it is planned elsewhere', async () => {
+      await study()
+      await moved()
+      expect(await wouldMove()).toBe(true)
+      await api('plan/back', { id: (await named('Study'))[0].id })
+      expect(await wouldMove()).toBe(false)
+      await api('event', { id: (await named('Study'))[0].id, start: at(10), end: at(11), allDay: false }, 'PATCH')
+      expect(await wouldMove()).toBe(true)
+    })
+
+    it('not once its calendar refused to move it', async () => {
+      await study()
+      refusing = true
+      await moved()
+      await writing.settled()
+      refusing = false
+      await calendars.refreshNow()
+      expect(await wouldMove()).toBe(false)
+    })
+
+    it('not on a weekday without hours or a day off', async () => {
+      await study()
+      updateSettings({ planMoveHours: on(0, []) })
+      expect(await wouldMove()).toBe(false)
+      updateSettings({ planMoveHours: undefined, planDaysOff: [{ from: dayOf(0), to: dayOf(0) }] })
+      expect(await wouldMove()).toBe(false)
+    })
+
+    it('not when it takes all day, has guests or began before moving was turned on', async () => {
+      stored['/plan/trip.ics'] = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:trip', `DTSTART;VALUE=DATE:${day.replace(/-/g, '')}`, 'SUMMARY:Trip', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+      await kept('kickoff', 'Kickoff', at(10), at(11), { people: ['ORGANIZER:mailto:one@example.com', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:anna@example.com'] })
+      await kept('essay', 'Essay', at(8, 0, -3), at(9, 0, -3))
+      expect(await wouldMove('Trip')).toBe(false)
+      expect(await wouldMove('Kickoff')).toBe(false)
+      expect((await movingOf('Essay', -3, -2)).moves).toBe(false)
+    })
+  })
+
   describe('as one day of a habit', () => {
     const stretch = { title: 'Stretch', repeat: 'FREQ=DAILY', at: '08:00' }
 
@@ -527,8 +618,8 @@ describe('a to-do whose time is over', () => {
     })
 
     describe('with hours of its own', () => {
-      const between = async (hours) => api('plan/hours', { id: (await named('Stretch'))[0].id, hours }, 'PUT')
-      const moving = async () => (await api(`plan/moving?id=${encodeURIComponent((await named('Stretch'))[0].id)}`)).body
+      const between = (hours) => giveHours('Stretch', hours)
+      const moving = () => movingOf('Stretch')
 
       it('moves within them, whatever Settings gives', async () => {
         updateSettings({ planMoveHours: everyDay([['08:00', '13:00']]) })
@@ -543,6 +634,18 @@ describe('a to-do whose time is over', () => {
         await between([['16:00', '18:00']])
         expect(await moved()).toEqual([])
         expect(await timesOf('Stretch')).toEqual([[at(8), at(8, 5)]])
+      })
+
+      it('says it is moved on a ticked day and a weekday without hours too', async () => {
+        await plan(stretch)
+        updateSettings({ planMoveHours: on(0, []) })
+        await api('plan/done', { id: (await named('Stretch'))[0].id, done: true })
+        expect((await movingOf('✓ Stretch')).moves).toBe(true)
+      })
+
+      it('refuses hours it never fits in', async () => {
+        await plan(stretch)
+        expect((await between([['06:00', '06:04']])).status).toBe(400)
       })
 
       it('stays once they are over, as a morning habit does in the afternoon', async () => {

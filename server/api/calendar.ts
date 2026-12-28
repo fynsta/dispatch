@@ -462,9 +462,9 @@ export const routes = {
   'POST /api/plan/done': { body: v.object({ id: v.string(), done: v.boolean(), line: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))) }), answer: nothing },
   // How many days in a row, up to today, the repeating event of the plan calendar that `id` is one day of was ticked.
   'GET /api/plan/streak': { query: v.object({ id: v.string() }), answer: v.object({ streak: v.number() }) },
-  // How the event of the plan calendar moves when it is not done: `from`, when it began before it was moved, null when it was not moved or was put back; `moves`, whether Settings has moving on; `hours`, its own pairs of hours to move between, null when it moves as Settings gives; `usual`, the pairs its own begin with: those Settings gives its weekday, or 08:00 to 22:00 when it gives none.
+  // How the event of the plan calendar moves when it is not done: `from`, when it began before it was moved, null when it was not moved or was put back; `moves`, whether it would be moved once over (for one that repeats, whether Settings has moving on); `hours`, its own pairs of hours to move between, null when it moves as Settings gives; `usual`, the pairs its own begin with: those Settings gives its weekday, or 08:00 to 22:00 when it gives none it fits in.
   'GET /api/plan/moving': { query: v.object({ id: v.string() }), answer: v.object({ from: v.nullable(v.string()), moves: v.boolean(), hours: v.nullable(PairsOfHours), usual: PairsOfHours }) },
-  // Gives the event of the plan calendar, every day of it when it repeats, hours of its own to move between; null takes them away.
+  // Gives the event of the plan calendar, every day of it when it repeats, hours of its own to move between, refused when it fits in none; null takes them away.
   'PUT /api/plan/hours': { body: v.object({ id: v.string(), hours: v.nullable(PairsOfHours) }), answer: nothing },
   // Puts an event moved for not being done back where it was, to stay there.
   'POST /api/plan/back': { body: v.object({ id: v.string() }), answer: nothing },
