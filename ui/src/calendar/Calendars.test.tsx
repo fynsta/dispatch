@@ -36,8 +36,8 @@ describe('the plan calendar in Settings', () => {
     { id: 'work:plan', source: 'work', name: 'Plan', color: null, writable: true, hidden: false },
     { id: 'team', source: 'subscription', name: 'Team', color: null, writable: false, hidden: false },
   ] as CalendarInfo[]
-  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours' | 'daysOff' | 'onDaysOff'> & { weekStart?: number }) =>
-    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} moves moveHours={HOURS} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
+  const shown = (props: Pick<Parameters<typeof CalendarSettings>[0], 'plan' | 'onPlan' | 'onBatches' | 'onGap' | 'moves' | 'onMoves' | 'moveHours' | 'onMoveHours' | 'daysOff' | 'onDaysOff'> & { weekStart?: number }) =>
+    render(<CalendarSettings accounts={accounts} calendars={calendars} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} onPlan={() => {}} onBatches={() => {}} gap={0} onGap={() => {}} moves moveHours={HOURS} onMoves={() => {}} onMoveHours={() => {}} {...props} />)
 
   it('is picked among the calendars Dispatch can change', () => {
     const onPlan = vi.fn()
@@ -58,6 +58,18 @@ describe('the plan calendar in Settings', () => {
     fireEvent.change(second, { target: { value: '14:00' } })
     fireEvent.keyDown(second, { key: 'Enter' })
     expect(onBatches).toHaveBeenCalledWith(['09:00', '14:00'])
+  })
+
+  it('sets the minutes kept free around each block, once a plan calendar is picked', () => {
+    const onGap = vi.fn()
+    shown({ plan: 'work:plan', onGap })
+    const gap = screen.getByRole('radiogroup', { name: 'Kept free before and after' })
+    expect(within(gap).getByRole('radio', { name: 'None' })).toBeChecked()
+    fireEvent.click(within(gap).getByRole('radio', { name: '10 minutes' }))
+    expect(onGap).toHaveBeenCalledWith(10)
+    cleanup()
+    shown({ onGap })
+    expect(screen.queryByText('Kept free before and after')).toBeNull()
   })
 
   const pickTime = (name: string, time: string) => {

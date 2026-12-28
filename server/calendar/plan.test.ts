@@ -61,8 +61,8 @@ describe('where a to-do with a length goes', () => {
     expect(firstFree(busy, at(9), at(22), 60 * MINUTE)).toBe(at(11))
   })
 
-  it('is where the search began when the day has no room', () => {
-    expect(firstFree([{ start: at(9), end: at(22) }], at(9), at(22), 60 * MINUTE)).toBe(at(9))
+  it('is none when the day has no room', () => {
+    expect(firstFree([{ start: at(9), end: at(22) }], at(9), at(22), 60 * MINUTE)).toBeUndefined()
   })
 })
 

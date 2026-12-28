@@ -82,6 +82,20 @@ describe('a quick line', () => {
     expect(await planned()).toMatchObject([{ start: at(7, 30) }])
   })
 
+  it('keeps the gap Settings gives after what is busy', async () => {
+    updateSettings({ planGap: 15 })
+    await plan({ title: 'Call grandma' })
+    expect(await planned()).toMatchObject([{ summary: 'Quick tasks · 1', start: at(10, 15), end: at(10, 20) }])
+  })
+
+  it('gives up the gap rather than overlap when nothing leaves it', async () => {
+    updateSettings({ planGap: 15 })
+    stored['/work/workshop.ics'] = ics({ uid: 'workshop', summary: 'Workshop', start: at(10, 15), end: at(24) })
+    await calendars.refreshNow()
+    await plan({ title: 'Call grandma' })
+    expect(await planned()).toMatchObject([{ start: at(10), end: at(10, 5) }])
+  })
+
   it('is refused until a plan calendar is picked', async () => {
     updateSettings({ planCalendar: undefined })
     expect((await plan({ title: 'Call grandma' })).status).toBe(409)
@@ -256,6 +270,35 @@ describe('a to-do with a length', () => {
     await plan({ title: 'Study', minutes: 120 })
     expect(await planned()).toEqual([{ summary: 'Study', start: at(10), end: at(12), todo: 'open' }])
   })
+
+  it('takes the first time that leaves the gap after what is busy', async () => {
+    updateSettings({ planGap: 10 })
+    await plan({ title: 'Study', minutes: 120 })
+    expect(await planned()).toMatchObject([{ summary: 'Study', start: at(10, 15), end: at(12, 15) }])
+  })
+
+  it('goes where the search began when the day has no room at all', async () => {
+    stored['/work/offsite.ics'] = ics({ uid: 'offsite', summary: 'Offsite', start: at(9), end: at(24) })
+    await calendars.refreshNow()
+    await plan({ title: 'Study', minutes: 120 })
+    expect(await planned()).toMatchObject([{ start: at(9), end: at(11) }])
+  })
+
+  it('leaves the gap after what ends at midnight', async () => {
+    updateSettings({ planGap: 15 })
+    stored['/work/party.ics'] = ics({ uid: 'party', summary: 'Party', start: at(22, 0, -1), end: at(0) })
+    await calendars.refreshNow()
+    await plan({ title: 'Study', minutes: 60, at: '00:00' })
+    expect(await planned()).toMatchObject([{ summary: 'Study', start: at(0, 15), end: at(1, 15) }])
+  })
+})
+
+describe('the gap Settings gives', () => {
+  it('is whole minutes, up to four hours', async () => {
+    const statusOf = async (planGap) => (await api('settings', { planGap })).status
+    expect(await statusOf(240)).toBe(200)
+    for (const refused of [-5, 7.5, 241]) expect(await statusOf(refused)).toBe(400)
+  })
 })
 
 describe('a to-do whose time is over', () => {
@@ -295,6 +338,20 @@ describe('a to-do whose time is over', () => {
     await kept('essay', 'Essay', at(10), at(11))
     await study()
     expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }, { summary: 'Essay', start: at(13) }])
+  })
+
+  it('leaves the gap around what is busy in the other calendars and around the next to-do', async () => {
+    updateSettings({ planGap: 30 })
+    await kept('lunch', 'Lunch', at(12), at(12, 30), {}, 'work')
+    await kept('essay', 'Essay', at(14), at(15))
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(15, 30) }])
+  })
+
+  it('is not kept from its first free time by the gap after its own old one', async () => {
+    updateSettings({ planGap: 30 })
+    await kept('study', 'Study', at(10, 45), at(11, 45))
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(12) }])
   })
 
   it('stays for ten minutes after its end', async () => {
@@ -505,6 +562,13 @@ describe('a to-do whose time is over', () => {
       await plan(stretch)
       expect(await moved()).toEqual([{ summary: 'Stretch', start: at(12) }])
       expect(await timesOf('Stretch', 0, 2)).toEqual([[at(12), at(12, 5)], [at(8, 0, 1), at(8, 5, 1)]])
+    })
+
+    it('goes around another of its days that was moved onto today', async () => {
+      await plan(stretch)
+      const [next] = await named('Stretch', 1, 2)
+      await api('event', { id: next.id, which: 'one', start: at(12), end: at(12, 5) }, 'PATCH')
+      expect(await moved()).toEqual([{ summary: 'Stretch', start: at(12, 15) }])
     })
 
     it('stays when its day has no room left', async () => {

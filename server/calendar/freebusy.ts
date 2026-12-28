@@ -2,7 +2,7 @@ import { keptBooking } from './bookingSettings.ts'
 import { DAY_MS, hereZone, MINUTE_MS, msOf } from '../text/dates.ts'
 import { freeTimes, instantAt, type Busy } from './availability.ts'
 import { dayIn } from '../text/zones.ts'
-import { busyBetween } from './calendars.ts'
+import { busyBetween, ofEvent } from './calendars.ts'
 import { calendarRow } from './copy.ts'
 import { kindOf, ownerOf, writerOf } from './sources.ts'
 import type { CalendarAccount } from './caldav.ts'
@@ -17,7 +17,7 @@ export async function freeBusy({ calendar, guests, start, end, uid }: { calendar
   const zone = hereZone()
   const from = (instantAt(dayIn(msOf(start), zone), '00:00', zone, { forward: true }) as number)
   const to = from + FREE_BUSY_DAYS * DAY_MS
-  const you = busyBetween(from, to, { uid })
+  const you = busyBetween(from, to, { except: ofEvent(uid) })
   const row = calendarRow(calendar)
   const source = row?.source
   const provider = row ? writerOf(kindOf(row)) : null
@@ -32,7 +32,7 @@ export function timesToPropose({ start, end, uid }: { start: string; end: string
   const zone = hereZone()
   const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { timeZone: zone })
   const days: Map<string, { start: string; end: string }> = new Map()
-  for (const time of freeFor({ start, end }, { busy: busyBetween(now - DAY_MS, now + 15 * DAY_MS, { uid }), days: 14, now })) {
+  for (const time of freeFor({ start, end }, { busy: busyBetween(now - DAY_MS, now + 15 * DAY_MS, { except: ofEvent(uid) }), days: 14, now })) {
     if (msOf(time.start) === msOf(start)) continue
     const day = dayIn(msOf(time.start), zone)
     const best = days.get(day)

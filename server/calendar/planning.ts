@@ -1,10 +1,10 @@
 import { settings } from '../settings.ts'
-import { MINUTE_MS, hereZone, msOf, nextDay } from '../text/dates.ts'
+import { MINUTE_MS, hereZone, later, msOf, nextDay } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { refusal } from '../refusal.ts'
 import { dayIn } from '../text/zones.ts'
 import { instantAt, isWall } from './availability.ts'
-import { between, busyBetween, counted } from './calendars.ts'
+import { between, busyBetween, counted, type Except } from './calendars.ts'
 import { keptSpan } from './copy.ts'
 import { BATCH_TIMES, QUICK_MINUTES, batchMinutes, batchStart, batchTitle, checklist, firstFree, isDone, joinsBatch, keepsList, marked, startOfSearch, streak, withLines, type Line } from './plan.ts'
 import { event } from './reading.ts'
@@ -35,12 +35,20 @@ const span = (start: number, minutes: number) => ({ start: new Date(start).toISO
 
 export const thisOccurrence = (read: CalendarEvent) => ({ which: read.repeats ? ('one' as const) : ('all' as const) })
 
-export const takenIn = (calendar: string, from: number, to: number) => busyBetween(from, to, { calendars: counted().add(calendar) }).filter((busy) => !busy.allDay)
+export function takenIn(calendar: string, from: number, to: number, { except, minutesApart = settings().planGap }: { except?: Except; minutesApart?: number } = {}) {
+  const gap = minutesApart * MINUTE_MS
+  return busyBetween(from - gap, to + gap, { except, calendars: counted().add(calendar) })
+    .filter((busy) => !busy.allDay)
+    .map(({ start, end }) => ({ start: later(start, -gap), end: later(end, gap) }))
+}
 
 function freeSpan(calendar: string, day: string, from: number, minutes: number) {
   const [start, end] = [midnight(day), midnight(nextDay(day))]
-  const taken = takenIn(calendar, start, end).map((busy) => ({ start: msOf(busy.start), end: msOf(busy.end) }))
-  return span(firstFree(taken, from, end, minutes * MINUTE_MS), minutes)
+  const freeApart = (minutesApart?: number) => {
+    const taken = takenIn(calendar, start, end, { minutesApart }).map((busy) => ({ start: msOf(busy.start), end: msOf(busy.end) }))
+    return firstFree(taken, from, end, minutes * MINUTE_MS)
+  }
+  return span(freeApart() ?? freeApart(0) ?? from, minutes)
 }
 
 const rewritten = (batch: CalendarEvent, lines: Line[], rest: string) =>

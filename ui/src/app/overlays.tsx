@@ -299,6 +299,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onPlan={(planCalendar) => saveSettings({ planCalendar })}
               batches={settings.planBatches}
               onBatches={(planBatches) => saveSettings({ planBatches })}
+              gap={settings.planGap}
+              onGap={(planGap) => saveSettings({ planGap })}
               moves={settings.planMoves}
               onMoves={(planMoves) => saveSettings({ planMoves })}
               moveHours={settings.planMoveHours}

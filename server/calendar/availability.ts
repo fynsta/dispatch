@@ -17,6 +17,8 @@ export const isLength = (minutes: number) => Number.isFinite(minutes) && minutes
 
 export const MOST_GUESTS = 2
 
+export const LONGEST_GAP = 4 * 60
+
 export const countsAsBusy = (chosen: BookingSettings['busy'] = {}, calendar: { id: string; hidden?: boolean }) => chosen[calendar.id] ?? !calendar.hidden
 
 export type Settings = Partial<BookingSettings> & { zone?: string }
@@ -41,7 +43,7 @@ export function withDefaults(given: Settings = {}) {
     ahead: Math.max(1, minutes(merged.ahead, DEFAULTS.ahead, 365)),
     perDay: merged.perDay != null && Number.isFinite(merged.perDay) && merged.perDay > 0 ? Math.round(merged.perDay) : null,
     lengths: [...new Set((Array.isArray(merged.lengths) ? merged.lengths : []).filter(isLength).map(Math.round))].sort((a, b) => a - b),
-    gap: minutes(merged.gap, 0, 4 * 60),
+    gap: minutes(merged.gap, 0, LONGEST_GAP),
     zone: merged.zone || 'UTC',
   }
 }
