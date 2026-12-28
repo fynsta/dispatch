@@ -4,6 +4,7 @@ import { addressOf, alarmLines, attachLine, calendarOf, cn, dateValue, first, li
 import { clockMs, instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { block, components, escapeText, line, PRODID, written, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
+import { ianaZone } from './iana.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { addressKey, midOf } from '../text/addresses.ts'
 import { day, DAY_MS, hereZone, later, roundedToDays, SECOND_MS, startOfDayMs } from '../text/dates.ts'
@@ -49,9 +50,33 @@ function needZone(calendar: Component, zone: string, around: number) {
   calendar.children.unshift(made.children[0])
 }
 
-const zoneOf = (event: Component) => {
-  const tzid = tzidOf(first(event, 'DTSTART'))
-  return knownZone(tzid) ? (tzid as string) : null
+function changeable(ics: string) {
+  const read = calendarOf(ics)
+  if (!read) return null
+  const { calendar, events, zones } = read
+  for (const event of events) event.lines = event.lines.map((l) => inIanaZone(l, calendar, zones))
+  return calendar
+}
+
+function inIanaZone(l: Line, calendar: Component, zones: Component[]) {
+  const tzid = tzidOf(l)
+  const zone = ianaZone(tzid)
+  if (!zone || zone === tzid) return l
+  const values = l.value.split(',').map((value) => {
+    const read = wallTime(l, zones, value.trim())
+    if (!read || read.allDay) return value
+    const at = read.instant(read.wall)
+    needZone(calendar, zone, at)
+    return wallIn(at, zone)
+  })
+  return lineOf(l.name, { ...l.params, TZID: zone }, values.join(','))
+}
+
+const isFloating = (l: Line) => !l.params.TZID && /T\d{6}$/.test(l.value)
+
+function zoneOf(event: Component) {
+  const start = first(event, 'DTSTART')
+  return start && isFloating(start) ? hereZone() : ianaZone(tzidOf(start))
 }
 
 export const seriesZone = (master: Component) => zoneOf(master) ?? (first(master, 'RRULE') && first(master, 'DTSTART')?.value.endsWith('Z') ? 'UTC' : null)
@@ -143,9 +168,9 @@ function zoned(calendar: Component, event: Component, zone: string) {
 export function likeStart(name: string, master: Component, at: string) {
   const start = (first(master, 'DTSTART') as Line)
   if (at.length === 10 || start.params.VALUE === 'DATE') return `${name};VALUE=DATE:${dateValue(at)}`
-  const zone = tzidOf(start)
-  if (zone && knownZone(zone)) return `${name};TZID=${start.params.TZID}:${wallIn(Date.parse(at), zone)}`
-  return `${name}:${stamp(new Date(at))}`
+  const zone = zoneOf(master)
+  if (!zone) return `${name}:${stamp(new Date(at))}`
+  return `${name}${start.params.TZID ? `;TZID=${start.params.TZID}` : ''}:${wallIn(Date.parse(at), zone)}`
 }
 
 function pinned(calendar: Component, master: Component, zone: string | null | undefined) {
@@ -236,7 +261,7 @@ function retimed(l: Line, start: Line, zones: Component[], by: number) {
 }
 
 export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?: string; was?: { start: string; end: string | null } }, { repeat, ...patch }: Draft, { which = 'all', organizer }: { which?: string; organizer?: Organizer } = {}): { ics: string; moved: boolean } {
-  const calendar = calendarOf(ics)?.calendar
+  const calendar = changeable(ics)
   if (!calendar) throw new Error(t('That event can no longer be read.'))
   const { zones, master, changes, repeats } = partsOf(calendar, uid)
   if (repeat !== undefined && which === 'all' && master) {
@@ -263,10 +288,10 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
     const start = time(first(master, 'DTSTART'), zones)
     if (start && start.allDay === allDay) {
       const before = (first(master, 'DTSTART') as Line)
-      const zone = [patch.timeZone, tzidOf(before)].find((z) => !allDay && knownZone(z))
+      const zone = allDay ? undefined : (patch.timeZone ?? zoneOf(master) ?? undefined)
       const { begins: starts, wall } = movedSeries(Date.parse(start.at), Date.parse(was.start), Date.parse(patch.start), zone)
       let begins = allDay ? day(Date.parse(start.at) + roundedToDays(by)) : new Date(starts).toISOString()
-      if (zone && !allDay && wallIn(Date.parse(begins), zone) === wallIn(Date.parse(patch.start), zone)) begins = patch.start
+      if (zone && wallIn(Date.parse(begins), zone) === wallIn(Date.parse(patch.start), zone)) begins = patch.start
       const ends = allDay ? day(Date.parse(begins) + Math.max(DAY_MS, roundedToDays(length))) : new Date(Date.parse(begins) + length).toISOString()
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
       rerule(master, before, zones)
@@ -378,7 +403,7 @@ function cut(calendar: Component, uid: string, key: string) {
 }
 
 export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: string; was?: { start: string; end: string | null } }, patch: Draft, { organizer, newUid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, newUid?: string })) {
-  const calendar = calendarOf(ics)?.calendar
+  const calendar = changeable(ics)
   if (!calendar) throw new Error(t('That event can no longer be read.'))
   const found = cut(calendar, uid, key)
   if (!found) return null
@@ -406,12 +431,12 @@ export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: s
 }
 
 export function endingBefore(ics: string, { uid, key }: { uid: string; key: string }) {
-  const calendar = calendarOf(ics)?.calendar
+  const calendar = changeable(ics)
   return calendar && cut(calendar, uid, key) ? written(calendar) : null
 }
 
 export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key: string }) {
-  const calendar = calendarOf(ics)?.calendar
+  const calendar = changeable(ics)
   if (!calendar) return null
   const { zones, master, repeats } = partsOf(calendar, uid)
   const isChange = (c: Component) => c.name === 'VEVENT' && text(c, 'UID') === uid && time(first(c, 'RECURRENCE-ID'), zones)?.at === key

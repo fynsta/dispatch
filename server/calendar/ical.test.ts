@@ -87,6 +87,12 @@ describe('time', () => {
     expect(time(line('20260115T100000', tz), zones).at).toBe('2026-01-15T09:00:00.000Z')
   })
 
+  it('reads Outlook’s name for a zone the calendar leaves undefined', () => {
+    const tz = { TZID: 'Eastern Standard Time' }
+    expect(time(line('20260105T090000', tz)).at).toBe('2026-01-05T14:00:00.000Z')
+    expect(time(line('20260706T090000', tz)).at).toBe('2026-07-06T13:00:00.000Z')
+  })
+
   it('reads a zone without summer time', () => {
     const fixed = (tzid, offset) => ['BEGIN:VTIMEZONE', `TZID:${tzid}`, 'BEGIN:STANDARD', 'DTSTART:16010101T000000', `TZOFFSETFROM:${offset}`, `TZOFFSETTO:${offset}`, 'END:STANDARD', 'END:VTIMEZONE']
     const outlook = components(crlf(['BEGIN:VCALENDAR', ...fixed('India Standard Time', '+0530'), ...fixed('Tokyo Standard Time', '+0900'), 'END:VCALENDAR']))[0].children

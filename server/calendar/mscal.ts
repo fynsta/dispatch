@@ -15,7 +15,7 @@ import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
 import { formattedHtml, markdownToHtml } from '../text/markdownToHtml.ts'
 import { alarmLines, attachLine, calendarOf, cn, stamp, text } from './ical.ts'
 import { ianaZone } from './iana.ts'
-import { dayIn, knownZone, wallIn } from '../text/zones.ts'
+import { dayIn, wallIn } from '../text/zones.ts'
 import { contentText, escapeText } from '../text/contentlines.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
@@ -254,7 +254,9 @@ function notesOf(event: Json): string {
 
 const endedBefore = (recurrence: Json, day: string) => ({ ...recurrence, range: { ...recurrence.range, type: 'endDate', endDate: previousDay(day) } })
 
-const dayOfKey = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dayIn(at, knownZone(zone) ? (zone as string) : hereZone()))
+const zoneOfSeries = (master: Json) => ianaZone(master.recurrence?.range?.recurrenceTimeZone) ?? ianaZone(master.originalStartTimeZone)
+
+const dayOfKey = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dayIn(at, zone ?? hereZone()))
 
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
   const before = key.length === 10 ? `${key}T00:00:00Z` : key
@@ -379,14 +381,14 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   const range = master?.recurrence?.range
   if (draft.start && was) {
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
-    const zone = !draft.allDay && [draft.timeZone, range?.recurrenceTimeZone, master.originalStartTimeZone].find(knownZone)
+    const zone = draft.allDay ? null : (draft.timeZone ?? zoneOfSeries(master) ?? hereZone())
     const { begins } = movedSeries(Date.parse(fromGraph(master.start)), Date.parse(was.start), Date.parse(draft.start), zone)
-    body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
-    body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
+    body.start = timeOf(new Date(begins).toISOString(), draft.allDay, zone)
+    body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, zone)
     const startDate = body.start.dateTime.slice(0, 10)
     if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: movedPattern(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
     if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
-  } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, range.recurrenceTimeZone || master.originalStartTimeZone)
+  } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, zoneOfSeries(master))
   await graph(account, eventOf(target), { method: 'PATCH', body })
 }
 
@@ -395,14 +397,14 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   const series = seriesOf(resource)
   const master = await graph(account, eventOf(series))
   const { pattern, range } = master.recurrence ?? {}
-  const zone = range?.recurrenceTimeZone || master.originalStartTimeZone
   if (!range) return false
+  const zone = zoneOfSeries(master)
   const from = dayOfKey(key, zone)
   if (from <= range.startDate) return false
   const left = range.type === 'numbered' ? range.numberOfOccurrences - (await countBefore(account, series, range.startDate, key)) : null
   const allDay = draft.allDay ?? was.start.length === 10
   const body: Json = { ...carried(master), ...bodyOf(draft, account), isAllDay: allDay }
-  const given = knownZone(draft.timeZone) ? draft.timeZone : knownZone(zone) ? zone : hereZone()
+  const given = draft.timeZone ?? zone ?? hereZone()
   body.start = timeOf(draft.start ?? was.start, allDay, given)
   body.end = timeOf(draft.end ?? was.end, allDay, given)
   const startDate = body.start.dateTime.slice(0, 10)
@@ -424,8 +426,9 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
 export async function remove(account: CalendarAccount, calendar: Calendar, resource: Target, { which = 'all' }: { which?: Which } = {}): Promise<void> {
   if (resource.repeats && which === 'following') {
     const series = seriesOf(resource)
-    const { recurrence } = await graph(account, eventOf(series))
-    const from = recurrence?.range && dayOfKey(resource.key, recurrence.range.recurrenceTimeZone)
+    const master = await graph(account, eventOf(series))
+    const { recurrence } = master
+    const from = recurrence?.range && dayOfKey(resource.key, zoneOfSeries(master))
     if (from && from > recurrence.range.startDate) return void (await graph(account, eventOf(series), { method: 'PATCH', body: { recurrence: endedBefore(recurrence, from) } }))
   }
   if (resource.repeats && which !== 'one') return void (await graph(account, eventOf(seriesOf(resource)), { method: 'DELETE' }))

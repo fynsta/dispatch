@@ -3,6 +3,7 @@ import { components, line, unescape, type Component, type Line } from '../text/c
 import { instantOf, knownZone, offsetMs } from '../text/zones.ts'
 import { day, DAY_MS, daysIn, MINUTE_MS, roundedToDays, SECOND_MS } from '../text/dates.ts'
 import { mailtoAddress } from '../text/addresses.ts'
+import { ianaZone } from './iana.ts'
 import { meetingLinksIn } from './meetings.ts'
 import { cssColor } from '../colors.ts'
 import type { EventFile } from '../api/calendar.ts'
@@ -101,10 +102,10 @@ export function wallTime(line: Omit<Line, 'raw'> | null | undefined, zones: Comp
   const wall = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)
   if (utc) return { wall, allDay: false, instant: (w) => w }
   const tzid = tzidOf(line)
-  if (tzid && knownZone(tzid)) return { wall, allDay: false, instant: (w) => instantOf(w, tzid) }
-  const zone = tzid && zones.find((z) => text(z, 'TZID') === line.params.TZID)
-  if (zone && definedOffset(zone, wall) != null) return { wall, allDay: false, instant: (w) => w - (definedOffset(zone, w) ?? 0) }
-  return { wall, allDay: false, instant: localInstant }
+  const defined = tzid && !knownZone(tzid) && zones.find((z) => text(z, 'TZID') === line.params.TZID)
+  if (defined && definedOffset(defined, wall) != null) return { wall, allDay: false, instant: (w) => w - (definedOffset(defined, w) ?? 0) }
+  const zone = ianaZone(tzid)
+  return { wall, allDay: false, instant: zone ? (w) => instantOf(w, zone) : localInstant }
 }
 
 export function localInstant(wall: number) {

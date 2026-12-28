@@ -488,7 +488,7 @@ describe('writing to Microsoft calendars', () => {
     const lateAt = Math.floor(soon / (24 * HOUR)) * 24 * HOUR + 2 * 24 * HOUR + 23.5 * HOUR
     const by = lateAt - soon
     await mscal.update(account, calendar, occurrence(1), { start: later(by), end: later(by + HOUR), allDay: false }, { which: 'all' })
-    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { start: { dateTime: new Date(lateAt).toISOString().slice(0, -1), timeZone: 'UTC' }, end: { dateTime: new Date(lateAt + HOUR).toISOString().slice(0, -1), timeZone: 'UTC' }, recurrence: { range: { startDate: new Date(lateAt).toISOString().slice(0, 10) } } } })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { start: { timeZone: 'Europe/Berlin' }, end: { timeZone: 'Europe/Berlin' }, recurrence: { range: { startDate: day(lateAt) } } } })
     await mscal.update(account, calendar, occurrence(1), { start: later(by), end: later(by + HOUR), allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
     expect(written[2].body.start.timeZone).toBe('Europe/Berlin')
     expect(written[2].body.recurrence.range.startDate).toBe(day(lateAt))
@@ -636,6 +636,38 @@ describe('writing to Microsoft calendars', () => {
     const resource = { href: 'run-1', repeats: true, was: { start: '2026-10-24T08:00:00.000Z', end: '2026-10-24T09:00:00.000Z' }, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:run\r\nX-DISPATCH-SERIES:run-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' }
     await mscal.update(account, calendar, resource, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
     expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-04T10:00:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-04T11:00:00', timeZone: 'Europe/Berlin' } })
+  })
+
+  describe.each(['America/New_York', 'Eastern Standard Time'])('a series on Monday evenings in %s', (zone) => {
+    const second = { href: 'choir-1', key: '2026-01-13T01:00:00.000Z', repeats: true, was: { start: '2026-01-13T01:00:00.000Z', end: '2026-01-13T02:00:00.000Z' }, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:choir\r\nX-DISPATCH-SERIES:choir-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' }
+    beforeEach(() => {
+      stored['choir-series'] = {
+        id: 'choir-series',
+        start: { dateTime: '2026-01-06T01:00:00.0000000', timeZone: 'UTC' },
+        end: { dateTime: '2026-01-06T02:00:00.0000000', timeZone: 'UTC' },
+        originalStartTimeZone: zone,
+        recurrence: { pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday'], firstDayOfWeek: 'sunday' }, range: { type: 'noEnd', startDate: '2026-01-05', recurrenceTimeZone: zone } },
+      }
+    })
+
+    it('keeps its zone and weekday when moved an hour', async () => {
+      await mscal.update(account, calendar, second, { start: '2026-01-13T02:00:00.000Z', end: '2026-01-13T03:00:00.000Z', allDay: false }, { which: 'all' })
+      expect(written[0].body).toMatchObject({
+        start: { dateTime: '2026-01-05T21:00:00', timeZone: 'America/New_York' },
+        end: { dateTime: '2026-01-05T22:00:00', timeZone: 'America/New_York' },
+        recurrence: { pattern: { daysOfWeek: ['monday'] }, range: { startDate: '2026-01-05' } },
+      })
+    })
+
+    it('ends the day before an occurrence deleted with those after it', async () => {
+      await mscal.remove(account, calendar, second, { which: 'following' })
+      expect(written[0].body.recurrence.range).toMatchObject({ type: 'endDate', endDate: '2026-01-11' })
+    })
+
+    it('goes on in its zone from an occurrence changed with those after it', async () => {
+      await mscal.update(account, calendar, second, { summary: 'Choir, new' }, { which: 'following' })
+      expect(written[0].body).toMatchObject({ start: { dateTime: '2026-01-12T20:00:00', timeZone: 'America/New_York' }, recurrence: { pattern: { daysOfWeek: ['monday'] }, range: { startDate: '2026-01-12' } } })
+    })
   })
 
   it('names an occurrence’s series and keeps its reminder', async () => {

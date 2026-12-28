@@ -14,7 +14,7 @@ import { AHEAD, BEHIND, MONTH } from './span.ts'
 import { SUBSCRIPTION } from './subscriptions.ts'
 import { CalendarEvent, Occurrence } from '../api/calendar.ts'
 
-const VERSION = 19
+const VERSION = 20
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,

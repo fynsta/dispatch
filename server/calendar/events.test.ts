@@ -457,3 +457,51 @@ describe('repeating', () => {
     ])
   })
 })
+
+describe.each([
+  ['Outlook’s name for its zone', ';TZID=W. Europe Standard Time'],
+  ['no zone', ''],
+])('a series with %s', (_, zone) => {
+  const planning = { uid: 'planning@example.com' }
+  const series = crlf([
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'UID:planning@example.com',
+    'DTSTAMP:20260101T000000Z',
+    `DTSTART${zone}:20260105T090000`,
+    `DTEND${zone}:20260105T093000`,
+    'RRULE:FREQ=WEEKLY',
+    `EXDATE${zone}:20260316T090000`,
+    'SUMMARY:Planning',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ])
+  const february = { ...planning, key: '2026-02-02T08:00:00.000Z', was: { start: '2026-02-02T08:00:00.000Z', end: '2026-02-02T08:30:00.000Z' } }
+  const summer = { ...planning, key: '2026-04-06T07:00:00.000Z', was: { start: '2026-04-06T07:00:00.000Z', end: '2026-04-06T07:30:00.000Z' } }
+  const inMarch = (ics) => {
+    const { events, zones } = calendarOf(ics)
+    return expand(events, zones, Date.parse('2026-03-09T00:00:00Z'), Date.parse('2026-04-01T00:00:00Z')).map((o) => o.start)
+  }
+
+  it('keeps its hour across the clock change when split', () => {
+    const split = splitEvent(series, february, { summary: 'Planning, new' })
+    expect(inMarch(split.made.ics)).toEqual(['2026-03-09T08:00:00.000Z', '2026-03-23T08:00:00.000Z', '2026-03-30T07:00:00.000Z'])
+  })
+
+  it('keeps its hour across the clock change when moved', () => {
+    const later = ['2026-03-09T09:00:00.000Z', '2026-03-23T09:00:00.000Z', '2026-03-30T08:00:00.000Z']
+    const inWinter = changeEvent(series, february, { start: '2026-02-02T09:00:00.000Z', end: '2026-02-02T09:30:00.000Z', allDay: false })
+    expect(inMarch(inWinter.ics)).toEqual(later)
+    expect(inWinter.ics).toContain('DTSTART;TZID=Europe/Berlin:20260105T100000')
+    expect(inWinter.ics).toContain('TZID:Europe/Berlin')
+    const inSummer = changeEvent(series, summer, { start: '2026-04-06T08:00:00.000Z', end: '2026-04-06T08:30:00.000Z', allDay: false })
+    expect(inMarch(inSummer.ics)).toEqual(later)
+  })
+
+  it('keeps an occurrence apart or left out where it was', () => {
+    const alone = changeEvent(series, summer, { summary: 'Planning, Easter' }, { which: 'one' }).ics
+    expect(alone).toMatch(/^RECURRENCE-ID(;TZID=Europe\/Berlin)?:20260406T090000\r$/m)
+    expect(withoutOccurrence(series, summer)).toMatch(/^EXDATE(;TZID=Europe\/Berlin)?:20260406T090000\r$/m)
+  })
+})
