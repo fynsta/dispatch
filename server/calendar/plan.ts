@@ -1,4 +1,6 @@
 import { clamp } from '../numbers.ts'
+import { MINUTE_MS } from '../text/dates.ts'
+import type { EventLine } from '../text/typedTimes.ts'
 import type { Hours } from './availability.ts'
 
 const DONE = '✓'
@@ -98,3 +100,24 @@ export function firstFree(taken: Taken[], from: number, until: number, length: n
 export const startOfSearch = (slot: number, now: number) => Math.max(slot, nextQuarter(now))
 
 export const isAppointment = (line: { repeat: string | null; timed: boolean; location: string }) => Boolean(line.location) || Boolean(line.repeat && line.timed)
+
+export type Placed = { day: Date; from: Date | null; minutes: number; repeat: string | null; joinsBatch: boolean }
+
+export function whatLineMakes<Calendar>(line: EventLine, { plan, other, flipped }: { plan?: Calendar; other?: Calendar; flipped: boolean }, now = new Date()) {
+  const timed = Boolean(line.start) && !line.allDay
+  const atClock = timed && !line.around
+  const todo = Boolean(plan) && isAppointment({ ...line, timed: atClock }) === flipped
+  const minutes = line.length ? Math.round(line.length / MINUTE_MS) : QUICK_MINUTES
+  const isPlaced = todo && !line.location && minutes <= LONGEST_TODO && (line.repeat ? !atClock : !timed)
+  const placed: Placed | null = isPlaced
+    ? {
+        day: (line.repeat && !line.dated ? null : line.start) ?? now,
+        from: timed ? line.start : null,
+        minutes,
+        repeat: line.repeat,
+        joinsBatch: joinsBatch({ minutes, repeat: line.repeat }),
+      }
+    : null
+  const needs: 'name' | 'time' | null = !line.summary.trim() ? 'name' : !placed && !line.start ? 'time' : null
+  return { todo, calendar: todo ? plan : (other ?? plan), placed, needs }
+}

@@ -1,4 +1,5 @@
-import { DAY_MS, day, isDayOf, namesIn } from './dates.ts'
+import { namesIn } from './dateNames.ts'
+import { DAY_MS, day, isDayOf } from './dates.ts'
 
 const cache: Map<string, Map<string, number>> = new Map()
 export const monthKey = (name: string) =>

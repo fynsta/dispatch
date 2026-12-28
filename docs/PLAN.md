@@ -55,7 +55,7 @@ phone's calendar shows the plan without Dispatch on it.
 |---|---|---|
 | The rules, for both sides | `calendar/plan.ts` | |
 | Planning and ticking | `calendar/planning.ts`; `POST /api/plan`, `POST /api/plan/done`, `GET /api/plan/streak`; `todo` on each occurrence of the plan calendar | `Events.tsx` (`tick`, the line's `onPlan`) |
-| The line | | `QuickEvent.tsx`, `typedTimes.ts` (a length written onto its number, "2h") |
+| The line | `text/typedTimes.ts` (what it says; a length written onto its number, "2h"), `whatLineMakes` in `calendar/plan.ts`; both bundled for the iPhone in `ios/` | `QuickEvent.tsx` |
 | The ring and the checklist | | `DayColumn.tsx`, `EventDetail.tsx`, `EventMenu.tsx` |
 | Moving what was not done | `calendar/rescheduling.ts`; `GET /api/plan/moving`, `PUT /api/plan/hours`, `POST /api/plan/back` | `EventDetail.tsx` (where it was, Put back, a habit's own hours) |
 | Settings | `planCalendar`, `planBatches`, `planMoves`, `planMoveHours`, `planMoveHoursOf`, `planDaysOff` | `Calendars.tsx`, `HourPairs.tsx`, `DaysOffList.tsx` |

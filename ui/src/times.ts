@@ -1,21 +1,16 @@
 import { locale, t } from './i18n'
 import { clock as sharedClock, clockSpan as sharedClockSpan, dayText as sharedDayText, describe as sharedDescribe, fixedDay as sharedFixedDay, yearOf } from '../../server/text/days.ts'
-import { addDays, addMonths, dayOf, HOUR_MS, laterToday, msOf, on, sameDay, startOfDay, startOfWeek } from '../../server/text/dates.ts'
+import { addDays, addMonths, ahead, dayOf, HOUR_MS, laterToday, msOf, nextWeek as sharedNextWeek, on, sameDay, startOfDay, weekendDay } from '../../server/text/dates.ts'
 import { weekStart } from './weekStart'
 import { morning } from './morning'
 
 export type Choice = { label: string; at: Date }
 
-
-export const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
-
 export const thisEvening = (now: Date) => (now.getHours() < 16 ? on(now, 0, 18) : null)
 
-export const weekendDay = (now: Date) => on(now, now.getDay() % 6 === 0 ? 0 : ahead(now, 6), morning())
+export const thisWeekend = (now: Date) => (now.getDay() >= 1 && now.getDay() <= 4 ? weekendDay(now, morning()) : null)
 
-export const thisWeekend = (now: Date) => (now.getDay() >= 1 && now.getDay() <= 4 ? weekendDay(now) : null)
-
-export const nextWeek = (now: Date) => on(startOfWeek(now, weekStart()), 7, morning())
+export const nextWeek = (now: Date) => sharedNextWeek(now, weekStart(), morning())
 
 export function snoozeChoices(now = new Date()): Choice[] {
   const [later, evening, weekend] = [laterToday(now), thisEvening(now), thisWeekend(now)]
