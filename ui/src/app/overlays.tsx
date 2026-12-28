@@ -110,13 +110,15 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { confirmed, move } = scope.triage
   const { inboxView, makeSplit, searches } = scope.saved
   const { settings, folders, notify } = scope.data
-  const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
+  const { overlay, setOverlay, setUnderneath, closeOverlay, openSettings } = scope.screen
+  const { composing } = scope.composer
   const { showResults } = scope.nav
   const { foundWhileTyping } = scope
   const { turnSection } = scope.settingsOps
   const { setTouring } = scope.tour
   const { bookable } = booking
   const { accounts, sections } = scope
+  const turnCalendar = (on: boolean) => on !== calendar.calendarOn && turnSection('calendar', on)
   const accountsOf = (ids: string[]) => accounts.filter((a) => ids.includes(a.id))
   return (
     <>
@@ -184,14 +186,14 @@ function sheetOverlays(scope: AppOverlaysScope) {
         <NewContactSheet places={people.contactPlaces()} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={closeOverlay} />
       )}
       {overlay?.name === 'duplicates' && <DuplicateContacts accounts={accounts} version={people.peopleVersion} onMerged={people.merged} onClose={closeOverlay} />}
-      {overlay?.name === 'used-for' && (
+      {overlay?.name === 'used-for' && !composing && (
         <Ask
           title={t('Use Dispatch for')}
           answers={[
-            { label: t('Mail only'), key: 'M', run: () => turnSection('calendar', false) },
-            { label: t('Mail and Calendar'), key: 'C', main: true, run: calendar.calendarOn ? undefined : () => turnSection('calendar', true) },
+            { label: t('Mail only'), key: 'M', run: () => turnCalendar(false) },
+            { label: t('Mail and Calendar'), key: 'C', main: true, run: () => turnCalendar(true) },
           ]}
-          onClose={() => (closeOverlay(), setTouring('window'))}
+          onClose={() => (setUnderneath(null), setTouring('window'))}
         />
       )}
       {calendar.dialogs.element}
