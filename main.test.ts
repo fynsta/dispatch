@@ -954,32 +954,40 @@ describe('Quick Look', () => {
   it('writes the attachment to a file of its own, under its name, and shows it', async () => {
     const { readFileSync } = await import('node:fs')
     await launch()
-    fake.options.desktop.quickLook('../q3 report.pdf', Buffer.from('%PDF'))
+    await fake.options.desktop.quickLook('../q3 report.pdf', Buffer.from('%PDF'))
     const [path, name] = fake.windows[0].previewFile.mock.calls[0]
     expect(name).toBe('q3 report.pdf')
     expect(path).toMatch(/dispatch-quicklook-[^/\\]+[/\\]file-[^/\\]+[/\\]q3 report\.pdf$/)
     expect(readFileSync(path, 'utf8')).toBe('%PDF')
-    fake.options.desktop.quickLook('q3 report.pdf', Buffer.from('other'))
+    await fake.options.desktop.quickLook('q3 report.pdf', Buffer.from('other'))
     expect(fake.windows[0].previewFile.mock.calls[1][0]).not.toBe(path)
     expect(readFileSync(path, 'utf8')).toBe('%PDF')
   })
 
+  it.runIf(process.platform === 'darwin')('marks the file as downloaded before showing it', async () => {
+    await launch()
+    let mark
+    fake.windows[0].previewFile.mockImplementation((path) => (mark = execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', path], { encoding: 'utf8' })))
+    await fake.options.desktop.quickLook('invoice.docm', Buffer.from('x'))
+    expect(mark).toMatch(/^0081;[0-9a-f]+;Dispatch;/)
+  })
+
   it('names a file that has only dots in its name', async () => {
     await launch()
-    fake.options.desktop.quickLook('..', Buffer.from('x'))
+    await fake.options.desktop.quickLook('..', Buffer.from('x'))
     expect(fake.windows[0].previewFile.mock.calls[0][1]).toBe('attachment')
   })
 
   it('cuts a name the file system would refuse', async () => {
     await launch()
-    fake.options.desktop.quickLook(`${'long '.repeat(80)}.pdf`, Buffer.from('x'))
+    await fake.options.desktop.quickLook(`${'long '.repeat(80)}.pdf`, Buffer.from('x'))
     expect(fake.windows[0].previewFile.mock.calls[0][1]).toMatch(/\.pdf$/)
   })
 
   it('removes the files when Dispatch quits', async () => {
     const { existsSync } = await import('node:fs')
     await launch()
-    fake.options.desktop.quickLook('a.txt', Buffer.from('x'))
+    await fake.options.desktop.quickLook('a.txt', Buffer.from('x'))
     const [path] = fake.windows[0].previewFile.mock.calls[0]
     fake.appHandlers['will-quit']({ preventDefault() {} })
     expect(existsSync(path)).toBe(false)

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { safeName } from '../server/text/filenames.ts'
 import { drawable } from '../server/mail/filekinds.ts'
+import { markDownloaded } from '../server/system/downloaded.ts'
 
 let previews: string | undefined
 function previewFile(filename: string, content: Buffer) {
@@ -14,8 +15,9 @@ function previewFile(filename: string, content: Buffer) {
   return path
 }
 
-export function quickLook(filename: string, content: Buffer) {
+export async function quickLook(filename: string, content: Buffer) {
   const path = previewFile(filename, content)
+  await markDownloaded(path).catch((error) => console.warn('Could not mark a previewed file as downloaded', error))
   ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
 }
 
