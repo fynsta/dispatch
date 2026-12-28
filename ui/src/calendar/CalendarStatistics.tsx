@@ -10,7 +10,8 @@ import { keptDay, shortMonth, spanWithinDay, weekdayName } from '../times'
 import { useCalled } from '../useCalled'
 import { calendarName, shownSummary, useCalendarLooks } from './calendar'
 import { EventName } from './EventName'
-import { DAYS_ASKED, MOST_DAYS, MOST_MONTHS, patternOf, rangeOf, statistics, type Asked, type Search } from './statistics'
+import { BEGUN, patternOf, type Search, type SearchMessage } from './matching'
+import { DAYS_ASKED, MOST_DAYS, MOST_MONTHS, rangeOf, statistics, type Asked } from './statistics'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.ts'
 import { OUTLOOK_BEHIND } from '../../../server/calendar/span.ts'
@@ -27,6 +28,24 @@ const TYPING_PAUSE = 300
 const LONGEST_SEARCH = 1000
 
 const wholeOf = (typed: string) => (/^\d+$/.test(typed) ? Number(typed) : NaN)
+
+function startSearch(search: Search, found: (places: number[]) => void, failed: (problem: string) => void) {
+  const worker = new Worker(new URL('./matchingTitles.ts', import.meta.url), { type: 'module' })
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const stop = () => {
+    clearTimeout(limit)
+    worker.onmessage = worker.onerror = worker.onmessageerror = null
+    worker.terminate()
+  }
+  const fail = (problem: string) => (stop(), failed(problem))
+  worker.onmessage = ({ data }: MessageEvent<SearchMessage>) => {
+    if (data === BEGUN) limit = setTimeout(() => fail(t('That pattern takes too long: try a simpler one.')), LONGEST_SEARCH)
+    else (stop(), found(data))
+  }
+  worker.onerror = worker.onmessageerror = () => fail(t('The titles could not be searched. Restart Dispatch and try again.'))
+  worker.postMessage(search)
+  return stop
+}
 
 type Row = { label: string; length: number; shown: ReactNode }
 
@@ -88,21 +107,20 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
     [loaded, calendar],
   )
   const ready = loaded?.span === spanKey
-  const question = JSON.stringify([term, calendar, spanKey])
-  const [answer, setAnswer] = useState<{ question: string; matches: typeof events | null } | null>(null)
+  const scope = `${spanKey} ${calendar}`
+  const [answer, setAnswer] = useState<{ term: string; scope: string; events: typeof events; matches?: typeof events; problem?: string } | null>(null)
   useEffect(() => {
     if (!readable || !ready) return
-    const worker = new Worker(new URL('./matchingTitles.ts', import.meta.url), { type: 'module' })
-    const limit = setTimeout(() => settle(null), LONGEST_SEARCH)
-    const stop = () => (clearTimeout(limit), worker.terminate())
-    const settle = (matches: typeof events | null) => (stop(), setAnswer({ question, matches }))
-    worker.onmessage = ({ data }: MessageEvent<number[]>) => settle(data.map((at) => events[at]))
-    worker.postMessage({ term, titles: events.map((event) => event.title) } satisfies Search)
-    return stop
-  }, [events, question, readable, ready])
-  const answered = answer?.question === question ? answer : null
-  const matches = answered?.matches
-  const tooLong = answered?.matches === null
+    const settle = (found: Pick<NonNullable<typeof answer>, 'matches' | 'problem'>) => setAnswer({ term, scope, events, ...found })
+    return startSearch(
+      { term, titles: events.map((event) => event.title) },
+      (found) => settle({ matches: found.map((at) => events[at]) }),
+      (problem) => settle({ problem }),
+    )
+  }, [events, term, scope, readable, ready])
+  const answered = answer?.term === term && answer.events === events && ready
+  const problem = answered ? answer.problem : undefined
+  const matches = readable && answer?.scope === scope ? answer.matches : undefined
   const stats = useMemo(() => (matches && range ? statistics(matches, range, asked) : null), [matches, spanKey, mode, days, months, sinceFirst])
   const error = failed?.span === spanKey ? failed.message : null
   const fromOutlook = (c: CalendarInfo) => !c.birthdays && accounts.find((a) => a.id === c.source)?.kind === 'microsoft'
@@ -155,9 +173,9 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
           {t('That is not a search pattern: try “gym” or “^gym$”.')}
         </p>
       )}
-      {tooLong && (
+      {problem && (
         <p className="error" role="alert">
-          {t('That pattern takes too long: try a simpler one.')}
+          {problem}
         </p>
       )}
       {!range && (
@@ -170,9 +188,9 @@ export function CalendarStatistics({ calendars, accounts, version, onClose }: { 
           {error}
         </p>
       )}
-      {readable && range && !answered && !error && <span className="spinner" />}
+      {readable && range && !stats && !problem && !error && <span className="spinner" />}
       {stats && (
-        <div className="statistics-results">
+        <div className="statistics-results" aria-busy={!answered || undefined}>
           <p className="muted small">{t('{from} – {until} · {days}', { from: keptDay(stats.start), until: keptDay(new Date(stats.end.getTime() - 1)), days: tn(stats.days, '{n} day', '{n} days') })}</p>
           <p className="statistics-total">
             <strong>{tn(found, '{n} match', '{n} matches')}</strong>

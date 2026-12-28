@@ -1,11 +1,12 @@
-import { matchingTitles, type Search } from '../ui/src/calendar/statistics'
+import { BEGUN, matchingTitles, type Search, type SearchMessage } from '../ui/src/calendar/matching'
 
 export class AnsweringWorker {
-  onmessage: ((message: { data: number[] }) => void) | null = null
+  onmessage: ((message: { data: SearchMessage }) => void) | null = null
   postMessage(search: Search) {
-    queueMicrotask(() => this.onmessage?.({ data: matchingTitles(search) }))
+    queueMicrotask(() => {
+      this.onmessage?.({ data: BEGUN })
+      this.onmessage?.({ data: matchingTitles(search) })
+    })
   }
-  terminate() {
-    this.onmessage = null
-  }
+  terminate() {}
 }

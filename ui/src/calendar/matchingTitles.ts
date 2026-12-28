@@ -1,3 +1,8 @@
-import { matchingTitles, type Search } from './statistics'
+import { BEGUN, matchingTitles, type Search, type SearchMessage } from './matching'
 
-self.onmessage = ({ data }: MessageEvent<Search>) => self.postMessage(matchingTitles(data))
+const say = (message: SearchMessage) => self.postMessage(message)
+
+self.onmessage = ({ data }: MessageEvent<Search>) => {
+  say(BEGUN)
+  say(matchingTitles(data))
+}

@@ -13,6 +13,7 @@ export default {
   'Show events': 'Ereignisse zeigen',
   'That is not a search pattern: try “gym” or “^gym$”.': 'Das ist kein Suchmuster: Versuch „gym“ oder „^gym$“.',
   'That pattern takes too long: try a simpler one.': 'Dieses Muster braucht zu lange: Versuch ein einfacheres.',
+  'The titles could not be searched. Restart Dispatch and try again.': 'Die Titel konnten nicht durchsucht werden. Starte Dispatch neu und versuch es noch einmal.',
   'The start must be before the end.': 'Der Anfang muss vor dem Ende liegen.',
   'Enter a whole number from 1 to {most}.': 'Gib eine ganze Zahl von 1 bis {most} ein.',
   '{from} – {until} · {days}': '{from} – {until} · {days}',

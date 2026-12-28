@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnsweringWorker } from '../../../test/answering-worker'
 import { FakeServer, occurrence, Refusal } from '../../../test/fake-backend'
 import { CalendarStatistics } from './CalendarStatistics'
-import type { Search } from './statistics'
+import { BEGUN, type Search, type SearchMessage } from './matching'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
 
@@ -18,22 +18,29 @@ const accounts = [
 ] as unknown as Account[]
 const calendars = [calendar('home', 'a1', 'Sport'), calendar('work', 'a2', 'Team'), calendar('old', 'a1', 'Archive', { hidden: true })]
 
-const unanswered: { term: string; ended: boolean }[] = []
-class SilentWorker {
-  search = { term: '', ended: false }
+const searches: HeldWorker[] = []
+class HeldWorker {
+  term = ''
+  ended = false
+  onmessage: ((message: { data: SearchMessage }) => void) | null = null
+  onerror: (() => void) | null = null
+  onmessageerror: (() => void) | null = null
   postMessage({ term }: Search) {
-    this.search.term = term
-    unanswered.push(this.search)
+    this.term = term
+    searches.push(this)
   }
   terminate() {
-    this.search.ended = true
+    this.ended = true
+  }
+  says(data: SearchMessage) {
+    act(() => this.onmessage?.({ data }))
   }
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now })
   vi.stubGlobal('Worker', AnsweringWorker)
-  unanswered.length = 0
+  searches.length = 0
 })
 afterEach(() => {
   cleanup()
@@ -95,52 +102,112 @@ describe('the calendar statistics', () => {
   })
 
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-  const neverAnswering = () => {
+  const spinner = () => document.querySelector('.spinner')
+  const results = () => document.querySelector('.statistics-results')
+  const heldSearch = async (term: string) => {
     vi.useFakeTimers({ now })
-    vi.stubGlobal('Worker', SilentWorker)
-    shown()
+    vi.stubGlobal('Worker', HeldWorker)
+    const opened = shown()
+    search(term)
+    await pass(300)
+    return opened
   }
 
   it('say when a pattern takes too long, and end its search', async () => {
-    neverAnswering()
-    search('gym')
-    await pass(300)
+    await heldSearch('gym')
+    searches[0].says(BEGUN)
     await pass(900)
-    expect(document.querySelector('.spinner')).toBeTruthy()
+    expect(spinner()).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
-    await pass(200)
+    await pass(100)
     expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long: try a simpler one.')
-    expect(document.querySelector('.spinner')).toBeNull()
-    expect(screen.queryByText(/\d match/)).toBeNull()
-    expect(unanswered).toEqual([{ term: 'gym', ended: true }])
+    expect(spinner()).toBeNull()
+    expect(results()).toBeNull()
+    expect(searches.map(({ term, ended }) => [term, ended])).toEqual([['gym', true]])
+  })
+
+  it('time a search only once it has begun', async () => {
+    await heldSearch('gym')
+    await pass(3000)
+    expect(screen.queryByRole('alert')).toBeNull()
+    searches[0].says(BEGUN)
+    searches[0].says([0, 1])
+    expect(screen.getByText('2 matches')).toBeTruthy()
+    await pass(3000)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('leave out an answer that comes after the limit', async () => {
+    await heldSearch('gym')
+    searches[0].says(BEGUN)
+    await pass(1000)
+    searches[0].says([0, 1])
+    expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long')
+    expect(results()).toBeNull()
+  })
+
+  it.each(['onerror', 'onmessageerror'] as const)('say when the search itself fails (%s)', async (failure) => {
+    await heldSearch('gym')
+    act(() => searches[0][failure]?.())
+    expect(screen.getByRole('alert')).toHaveTextContent('The titles could not be searched. Restart Dispatch and try again.')
+    expect(spinner()).toBeNull()
+    expect(searches[0].ended).toBe(true)
   })
 
   it('count again once a term that took too long is changed', async () => {
-    neverAnswering()
-    search('gym')
-    await pass(300)
+    await heldSearch('gym')
+    searches[0].says(BEGUN)
     await pass(1000)
     expect(screen.getByRole('alert')).toBeTruthy()
-    vi.stubGlobal('Worker', AnsweringWorker)
     search('tom')
-    await pass(0)
     expect(screen.queryByRole('alert')).toBeNull()
+    searches[1].says([1])
     expect(screen.getByText('1 match')).toBeTruthy()
   })
 
   it('end the search before when the term changes', async () => {
-    neverAnswering()
-    search('gym')
-    await pass(400)
+    await heldSearch('gym')
     search('tom')
-    expect(unanswered).toEqual([{ term: 'gym', ended: true }, { term: 'tom', ended: false }])
+    expect(searches.map(({ term, ended }) => [term, ended])).toEqual([['gym', true], ['tom', false]])
   })
 
   it('start no search for a term that is no pattern', async () => {
-    neverAnswering()
-    search('gym(')
-    await pass(400)
-    expect(unanswered).toEqual([])
+    await heldSearch('gym(')
+    expect(searches).toEqual([])
+  })
+
+  it('keep the last results, marked as busy, while the next term is searched', async () => {
+    await heldSearch('gym')
+    searches[0].says([0, 1])
+    expect(results()).not.toHaveAttribute('aria-busy')
+    search('tom')
+    expect(screen.getByText('2 matches')).toBeTruthy()
+    expect(results()).toHaveAttribute('aria-busy', 'true')
+    expect(spinner()).toBeNull()
+    searches[1].says([1])
+    expect(screen.getByText('1 match')).toBeTruthy()
+    expect(results()).not.toHaveAttribute('aria-busy')
+  })
+
+  it('take counts from before the calendars were read again as no answer', async () => {
+    const { changed } = await heldSearch('gym')
+    searches[0].says([0, 1])
+    changed()
+    await pass(300)
+    expect(screen.getByText('2 matches')).toBeTruthy()
+    expect(results()).toHaveAttribute('aria-busy', 'true')
+    searches[1].says(BEGUN)
+    await pass(1000)
+    expect(screen.getByRole('alert')).toHaveTextContent('That pattern takes too long')
+    expect(results()).toBeNull()
+  })
+
+  it('show no counts of another calendar while the one picked is searched', async () => {
+    await heldSearch('gym')
+    searches[0].says([0, 1])
+    pick('work')
+    expect(results()).toBeNull()
+    expect(spinner()).toBeTruthy()
   })
 
   it('show the range and no more when nothing matches', async () => {

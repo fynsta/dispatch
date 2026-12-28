@@ -94,9 +94,9 @@ phone's calendar shows the plan without Dispatch on it.
    last days, the last months or between two dates: how many, the average a week and a month, a bar for each month and
    each weekday, and the events themselves. It reads the range once through `GET /api/occurrences` and counts in the
    window, so typing costs no request. The titles are matched in a worker
-   ([matchingTitles.ts](../ui/src/calendar/matchingTitles.ts)), which is ended after a second: a pattern that
-   backtracks without end is said to take too long. A title is read to 300 characters. Not counted: canceled and
-   declined events, hidden calendars, and what starts before the range.
+   ([matchingTitles.ts](../ui/src/calendar/matchingTitles.ts)), which is ended a second after the
+   matching began: a pattern that backtracks without end is said to take too long. A title is read to 300 characters.
+   Not counted: canceled and declined events, hidden calendars, and what starts before the range.
 5. **AI.** Plan my day, a weekly review, with the key Settings → AI already holds.
 
 ## Open questions

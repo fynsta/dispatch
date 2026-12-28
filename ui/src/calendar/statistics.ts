@@ -3,28 +3,13 @@ import { DAY_MS, addDays, addMonths, dayOf, isDay, shiftedBy } from '../../../se
 export type Asked = { days?: number; months?: number; from?: string; to?: string; sinceFirst?: boolean }
 type Range = { start: Date; end: Date }
 type Counted = { startMs: number }
-export type Search = { term: string; titles: string[] }
 
 export const DAYS_ASKED = 365
 export const MOST_DAYS = 36_500
 export const MOST_MONTHS = 1200
 const DAYS_A_WEEK = 7
 const DAYS_A_MONTH = 30.44
-const LONGEST_TITLE = 300
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0]
-
-export function patternOf(term: string) {
-  try {
-    return new RegExp(term, 'iu')
-  } catch {
-    return null
-  }
-}
-
-export function matchingTitles({ term, titles }: Search) {
-  const pattern = patternOf(term)
-  return pattern ? [...titles.keys()].filter((at) => pattern.test(titles[at].slice(0, LONGEST_TITLE))) : []
-}
 
 const onTheWall = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds())
 
