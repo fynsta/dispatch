@@ -26,7 +26,9 @@ export function listed<F extends { id: string }>(list: F[], ruleIn: (filter: F) 
 }
 
 export type Message = Summary & { cc?: Person[]; attachment?: boolean }
-export type Marks = { [accountId: string]: { uidvalidity: string; uid: number } }
+export type Unfiled = { uid: number; forwarded: string[] }
+type Mark = { uidvalidity: string; uid: number; unfiled?: Unfiled[] }
+export type Marks = { [accountId: string]: Mark }
 
 export const localRules = (): { [accountId: string]: Rule[] } => readData('rules.json', {})
 export const saveLocalRules = (rules: { [accountId: string]: Rule[] }) => writeData('rules.json', rules)
@@ -67,10 +69,25 @@ export function filings<M extends Message>(account: Account, messages: M[]) {
     : []
 }
 
-export function ran(account: Account, uidvalidity: string, messages: { uid: number }[]) {
-  const uid = Math.max(0, ...messages.map((m) => m.uid))
-  const marks = rulesRun()
-  const mark = marks[account.id]
-  if (mark && mark.uidvalidity === uidvalidity && mark.uid >= uid) return
-  saveRulesRun({ ...marks, [account.id]: { uidvalidity, uid } })
+function markIn(account: Account, uidvalidity: string): Mark | undefined {
+  const mark = rulesRun()[account.id]
+  return mark?.uidvalidity === uidvalidity ? mark : undefined
+}
+
+export function notYetForwarded(account: Account, uidvalidity: string, uid: number, forwards: string[]) {
+  const mark = markIn(account, uidvalidity)
+  const unfiled = mark?.unfiled?.find((u) => u.uid === uid)
+  if (unfiled) return forwards.filter((to) => !unfiled.forwarded.includes(to))
+  return mark && uid <= mark.uid ? [] : forwards
+}
+
+export function ran(account: Account, uidvalidity: string, messages: { uid: number }[], left: Unfiled[] = []) {
+  const mark = markIn(account, uidvalidity)
+  const before = mark?.unfiled ?? []
+  const uids = messages.map((m) => m.uid)
+  const unfiled = [
+    ...before.filter((u) => !uids.includes(u.uid)),
+    ...left.map(({ uid, forwarded }) => ({ uid, forwarded: [...(before.find((u) => u.uid === uid)?.forwarded ?? []), ...forwarded] })),
+  ]
+  saveRulesRun({ ...rulesRun(), [account.id]: { uidvalidity, uid: Math.max(mark?.uid ?? 0, ...uids), ...(unfiled.length && { unfiled }) } })
 }

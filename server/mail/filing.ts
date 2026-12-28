@@ -6,7 +6,10 @@ import { original } from './messages.ts'
 import * as mute from './mute.ts'
 import * as rules from './rules.ts'
 import { compose, deliver } from './send.ts'
+import { failureOf } from './sending.ts'
 import { prefixed } from './subjects.ts'
+import * as reach from '../net/reach.ts'
+import { inTurns } from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import type { To } from './outboxActions.ts'
 
@@ -20,52 +23,84 @@ async function forwardCopy(account: Account, message: { uid: number; subject?: s
   await deliver(account, raw, { from: account.email, recipients: [to], toSent: false })
 }
 
-async function forward<M extends { uid: number; subject?: string | null }>(account: Account, filings: Filing<M>[]) {
-  for (const { message, forwards = [] } of filings) {
-    for (const to of forwards) await forwardCopy(account, message, to).catch((error) => log.warn('filing: could not forward new mail', { account: account.id, error }))
-  }
-}
+const canPass = (error: unknown) => reach.unreachable(error) || reach.refusedForNow(error)
+const surelyNotSent = (error: unknown) => failureOf(error) === 'later'
 
-async function fileAs<M extends { uid: number; messageId?: string | null; subject?: string | null }>(account: Account, filings: Filing<M>[]): Promise<M[]> {
+async function fileAs<M extends { uid: number; messageId?: string | null; subject?: string | null }>(account: Account, filings: Filing<M>[]): Promise<{ moved: M[]; unfiled: rules.Unfiled[] }> {
   const acting = filings.filter((f) => f.flags.length || f.to || f.forwards?.length)
-  if (!acting.length) return []
-  await changes.refresh(account, 'INBOX')
-  await forward(account, acting)
-  const flagged = Map.groupBy(acting.flatMap((f) => f.flags.map((flag) => ({ flag, uid: f.message.uid }))), (f) => f.flag)
-  for (const [flag, list] of flagged) await changes.setFlag(account, 'INBOX', list.map((f) => f.uid), flag, true)
-  const left: M[] = []
-  for (const list of Map.groupBy(acting.filter((f) => f.to), (f) => JSON.stringify(f.to)).values()) {
+  if (!acting.length) return { moved: [], unfiled: [] }
+  const moved: M[] = []
+  const forwarded = new Map<M, string[]>()
+  const waiting = new Set<M>()
+  const ready = () => acting.filter((f) => !waiting.has(f.message))
+  async function attempt(what: string, messages: M[], step: () => Promise<unknown>, mayRetry: (error: unknown) => boolean = canPass) {
     try {
-      await changes.move(account, 'INBOX', list.map(({ message: m }) => ({ uid: m.uid, messageId: m.messageId })), list[0].to as To)
-      left.push(...list.map((f) => f.message))
+      await step()
     } catch (error) {
-      log.warn('filing: could not move new mail', { account: account.id, error })
+      log.warn(`filing: could not ${what} new mail`, { account: account.id, error })
+      if (!mayRetry(error)) return
+      for (const message of messages) waiting.add(message)
     }
   }
-  return left
+
+  await attempt('look for', acting.map((f) => f.message), () => changes.refresh(account, 'INBOX'), () => true)
+  for (const { message, forwards = [] } of ready()) {
+    for (const to of forwards) {
+      if (waiting.has(message)) break
+      await attempt('forward', [message], () => forwardCopy(account, message, to), surelyNotSent)
+      if (!waiting.has(message)) forwarded.set(message, [...(forwarded.get(message) ?? []), to])
+    }
+  }
+  for (const [flag, list] of Map.groupBy(ready().flatMap((f) => f.flags.map((flag) => ({ flag, message: f.message }))), (f) => f.flag)) {
+    const messages = list.map((f) => f.message)
+    await attempt('mark', messages, () => changes.setFlag(account, 'INBOX', messages.map((m) => m.uid), flag, true))
+  }
+  for (const list of Map.groupBy(ready().filter((f) => f.to), (f) => JSON.stringify(f.to)).values()) {
+    const messages = list.map((f) => f.message)
+    await attempt('move', messages, async () => {
+      await changes.move(account, 'INBOX', messages.map(({ uid, messageId }) => ({ uid, messageId })), list[0].to as To)
+      moved.push(...messages)
+    })
+  }
+  return { moved, unfiled: [...waiting].map((m) => ({ uid: m.uid, forwarded: forwarded.get(m) ?? [] })) }
 }
 
-export async function file<M extends rules.Message>(account: Account, messages: M[]) {
+async function fileArrived<M extends rules.Message>(account: Account, messages: M[], uidvalidity: string) {
   const muting = mute.filings(account, messages)
-  const filtered = rules.filings(account, messages.filter((m) => !muting.some((f) => f.message === m)))
-  const left = await fileAs(account, [...muting, ...filtered])
-  if (!left.length) return messages
-  log.info('filing: filed new mail', { account: account.id, messages: messages.length, moved: left.length })
-  return messages.filter((m) => !left.includes(m))
+  const filtered = rules
+    .filings(account, messages.filter((m) => !muting.some((f) => f.message === m)))
+    .map((f) => ({ ...f, forwards: rules.notYetForwarded(account, uidvalidity, f.message.uid, f.forwards) }))
+  const { moved, unfiled } = await fileAs(account, [...muting, ...filtered])
+  rules.ran(account, uidvalidity, messages, unfiled)
+  if (moved.length) log.info('filing: filed new mail', { account: account.id, messages: messages.length, moved: moved.length })
+  return { staying: messages.filter((m) => !moved.includes(m)), finished: !unfiled.length }
 }
 
-export async function sweep(account: Account) {
-  let count = 0
+async function sweepInbox(account: Account) {
+  let moved = 0
+  let finished = true
   for (const entry of mute.muted().filter((e) => e.accountId === account.id)) {
     const found: mute.Arrived[] = await (entry.list ? finding.inList(account, 'INBOX', entry.list) : finding.inConversation(account, 'INBOX', entry))
-    count += (await fileAs(account, mute.filings(account, found))).length
+    const filed = await fileAs(account, mute.filings(account, found))
+    moved += filed.moved.length
+    finished &&= !filed.unfiled.length
   }
-  if (!rules.hasFilters(account)) return count
   const mark = rules.rulesRun()[account.id]
-  const { uidvalidity, uidNext, messages } = await finding.arrivedSince(account, mark?.uidvalidity, mark?.uid)
-  if (!mark || mark.uidvalidity !== uidvalidity) return (rules.saveRulesRun({ ...rules.rulesRun(), [account.id]: { uidvalidity, uid: uidNext - 1 } }), count)
-  if (!messages.length) return count
-  const left = await file(account, messages)
-  rules.ran(account, uidvalidity, messages)
-  return count + messages.length - left.length
+  const unfiled = mark?.unfiled ?? []
+  if (!rules.hasFilters(account) && !unfiled.length) return { moved, finished }
+  const { uidvalidity, uidNext, messages } = await finding.arrivedSince(account, mark?.uidvalidity, Math.min(mark?.uid ?? 0, ...unfiled.map((u) => u.uid - 1)))
+  if (!mark || mark.uidvalidity !== uidvalidity) {
+    rules.saveRulesRun({ ...rules.rulesRun(), [account.id]: { uidvalidity, uid: uidNext - 1 } })
+    return { moved, finished }
+  }
+  rules.ran(account, uidvalidity, unfiled.filter((u) => !messages.some((m) => m.uid === u.uid)))
+  const due = messages.filter((m) => m.uid > mark.uid || unfiled.some((u) => u.uid === m.uid))
+  const filed = await fileArrived(account, due, uidvalidity)
+  return { moved: moved + due.length - filed.staying.length, finished: finished && filed.finished }
 }
+
+const inTurn = inTurns()
+
+export const file = <M extends rules.Message>(account: Account, messages: M[], uidvalidity: string) => inTurn(account.id, () => fileArrived(account, messages, uidvalidity))
+
+export const sweep = (account: Account) => inTurn(account.id, () => sweepInbox(account))

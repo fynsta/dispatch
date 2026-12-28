@@ -3,6 +3,7 @@ import libmime from 'libmime'
 import type { FetchMessageObject } from 'imapflow'
 import type { Item, Resaved } from '../api/mail.ts'
 import { refusal } from '../refusal.ts'
+import { inTurns } from '../scheduler.ts'
 import { messageIdIn } from '../text/mime.ts'
 import { size } from '../text/sizes.ts'
 import { locale, t } from '../text/words.ts'
@@ -67,16 +68,10 @@ function current(item: Item): Item {
   return next ? current(next) : item
 }
 
-const turns: Map<string, Promise<unknown>> = new Map()
-
-function inTurn<T>(account: MailAccount, work: () => Promise<T>): Promise<T> {
-  const turn = (turns.get(account.id) ?? Promise.resolve()).then(work)
-  turns.set(account.id, turn.catch(() => {}))
-  return turn
-}
+const inTurn = inTurns()
 
 export const deleteFiles = (account: MailAccount, item: Item, at: number[]): Promise<Resaved> =>
-  inTurn(account, async () => {
+  inTurn(account.id, async () => {
     const { folder, uid, messageId } = await onServer(account, current(item))
     await refuseWhereKept(account, folder)
     const found = await inMailbox(account, folder, (client) => fetchUid(client, uid, WHOLE))
@@ -100,7 +95,7 @@ export const deleteFiles = (account: MailAccount, item: Item, at: number[]): Pro
 const trash = (account: MailAccount, { folder, uid, messageId }: Omit<Item, 'accountId'>) => outbox.move(account, folder, [{ uid, messageId }], { role: 'trash' })
 
 export const undeleteFiles = (account: MailAccount, { original, copy }: Resaved): Promise<void> =>
-  inTurn(account, async () => {
+  inTurn(account.id, async () => {
     const replaced = current(copy)
     const restored = await outbox.restore(account, original)
     if (!restored) throw refusal(409, t('That can’t be undone.'))

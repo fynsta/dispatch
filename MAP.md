@@ -19,7 +19,7 @@ Use these rather than writing another:
 
 - Keyboard shortcuts: listed once in `server/keys.ts` (ids, places, default keys); what each does is in
   `ui/src/app/actions.ts` by the same id, which keys, the palette and the menu bar look up.
-- Loops and timers: `server/scheduler.ts` (`every`, `after`, `retrying`, `pause`), never `setInterval` or `setTimeout`, which `npm run typecheck` refuses (`scripts/checks/timers.mjs`).
+- Loops and timers: `server/scheduler.ts` (`every`, `after`, `retrying`, `pause`), never `setInterval` or `setTimeout`, which `npm run typecheck` refuses (`scripts/checks/timers.mjs`); work that must not overlap for one account: its `inTurns`.
 - Changes made to the copy first and sent to a server later: `server/queue.ts`, each area's in a `waitingTable` of its
   store (docs/COPY-FIRST.md).
 - SQLite files: `server/store.ts` (`lazyStore`, `inTransaction`); JSON files in the data folder: `server/wholeFile.ts`.

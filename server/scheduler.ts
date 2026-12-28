@@ -75,6 +75,15 @@ export function oneAtATime<T>(fn: () => Promise<T>): () => Promise<T> {
   }
 }
 
+export function inTurns() {
+  const turns: Map<string, Promise<unknown>> = new Map()
+  return <T>(key: string, work: () => Promise<T>): Promise<T> => {
+    const turn = (turns.get(key) ?? Promise.resolve()).then(work)
+    turns.set(key, turn.catch(() => {}))
+    return turn
+  }
+}
+
 export function pool(atOnce: number) {
   let busy = 0
   const waiting: (() => void)[] = []

@@ -1,4 +1,5 @@
-import { listAccounts, type Account } from './accounts/accounts.ts'
+import { findAccount, listAccounts, type Account } from './accounts/accounts.ts'
+import * as scheduler from './scheduler.ts'
 import { onForget, onSignedInAgain } from './forget.ts'
 import { settings } from './settings.ts'
 import * as identities from './mail/identities.ts'
@@ -46,6 +47,8 @@ onMoved(({ items, to }) => {
 
 const synced = new Set<string>()
 const swept = new Set<string>()
+const sweeps = new Map<string, scheduler.Loop>()
+const SWEEP_AGAIN = 5 * MINUTE_MS
 onSignedInAgain((accountId) => synced.delete(accountId))
 onForget((accountId) => (synced.delete(accountId), swept.delete(accountId)))
 
@@ -100,6 +103,23 @@ export function startArrivals({
     schedule.answered(account, messages)
   }
 
+  async function sweep(account: Account) {
+    const { moved, finished } = await filing.sweep(account).catch((error) => (log.warn('filing: could not file mail left in the inbox', { account: account.id, error }), { moved: 0, finished: false }))
+    if (moved) {
+      log.info('filing: filed mail left in the inbox', { account: account.id, moved })
+      mailChanged(account.id)
+    }
+    if (!finished) sweepLater(account.id)
+  }
+
+  function sweepLater(accountId: string) {
+    if (sweeps.get(accountId)?.running) return
+    sweeps.set(accountId, scheduler.after(SWEEP_AGAIN, () => {
+      const account = findAccount(accountId)
+      if (account && !linked()) void sweep(account)
+    }))
+  }
+
   const watchAll = () =>
     listAccounts().forEach((account: Account) => {
       if (!synced.has(account.id)) (synced.add(account.id), sync.everyFolder(account))
@@ -112,18 +132,15 @@ export function startArrivals({
           await announce(account, staying, { late })
           return staying
         }
-        const messages = await filing.file(account, arrived).catch((error) => (log.warn('filing: could not file new mail', { account: account.id, error }), arrived))
-        rules.ran(account, uidvalidity, arrived)
-        await announce(account, messages, { late })
-        if (!messages.length && arrived.length) broadcast({ type: 'mail', accountId: account.id })
-        return messages
+        const { staying, finished } = await filing.file(account, arrived, uidvalidity).catch((error) => (log.warn('filing: could not file new mail', { account: account.id, error }), { staying: arrived, finished: false }))
+        if (!finished) sweepLater(account.id)
+        await announce(account, staying, { late })
+        if (!staying.length && arrived.length) broadcast({ type: 'mail', accountId: account.id })
+        return staying
       }, changed)
       if (swept.has(account.id) || linked()) return
       swept.add(account.id)
-      filing
-        .sweep(account)
-        .then((count) => count && (log.info('filing: filed mail that came while Dispatch was closed', { account: account.id, count }), mailChanged(account.id)))
-        .catch((error) => (log.warn('filing: could not file mail that came while Dispatch was closed', { account: account.id, error }), swept.delete(account.id)))
+      void sweep(account)
     })
 
   async function mailAction(conversation: Conversation, action: string) {
