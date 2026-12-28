@@ -1,6 +1,7 @@
-import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Palette, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { below, useContextMenu } from '../components/ContextMenu'
+import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Palette, Paperclip, Repeat, Sun, Users, Video, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { classes } from '../classes'
+import { useContextMenu } from '../components/ContextMenu'
 import { useCalled } from '../useCalled'
 import { AddressInput } from '../compose/AddressInput'
 import { NotesEditor } from '../compose/NotesEditor'
@@ -14,11 +15,10 @@ import { spanText } from '../times'
 import { composingKey, keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
 import { calendarName, meetingName, ownedEventStyle } from './calendar'
-import { instantIn, wallOf } from '../dates'
+import { wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
-import { endOf, withoutEnd } from '../../../server/calendar/rrule.ts'
-import { changes, draftFrom, endKept, fieldsOf, KEPT, meetingLinkOf, rezoned, type Fields } from './editorFields'
+import { changes, draftFrom, endsAt, fieldsOf, KEPT, problemWith, rezoned, startingOn, startsAt, type Fields } from './editorFields'
 import { peopleOnLine } from '../../../server/text/addresses.ts'
 import { colorCommands, defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
@@ -31,8 +31,8 @@ import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarEvent, CalendarInfo, EventColor, EventDraft } from '../../../server/api/calendar.ts'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
-import { addDays, dayKey, dayOf, daysBetween, msOf, nextDay } from '../../../server/text/dates.ts'
-import { providerOf } from '../../../server/mail/providers.ts'
+import { dayOf, nextDay } from '../../../server/text/dates.ts'
+import { providerOf, type MailProvider } from '../../../server/mail/providers.ts'
 
 const REMINDERS: [number, string][] = [
   [0, phrase('When it starts')],
@@ -79,44 +79,31 @@ export function EventEditor({
   const [otherDay, setOtherDay] = useState(false)
   const title = useRef<HTMLInputElement>(null)
   useEffect(() => void title.current?.focus(), [])
-  const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (setFields((f) => ({ ...f, [key]: value })), setError(null))
+  const change = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))
   const calendar = calendars.find((c) => c.id === fields.calendar)
   const account = accounts.find((a) => a.id === calendar?.source)
   const provider = account && providerOf(account)
-  const company = provider?.company
   const guests = useMemo(() => peopleOnLine(fields.guests), [fields.guests])
-  const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
-  const maker = provider?.meetings
+  const { clock } = useGuestClocks(guests, startsAt(fields), fields.zone)
   const made = event?.meeting && !initial.link && !event.location.includes(event.meeting) ? event.meeting : null
-  const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
+  const files = useEventFiles(account, fields.files, (files) => change({ files }))
   const [offered, setOffered] = useState<EventColor[]>([])
   useCalled('GET /api/calendars/:id/colors', fields.calendar ? [{ id: fields.calendar }] : null, [fields.calendar], (found) => {
     setOffered(found)
-    if (fields.calendar !== initial.calendar && !found.some((c) => c.color === fields.color?.color)) set('color', null)
+    if (fields.calendar !== initial.calendar && !found.some((c) => c.color === fields.color?.color)) change({ color: null })
   })
   const colorMenu = useContextMenu()
-  const pickColor = (e: MouseEvent<HTMLButtonElement>) => {
-    colorMenu.openAt(below(e.currentTarget), colorCommands(offered, '', (c) => set('color', c && { id: c.id, color: c.color })))
-  }
-  const [picking, setPicking] = useState(false)
-  const changeRepeat = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))
-  const pickRepeat = (rule: string | null) => {
-    const end = rule && endOf(rule)
-    changeRepeat({ repeat: rule ? withoutEnd(rule) : '', ...(end && ('count' in end ? { ends: 'after', count: end.count } : { ends: 'on', until: end.until })) })
-  }
+  const [pickingRepeat, setPickingRepeat] = useState(false)
 
   function save(e?: FormEvent) {
     e?.preventDefault()
     if (busy || files.uploading) return
-    if (!fields.calendar) return setError(t('Pick a calendar for the event.'))
-    if (fields.link.trim() && !meetingLinkOf(fields.link)) return setError(t('The meeting link is not a web address.'))
+    const problem = problemWith(fields)
+    if (problem) return setError(problem)
     const after = draftFrom(fields)
-    if (msOf(after.end) < msOf(after.start)) return setError(t('The event ends before it starts.'))
-    if (fields.repeat && fields.repeat !== KEPT && fields.ends === 'on' && fields.until < fields.startDate) return setError(t('It stops repeating before it starts.'))
-    const calendar = fields.calendar
     run(async () => {
-      await onSave(calendar, after, changes(draftFrom(initial), after))
-      remember(calendar)
+      await onSave(fields.calendar, after, changes(draftFrom(initial), after))
+      remember(fields.calendar)
       onClose()
     })
   }
@@ -130,56 +117,29 @@ export function EventEditor({
     e.stopPropagation()
   }
 
-  function setStart(date: string, time: string) {
-    const end = wallOf(endKept(instantIn(date, time, fields.zone), instantIn(fields.startDate, fields.startTime, fields.zone), instantIn(fields.endDate, fields.endTime, fields.endZone)), fields.endZone)
-    const days = daysBetween(dayOf(fields.startDate), dayOf(fields.endDate))
-    setFields((f) => ({
-      ...f,
-      startDate: date,
-      startTime: time,
-      ...(f.allDay
-        ? {
-            endDate: dayKey(addDays(dayOf(date), Math.max(0, days))),
-          }
-        : { endDate: end.date, endTime: end.time }),
-    }))
-  }
+  const setStart = ({ date = fields.startDate, time = fields.startTime }) => change(startingOn(fields, date, time))
+  const setZones = (zone: string, endZone: string) => change(rezoned(fields, zone, endZone))
 
   const shownAsOneDay = !otherDay && fields.endDate === fields.startDate
 
-  function setEndTime(time: string) {
-    const overnight = shownAsOneDay && time < fields.startTime
-    setFields((f) => ({ ...f, endTime: time, ...(overnight && { endDate: nextDay(f.startDate) }) }))
-    setError(null)
+  function setEndTime(endTime: string) {
+    const overnight = shownAsOneDay && endTime < fields.startTime
+    change({ endTime, ...(overnight && { endDate: nextDay(fields.startDate) }) })
   }
 
-  const row = (icon: ReactNode, control: ReactNode, className = '') => (
-    <div className={`event-row ${className}`.trim()}>
-      <span className="event-row-icon" aria-hidden>
-        {icon}
-      </span>
-      <div className="event-row-field">{control}</div>
-    </div>
-  )
-  const choices = fields.allDay ? DAY_REMINDERS : REMINDERS
-  const reminderChoices = (minutes: number): [number, string][] =>
-    choices.some(([m]) => m === minutes)
-      ? choices
-      : [...choices, [minutes, minutes < 0 ? tn(-minutes, '{n} minute after it starts', '{n} minutes after it starts') : tn(minutes, '{n} minute before', '{n} minutes before')]]
-  const allDay = (on: boolean) => {
-    set('allDay', on)
-    if (fields.reminders.join() === defaultReminders(!on).join()) set('reminders', defaultReminders(on))
+  function setAllDay(allDay: boolean) {
+    const untouched = fields.reminders.join() === defaultReminders(fields.allDay).join()
+    change({ allDay, ...(untouched && { reminders: defaultReminders(allDay) }) })
   }
-  const setReminder = (i: number, minutes: number) => set('reminders', fields.reminders.map((m, j) => (j === i ? minutes : m)))
-  const addReminder = () => set('reminders', [...fields.reminders, choices.find(([m]) => !fields.reminders.includes(m))?.[0] ?? choices[0][0]])
 
+  const heading = event || replacing ? t('Edit event') : t('New event')
   return (
     <>
     <Dialog
       as="form"
       high
       className="sheet event-editor"
-      label={event || replacing ? t('Edit event') : t('New event')}
+      label={heading}
       style={ownedEventStyle({ color: fields.color?.color ?? null }, calendar, accounts)}
       onClose={onClose}
       onKeyDown={onKeyDown}
@@ -187,10 +147,10 @@ export function EventEditor({
       {...files.drop}
     >
       <div className="event-editor-head">
-        <span className="caps-label">{event || replacing ? t('Edit event') : t('New event')}</span>
+        <span className="caps-label">{heading}</span>
         <label className="event-calendar-pick" title={t('Calendar')}>
           <span className="calendar-dot" />
-          <select aria-label={t('Calendar')} value={fields.calendar} disabled={!moves} onChange={(e) => set('calendar', e.target.value)}>
+          <select aria-label={t('Calendar')} value={fields.calendar} disabled={!moves} onChange={(e) => change({ calendar: e.target.value })}>
             {(moves ? writable : calendars.filter((c) => c.id === event?.calendar)).map((c) => (
               <option key={c.id} value={c.id}>
                 {calendarName(c, accounts)}
@@ -200,7 +160,14 @@ export function EventEditor({
           {moves && <ChevronDown size={13} />}
         </label>
         {offered.length > 0 && (
-          <button type="button" className="event-color-pick" title={t('Color')} aria-label={t('Color')} aria-haspopup="menu" onClick={pickColor}>
+          <button
+            type="button"
+            className="event-color-pick"
+            title={t('Color')}
+            aria-label={t('Color')}
+            aria-haspopup="menu"
+            onClick={(e) => colorMenu.open(e, colorCommands(offered, '', (c) => change({ color: c && { id: c.id, color: c.color } })))}
+          >
             <Palette size={15} />
           </button>
         )}
@@ -212,132 +179,94 @@ export function EventEditor({
         </p>
       )}
       {content ? (
-        <input ref={title} className="event-title-input" aria-label={t('Title')} placeholder={t('Add a title')} value={fields.summary} onChange={(e) => set('summary', e.target.value)} />
+        <input ref={title} className="event-title-input" aria-label={t('Title')} placeholder={t('Add a title')} value={fields.summary} onChange={(e) => change({ summary: e.target.value })} />
       ) : (
         <h2 className="event-title-input">{fields.summary || t('Untitled event')}</h2>
       )}
 
-      {!content && event && row(<Clock size={16} />, <p>{spanText(event)}</p>)}
-      {content && row(
-        <Clock size={16} />,
+      {content ? (
         <>
-          <div className="event-when-line">
-            <DatePicker label={t('Start date')} value={fields.startDate} onChange={(day) => setStart(day, fields.startTime)} />
-            {!fields.allDay && (
-              <span className="event-when-time">
-                <TimePicker label={t('Start time')} value={fields.startTime} onChange={(time) => setStart(fields.startDate, time)} />
-                {fields.endZone !== fields.zone && <ZonePicker label={t('Start time zone')} value={fields.zone} onChange={(zone) => setFields((f) => rezoned(f, zone, f.endZone))} />}
-              </span>
-            )}
-            <span className="event-when-to">–</span>
-            {(fields.allDay || !shownAsOneDay) && (
-              <DatePicker label={t('End date')} value={fields.endDate} min={fields.startDate} onChange={(day) => set('endDate', day)} />
-            )}
-            {!fields.allDay && (
-              <span className="event-when-time">
-                <TimePicker label={t('End time')} value={fields.endTime} onChange={setEndTime} />
-                {fields.endZone === fields.zone ? (
-                  <ZonePicker label={t('Time zone')} value={fields.zone} onChange={(zone) => setFields((f) => rezoned(f, zone, zone))} />
-                ) : (
-                  <ZonePicker label={t('End time zone')} value={fields.endZone} onChange={(zone) => setFields((f) => rezoned(f, f.zone, zone))} />
-                )}
-              </span>
-            )}
-          </div>
-        </>,
-        'event-row-when',
+          <EventRow icon={Clock} className="event-row-when">
+            <div className="event-when-line">
+              <DatePicker label={t('Start date')} value={fields.startDate} onChange={(date) => setStart({ date })} />
+              {!fields.allDay && (
+                <span className="event-when-time">
+                  <TimePicker label={t('Start time')} value={fields.startTime} onChange={(time) => setStart({ time })} />
+                  {fields.endZone !== fields.zone && <ZonePicker label={t('Start time zone')} value={fields.zone} onChange={(zone) => setZones(zone, fields.endZone)} />}
+                </span>
+              )}
+              <span className="event-when-to">–</span>
+              {(fields.allDay || !shownAsOneDay) && <DatePicker label={t('End date')} value={fields.endDate} min={fields.startDate} onChange={(endDate) => change({ endDate })} />}
+              {!fields.allDay && (
+                <span className="event-when-time">
+                  <TimePicker label={t('End time')} value={fields.endTime} onChange={setEndTime} />
+                  {fields.endZone === fields.zone ? (
+                    <ZonePicker label={t('Time zone')} value={fields.zone} onChange={(zone) => setZones(zone, zone)} />
+                  ) : (
+                    <ZonePicker label={t('End time zone')} value={fields.endZone} onChange={(zone) => setZones(fields.zone, zone)} />
+                  )}
+                </span>
+              )}
+            </div>
+          </EventRow>
+          <EventRow icon={Sun}>
+            <div className="event-allday">
+              <Switch label={t('All day')} checked={fields.allDay} onChange={setAllDay} />
+              {!fields.allDay && shownAsOneDay && (
+                <button type="button" className="link" onClick={() => setOtherDay(true)}>
+                  {t('Ends another day')}
+                </button>
+              )}
+            </div>
+          </EventRow>
+          <EventRow icon={Repeat} className="event-row-repeat">
+            <RepeatField fields={fields} onChange={change} onPick={() => setPickingRepeat(true)} />
+          </EventRow>
+          <EventRow icon={MapPin}>
+            <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(location) => change({ location })} />
+          </EventRow>
+        </>
+      ) : (
+        event && (
+          <EventRow icon={Clock}>
+            <p>{spanText(event)}</p>
+          </EventRow>
+        )
       )}
-      {content && row(
-        <Sun size={16} />,
-        <div className="event-allday">
-          <Switch label={t('All day')} checked={fields.allDay} onChange={allDay} />
-          {!fields.allDay && shownAsOneDay && (
-            <button type="button" className="link" onClick={() => setOtherDay(true)}>
-              {t('Ends another day')}
-            </button>
+      {invites && (
+        <EventRow icon={Users}>
+          <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(guests) => change({ guests })} aside={fields.allDay ? undefined : clock} />
+          {account && provider?.company && !fields.allDay && guests.length > 0 && (
+            <GuestTimes
+              calendar={fields.calendar}
+              account={account}
+              guests={guests}
+              start={startsAt(fields)}
+              end={endsAt(fields)}
+              uid={event?.uid}
+              onMove={(at) => setStart(wallOf(at, fields.zone))}
+            />
           )}
-        </div>,
+        </EventRow>
       )}
-      {content && row(<Repeat size={16} />, <RepeatField fields={fields} onChange={changeRepeat} onPick={() => setPicking(true)} />, 'event-row-repeat')}
-      {content && row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
-      {invites &&
-        row(
-          <Users size={16} />,
-          <>
-            <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} aside={fields.allDay ? undefined : clock} />
-            {account && company && !fields.allDay && guests.length > 0 && (
-              <GuestTimes
-                calendar={fields.calendar}
-                account={account}
-                guests={guests}
-                start={instantIn(fields.startDate, fields.startTime, fields.zone)}
-                end={instantIn(fields.endDate, fields.endTime, fields.endZone)}
-                uid={event?.uid}
-                onMove={(at) => {
-                  const wall = wallOf(at, fields.zone)
-                  setStart(wall.date, wall.time)
-                }}
-              />
-            )}
-          </>,
-        )}
-      {content && row(
-        <Video size={16} />,
-        made ? (
-          <p className="event-made-link">
-            <a href={made} target="_blank" rel="noreferrer">
-              {meetingName(made)}
-            </a>
-            {company && <span className="muted"> · {t('made by {company}', { company })}</span>}
-          </p>
-        ) : fields.meeting ? (
-          <p className="event-made-link">
-            {t('A {meeting} link is made with the event.', { meeting: maker! })}{' '}
-            <button type="button" className="link" onClick={() => set('meeting', false)}>
-              {t('Don’t')}
-            </button>
-          </p>
-        ) : (
-          <>
-            <input inputMode="url" spellCheck={false} aria-label={t('Meeting link')} placeholder={t('Add a Zoom, Teams or Meet link')} value={fields.link} onChange={(e) => set('link', e.target.value)} />
-            {maker && !fields.link.trim() && (
-              <button type="button" className="link event-make-link" onClick={() => set('meeting', true)}>
-                {t('Or make a {meeting} link', { meeting: maker })}
-              </button>
-            )}
-          </>
-        ),
+      {content && (
+        <EventRow icon={Video}>
+          <MeetingField fields={fields} made={made} provider={provider} onChange={change} />
+        </EventRow>
       )}
-      {row(
-        <Bell size={16} />,
-        <div className="event-reminders">
-          {fields.reminders.map((minutes, i) => (
-            <span key={i} className="event-reminder">
-              <select aria-label={t('Reminder {n}', { n: i + 1 })} value={String(minutes)} onChange={(e) => setReminder(i, Number(e.target.value))}>
-                {reminderChoices(minutes).map(([m, label]) => (
-                  <option key={m} value={String(m)}>
-                    {t(label)}
-                  </option>
-                ))}
-              </select>
-              <Action className="small" icon={<X size={14} />} label={t('Remove reminder {n}', { n: i + 1 })} tip={t('Remove')} onClick={() => set('reminders', fields.reminders.filter((_, j) => j !== i))} />
-            </span>
-          ))}
-          {!fields.reminders.length && <span className="muted">{t('No reminder')}</span>}
-          {fields.reminders.length < MOST_REMINDERS && (
-            <button type="button" className="link" onClick={addReminder}>
-              {fields.reminders.length ? t('Add another') : t('Add a reminder')}
-            </button>
-          )}
-          {keptBy(calendar?.reminders, fields.reminders).ours.length > 0 && (
-            <p className="muted small event-reminders-note">
-              {company === 'Google' ? t('Google keeps only reminders before an event starts.') : t('Outlook keeps only one reminder.')}
-            </p>
-          )}
-        </div>,
+      <EventRow icon={Bell}>
+        <RemindersField fields={fields} most={calendar?.reminders} provider={provider} onChange={change} />
+      </EventRow>
+      {content && (
+        <EventRow icon={AlignLeft} className="event-row-notes">
+          <NotesEditor value={fields.description} onChange={(description) => change({ description })} />
+        </EventRow>
       )}
-      {content && row(<AlignLeft size={16} />, <NotesEditor value={fields.description} onChange={(notes) => set('description', notes)} />, 'event-row-notes')}
-      {content && files.shown && row(<Paperclip size={16} />, files.field, 'event-row-files')}
+      {content && files.shown && (
+        <EventRow icon={Paperclip} className="event-row-files">
+          {files.field}
+        </EventRow>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -352,12 +281,98 @@ export function EventEditor({
         </button>
       </div>
     </Dialog>
-    {picking && <RepeatPicker title={fields.summary || t('Untitled event')} start={dayOf(fields.startDate)} rule={fields.repeat === KEPT ? null : fields.repeat || null} onPick={pickRepeat} onClose={() => setPicking(false)} />}
+    {pickingRepeat && (
+      <RepeatPicker
+        title={fields.summary || t('Untitled event')}
+        start={dayOf(fields.startDate)}
+        rule={fields.repeat === KEPT ? null : fields.repeat || null}
+        onPick={(rule) => change({ repeat: rule ?? '' })}
+        onClose={() => setPickingRepeat(false)}
+      />
+    )}
     </>
   )
 }
 
-function RepeatField({ fields, onChange, onPick }: { fields: Fields; onChange: (changed: Partial<Fields>) => void; onPick: () => void }) {
+function EventRow({ icon: Icon, className, children }: { icon: LucideIcon; className?: string; children: ReactNode }) {
+  return (
+    <div className={classes('event-row', className)}>
+      <span className="event-row-icon" aria-hidden>
+        <Icon size={16} />
+      </span>
+      <div className="event-row-field">{children}</div>
+    </div>
+  )
+}
+
+type FieldProps = { fields: Fields; onChange: (changed: Partial<Fields>) => void }
+
+function MeetingField({ fields, made, provider, onChange }: FieldProps & { made: string | null; provider: MailProvider | undefined }) {
+  if (made)
+    return (
+      <p className="event-made-link">
+        <a href={made} target="_blank" rel="noreferrer">
+          {meetingName(made)}
+        </a>
+        {provider?.company && <span className="muted"> · {t('made by {company}', { company: provider.company })}</span>}
+      </p>
+    )
+  const meeting = provider?.meetings
+  if (meeting && fields.meeting)
+    return (
+      <p className="event-made-link">
+        {t('A {meeting} link is made with the event.', { meeting })}{' '}
+        <button type="button" className="link" onClick={() => onChange({ meeting: false })}>
+          {t('Don’t')}
+        </button>
+      </p>
+    )
+  return (
+    <>
+      <input inputMode="url" spellCheck={false} aria-label={t('Meeting link')} placeholder={t('Add a Zoom, Teams or Meet link')} value={fields.link} onChange={(e) => onChange({ link: e.target.value, meeting: false })} />
+      {meeting && !fields.link.trim() && (
+        <button type="button" className="link event-make-link" onClick={() => onChange({ meeting: true })}>
+          {t('Or make a {meeting} link', { meeting })}
+        </button>
+      )}
+    </>
+  )
+}
+
+function RemindersField({ fields: { reminders, allDay }, most, provider, onChange }: FieldProps & { most: number | undefined; provider: MailProvider | undefined }) {
+  const usual = allDay ? DAY_REMINDERS : REMINDERS
+  const isUsual = (minutes: number) => usual.some(([m]) => m === minutes)
+  const oddly = (minutes: number) => (minutes < 0 ? tn(-minutes, '{n} minute after it starts', '{n} minutes after it starts') : tn(minutes, '{n} minute before', '{n} minutes before'))
+  const free = usual.find(([m]) => !reminders.includes(m))
+  return (
+    <div className="event-reminders">
+      {reminders.map((minutes, i) => (
+        <span key={i} className="event-reminder">
+          <select aria-label={t('Reminder {n}', { n: i + 1 })} value={minutes} onChange={(e) => onChange({ reminders: reminders.with(i, Number(e.target.value)) })}>
+            {usual.map(([m, label]) => (
+              <option key={m} value={m}>
+                {t(label)}
+              </option>
+            ))}
+            {!isUsual(minutes) && <option value={minutes}>{oddly(minutes)}</option>}
+          </select>
+          <Action className="small" icon={<X size={14} />} label={t('Remove reminder {n}', { n: i + 1 })} tip={t('Remove')} onClick={() => onChange({ reminders: reminders.toSpliced(i, 1) })} />
+        </span>
+      ))}
+      {!reminders.length && <span className="muted">{t('No reminder')}</span>}
+      {free && reminders.length < MOST_REMINDERS && (
+        <button type="button" className="link" onClick={() => onChange({ reminders: [...reminders, free[0]] })}>
+          {reminders.length ? t('Add another') : t('Add a reminder')}
+        </button>
+      )}
+      {keptBy(most, reminders).ours.length > 0 && (
+        <p className="muted small event-reminders-note">{provider?.company === 'Google' ? t('Google keeps only reminders before an event starts.') : t('Outlook keeps only one reminder.')}</p>
+      )}
+    </div>
+  )
+}
+
+function RepeatField({ fields, onChange, onPick }: FieldProps & { onPick: () => void }) {
   return (
     <div className="event-repeat-line">
       <button type="button" aria-haspopup="dialog" title={t('How it repeats')} onClick={onPick}>

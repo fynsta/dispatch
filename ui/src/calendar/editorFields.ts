@@ -3,9 +3,10 @@ import { typedUrl, webUrl } from '../../../server/net/hosts.ts'
 import { instantIn, wallOf } from '../dates'
 import { endOf, withEnd, withoutEnd } from '../../../server/calendar/rrule.ts'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.ts'
-import { addDays, dayKey, hereZone, HOUR_MS, msOf, nextDay } from '../../../server/text/dates.ts'
+import { addDays, dayKey, dayOf, daysBetween, hereZone, HOUR_MS, msOf, nextDay } from '../../../server/text/dates.ts'
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 import { defaultReminders } from '../../../server/calendar/reminders.ts'
+import { t } from '../i18n'
 
 export type Fields = {
   calendar: string
@@ -34,7 +35,7 @@ export type Fields = {
 
 export const KEPT = 'kept'
 
-export function meetingLinkOf(typed: string) {
+function meetingLinkOf(typed: string) {
   const text = typedUrl(typed)
   if (!text) return null
   const url = webUrl(text)
@@ -92,10 +93,21 @@ function ruleFrom(fields: Fields) {
   return withEnd(fields.repeat, fields.ends === 'on' ? { until: fields.until } : fields.ends === 'after' ? { count: Math.max(1, Math.round(fields.count) || 1) } : null)
 }
 
+export const startsAt = (fields: Fields) => instantIn(fields.startDate, fields.startTime, fields.zone)
+export const endsAt = (fields: Fields) => instantIn(fields.endDate, fields.endTime, fields.endZone)
+
+export function problemWith(fields: Fields) {
+  if (!fields.calendar) return t('Pick a calendar for the event.')
+  if (fields.link.trim() && !meetingLinkOf(fields.link)) return t('The meeting link is not a web address.')
+  if (!fields.allDay && endsAt(fields) < startsAt(fields)) return t('The event ends before it starts.')
+  if (fields.repeat && fields.repeat !== KEPT && fields.ends === 'on' && fields.until < fields.startDate) return t('It stops repeating before it starts.')
+}
+
 export function draftFrom(fields: Fields): EventDraft {
-  const start = fields.allDay ? fields.startDate : instantIn(fields.startDate, fields.startTime, fields.zone).toISOString()
+  const start = fields.allDay ? fields.startDate : startsAt(fields).toISOString()
   const endDay = fields.endDate < fields.startDate ? fields.startDate : fields.endDate
-  const end = fields.allDay ? nextDay(endDay) :instantIn(fields.endDate, fields.endTime, fields.endZone).toISOString()
+  const end = fields.allDay ? nextDay(endDay) : endsAt(fields).toISOString()
+  const repeat = ruleFrom(fields)
   return {
     summary: fields.summary.trim(),
     location: fields.location.trim(),
@@ -108,7 +120,7 @@ export function draftFrom(fields: Fields): EventDraft {
     guests: peopleOnLine(fields.guests),
     reminders: fields.reminders,
     ...(fields.meeting && { meeting: true }),
-    ...(ruleFrom(fields) !== undefined && { repeat: ruleFrom(fields) }),
+    ...(repeat !== undefined && { repeat }),
     files: fields.files,
     ...(fields.color && { color: fields.color }),
   }
@@ -117,7 +129,7 @@ export function draftFrom(fields: Fields): EventDraft {
 export function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
   const patch: Partial<EventDraft> = {}
   for (const field of ['summary', 'location', 'description'] as const) if (before[field] !== after[field]) patch[field] = after[field]
-  if (before.start !== after.start || before.end !== after.end || before.allDay !== after.allDay || before.timeZone !== after.timeZone || before.endTimeZone !== after.endTimeZone) {
+  if ((['start', 'end', 'allDay', 'timeZone', 'endTimeZone'] as const).some((field) => before[field] !== after[field])) {
     Object.assign(patch, {
       start: after.start,
       end: after.end,
@@ -137,8 +149,17 @@ export function changes(before: EventDraft, after: EventDraft): Partial<EventDra
 
 export const endKept = (start: Date, from: Date, to: Date) => new Date(start.getTime() + Math.max(0, to.getTime() - from.getTime()))
 
-export function rezoned(fields: Fields, zone: string, endZone: string): Fields {
-  const start = wallOf(instantIn(fields.startDate, fields.startTime, fields.zone), zone)
-  const end = wallOf(instantIn(fields.endDate, fields.endTime, fields.endZone), endZone)
-  return { ...fields, zone, endZone, startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time }
+export function startingOn(fields: Fields, startDate: string, startTime: string) {
+  if (fields.allDay) {
+    const days = daysBetween(dayOf(fields.startDate), dayOf(fields.endDate))
+    return { startDate, startTime, endDate: dayKey(addDays(dayOf(startDate), Math.max(0, days))) }
+  }
+  const end = wallOf(endKept(startsAt({ ...fields, startDate, startTime }), startsAt(fields), endsAt(fields)), fields.endZone)
+  return { startDate, startTime, endDate: end.date, endTime: end.time }
+}
+
+export function rezoned(fields: Fields, zone: string, endZone: string) {
+  const start = wallOf(startsAt(fields), zone)
+  const end = wallOf(endsAt(fields), endZone)
+  return { zone, endZone, startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time }
 }

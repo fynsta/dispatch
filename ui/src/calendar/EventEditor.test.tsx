@@ -22,21 +22,143 @@ function open(accounts: Account[], data: CalendarEventFields | null = null, even
 
 const pdf = () => new File(['%PDF'], 'Agenda.pdf', { type: 'application/pdf' })
 
+const review = {
+  id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: '',
+  start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [], files: [],
+  url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
+} satisfies CalendarEventFields
+
+async function changesSaved({ editor, onSave }: Pick<ReturnType<typeof open>, 'editor' | 'onSave'>) {
+  fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+  await waitFor(() => expect(onSave).toHaveBeenCalled())
+  return (onSave.mock.calls[0] as unknown[])[2]
+}
+
+const setTime = (editor: HTMLElement, label: string, time: string) => {
+  const field = within(editor).getByLabelText(label)
+  fireEvent.focus(field)
+  fireEvent.change(field, { target: { value: time } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+}
+
+const setDay = (editor: HTMLElement, label: string, day: number) => {
+  fireEvent.click(within(editor).getByRole('button', { name: label }))
+  fireEvent.click(within(within(editor).getByRole('dialog', { name: label })).getByText(String(day)))
+}
+
+describe('the time', () => {
+  it('ends as long after a new start as before', async () => {
+    const opened = open([google], { ...review, end: '2026-11-03T11:30:00.000Z' })
+    setTime(opened.editor, 'Start time', '23:00')
+    expect(await changesSaved(opened)).toMatchObject({ start: '2026-11-03T23:00:00.000Z', end: '2026-11-04T00:30:00.000Z' })
+  })
+
+  it('keeps an all-day event’s length when its first day moves', async () => {
+    const opened = open([google], { ...review, allDay: true, start: '2026-11-03', end: '2026-11-06', reminders: [] })
+    setDay(opened.editor, 'Start date', 10)
+    expect(await changesSaved(opened)).toMatchObject({ start: '2026-11-10', end: '2026-11-13', allDay: true })
+  })
+
+  it('ends the next day at a time before the start', async () => {
+    const opened = open([google], review)
+    setTime(opened.editor, 'End time', '02:00')
+    expect(await changesSaved(opened)).toMatchObject({ end: '2026-11-04T02:00:00.000Z' })
+  })
+
+  it('drops the error once the start or a time zone changes', () => {
+    const { editor } = open([google], { ...review, start: '2026-11-10T10:00:00.000Z', end: '2026-11-11T09:00:00.000Z' })
+    const save = () => fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    setDay(editor, 'End date', 10)
+    save()
+    expect(within(editor).getByRole('alert')).toHaveTextContent('The event ends before it starts.')
+    fireEvent.change(within(editor).getByLabelText('Time zone'), { target: { value: 'Asia/Tokyo' } })
+    expect(within(editor).queryByRole('alert')).toBeNull()
+    save()
+    expect(within(editor).getByRole('alert')).toBeVisible()
+    setTime(editor, 'Start time', '08:00')
+    expect(within(editor).queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('the meeting link', () => {
+  it('is asked for again on a calendar that makes none', () => {
+    const { editor } = open([google, account('a2', 'me@example.com', 'Me')])
+    const pickCalendar = (id: string) => fireEvent.change(within(editor).getByLabelText('Calendar'), { target: { value: id } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Or make a Google Meet link' }))
+    pickCalendar('a2-cal')
+    expect(within(editor).getByLabelText('Meeting link')).toBeVisible()
+    pickCalendar('a1-cal')
+    expect(within(editor).getByText(/A Google Meet link is made with the event/)).toBeVisible()
+    pickCalendar('a2-cal')
+    fireEvent.change(within(editor).getByLabelText('Meeting link'), { target: { value: 'https://zoom.example/j/1' } })
+    pickCalendar('a1-cal')
+    expect(within(editor).getByLabelText('Meeting link')).toHaveValue('https://zoom.example/j/1')
+  })
+})
+
+describe('the reminders', () => {
+  it('are changed, added and removed', async () => {
+    const opened = open([google], { ...review, reminders: [10, 7] })
+    const { editor } = opened
+    expect(within(editor).getByLabelText('Reminder 2')).toHaveDisplayValue('7 minutes before')
+    fireEvent.change(within(editor).getByLabelText('Reminder 1'), { target: { value: '60' } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Remove reminder 2' }))
+    fireEvent.click(within(editor).getByRole('button', { name: 'Add another' }))
+    expect(await changesSaved(opened)).toEqual({ reminders: [60, 0] })
+  })
+
+  it('can’t be added once each time is taken', () => {
+    const { editor } = open([google], { ...review, allDay: true, start: '2026-11-03', end: '2026-11-04', reminders: [-540, 900, 2340] })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Add another' }))
+    expect(within(editor).getByLabelText('Reminder 4')).toHaveDisplayValue('A week before at 9:00')
+    expect(within(editor).queryByRole('button', { name: 'Add another' })).toBeNull()
+  })
+
+  it('turn to an all-day event’s own unless changed', () => {
+    const { editor } = open([google], review)
+    fireEvent.click(within(editor).getByLabelText('All day'))
+    expect(within(editor).getByText('No reminder')).toBeVisible()
+    fireEvent.click(within(editor).getByRole('button', { name: 'Add a reminder' }))
+    expect(within(editor).getByLabelText('Reminder 1')).toHaveDisplayValue('On the day at 9:00')
+    fireEvent.click(within(editor).getByLabelText('All day'))
+    expect(within(editor).getByLabelText('Reminder 1')).toHaveDisplayValue('540 minutes after it starts')
+  })
+})
+
+describe('the repeat', () => {
+  const pickRepeat = (editor: HTMLElement, typed: string) => {
+    fireEvent.click(within(editor).getByTitle('How it repeats'))
+    const field = screen.getByPlaceholderText(/How does “Review” repeat/)
+    fireEvent.change(field, { target: { value: typed } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+  }
+
+  it('keeps the end it had when another is picked', async () => {
+    const opened = open([google], { ...review, repeats: true, repeat: 'FREQ=WEEKLY;COUNT=5' })
+    expect(within(opened.editor).getByLabelText('Times')).toHaveValue(5)
+    pickRepeat(opened.editor, 'every 3 days')
+    expect(await changesSaved(opened)).toEqual({ repeat: 'FREQ=DAILY;INTERVAL=3;COUNT=5' })
+  })
+
+  it('goes on forever until given an end', async () => {
+    const opened = open([google], review)
+    pickRepeat(opened.editor, 'every week')
+    const ends = within(opened.editor).getByLabelText('Ends')
+    expect(ends).toHaveDisplayValue('Forever')
+    fireEvent.change(ends, { target: { value: 'after' } })
+    fireEvent.change(within(opened.editor).getByLabelText('Times'), { target: { value: '3' } })
+    expect(await changesSaved(opened)).toEqual({ repeat: 'FREQ=WEEKLY;COUNT=3' })
+  })
+})
+
 describe('the notes', () => {
   it('leave out a Teams meeting’s block to join it, and keep it after them once changed', async () => {
     const block = `${'_'.repeat(40)}\nMicrosoft Teams meeting\n[Join the meeting now](https://teams.microsoft.com/l/meetup-join/1)\nMeeting ID: 312 456 789 012\n${'_'.repeat(40)}`
-    const event = {
-      id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: `Bring the plans.\n\n${block}`,
-      start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [], files: [],
-      url: null, meeting: 'https://teams.microsoft.com/l/meetup-join/1', writable: true, kind: 'microsoft', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
-    } satisfies CalendarEventFields
-    const { onSave, editor } = open([google], event)
-    const notes = within(editor).getByRole('textbox', { name: 'Notes' })
+    const opened = open([google], { ...review, description: `Bring the plans.\n\n${block}`, meeting: 'https://teams.microsoft.com/l/meetup-join/1', kind: 'microsoft' })
+    const notes = within(opened.editor).getByRole('textbox', { name: 'Notes' })
     expect(notes).toHaveValue('Bring the plans.')
     fireEvent.change(notes, { target: { value: 'Bring the **budget**.' } })
-    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
-    await waitFor(() => expect(onSave).toHaveBeenCalled())
-    expect((onSave.mock.calls[0] as unknown[])[2]).toEqual({ description: `Bring the **budget**.\n\n${block}` })
+    expect(await changesSaved(opened)).toEqual({ description: `Bring the **budget**.\n\n${block}` })
   })
 })
 
@@ -85,17 +207,9 @@ describe('an event’s files', () => {
   })
 
   it('are taken away with ×, sending only that they changed', async () => {
-    const event = {
-      id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: '',
-      start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [],
-      files: [{ name: 'Old.pdf', url: 'https://drive.google.com/file/d/old/view', type: 'application/pdf' }],
-      url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null, color: null,
-    } satisfies CalendarEventFields
-    const { onSave, editor } = open([google], event)
-    fireEvent.click(within(editor).getByRole('button', { name: 'Remove Old.pdf' }))
-    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
-    await waitFor(() => expect(onSave).toHaveBeenCalled())
-    expect((onSave.mock.calls[0] as unknown[])[2]).toEqual({ files: [] })
+    const opened = open([google], { ...review, files: [{ name: 'Old.pdf', url: link('old'), type: 'application/pdf' }] })
+    fireEvent.click(within(opened.editor).getByRole('button', { name: 'Remove Old.pdf' }))
+    expect(await changesSaved(opened)).toEqual({ files: [] })
   })
 
   it('can’t be added to a calendar with no Drive or OneDrive to put them in', () => {
