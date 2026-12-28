@@ -2540,7 +2540,7 @@ describe('the Mac app', () => {
       login: { on: vi.fn(() => false), set: vi.fn() },
       theme: vi.fn(),
       menuBar: vi.fn(),
-      globalKey: vi.fn(),
+      globalKeys: vi.fn(),
       fitPopover: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
@@ -2554,14 +2554,14 @@ describe('the Mac app', () => {
     let app
     let themeAtStart
     let menuBarAtStart
-    let globalKeyAtStart
+    let globalKeysAtStart
 
     beforeAll(async () => {
       const listen = vi.spyOn(Server.prototype, 'listen')
       const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
       themeAtStart = [...desktop.theme.mock.calls]
       menuBarAtStart = [...desktop.menuBar.mock.calls]
-      globalKeyAtStart = [...desktop.globalKey.mock.calls]
+      globalKeysAtStart = [...desktop.globalKeys.mock.calls]
       app = {
         server: listen.mock.contexts[0],
         base: new URL(started.url).origin,
@@ -2967,19 +2967,19 @@ describe('the Mac app', () => {
       expect(desktop.menuBar).not.toHaveBeenCalled()
     })
 
-    it('has the key that works from any app as Settings has it, and none with the calendar off', async () => {
-      expect(globalKeyAtStart).toEqual([[process.platform === 'darwin' ? '⌃⌥B' : '⌥⌘B']])
-      await call('settings', { keys: { capture: ['⌥⌘N'] } })
-      expect(desktop.globalKey).toHaveBeenLastCalledWith('⌥⌘N')
+    it('has the keys that work from any app as Settings has them, and none with the calendar off', async () => {
+      expect(globalKeysAtStart).toEqual([[[process.platform === 'darwin' ? '⌃⌥B' : '⌥⇧⌘B']]])
+      await call('settings', { keys: { capture: ['⌥⌘N', '⌃⌥N'] } })
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith(['⌥⌘N', '⌃⌥N'])
       await call('settings', { calendar: false })
-      expect(desktop.globalKey).toHaveBeenLastCalledWith(null)
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith([])
       await call('settings', { calendar: true })
-      expect(desktop.globalKey).toHaveBeenLastCalledWith('⌥⌘N')
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith(['⌥⌘N', '⌃⌥N'])
       await call('settings', { keys: { capture: [] } })
-      expect(desktop.globalKey).toHaveBeenLastCalledWith(null)
-      desktop.globalKey.mockClear()
+      expect(desktop.globalKeys).toHaveBeenLastCalledWith([])
+      desktop.globalKeys.mockClear()
       await call('settings', { undoSend: 10 })
-      expect(desktop.globalKey).not.toHaveBeenCalled()
+      expect(desktop.globalKeys).not.toHaveBeenCalled()
       await call('settings', { keys: {} })
     })
 

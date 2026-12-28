@@ -257,8 +257,8 @@ const FIXED: Record<Place, Record<string, string>> = {
   people: arrowsFor('people-'),
 }
 
-// Ctrl+Windows is reserved by the system.
-const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [], capture: ['⌥⌘B'] }
+// Ctrl+Windows is reserved by the system, and Ctrl+Alt is AltGr there, which types { with B on some keyboards.
+const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [], capture: ['⌥⇧⌘B'] }
 
 export const extensionShortcut = (extension: string, command: string) => `extension ${extension} ${command}`
 export const isExtensionShortcut = (id: string) => id.startsWith('extension ')
@@ -306,6 +306,9 @@ export function shortcutFor(keymap: Keymap, key: string, ...places: Place[]): st
 
 export const commanded = (key: string): boolean => /[⌘⌃]/.test(key)
 
-export const mayBeGlobal = (key: string): boolean => (commanded(key) || key.includes('⌥')) && !key.includes(' ')
+export const holdsTwo = (key: string): boolean => /^[⌃⌥⇧⌘]*/u.exec(key)![0].replace('⇧', '').length > 1
+// Electron names no key for a letter such as ü.
+const hasElectronName = (key: string) => /^[⌃⌥⇧⌘]*(?:[!-~]|[↵⌫⌦←→↑↓]|\w{2,})$/u.test(key)
+export const mayBeGlobal = (key: string): boolean => holdsTwo(key) && hasElectronName(key)
 export const isGlobal = (id: string): boolean => Boolean(byId.get(id)?.global)
-export const globalKeyOf = (keymap: Keymap): string | null => SHORTCUTS.filter((s) => s.global).flatMap((s) => keymap[s.id]).find(mayBeGlobal) ?? null
+export const globalKeysOf = (keymap: Keymap): string[] => SHORTCUTS.filter((s) => s.global).flatMap((s) => keymap[s.id]).filter(mayBeGlobal)

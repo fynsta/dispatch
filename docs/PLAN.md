@@ -65,7 +65,7 @@ phone's calendar shows the plan without Dispatch on it.
 1. **The plan calendar, the done mark, batches.** Built.
 2. **Habits, one line for everything, a global key.** Built: habits as repeating events with their streaks, ⌘T in
    the line, and a key that opens the line from any app (`capture`, ⌃⌥B unless changed in Settings → Shortcuts;
-   [globalKey.ts](../desktop/globalKey.ts)). Left: the first run asking for Mail and Calendar or Mail alone; a series
+   [globalKeys.ts](../desktop/globalKeys.ts)). Left: the first run asking for Mail and Calendar or Mail alone; a series
    with another time on each weekday, changed and deleted as one.
 3. **Rescheduling, and the daily review.** Built: with Settings → Calendar → "Move what is not done to the next free
    time" on (`planMoves`, off unless set), what was not ticked moves by itself, ten minutes after its end, to the first

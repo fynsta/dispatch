@@ -7,7 +7,7 @@ type Login = NonNullable<Abilities['login']>
 
 const loginItem: Login = { on: () => app.getLoginItemSettings().openAtLogin, set: (on) => app.setLoginItemSettings({ openAtLogin: on }) }
 
-const autostart = () => join(app.getPath('appData'), 'autostart', 'dispatch.desktop')
+const autostart = () => join(app.getPath('appData'), 'autostart', 'com.fynsta.dispatch.desktop')
 const quoted = (path: string) => `"${path.replace(/(["\\`$])/g, '\\$1')}"`
 const desktopEntry = () => `[Desktop Entry]\nType=Application\nName=Dispatch\nExec=${quoted(process.env.APPIMAGE ?? process.execPath)}\nX-GNOME-Autostart-enabled=true\n`
 

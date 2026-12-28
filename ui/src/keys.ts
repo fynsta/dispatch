@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect } from 'react'
-import { byId, keymap, mayBeGlobal, spelledKey, type Keymap } from '../../server/keys.ts'
+import { byId, holdsTwo, keymap, mayBeGlobal, spelledKey, type Keymap } from '../../server/keys.ts'
 import { hasWords } from '../../server/text/fold.ts'
 import { t } from './i18n'
 import { mac, system } from './platform'
@@ -19,8 +19,12 @@ export function refused(key: string): string | undefined {
   return mac ? t('{key} is the Mac’s', vars) : t('{key} is the system’s', vars)
 }
 
-export const refusedGlobally = (key: string): string | undefined =>
-  refused(key) ?? (mayBeGlobal(key) ? undefined : t('{key} needs {command}, {control} or {option} to work from any app', { key: spokenKey(key), command: shown('⌘'), control: shown('⌃'), option: shown('⌥') }))
+export function refusedGlobally(key: string): string | undefined {
+  const why = refused(key)
+  if (why || mayBeGlobal(key)) return why
+  const vars = { key: spokenKey(key), command: shown('⌘'), control: shown('⌃'), option: shown('⌥') }
+  return holdsTwo(key) ? t('{key} can’t work from any app', vars) : t('{key} needs two of {command}, {control} and {option} to work from any app', vars)
+}
 
 // Chromium sets isComposing, and keyCode 229 whatever the key.
 export const composingKey =(e: KeyboardEvent | { nativeEvent: KeyboardEvent; keyCode: number }) => ('nativeEvent' in e ? e.nativeEvent : e).isComposing || e.keyCode === 229

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clashes, globalKeyOf, keymap, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
+import { clashes, globalKeysOf, keymap, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
 import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, refusedGlobally, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
@@ -62,17 +62,22 @@ describe('the keymap', () => {
     expect(SHORTCUTS.flatMap((s) => s.keys).filter((key) => refused(key))).toEqual([])
   })
 
-  it('has one key that works from any app, which holds ⌘, ⌃ or ⌥ and is no sequence', () => {
-    expect(globalKeyOf(DEFAULT_KEYMAP)).toBe('⌃⌥B')
-    expect(globalKeyOf(keymap({}, false))).toBe('⌥⌘B')
-    expect(globalKeyOf(keymapOf({ capture: ['⇧B', 'G ⌘B', '⌥N', '⌘Y'] }))).toBe('⌥N')
-    expect(globalKeyOf(keymapOf({ capture: ['B', 'G B', '⇧F5'] }))).toBeNull()
-    expect(globalKeyOf(keymapOf({ capture: [] }))).toBeNull()
+  it('has the keys that work from any app, which hold two of ⌘, ⌃ and ⌥ and are no sequence', () => {
+    expect(globalKeysOf(DEFAULT_KEYMAP)).toEqual(['⌃⌥B'])
+    expect(globalKeysOf(keymapOf({ capture: ['⌃⌥B', '⌥⌘N', '⌃⇧⌘↵', '⌃⌥F5'] }))).toEqual(['⌃⌥B', '⌥⌘N', '⌃⇧⌘↵', '⌃⌥F5'])
+    expect(globalKeysOf(keymapOf({ capture: ['B', '⌥N', '⌘Z', '⇧⌘S', '⌃⌥G B', '⌥⌘ü'] }))).toEqual([])
+    expect(globalKeysOf(keymapOf({ capture: [] }))).toEqual([])
+  })
+
+  // On Windows Ctrl+Alt is AltGr, and AltGr+B types { on Hungarian, Czech and Polish keyboards.
+  it('has a key off the Mac that also holds ⇧', () => {
+    expect(globalKeysOf(keymap({}, false))).toEqual(['⌥⇧⌘B'])
   })
 
   it('refuses a key that can’t work from any app', () => {
     expect(refusedGlobally('⌃⌥B')).toBeUndefined()
-    expect(refusedGlobally('⇧B')).toBe('⇧B needs ⌘, ⌃ or ⌥ to work from any app')
+    for (const key of ['B', '⇧B', '⌥N', '⌘Z', '⇧⌘S', '⌃S']) expect(refusedGlobally(key)).toBe(`${key} needs two of ⌘, ⌃ and ⌥ to work from any app`)
+    expect(refusedGlobally('⌥⌘ü')).toBe('⌥⌘ü can’t work from any app')
     expect(refusedGlobally('⌘Q')).toBe('⌘Q is the Mac’s')
   })
 
@@ -189,7 +194,7 @@ describe('off the Mac', () => {
       expect(keys.refused('⌥F4')).toBe('Alt+F4 is the system’s')
       expect(keys.refused('⌘Q')).toBe('Ctrl+Q is the system’s')
       expect(keys.DEFAULT_KEYMAP.capture.map((key) => keys.refusedGlobally(key))).toEqual([undefined])
-      expect(keys.refusedGlobally('⇧B')).toBe('Shift+B needs Ctrl, Win or Alt to work from any app')
+      expect(keys.refusedGlobally('⇧B')).toBe('Shift+B needs two of Ctrl, Win and Alt to work from any app')
     } finally {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       vi.resetModules()

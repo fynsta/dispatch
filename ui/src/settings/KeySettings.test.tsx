@@ -152,11 +152,17 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('refuses a key without ⌘, ⌃ or ⌥ for the shortcut that works from any app, and gives it to another', () => {
+  it('refuses a key without two of ⌘, ⌃ and ⌥ for the shortcut that works from any app, and gives it to another', () => {
     const onSave = setup()
     fireEvent.click(button('Change ⌃⌥B for New event, from any app'))
     press('y')
-    expect(said()).toBe('Y needs ⌘, ⌃ or ⌥ to work from any app')
+    expect(said()).toBe('Y needs two of ⌘, ⌃ and ⌥ to work from any app')
+    fireEvent.click(button('Add a key to New event, from any app'))
+    press('z', { metaKey: true })
+    expect(said()).toBe('⌘Z needs two of ⌘, ⌃ and ⌥ to work from any app')
+    fireEvent.click(button('Add a key to New event, from any app'))
+    press('ü', { metaKey: true, altKey: true, code: 'BracketLeft' })
+    expect(said()).toBe('⌥⌘ü can’t work from any app')
     expect(keysOf('New event, from any app')).toEqual(['⌃⌥B'])
     expect(onSave).not.toHaveBeenCalled()
     vi.useFakeTimers()
@@ -165,8 +171,8 @@ describe('Settings → Shortcuts', () => {
     act(() => void vi.advanceTimersByTime(1000))
     expect(onSave).toHaveBeenLastCalledWith({ star: ['S', 'Y'] })
     fireEvent.click(button('Change ⌃⌥B for New event, from any app'))
-    press('n', { altKey: true, code: 'KeyN' })
-    expect(onSave).toHaveBeenLastCalledWith({ star: ['S', 'Y'], capture: ['⌥N'], 'calendar-no-quietly': [] })
+    press('n', { ctrlKey: true, altKey: true, code: 'KeyN' })
+    expect(onSave).toHaveBeenLastCalledWith({ star: ['S', 'Y'], capture: ['⌃⌥N'] })
   })
 
   it('saves nothing when a click comes between the keys', () => {

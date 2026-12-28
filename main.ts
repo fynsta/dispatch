@@ -13,7 +13,7 @@ import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
 import { forget, tell } from './desktop/connections.ts'
-import { globalKey } from './desktop/globalKey.ts'
+import { globalKeys } from './desktop/globalKeys.ts'
 import { menuBar } from './desktop/menu.ts'
 import { trayItem, unreadDot, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
@@ -131,7 +131,7 @@ function bringForward() {
   show()
 }
 
-const captureKey = globalKey(() => {
+const captureKeys = globalKeys(() => {
   overOtherApps()
   deliver({ type: 'command', id: 'capture' })
 })
@@ -274,7 +274,7 @@ async function installCommand() {
 let loggedOut = false
 app.on('will-quit', (event) => {
   removePreviews()
-  captureKey.set(null)
+  captureKeys.set([])
   if (server) for (const [name, as, secret] of connections()) forget(app.getPath('userData'), name, as, secret)
   if (loggedOut || !server) return
   event.preventDefault()
@@ -320,7 +320,7 @@ app.whenReady().then(async () => {
           theme: (theme) => (nativeTheme.themeSource = theme),
           updates,
           keys: menu.keys,
-          globalKey: captureKey.set,
+          globalKeys: captureKeys.set,
           menuBar: tray.enable,
           fitPopover: tray.fit,
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), tray.menu()),

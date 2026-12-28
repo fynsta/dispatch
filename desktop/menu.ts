@@ -8,7 +8,7 @@ const mac = process.platform === 'darwin'
 
 export type Item = MenuItemConstructorOptions
 
-export function accelerator(key: string | null | undefined) {
+export function accelerator(key: string | undefined) {
   if (!key || key.includes(' ')) return undefined
   return spelledKey(key, { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }, { '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' })
 }
