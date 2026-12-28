@@ -38,7 +38,7 @@ export function refusedForNow(error: unknown) {
   if (e.status === 429 || e.status === 503 || (e.status === 403 && e.reasons?.some((reason) => RATE_LIMITED.includes(reason)))) return true
   if (e.responseCode && e.responseCode >= 400 && e.responseCode < 500) return true
   if (['UNAVAILABLE', 'INUSE', 'SERVERBUG', 'LIMIT'].includes(String(e.serverResponseCode).toUpperCase())) return true
-  return /too many simultaneous connections|temporar|try again later|\[(?:UNAVAILABLE|INUSE|SERVERBUG)\]/i.test(String(e.responseText ?? ''))
+  return /too many simultaneous connections|temporar|try again later|request is throttled|\[(?:UNAVAILABLE|INUSE|SERVERBUG)\]/i.test(String(e.responseText ?? ''))
 }
 
 export function retryAfter(headers: Headers | { get(name: string): string | null }) {

@@ -59,7 +59,7 @@ export const mocks = (() => {
       contacts: fn(async () => []),
       folderSize: fn(),
       folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
-      emptyFolder: fn(async () => 0),
+      deleteForGood: fn(async () => {}),
       hasDoneFolder: fn(async () => true),
       destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
       noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
@@ -162,7 +162,7 @@ export function standInMocks() {
   )
   standIn(finding, some(mocks.mail, ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders', 'unread']))
   standIn(drafts, some(mocks.mail, ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))
-  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'emptyFolder', 'uidFor']))
+  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'deleteForGood', 'uidFor']))
   standIn(correspondents, some(mocks.mail, ['contacts']))
   standIn(watch, some(mocks.mail, ['watch']))
   standIn(connections, some(mocks.mail, ['forget', 'reconnect', 'closeAll']))

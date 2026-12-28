@@ -47,7 +47,7 @@ describe('mute against Dovecot', () => {
     }
     const reply = await arrived('Re: Reply-all storm', '<storm-2@test.local>', ['<storm@test.local>'])
     const other = await arrived('Something else', '<else@test.local>')
-    expect(await filing.file(account, [reply, other])).toEqual([other])
+    expect(await filing.file(account, [reply, other], '1')).toEqual({ staying: [other], finished: true })
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
     const done = (await finding.page(account, 'Archive')).messages
     expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
@@ -56,7 +56,7 @@ describe('mute against Dovecot', () => {
     ])
 
     await put('Re: Re: Reply-all storm', { id: '<storm-3@test.local>', parents: ['<storm-2@test.local>'] })
-    expect(await filing.sweep(account)).toBe(1)
+    expect(await filing.sweep(account)).toEqual({ moved: 1, finished: true })
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
   })
 
@@ -75,7 +75,7 @@ describe('mute against Dovecot', () => {
 
     const { uid } = await client.append('INBOX', raw({ to: account.email, subject: 'New thread on the list', headers: list }), [])
     const arrived = { uid, messageId: '<new@test.local>', parents: [], threadId: null, list: 'dev.lists.example.org' }
-    expect(await filing.file(account, [arrived])).toEqual([])
+    expect(await filing.file(account, [arrived], '1')).toEqual({ staying: [], finished: true })
     const done = (await finding.page(account, 'Archive')).messages.filter((m) => m.list === 'dev.lists.example.org')
     expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
       ['Build is red', false],
@@ -84,7 +84,7 @@ describe('mute against Dovecot', () => {
     ])
 
     await put('Weekly sync', { headers: list })
-    expect(await filing.sweep(account)).toBe(1)
+    expect(await filing.sweep(account)).toEqual({ moved: 1, finished: true })
 
     mute.unmute([{ items: [itemOf(thread)], ids: ['<release@test.local>'] }])
     expect(mute.muted().some((e) => e.list === 'dev.lists.example.org')).toBe(true)

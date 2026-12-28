@@ -26,7 +26,7 @@ import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder, Moved } from '../api/mail.ts'
 import type { ServerEvent } from '../events.ts'
 import type { ImapFlow } from 'imapflow'
-import { affectsWholeFolder, changesFolderList, changesFolders, describe, given, mustFollow, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type BringAction, type DiscardAction, type Flag, type FlagAction, type MoveAction, type RestoreAction, type Thread, type To, type Unkept } from './outboxActions.ts'
+import { changesFolderList, changesFolders, describe, given, mustFollow, pathsOf, standIn, takenOut, uidFolder, uidsIn, type Action, type Back, type BringAction, type DiscardAction, type Flag, type FlagAction, type MoveAction, type RestoreAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
 import { fetchInto, keepInCopy } from './saving.ts'
@@ -122,8 +122,8 @@ export function colors(accountId: string) {
 }
 
 export async function flag(account: Account, path: string, uids: (number | string)[], flag: Flag, value: boolean) {
-  if (!uids.length) return
-  const numbers = uids.map(Number)
+  const numbers = stillThere({ account, path }, uids.map((uid) => ({ uid: Number(uid) }))).map((m) => m.uid)
+  if (!numbers.length) return
   const subjects = subjectsOf(account, path, numbers)
   const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: path, uids: numbers }), (state) => gmailCopy.flagged(state, flag, value))
   keep(() => {
@@ -139,7 +139,9 @@ export async function markOriginal(account: Account, messageId: string, mark: Fl
   }
 }
 
-export async function move(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
+export async function move(account: Account, path: string, asked: Original[], to: To): Promise<Moved | null> {
+  const messages = stillThere({ account, path }, asked)
+  if (!messages.length) return null
   if (to.role === 'archive' && !to.path && labelsAreFolders(account) && keepsLabelWhenDone(await mailFolders.roleOf(account, path))) {
     const inInbox = messages.flatMap((m) => {
       const uid = m.messageId ? cached.uidWith(account.id, 'INBOX', m.messageId) : null
@@ -169,7 +171,7 @@ async function leaving(account: Account, path: string, uids: number[], destinati
   return () => ({ ...about, ...gmail() })
 }
 
-async function planMove(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To, destination: string) {
+async function planMove(account: Account, path: string, messages: Original[], to: To, destination: string) {
   const about = await leaving(account, path, messages.map((m) => m.uid), destination)
   const moved = messages.map((m) => {
     const there = cached.uidWith(account.id, destination, m.messageId)
@@ -193,10 +195,16 @@ function uidNow(accountId: string, folder: string, uid: number) {
 export type Place = { account: Account; path: string }
 type Original = { uid: number; messageId?: string | null }
 
-function current({ account, path }: Place, { uid, messageId = null }: Original) {
-  const known = uidNow(account.id, path, uid) ?? cached.uidWith(account.id, path, messageId)
-  if (known == null) throw refusal(404, t('This message is gone; it may have been moved.'))
-  return { uid: known, messageId }
+const stillThere = ({ account, path }: Place, messages: Original[]) =>
+  messages.flatMap(({ uid, messageId = null }) => {
+    const known = uidNow(account.id, path, uid) ?? cached.uidWith(account.id, path, messageId)
+    return known == null ? [] : [{ uid: known, messageId }]
+  })
+
+function current(place: Place, original: Original) {
+  const [known] = stillThere(place, [original])
+  if (!known) throw refusal(404, t('This message is gone; it may have been moved.'))
+  return known
 }
 
 export async function copyInto(from: Place, original: Original, into: Place): Promise<Moved> {
@@ -238,10 +246,14 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
   }
   const calledOff = await callOffWaiting(move)
   if (calledOff !== undefined) return calledOff
-  const resolved = { ...move, messages: move.messages.map((m) => ({ ...m, uid: m.uid == null ? m.uid : uidNow(account.id, move.from, m.uid) })) }
+  const uidIn = ({ uid, messageId }: Moved['messages'][number]) => {
+    if (wake && messageId) return cached.uidWith(account.id, move.from, messageId)
+    return uid == null ? uid : uidNow(account.id, move.from, uid)
+  }
+  const resolved = { ...move, messages: move.messages.map((m) => ({ ...m, uid: uidIn(m) })) }
   if (wake && !holding(account.id)) {
     try {
-      return await changes.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.uid != null && m.uid < 0 ? { ...m, uid: null } : m)) })
+      return await changes.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.messageId || !given(m.uid) ? { ...m, uid: null } : m)) })
     } catch (error) {
       if (!reach.unreachable(error)) throw error
       reach.wentDown(account.id)
@@ -256,7 +268,7 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
     cache.copy(account.id, resolved.from, resolved.to, back.flatMap((m) => (m.uid ? [{ from: m.uid, to: m.stand }] : [])), { keep: keepThere })
     return { kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }), ...gmail() }
   })
-  return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
+  return back.map((m) => ({ was: m.was, uid: m.uid || wake ? m.stand : null }))
 }
 
 async function callOffWaiting({ accountId, queued }: Pick<Moved, 'accountId' | 'queued'>) {
@@ -278,7 +290,8 @@ export async function label(account: Account, conversations: Thread[], { add = [
 
 export async function discard(account: Account, saved: { folder: string; uid: number | string | null; uidvalidity?: string } | null | undefined, { read = false } = {}) {
   if (!saved?.uid) return null
-  const uid = Number(saved.uid)
+  const uid = uidNow(account.id, saved.folder, Number(saved.uid))
+  if (!uid) return null
   const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: saved.folder, uids: [uid] }), gmailCopy.gone)
   const uidvalidity = saved.uidvalidity ?? validity(account.id, saved.folder)
   return keep(() => {
@@ -291,7 +304,7 @@ export function empty(account: Account, path: string) {
   const uids = cached.uids(account.id, path)
   keep(() => {
     cache.remove(account.id, path, uids)
-    return { kind: 'empty', accountId: account.id, folder: path }
+    return { kind: 'empty', accountId: account.id, folder: path, uids, uidvalidity: validity(account.id, path) }
   })
   return uids.length
 }
@@ -461,7 +474,7 @@ export function watch(accountId: string, path: string) {
       const named = new Set([...watcher.settled, ...all.flatMap((a) => uidsIn(a, path))])
       return uids.filter((uid) => (uid < 0 ? !all.length : !named.has(uid)))
     },
-    whole: () => actions().some((a) => affectsWholeFolder(a) && pathsOf(a).includes(path)),
+    whole: () => actions().some((a) => changesFolders(a) && pathsOf(a).includes(path)),
     stop: () => void watchers.delete(watcher),
   }
 }
@@ -629,7 +642,7 @@ async function replay(account: Account, action: Action) {
   } else if (action.kind === 'discard') {
     await discardOnServer(account, action)
   } else if (action.kind === 'empty') {
-    await changes.emptyFolder(account, action.folder)
+    await changes.deleteForGood(account, action.folder, action.uids.filter(given))
   } else if (action.kind === 'color') {
     await folderPaths.setFolderColor(account, action.path, action.color)
   } else if (action.kind === 'move') {
@@ -724,7 +737,7 @@ function settle(accountId: string, folder: string, stand: number, uid: number | 
     rewrite(waiting.all(), (a) => {
       if (a.kind === 'bring' && a.from.accountId === accountId && a.from.folder === folder) return { ...a, from: { ...a.from, uid: swap(a.from.uid) } }
       if (a.accountId !== accountId) return a
-      if (a.kind === 'flag' && a.folder === folder) return { ...a, uids: a.uids.map(swap) }
+      if ((a.kind === 'flag' || a.kind === 'empty') && a.folder === folder) return { ...a, uids: a.uids.map(swap) }
       if (a.kind === 'discard' && a.folder === folder) return { ...a, uid: swap(a.uid) }
       if (a.kind === 'move' && a.folder === folder) return { ...a, messages: a.messages.map((m) => ({ ...m, was: swap(m.was) })) }
       if (a.kind === 'restore' && a.move.from === folder) return { ...a, move: { ...a.move, messages: a.move.messages.map((m) => ({ ...m, uid: swap(m.uid) })) } }

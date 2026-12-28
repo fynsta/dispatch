@@ -131,14 +131,6 @@ export async function fetchUid(client: ImapFlow, uid: number | string, query: Fe
   return (await fetch()) ?? (await client.noop(), await fetch())
 }
 
-export const expand = (set: string) =>
-  String(set)
-    .split(',')
-    .flatMap((part) => {
-      const [start, end = start] = part.split(':').map(Number)
-      return Array.from({ length: end - start + 1 }, (_, i) => start + i)
-    })
-
 export function failedWhy(account: MailAccount, error: Error & { code?: string; responseText?: string }) {
   const who = providerOf(account).host ?? account.imap?.host
   const said = String(error.responseText ?? '')

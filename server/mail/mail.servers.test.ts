@@ -6,7 +6,6 @@ import * as connections from './connections.ts'
 import * as finding from './finding.ts'
 import * as imap from './imap.ts'
 import * as mailFolders from './folders.ts'
-import * as folderEdits from './folderedits.ts'
 import * as mailMessages from './messages.ts'
 import * as drafts from './drafts.ts'
 import * as correspondents from './correspondents.ts'
@@ -224,9 +223,7 @@ describe('mail against Dovecot', () => {
     const kept = await put('INBOX', { subject: 'Keep me' })
     const gone = [await put('Trash', { subject: 'Rubbish' }), await put('Trash', { subject: 'More rubbish' })]
     await listed('Trash')
-    const { messages } = await folderEdits.folderSize(account, 'Trash')
-    expect(messages).toBeGreaterThanOrEqual(2)
-    expect(await changes.emptyFolder(account, 'Trash')).toBe(messages)
+    await changes.deleteForGood(account, 'Trash', gone)
     for (const uid of gone) expect(await flagsOf('Trash', uid)).toBeNull()
     expect(await flagsOf('INBOX', kept)).not.toBeNull()
   })

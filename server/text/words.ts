@@ -648,6 +648,7 @@ export const GERMAN = {
   '{account} has folders, not labels.': '{account} hat Ordner, keine Labels.',
   '{account} has no All Mail.': '{account} hat kein „Alle Nachrichten“.',
   'The server refused to move the messages.': 'Der Server hat abgelehnt, die Nachrichten zu verschieben.',
+  'The server refused to change the messages.': 'Der Server hat abgelehnt, die Nachrichten zu ändern.',
   'The server refused to delete the messages.': 'Der Server hat abgelehnt, die Nachrichten zu löschen.',
   'The server refused to search the folder.': 'Der Server hat abgelehnt, den Ordner zu durchsuchen.',
   'Set the auto-reply for {account} on your mail provider’s website.': 'Richte die automatische Antwort für {account} auf der Website deines Mailanbieters ein.',

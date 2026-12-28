@@ -678,11 +678,11 @@ describe('what the user does while a folder syncs', () => {
     expect(seen(1)).toBe(true)
   })
 
-  it('leaves Trash cleared meanwhile empty', async () => {
+  it('leaves out what is cleared from Trash meanwhile, and keeps what came since', async () => {
     host.add('Trash', [{ subject: 'Old' }, { subject: 'Older' }])
     await sync.soon(account, 'Trash')
     expect(cached.count(account.id, 'Trash')).toBe(2)
-    host.add('Trash', { subject: 'Oldest' })
+    const since = host.add('Trash', { subject: 'Deleted on the phone' })
     const search = held('search', { answered: true })
     const clearing = held('messageDelete')
     const syncing = sync.soon(account, 'Trash')
@@ -690,10 +690,10 @@ describe('what the user does while a folder syncs', () => {
     outbox.empty(account, 'Trash')
     search.release()
     await syncing
-    expect(cached.count(account.id, 'Trash')).toBe(0)
+    expect(uids('Trash')).toEqual([since.uid])
     clearing.release()
     await outbox.flush(account.id)
-    expect(host.messages('Trash')).toEqual([])
+    expect(host.messages('Trash')).toEqual([since])
   })
 })
 

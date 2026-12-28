@@ -1643,19 +1643,19 @@ describe('folders of the user’s own', () => {
   })
 })
 
-describe('emptyFolder', () => {
-  it('deletes everything in the folder for good', async () => {
-    host.add('Trash', [{}, {}])
+describe('deleteForGood', () => {
+  it('leaves what came into the folder since', async () => {
+    const [first, second, since] = host.add('Trash', [{}, {}, {}])
     host.add('INBOX', [{}])
-    expect(await changes.emptyFolder(imapAccount(), 'Trash')).toBe(2)
-    expect(host.messages('Trash')).toHaveLength(0)
+    await changes.deleteForGood(imapAccount(), 'Trash', [first.uid, second.uid])
+    expect(host.messages('Trash')).toEqual([since])
     expect(host.messages('INBOX')).toHaveLength(1)
   })
 
   it('says when the host refuses', async () => {
     host.refuseExpunge = true
     host.add('Trash', [{}])
-    await expect(changes.emptyFolder(imapAccount(), 'Trash')).rejects.toThrow('The server refused to delete the messages.')
+    await expect(changes.deleteForGood(imapAccount(), 'Trash', [1])).rejects.toThrow('The server refused to delete the messages.')
   })
 })
 
@@ -1838,6 +1838,28 @@ describe('message', () => {
       host.add('INBOX', { source: keyMail('Mallory <mallory@example.com>', lena.publicKey) })
       await mailMessages.message(imapAccount(), 'INBOX', 1)
       expect(peopleKeys().pgp).toEqual({})
+    })
+
+    const failing = (source) => `Authentication-Results: mx.example.com; dmarc=fail header.from=example.com\r\n${source}`
+
+    it('keeps no key a file attached to forged mail brings', async () => {
+      const mallory = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
+      host.add('INBOX', { source: failing(keyMail('Lena <lena@example.com>', mallory.publicKey)) })
+      await mailMessages.message(imapAccount(), 'INBOX', 1)
+      expect(peopleKeys().pgp).toEqual({})
+    })
+
+    it('neither trusts nor keeps the key forged mail is signed with', async () => {
+      const mallory = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
+      const written = Buffer.from(`From: Lena <lena@example.com>\r\nAutocrypt: ${await pgp.autocryptHeader('lena@example.com', mallory.publicKey)}\r\nSubject: Invoice\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nPay today.\r\n`)
+      const source = (await pgp.sign(written, mallory.key)).toString('latin1')
+      host.add('INBOX', { source: failing(source) })
+      host.add('INBOX', { source })
+      const account = imapAccount()
+      expect((await mailMessages.message(account, 'INBOX', 1)).security.signed.ok).toBe(false)
+      expect(peopleKeys().pgp).toEqual({})
+      expect((await mailMessages.message(account, 'INBOX', 2)).security.signed.ok).toBe(true)
+      expect(Object.keys(peopleKeys().pgp)).toEqual(['lena@example.com'])
     })
 
     it('keeps the keys of the others that mail encrypted to', async () => {

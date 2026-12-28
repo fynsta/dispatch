@@ -19,7 +19,7 @@ export type MoveAction = Kept & { kind: 'move'; folder: string; to: To; destinat
 export type BringAction = Kept & { kind: 'bring'; from: { accountId: string; folder: string; uid: number | null; uidvalidity: string | null }; folder: string; uid: number; messageId: string | null; flags: string[]; date: string; leaves: boolean; begun?: boolean }
 export type RestoreAction = Kept & { kind: 'restore'; move: { from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null; stand: number }[] }; keep: boolean }
 export type DiscardAction = Kept & { kind: 'discard'; folder: string; uid: number | null; read?: boolean }
-type EmptyAction = Kept & { kind: 'empty'; folder: string }
+type EmptyAction = Kept & { kind: 'empty'; folder: string; uids: (number | null)[] }
 type ColorAction = Kept & { kind: 'color'; path: string; color: string | null }
 type LabelAction = Kept & { kind: 'label'; conversations: Thread[]; add: string[]; remove: string[] }
 type MakeAction = Kept & { kind: 'make'; path: string; role: string | null }
@@ -29,8 +29,6 @@ export type Action = FlagAction | MoveAction | BringAction | RestoreAction | Dis
 export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> & { id?: string } : never
 
 export const changesFolders = (action: Action) => ['make', 'rename', 'delete'].includes(action.kind)
-
-export const affectsWholeFolder = (action: Action) => changesFolders(action) || action.kind === 'empty'
 
 export const changesFolderList = (action: Action) => changesFolders(action) || action.kind === 'color'
 
@@ -53,7 +51,8 @@ export function takenOut(action: Action): string[] {
 
 export function uidsIn(action: Action, path: string) {
   const uids: (number | null | undefined)[] = (action.gmail?.states ?? []).flatMap((s) => (s.at && path in s.at ? [s.at[path]] : []))
-  if ((action.kind === 'flag' || action.kind === 'bring' || action.kind === 'discard') && action.folder === path) uids.push(...(action.kind === 'flag' ? action.uids : [action.uid]))
+  if ((action.kind === 'flag' || action.kind === 'empty') && action.folder === path) uids.push(...action.uids)
+  if ((action.kind === 'bring' || action.kind === 'discard') && action.folder === path) uids.push(action.uid)
   if (action.kind === 'move' && action.folder === path) uids.push(...action.messages.map((m) => m.was))
   if (action.kind === 'move' && action.destination === path) uids.push(...action.messages.map((m) => m.uid))
   if (action.kind === 'restore' && action.move.from === path) uids.push(...action.move.messages.map((m) => m.uid))
@@ -63,12 +62,12 @@ export function uidsIn(action: Action, path: string) {
 
 export function mustFollow(later: Action, earlier: Action) {
   const shared = pathsOf(later).filter((path) => pathsOf(earlier).includes(path))
-  if (shared.length && (affectsWholeFolder(later) || affectsWholeFolder(earlier))) return true
+  if (shared.length && (changesFolders(later) || changesFolders(earlier))) return true
   return shared.some((path) => uidsIn(later, path).some((uid) => uid != null && uidsIn(earlier, path).includes(uid)))
 }
 
 export const uidFolder = (action: Action) =>
-  action.kind === 'flag' || action.kind === 'discard' || action.kind === 'move' ? action.folder : action.kind === 'restore' ? action.move.from : undefined
+  action.kind === 'flag' || action.kind === 'discard' || action.kind === 'empty' || action.kind === 'move' ? action.folder : action.kind === 'restore' ? action.move.from : undefined
 
 export const standIn = () => -randomInt(1, 2 ** 31)
 

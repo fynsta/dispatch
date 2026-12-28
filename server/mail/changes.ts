@@ -3,9 +3,10 @@ import * as cachedLabels from './cacheLabels.ts'
 import * as log from '../log.ts'
 import { anyOf } from './criteria.ts'
 import { t } from '../text/words.ts'
+import { refusedForNow } from '../net/reach.ts'
 import { accountName } from '../accounts/names.ts'
 import { destinationFor, folderFor, roleOf } from './folders.ts'
-import { about, expand, inMailbox, opened, pack, type MailAccount } from './imap.ts'
+import { about, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import { labelsAreFolders } from './providers.ts'
 import type { ImapFlow, SearchObject } from 'imapflow'
 import type { Moved } from '../api/mail.ts'
@@ -18,24 +19,29 @@ export const refresh = (account: MailAccount, path: string) => inMailbox(account
 export async function setFlag(account: MailAccount, path: string, uids: number[], flag: string, value: boolean) {
   await inMailbox(account, path, async (client) => {
     await catchUpTo(client, path, uids)
-    return answered(client, await (value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true })))
+    if (keepsFlag(client, flag)) await store(client, value ? 'messageFlagsAdd' : 'messageFlagsRemove', uids, [flag])
   })
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
 }
 
+function keepsFlag(client: ImapFlow, flag: string) {
+  const kept = opened(client).permanentFlags
+  return flag.startsWith('\\') || !kept || kept.has('\\*') || kept.has(flag)
+}
+
+const store = (client: ImapFlow, change: 'messageFlagsAdd' | 'messageFlagsRemove', uids: number[], flags: string[], options: { useLabels?: boolean } = {}) =>
+  granted(client, t('The server refused to change the messages.'), () => client[change](pack(uids), flags, { uid: true, ...options }))
+
 export async function move(account: MailAccount, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
   const destination = to.path ?? (await destinationFor(account, path, to.role as string))
-  const uids = pack(messages.map((m) => m.uid))
+  const uids = messages.map((m) => m.uid)
+  if (destination === path) {
+    if (to.role === 'trash') await deleteForGood(account, path, uids)
+    return null
+  }
   return inMailbox(account, path, async (client) => {
-    await catchUpTo(client, path, messages.map((m) => m.uid))
-    if (destination === path) {
-      if (to.role === 'trash') {
-        await expunge(client, messages.map((m) => m.uid))
-        cache.remove(account.id, path, messages.map((m) => m.uid))
-      }
-      return null
-    }
+    await catchUpTo(client, path, uids)
     const { uidMap } = await moveOn(client, uids, destination)
     // Hosts without UIDPLUS don't report where the messages went.
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId ?? null }))
@@ -44,13 +50,13 @@ export async function move(account: MailAccount, path: string, messages: { uid: 
   })
 }
 
-export async function emptyFolder(account: MailAccount, path: string) {
-  return inMailbox(account, path, async (client) => {
-    const uids = (await client.search({ all: true }, { uid: true })) || []
-    if (uids.length) await expunge(client, uids)
-    cache.remove(account.id, path, uids)
-    return uids.length
+export async function deleteForGood(account: MailAccount, path: string, uids: number[]) {
+  if (!uids.length) return
+  await inMailbox(account, path, async (client) => {
+    await catchUpTo(client, path, uids)
+    await expunge(client, uids)
   })
+  cache.remove(account.id, path, uids)
 }
 
 export async function label(account: MailAccount, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
@@ -65,12 +71,12 @@ export async function label(account: MailAccount, conversations: { threadId?: st
         return emailId ? { emailId } : { header: { 'message-id': messageId } }
       })
       const query = anyOf([...(threadId ? [{ threadId }] : []), ...byId])
-      if (query) uids.push(...((await client.search(query, { uid: true })) || []))
+      if (query) uids.push(...(await uidsOf(client, query)))
     }
     if (!uids.length) return
     await catchUpTo(client, all, uids)
-    if (add.length) answered(client, await client.messageFlagsAdd(pack(uids), add, { uid: true, useLabels: true }))
-    if (remove.length) answered(client, await client.messageFlagsRemove(pack(uids), remove, { uid: true, useLabels: true }))
+    if (add.length) await store(client, 'messageFlagsAdd', uids, add, { useLabels: true })
+    if (remove.length) await store(client, 'messageFlagsRemove', uids, remove, { useLabels: true })
   })
   cachedLabels.label(account.id, conversations, { add, remove })
   cachedLabels.leaveLabelFolders(account.id, conversations, remove)
@@ -85,13 +91,16 @@ async function labelOf(account: MailAccount, path: string) {
 export async function restore(account: MailAccount, { from, to, messages }: Omit<Moved, 'accountId'>) {
   const label = from === (await folderFor(account, 'all')) ? await labelOf(account, to) : null
   const restored = await inMailbox(account, from, async (client): Promise<{ was: number; from: number; uid?: number; messageId: string | null }[]> => {
-    const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(account, client, m.messageId)) })))
-    const present = located.filter((m): m is typeof m & { uid: number } => Boolean(m.uid))
+    const present: { was: number; uid: number; messageId: string | null }[] = []
+    for (const { was, uid, messageId } of messages) {
+      const now = uid ?? (await uidOf(account, client, messageId))
+      if (now) present.push({ was, uid: now, messageId })
+    }
     if (!present.length) return []
-    await catchUpTo(client, from, present.map((m) => m.uid))
-    const uids = pack(present.map((m) => m.uid))
+    const uids = present.map((m) => m.uid)
+    await catchUpTo(client, from, uids)
     if (label) {
-      answered(client, await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true }))
+      await store(client, 'messageFlagsAdd', uids, [label], { useLabels: true })
       return present.map((m) => ({ was: m.was, from: m.uid, messageId: m.messageId }))
     }
     const { uidMap } = await moveOn(client, uids, to)
@@ -115,32 +124,28 @@ export async function catchUpTo(client: ImapFlow, path: string, uids: (number | 
 }
 
 // Without MOVE it copies and expunges itself: ImapFlow's EXPUNGE could remove other messages marked \Deleted.
-async function moveOn(client: ImapFlow, uids: string, destination: string): Promise<{ uidMap?: Map<number, number> }> {
-  const refused = () => new Error(t('The server refused to move the messages.'))
-  if (has(client, 'MOVE')) {
-    const result = answered(client, await client.messageMove(uids, destination, { uid: true }))
-    if (result === false) throw refused()
-    return result ?? {}
-  }
-  const copied = answered(client, await client.messageCopy(uids, destination, { uid: true }))
-  if (!copied) throw refused()
-  await expunge(client, uids)
+async function moveOn(client: ImapFlow, uids: number[], destination: string): Promise<{ uidMap?: Map<number, number> }> {
+  const refusal = t('The server refused to move the messages.')
+  if (has(client, 'MOVE')) return granted(client, refusal, () => client.messageMove(pack(uids), destination, { uid: true }))
+  const copied = await granted(client, refusal, () => client.messageCopy(pack(uids), destination, { uid: true }))
+  await expunge(client, uids).catch(neverAgain)
   return copied
 }
 
-export async function expunge(client: ImapFlow, uids: string | number[]) {
-  const refused = () => new Error(t('The server refused to delete the messages.'))
-  if (has(client, 'UIDPLUS')) {
-    if (answered(client, await client.messageDelete(typeof uids === 'string' ? uids : pack(uids), { uid: true })) === false) throw refused()
-    return
-  }
-  const ours = new Set(typeof uids === 'string' ? expand(uids) : uids.map(Number))
-  const others = ((await client.search({ deleted: true }, { uid: true })) || []).filter((uid) => !ours.has(uid))
-  if (others.length && answered(client, await client.messageFlagsRemove(pack(others), ['\\Deleted'], { uid: true })) === false) throw refused()
+function neverAgain(error: Error): never {
+  throw refusedForNow(error) ? new Error(error.message, { cause: error }) : error
+}
+
+export async function expunge(client: ImapFlow, uids: number[]) {
+  const remove = () => granted(client, t('The server refused to delete the messages.'), () => client.messageDelete(pack(uids), { uid: true }))
+  if (has(client, 'UIDPLUS')) return void (await remove())
+  const ours = new Set(uids)
+  const others = (await uidsOf(client, { deleted: true })).filter((uid) => !ours.has(uid))
+  if (others.length) await store(client, 'messageFlagsRemove', others, ['\\Deleted'])
   try {
-    if (answered(client, await client.messageDelete(pack([...ours]), { uid: true })) === false) throw refused()
+    await remove()
   } finally {
-    if (others.length && client.usable) await client.messageFlagsAdd(pack(others), ['\\Deleted'], { uid: true }).catch(() => {})
+    if (others.length && client.usable) await store(client, 'messageFlagsAdd', others, ['\\Deleted']).catch(() => {})
   }
 }
 
@@ -151,6 +156,23 @@ export function answered<T>(client: ImapFlow, result: T) {
   if (result === false && !client.usable) throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
   return result
 }
+
+// ImapFlow returns false for a command the server refused and keeps the server's reason to its log.
+async function granted<T>(client: ImapFlow, refusal: string, ask: () => Promise<T>) {
+  const commands = client as ImapFlow & { exec(...command: unknown[]): Promise<unknown> }
+  const { exec } = commands
+  let why: { responseText?: string; serverResponseCode?: string } = {}
+  commands.exec = (...command) => exec.apply(client, command).catch((error) => Promise.reject((why = error)))
+  try {
+    const result = answered(client, (await ask()) || false)
+    if (result === false) throw Object.assign(new Error(refusal), { responseText: why.responseText, serverResponseCode: why.serverResponseCode })
+    return result as Exclude<NonNullable<T>, false>
+  } finally {
+    commands.exec = exec
+  }
+}
+
+const uidsOf = (client: ImapFlow, query: SearchObject) => granted(client, t('The server refused to search the folder.'), () => client.search(query, { uid: true }))
 
 export const uidValidityOf = (account: MailAccount, path: string) => inMailbox(account, path, async (client) => String(opened(client).uidValidity))
 
@@ -165,8 +187,7 @@ function gmailIdOf(account: MailAccount, messageId: string | null | undefined) {
 export async function uidOf(account: MailAccount, client: ImapFlow, messageId: string | null | undefined) {
   const emailId = gmailIdOf(account, messageId)
   if (!messageId && !emailId) return undefined
-  const uids = (await client.search(emailId ? { emailId } : { header: { 'message-id': messageId as string } }, { uid: true })) || []
-  return uids.at(-1)
+  return (await uidsOf(client, emailId ? { emailId } : { header: { 'message-id': messageId as string } })).at(-1)
 }
 
 export async function sentToInbox(account: MailAccount, messageId: string | null | undefined) {

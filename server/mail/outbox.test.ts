@@ -97,7 +97,7 @@ beforeEach(() => {
     renameFolderOnServer: async () => undefined,
     deleteFoldersOnServer: async () => undefined,
   })
-  standIn(changes, { setFlag: async () => undefined, move: async () => undefined, restore: async () => undefined, label: async () => undefined, uidFor: async () => undefined, emptyFolder: async () => undefined })
+  standIn(changes, { setFlag: async () => undefined, move: async () => undefined, restore: async () => undefined, label: async () => undefined, uidFor: async () => undefined, deleteForGood: async () => undefined })
   standIn(drafts, { discardDraft: async () => undefined })
   standIn(messages, { original: async () => undefined })
   standIn(finding, { inList: async () => [] })
@@ -259,11 +259,28 @@ describe('while the server answers', () => {
     await outbox.flag(account, 'Trash', [8], '\\Seen', true)
     expect(outbox.empty(account, 'Trash')).toBe(2)
     expect(inFolder('Trash')).toEqual([])
-    expect(changes.emptyFolder).not.toHaveBeenCalled()
+    expect(changes.deleteForGood).not.toHaveBeenCalled()
     answer()
     await done()
-    expect(changes.emptyFolder).toHaveBeenCalledWith(account, 'Trash')
-    expect(vi.mocked(changes.setFlag).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.emptyFolder).mock.invocationCallOrder[0])
+    expect(changes.deleteForGood).toHaveBeenCalledWith(account, 'Trash', [9, 8])
+    expect(vi.mocked(changes.setFlag).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.deleteForGood).mock.invocationCallOrder[0])
+  })
+
+  it('clears from Trash what was still on its way there', async () => {
+    let answer
+    vi.mocked(changes.move).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'trash' })
+    expect(outbox.empty(account, 'Trash')).toBe(1)
+    answer({ ...moved(2, 60), from: 'Trash' })
+    await done()
+    expect(changes.deleteForGood).toHaveBeenCalledWith(account, 'Trash', [60])
+  })
+
+  it('wakes a snoozed message by its Message-ID, not a UID from weeks ago', async () => {
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 1, uid: 30 }])
+    const snoozed = { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 3, messageId: '<m1@example.com>' }] }
+    await outbox.restore(account, snoozed, { wake: true })
+    expect(changes.restore).toHaveBeenCalledWith(account, { ...snoozed, messages: [{ was: 1, uid: null, messageId: '<m1@example.com>' }] })
   })
 
   it('reads a draft from the copy, not the server, for Undo', async () => {
@@ -568,6 +585,64 @@ describe('once the server answers again', () => {
     expect(inFolder('INBOX').map((m) => m.uid)).toContain(90)
   })
 
+  describe('a message moved since, named by its stand-in UID', () => {
+    let stand
+    beforeEach(async () => {
+      await goOffline()
+      const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+      stand = undo.messages[0].uid
+      vi.mocked(connections.reconnect).mockResolvedValue()
+      vi.mocked(changes.move).mockResolvedValue(moved(1, 812))
+      await outbox.flush(account.id)
+      vi.clearAllMocks()
+    })
+
+    it('is flagged', async () => {
+      await outbox.flag(account, 'Archive', [stand], '\\Flagged', true)
+      await done()
+      expect(changes.setFlag).toHaveBeenCalledWith(account, 'Archive', [812], '\\Flagged', true)
+      expect(cachePages.page(account.id, 'Archive', 0, 50)).toMatchObject([{ uid: 812, starred: true }])
+    })
+
+    it('is moved on', async () => {
+      const undo = await outbox.move(account, 'Archive', [{ uid: stand, messageId: '<m1@example.com>' }], { role: 'trash' })
+      await done()
+      expect(changes.move).toHaveBeenCalledWith(account, 'Archive', [{ uid: 812, messageId: '<m1@example.com>' }], { path: 'Trash' })
+      expect(undo.messages[0].was).toBe(812)
+      expect(inFolder('Archive')).toEqual([])
+    })
+
+    it('is discarded', async () => {
+      await outbox.discard(account, { folder: 'Archive', uid: stand })
+      await done()
+      expect(drafts.discardDraft).toHaveBeenCalledWith(account, { folder: 'Archive', uid: 812 })
+      expect(inFolder('Archive')).toEqual([])
+    })
+  })
+
+  it('refuses to clear a Trash made anew since', async () => {
+    cache.saveFolder(account.id, 'Trash', { uidvalidity: '100' })
+    cache.put(account.id, 'Trash', [record(8, 'Old')])
+    await goOffline()
+    outbox.empty(account, 'Trash')
+    vi.mocked(imap.connection).mockResolvedValue({ status: async (path) => ({ uidValidity: path === 'Trash' ? 200n : 1n }), logout: async () => {} })
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    await outbox.flush(account.id)
+    expect(changes.deleteForGood).not.toHaveBeenCalled()
+    expect(notices().at(-1)).toMatch(/refused: Clear Trash \(“Trash” was made anew/)
+  })
+
+  it('wakes the snoozed message, not another given its UID since', async () => {
+    cache.put(account.id, 'Snoozed', [record(3, 'Another'), record(4, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
+    await goOffline()
+    await outbox.restore(account, { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 3, messageId: '<m1@example.com>' }] }, { wake: true })
+    expect(inFolder('Snoozed').map((m) => m.subject)).toEqual(['Another'])
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 1, uid: 30 }])
+    await outbox.flush(account.id)
+    expect(changes.restore).toHaveBeenCalledWith(account, { from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 4, messageId: '<m1@example.com>' }] })
+  })
+
   it('drops what the server refuses and does the rest', async () => {
     await goOffline()
     await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
@@ -828,6 +903,7 @@ describe('reach', () => {
     expect(reach.refusedForNow(said('[ALERT] Too many simultaneous connections. (Failure)'))).toBe(true)
     expect(reach.refusedForNow(said('[UNAVAILABLE] Temporary System Problem'))).toBe(true)
     expect(reach.refusedForNow(said('Please try again later'))).toBe(true)
+    expect(reach.refusedForNow(said('Request is throttled. Suggested Backoff Time: 92415 milliseconds'))).toBe(true)
     expect(reach.refusedForNow(Object.assign(new Error('x'), { serverResponseCode: 'INUSE' }))).toBe(true)
     expect(reach.refusedForNow(said('[READ-ONLY] Mailbox is read-only'))).toBe(false)
     expect(reach.refusedForNow(new Error('Message is gone'))).toBe(false)
