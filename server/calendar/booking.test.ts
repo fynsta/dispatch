@@ -278,6 +278,16 @@ describe('booking', () => {
     await expect(booking.book('fynn-abc234', form(), NOW + 3600_000)).resolves.toMatchObject({ start: THURSDAY_9 })
   })
 
+  it('takes at most five bookings an hour on a link sent in a message', async () => {
+    const { id } = booking.makeLink({ length: 60, days: [], to: [] }, NOW)
+    for (let i = 0; i < 5; i++) {
+      await booking.book(id, form(), NOW)
+      await booking.cancel(/cancel\/(\w+)/.exec(made[i].draft.description)[1], NOW)
+    }
+    await expect(booking.book(id, form(), NOW)).rejects.toMatchObject({ refused: 'later' })
+    await expect(booking.book('fynn-abc234', form(), NOW)).resolves.toMatchObject({ start: THURSDAY_9 })
+  })
+
   it('counts a booking against the day’s limit after its meeting', async () => {
     booking.configure({ settings: { ...SETTINGS, perDay: 1 }, personal: { id: 'fynn-abc234', open: true }, address: 'https://book.example.com' })
     await booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)
