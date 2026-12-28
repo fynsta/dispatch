@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imagesOff, remoteOff, siteOfPage, trackersBy, trackersIn, withoutTrackers } from './images'
+import { imagesOff, remoteOff, siteOfPage, trackersBy, trackersIn, without, withoutTrackers } from './images'
 
 const by = (html: string) => trackersIn(html).map((tracker) => tracker.by)
 
@@ -136,6 +136,11 @@ describe('imagesOff', () => {
   it('drops a link that shows only once the page is written out and read again', () => {
     const page = remoteOff('<form><math><mtext></form><form><mglyph><style></math><link rel="dns-prefetch" href="//anna.track.example"><p>Hi</p>')
     expect(new DOMParser().parseFromString(page, 'text/html').querySelector('link')).toBeNull()
+  })
+
+  it('drops a link that shows only to a page read as the frame reads it', () => {
+    const page = without('link', '<math><mtext><p><table></table><mglyph><style><p><link rel="dns-prefetch" href="//anna.track.example">')
+    expect(new DOMParser().parseFromString(`<!doctype html>${page}`, 'text/html').querySelector('link')).toBeNull()
   })
 
   it('shows no link that a dropped tag’s attribute held', () => {

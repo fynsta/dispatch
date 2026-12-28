@@ -187,16 +187,19 @@ export function imagesOff(html: string, shown: string[] = []): { html: string; a
 const MENTIONS_HEAD_TAGS = /<(?:link|meta)/i
 const MOST_TIMES_WRITTEN = 6
 
+// A page without a doctype is read by older rules, which nest its tags as the frame and the printed page, read with one, don't.
+const read = (page: string) => new DOMParser().parseFromString(`<!doctype html>${page}`, 'text/html')
+
 // A pattern cuts a tag where a browser doesn't end it, and a page written out can read as other tags than it was made of.
 export function without(selector: string, html: string) {
   if (!MENTIONS_HEAD_TAGS.test(html)) return html
   let page = html
   for (let times = 0; times < MOST_TIMES_WRITTEN; times++) {
-    const doc = new DOMParser().parseFromString(page, 'text/html')
+    const doc = read(page)
     if (!removeFrom(doc, selector) && times) return page
     page = doc.documentElement.outerHTML
   }
-  return `<pre>${escapeHtml(new DOMParser().parseFromString(page, 'text/html').body.textContent)}</pre>`
+  return `<pre>${escapeHtml(read(page).body.textContent)}</pre>`
 }
 
 function removeFrom(root: ParentNode, selector: string): number {
