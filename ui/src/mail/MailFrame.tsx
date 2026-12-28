@@ -147,8 +147,7 @@ export function MailFrame({
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
   const off = useMemo(() => (images ? null : imagesOff(html, shown)), [html, images, shown])
-  // The last referrer meta in a page wins, so the mail's own would override the frame's.
-  const page = useMemo(() => without('meta', dark ? darken(off?.html ?? html) : (off?.html ?? html), 'meta[name=referrer i]'), [html, off, dark])
+  const page = useMemo(() => without(off ? `link, ${OWN_REFERRER}` : OWN_REFERRER, dark ? darken(off?.html ?? html) : (off?.html ?? html)), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize]
   const policy = off ? nothingRemote(off.allowed) : WEB_ONLY
   const source = '<!doctype html>' + policy + frameStyle(dark, size) + page
@@ -291,6 +290,8 @@ function goTo(doc: Document, id: string) {
 }
 
 const LINK = ':is(a, area)[*|href]'
+// The last referrer meta in a page wins, so the mail's own would override the frame's.
+const OWN_REFERRER = 'meta[name=referrer i]'
 const FORWARD_SENDER = '.dispatch-forwarded-from'
 
 const placeOf = (link: Element) => hrefOf(link)?.match(/^#(.*)/s)?.[1] ?? null

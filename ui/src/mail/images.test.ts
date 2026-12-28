@@ -126,16 +126,21 @@ describe('imagesOff', () => {
 
   it('drops links the page would look up', () => {
     const lookup = 'rel="dns-prefetch" href="//anna.track.example"'
-    const shown = (html: string) => new DOMParser().parseFromString(`${imagesOff(html).html}<p title=">">`, 'text/html')
+    const shown = (html: string) => new DOMParser().parseFromString(`${remoteOff(html)}<p title=">">`, 'text/html')
     expect(shown(`<link ${lookup}><p>Hi</p>`).body.firstElementChild?.outerHTML).toBe('<p>Hi</p>')
     const looksUp = (html: string) => shown(html).querySelector('link')
     for (const html of [`<li<link>nk ${lookup}>`, `<link title=">" ${lookup}>`, `<link ${lookup} `, `<link a"b="c>" ${lookup}>`]) expect(looksUp(html)).toBeNull()
-    expect(imagesOff(`<template shadowrootmode="open"><template><link ${lookup}></template></template>`).html).not.toContain('<link')
+    expect(remoteOff(`<template shadowrootmode="open"><template><link ${lookup}></template></template>`)).not.toContain('<link')
+  })
+
+  it('drops a link that shows only once the page is written out and read again', () => {
+    const page = remoteOff('<form><math><mtext></form><form><mglyph><style></math><link rel="dns-prefetch" href="//anna.track.example"><p>Hi</p>')
+    expect(new DOMParser().parseFromString(page, 'text/html').querySelector('link')).toBeNull()
   })
 
   it('shows no link that a dropped tag’s attribute held', () => {
     const held = `<link title="><a href='https://evil.example/'>https://www.paypal.com</a>"><p>Hi</p>`
-    for (const off of [imagesOff(held).html, remoteOff(held)]) expect(new DOMParser().parseFromString(off, 'text/html').querySelector('a')).toBeNull()
+    expect(new DOMParser().parseFromString(remoteOff(held), 'text/html').querySelector('a')).toBeNull()
   })
 
   it('lets one image shown load by its address alone', () => {

@@ -1152,7 +1152,7 @@ describe('HTML mail', () => {
   it.each([
     ['a link to look up', 'link', '<li<meta name="referrer" content="origin">nk rel="dns-prefetch" href="//anna.track.example"><p>Hi</p>'],
     ['a link to follow', 'a', `<meta name="referrer" content="><a href='https://evil.example/'>https://www.paypal.com</a>"><p>Hi</p>`],
-  ])('makes nothing of what is around the mail’s own referrer: %s', async (_, made, body) => {
+    ['a link that shows once the page is read again', 'link', '<form><math><mtext></form><form><mglyph><style></math><link rel="dns-prefetch" href="//anna.track.example"><p>Hi</p>'],  ])('makes nothing of what is around the mail’s own referrer: %s', async (_, made, body) => {
     const { message, bodies } = html(body)
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
