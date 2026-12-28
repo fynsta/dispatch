@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import { account, day, FakeServer, mail } from './fake-backend'
 import { App } from '../ui/src/App'
 import type { RichText } from '../ui/src/compose/editor/richText'
@@ -112,6 +112,16 @@ export function openAccountSettings(name: string) {
 export const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number, keys: { altKey?: boolean } = {}) =>
   fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientY, ...keys }))
 export const openFolder = (name: string, folder = 'Inbox') => fireEvent.click(folderItems(name).find((item) => item.querySelector('.name')?.textContent === folder)!)
+
+export async function opensAboveItsRow(open: () => void) {
+  const rowsTop = window.innerHeight - 40
+  const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, rowsTop, 200, 30))
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+  open()
+  expect(parseFloat((await screen.findByRole('menu')).style.top) + 200).toBeLessThan(rowsTop)
+  box.mockRestore()
+  height.mockRestore()
+}
 
 export async function toasted(text: string | RegExp) {
   await waitFor(() => expect(toast()).toHaveTextContent(text))

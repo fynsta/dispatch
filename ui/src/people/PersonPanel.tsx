@@ -22,7 +22,7 @@ import { subjectOf } from '../mail/threads'
 import { titled, useKey } from '../keys'
 import { size } from '../../../server/text/sizes.ts'
 import { Action } from '../components/Action'
-import { menuPlace } from '../components/ContextMenu'
+import { menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { HeadActions } from '../components/SectionHead'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Person } from '../../../server/api/person.ts'
@@ -76,7 +76,7 @@ type Props = {
   onCopy: (address: string) => void
   onAllowed?: () => void
   quickLook?: { shows: (file: PersonFile) => boolean; open: (file: PersonFile) => void }
-  onMenu?: (at: { x: number; y: number }) => void
+  onMenu?: (at: MenuPlace) => void
   onClose?: () => void
   onWriteTo?: (address: string) => void
   onDone?: (message: Summary) => void

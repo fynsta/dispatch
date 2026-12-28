@@ -11,7 +11,7 @@ import { personEntry, personId, type Entry } from '../list/entries'
 import type { Selection } from '../list/useEntries'
 import { dayText, monthText, shortDate } from '../times'
 import { Action } from '../components/Action'
-import { below, menuPlace } from '../components/ContextMenu'
+import { below, menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { SectionHead } from '../components/SectionHead'
@@ -39,12 +39,12 @@ type Props = {
   selection: Pick<Selection, 'selected' | 'checked' | 'select' | 'check'>
   onOpen: (contact: Correspondent) => void
   onWriteGroup: (group: ContactGroup) => void
-  onMenu: (contact: ContactRow, at: { x: number; y: number }) => void
+  onMenu: (contact: ContactRow, at: MenuPlace) => void
   order: 'recent' | 'name'
   onOrder: (order: 'recent' | 'name') => void
   group: ContactGroup | null
   onAddPeople: (group: ContactGroup) => void
-  onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
+  onGroupMenu: (group: ContactGroup, at: MenuPlace) => void
   onTakeOut: (group: ContactGroup, contact: ContactRow) => void
   duplicates?: number
   onDuplicates?: () => void

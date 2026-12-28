@@ -1,6 +1,6 @@
 import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Star, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
-import { useContextMenu } from '../components/ContextMenu'
+import { menuPlace, useContextMenu, type MenuPlace } from '../components/ContextMenu'
 import { folding, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { labelOf, titled, useKey } from '../keys'
@@ -40,7 +40,7 @@ export function PeopleSidebar({
   collapsed: string[]
   onCollapse: (id: string) => void
   onShow: (shown: ContactsShown, group?: string) => void
-  onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
+  onGroupMenu: (group: ContactGroup, at: MenuPlace) => void
   onNewGroup: () => void
   onManage: () => void
 }) {
@@ -87,7 +87,7 @@ export function PeopleSidebar({
               current={shown === 'groups' && groupShown === g.id}
               title={g.where}
               onClick={() => onShow('groups', g.id)}
-              onContextMenu={(e: MouseEvent) => (e.preventDefault(), e.stopPropagation(), onGroupMenu(g, { x: e.clientX, y: e.clientY }))}
+              onContextMenu={(e: MouseEvent) => (e.preventDefault(), e.stopPropagation(), onGroupMenu(g, menuPlace(e)))}
             />
           ))}
         </NavGroup>

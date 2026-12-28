@@ -253,7 +253,7 @@ function Main() {
     unfollow: feedOps.confirmUnfollow,
   })
   const { markDone, canMarkDone, hasLabels } = triage
-  const largeFiles = useLargeFiles({ showListedFile: files.showListedFile, openAlone, openAt: triage.openAt })
+  const largeFiles = useLargeFiles({ showListedFile: files.showListedFile, openAlone, openMenuAt: triage.openMenuAt })
 
   const answering = () => (openThread ? reader.current?.answering() : undefined)
 

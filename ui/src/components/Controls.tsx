@@ -1,6 +1,7 @@
-import { ArrowLeft } from 'lucide-react'
-import { useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
+import { useId, useRef, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { useContextMenu } from './ContextMenu'
 import { Select } from './Select'
 import { useMeasured } from '../useMeasured'
 
@@ -35,6 +36,20 @@ export function Choice<T extends string | number>({ label, value, options, onCha
         )
       }
     </Labelled>
+  )
+}
+
+export function ChoiceMenu<T extends string>({ value, options, onChange, ...button }: Choosing<T> & Omit<ComponentProps<'button'>, 'value' | 'onChange'>) {
+  const { open, menu } = useContextMenu()
+  const items = options.map(([option, label]) => ({ id: option, label, group: '', checked: option === value, run: () => onChange(option) }))
+  return (
+    <>
+      <button type="button" aria-haspopup="menu" onClick={(e) => open(e, items)} {...button}>
+        {options.find(([option]) => option === value)?.[1]}
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      {menu}
+    </>
   )
 }
 

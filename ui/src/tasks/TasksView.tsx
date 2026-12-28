@@ -3,7 +3,7 @@ import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMem
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
-import { below, ContextMenu } from '../components/ContextMenu'
+import { below, ContextMenu, menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { Empty } from '../components/EmptyArt'
 import { useEmptied } from '../useEmptied'
 import { useSettling } from './useSettling'
@@ -58,8 +58,8 @@ export const TasksView = forwardRef<
 >(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onPerson }, ref) {
   const key = useKey()
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  const [listAt, setListAt] = useState<{ list: TaskList; x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<MenuPlace | null>(null)
+  const [listAt, setListAt] = useState<{ list: TaskList; at: MenuPlace } | null>(null)
   const { dragging, row: dragRow } = useReorderDrag(actions.order)
   const titleField = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLDivElement | null>(null)
@@ -154,11 +154,9 @@ export const TasksView = forwardRef<
           else if (action.why) actions.notify(action.why)
           return actedOn.length > 0
         }
-        case 'task-menu': {
-          const title = list.current?.querySelector('[data-selected] .task-title')
-          if (task) setMenu(title ? below(title) : { x: 0, y: 0 })
+        case 'task-menu':
+          if (task) setMenu(below(list.current?.querySelector('[data-selected] .task-title')))
           return Boolean(task)
-        }
         case 'task-step':
           return Boolean(task && makeStep(task))
         case 'task-up':
@@ -235,7 +233,7 @@ export const TasksView = forwardRef<
         onOpen={() => (pick(id), setShut(false), folded || setTimeout(() => titleField.current?.focus()))}
         onToggle={() => actions.toggleDone(task)}
         onStar={() => actions.star([task], !task.important)}
-        onMenu={(x, y) => (checked.has(id) || pick(id), setMenu({ x, y }))}
+        onMenu={(at) => (checked.has(id) || pick(id), setMenu(at))}
         drag={folded ? undefined : dragFor(g, task)}
       />
     )
@@ -245,7 +243,7 @@ export const TasksView = forwardRef<
     ...between(
       `${g.key} heading`,
       (groups.length > 1 || mode !== 'anytime') && (
-        <GroupHeading group={g} accounts={accounts} onMenu={g.list ? (x, y) => setListAt({ list: g.list!, x, y }) : undefined} onToday={() => actions.setDue(g.tasks, dayKey(now))} />
+        <GroupHeading group={g} accounts={accounts} onMenu={g.list ? (at) => setListAt({ list: g.list!, at }) : undefined} onToday={() => actions.setDue(g.tasks, dayKey(now))} />
       ),
     ),
     ...g.tasks.map(taskEntry),
@@ -295,7 +293,7 @@ export const TasksView = forwardRef<
             )}
           </EntryList>
           {sash && <Sash label="tasks" sizes="before" {...sash} />}
-          {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
+          {listAt && <ContextMenu {...listAt.at} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} tasks={actedOn} lists={lists} actions={withPickers} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
             {actedOn.length > 0 && !(shut && !checked.size) && (
@@ -313,9 +311,9 @@ export const TasksView = forwardRef<
   )
 })
 
-function GroupHeading({ group: g, accounts, onMenu, onToday }: { group: TaskGroup; accounts: Account[]; onMenu?: (x: number, y: number) => void; onToday: () => void }) {
+function GroupHeading({ group: g, accounts, onMenu, onToday }: { group: TaskGroup; accounts: Account[]; onMenu?: (at: MenuPlace) => void; onToday: () => void }) {
   return (
-    <div className={g.late ? 'task-group late' : 'task-group'} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(e.clientX, e.clientY)))}>
+    <div className={g.late ? 'task-group late' : 'task-group'} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(menuPlace(e))))}>
       {g.list ? (
         <span className="list-tag" style={listStyle(colorOf(g.list, accounts))}>
           {listName(g.list, accounts)}

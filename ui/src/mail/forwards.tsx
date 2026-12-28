@@ -1,6 +1,7 @@
 import { Forward } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { displayName } from '../../../server/text/addresses.ts'
+import type { MenuPlace } from '../components/ContextMenu'
 import { Avatar } from '../components/Avatar'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { t } from '../i18n'
@@ -51,7 +52,7 @@ export function markForwards(html: string, subject: string, isOwn: Own): string 
 
 export const forwardSenderOf = (link: HTMLAnchorElement): Person => ({ name: link.dataset.name, address: parseMailto(link.href).to })
 
-type Actions = { isOwn: Own; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
+type Actions = { isOwn: Own; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: MenuPlace) => void }
 
 export function ForwardedText({ text, subject, ...actions }: Actions & { text: string; subject: string }): ReactNode {
   const forward = forwardInText(text, subject)

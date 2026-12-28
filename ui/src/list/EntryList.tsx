@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { Fragment, useEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react'
+import { menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { t } from '../i18n'
 import { commandHeld, titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
@@ -85,7 +86,7 @@ type RowProps = {
   selecting?: boolean
   onClick: () => void
   onCheck?: (range: boolean) => void
-  onMenu?: (x: number, y: number) => void
+  onMenu?: (at: MenuPlace) => void
   pick?: { key: string; label?: string }
   children: ReactNode
 } & Omit<HTMLAttributes<HTMLDivElement>, 'id' | 'onClick' | 'role'>
@@ -101,7 +102,7 @@ export function ListRow({ id, selected, checked = false, selecting, onClick, onC
       data-selected={selected || undefined}
       data-checked={checked || undefined}
       onClick={(e) => (onCheck && (commandHeld(e) || e.shiftKey) ? onCheck(e.shiftKey) : onClick())}
-      onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(e.clientX, e.clientY)))}
+      onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(menuPlace(e))))}
       {...rest}
     >
       {pick && onCheck && (

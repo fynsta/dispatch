@@ -5,7 +5,7 @@ import { named, type Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts, type Destination, type ThreadFacts } from '../mail/threadFacts'
 import { many, type Thread } from '../mail/threads'
 import { listedId, newestFirst } from '../../../server/mail/listed.ts'
-import { useContextMenu } from '../components/ContextMenu'
+import { useContextMenu, type MenuPlace } from '../components/ContextMenu'
 import { describe, snoozeChoices } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
@@ -263,18 +263,23 @@ export function useTriage({
     if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'), notify)) return
     if (list.some(goesForGood)) return notify(t('Mail in Spam or Trash isn’t snoozed.'))
     if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
-    const pick = (at: Date) => {
-      const time = describe(at, new Date(), { inSentence: true })
-      const done = snoozesHere(list) ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time }) : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time })
-      if (viewRole !== 'snoozed') return move(list, { until: at }, done)
-      if (asksToMove(list, { until: at }, () => pick(at))) return
-      setChecked(new Set())
-      const wokeAt = Map.groupBy(list, (thread) => snoozeJobOf(thread)?.at)
-      const request = snoozeRequest(list, at)
-      if (wokeAt.has(undefined)) return void settled(request).then((sent) => sent && notify(done))
-      sendUndoably(request, done, () => Promise.all([...wokeAt].map(([was, threads]) => snoozeRequest(threads, new Date(was as string)))))
-    }
-    setOverlay({ name: 'when', title: t('Snooze until'), choices: snoozeChoices(), onPick: pick })
+    const onPick = (at: Date) => (viewRole === 'snoozed' ? snoozeAgain(list, at) : move(list, { until: at }, snoozedText(list, at)))
+    setOverlay({ name: 'when', title: t('Snooze until'), choices: snoozeChoices(), onPick })
+  }
+
+  function snoozedText(list: Thread[], at: Date) {
+    const time = describe(at, new Date(), { inSentence: true })
+    return snoozesHere(list) ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time }) : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time })
+  }
+
+  function snoozeAgain(list: Thread[], at: Date) {
+    if (asksToMove(list, { until: at }, () => snoozeAgain(list, at))) return
+    setChecked(new Set())
+    const wokeAt = Map.groupBy(list, (thread) => snoozeJobOf(thread)?.at)
+    const request = snoozeRequest(list, at)
+    const done = snoozedText(list, at)
+    if (wokeAt.has(undefined)) return void settled(request).then((sent) => sent && notify(done))
+    sendUndoably(request, done, () => Promise.all([...wokeAt].map(([was, threads]) => snoozeRequest(threads, new Date(was as string)))))
   }
 
   function snoozeJobOf(thread: Thread) {
@@ -291,9 +296,9 @@ export function useTriage({
   const { chooseFolder, ...filing } = useFiling({ facts, asksFirst, move, sayReadOnly, labelAs, sayLeft })
   const drag = useMailDrag({ mayMove, labelAs, ...filing })
 
-  const { openAt, menu: rowMenu } = useContextMenu({ withKeys: true })
+  const { openAt: openMenuAt, menu: rowMenu } = useContextMenu({ withKeys: true })
 
-  function openRowMenu(i: number, x: number, y: number) {
+  function openRowMenu(i: number, at: MenuPlace) {
     const row = threads[i]
     if (!row) return
     const list = pickedWith(row)
@@ -301,7 +306,7 @@ export function useTriage({
       setChecked(new Set())
       selectThread(row)
     }
-    openAt(x, y, rowCommands(i, list))
+    openMenuAt(at, rowCommands(i, list))
   }
 
   const acting = {
@@ -362,7 +367,7 @@ export function useTriage({
     chooseLabels,
     labelMenu,
     rowMenu,
-    openAt,
+    openMenuAt,
     openRowMenu,
     acting,
     canMarkDone: (thread: Thread) => onConversations('done', [thread], acting).available,

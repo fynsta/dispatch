@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime } from './times'
 import { parse } from './typedTimes'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, paletteLabel, pickCommand, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, paletteLabel, pickCommand, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown, opensAboveItsRow } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 import { listedId } from '../../server/mail/listed.ts'
 
@@ -73,6 +73,12 @@ describe('triage', () => {
     await waitFor(() => expect(reading()).toBeTruthy())
     press('.')
     expect(screen.getByRole('menuitem', { name: /^Mark unread/ })).toBeInTheDocument()
+  })
+
+  it('opens that menu above a row near the window’s bottom', async () => {
+    await start()
+    press('j')
+    await opensAboveItsRow(() => press('.'))
   })
 
   it('acts on all picked conversations on a right-click', async () => {

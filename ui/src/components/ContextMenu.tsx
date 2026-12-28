@@ -87,20 +87,18 @@ export function ContextMenu({ x, y, above, items, about, withKeys = false, onClo
 }
 
 export function useContextMenu({ withKeys = false } = {}) {
-  const [at, setAt] = useState<{ x: number; y: number; items: Command[]; about?: ReactNode } | null>(null)
-  const openAt = (x: number, y: number, items: Command[], about?: ReactNode) => items.length > 0 && setAt({ x, y, items, about })
-  const open = (e: MouseEvent, items: Command[]) => {
+  const [at, setAt] = useState<(MenuPlace & { items: Command[]; about?: ReactNode }) | null>(null)
+  const openAt = (place: MenuPlace, items: Command[], about?: ReactNode) => items.length > 0 && setAt({ ...place, items, about })
+  const open = (e: MouseEvent, items: Command[], about?: ReactNode) => {
     if (!items.length) return
     e.preventDefault()
     e.stopPropagation()
-    openAt(e.clientX, e.clientY, items)
+    openAt(menuPlace(e), items, about)
   }
   return { open, openAt, menu: at && <ContextMenu {...at} withKeys={withKeys} onClose={() => setAt(null)} /> }
 }
 
-export function below(element: Element): MenuPlace {
-  const box = element.getBoundingClientRect()
-  return { x: box.left, y: box.bottom + 4, above: box.top - 4 }
-}
+export const belowBox = ({ left, top, bottom }: { left: number; top: number; bottom: number }): MenuPlace => ({ x: left, y: bottom + 4, above: top - 4 })
+export const below = (element?: Element | null): MenuPlace => (element ? belowBox(element.getBoundingClientRect()) : { x: 0, y: 0 })
 
 export const menuPlace = (e: MouseEvent): MenuPlace => (e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : below(e.currentTarget as Element))

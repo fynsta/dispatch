@@ -1,5 +1,5 @@
 import { call, itemOf } from '../api'
-import type { Command } from '../components/Palette'
+import type { MenuPlace, useContextMenu } from '../components/ContextMenu'
 import { t, tn } from '../i18n'
 import type { FileEntry } from '../list/entries'
 import { failed } from '../toast'
@@ -9,10 +9,10 @@ import { useList } from './listing'
 import type { useMailFiles } from './useMailFiles'
 import { useUndoably } from './useUndoably'
 
-export function useLargeFiles({ showListedFile, openAlone, openAt }: {
+export function useLargeFiles({ showListedFile, openAlone, openMenuAt }: {
   showListedFile: ReturnType<typeof useMailFiles>['showListedFile']
   openAlone: (message: Summary) => void
-  openAt: (x: number, y: number, items: Command[]) => void
+  openMenuAt: ReturnType<typeof useContextMenu>['openAt']
 }) {
   const { notify, k } = useData()
   const { hideFiles, showFiles, filesWith, checked, setChecked, select } = useList()
@@ -46,13 +46,13 @@ export function useLargeFiles({ showListedFile, openAlone, openAt }: {
     })
   }
 
-  function openMenu(entry: FileEntry, x: number, y: number) {
+  function openMenu(entry: FileEntry, at: MenuPlace) {
     if (!checked.has(entry.id)) {
       setChecked(new Set())
       select(entry.id)
     }
     const files = filesWith(entry)
-    openAt(x, y, [
+    openMenuAt(at, [
       ...(files.length === 1
         ? [
             { id: 'file-open', label: t('Open'), group: 'open', keys: k('open'), run: () => void open(entry) },

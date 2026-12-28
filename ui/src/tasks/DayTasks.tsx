@@ -1,4 +1,5 @@
 import { useState, type HTMLAttributes } from 'react'
+import { menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { dueText, tasksOnDay } from './tasks'
 import { colorOf } from '../placing'
 import type { TaskActions, TaskData } from './taskActions'
@@ -38,12 +39,12 @@ export function takesTasks(day: Date, { data, actions }: CalendarTasks): Pick<HT
 export function DayTasks({ day, tasks, accounts }: { day: Date; tasks: CalendarTasks; accounts: Account[] }) {
   const { data, actions, onOpen } = tasks
   const now = new Date()
-  const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<{ task: Task; at: MenuPlace } | null>(null)
   const shown = tasksOn(tasks, day, now)
   if (!shown.length) return null
   return (
     <>
-      {menu && <TaskMenu tasks={[menu.task]} x={menu.x} y={menu.y} lists={data?.lists ?? []} actions={actions} onOpen={() => onOpen(menu.task)} onClose={() => setMenu(null)} />}
+      {menu && <TaskMenu {...menu.at} tasks={[menu.task]} lists={data?.lists ?? []} actions={actions} onOpen={() => onOpen(menu.task)} onClose={() => setMenu(null)} />}
       {shown.map((task) => (
         <div
           key={task.id}
@@ -52,7 +53,7 @@ export function DayTasks({ day, tasks, accounts }: { day: Date; tasks: CalendarT
           draggable={!task.done}
           onDragStart={(e) => (e.stopPropagation(), e.dataTransfer.setData(TASK_DRAGGED, task.id), (e.dataTransfer.effectAllowed = 'move'))}
           style={listStyle(colorOf(task.listIn(data?.lists ?? []), accounts))}
-          onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setMenu({ task, x: e.clientX, y: e.clientY }))}
+          onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setMenu({ task, at: menuPlace(e) }))}
         >
           <Tick task={task} onToggle={() => actions.toggleDone(task)} size="step" />
           <button className={task.isLate(now) ? 'day-task-title late' : 'day-task-title'} title={task.due ? `${task.title} · ${dueText(task.due, now)}` : task.title} onClick={() => onOpen(task)}>

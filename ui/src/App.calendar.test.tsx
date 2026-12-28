@@ -1,7 +1,7 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
-import { dragTo, firstShown, palette, railItem, subjects, title } from '../../test/app'
+import { dragTo, firstShown, opensAboveItsRow, palette, railItem, subjects, title } from '../../test/app'
 import { App } from './App'
 import { STANDARD_HOUR } from './calendar/grid'
 import { fixedDay } from './times'
@@ -1230,7 +1230,7 @@ describe('making and changing events', () => {
     await start(server)
     await openAgenda()
     pick('Dentist')
-    press('.')
+    await opensAboveItsRow(() => press('.'))
     expect((await screen.findAllByRole('menuitem')).map((b) => b.textContent)).toContain('Move to calendar…V')
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())

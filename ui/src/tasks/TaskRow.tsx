@@ -1,4 +1,5 @@
 import { ListChecks, Mail, Paperclip, Repeat, Star } from 'lucide-react'
+import type { MenuPlace } from '../components/ContextMenu'
 import { classes } from '../classes'
 import type { HTMLAttributes } from 'react'
 import { t, tn } from '../i18n'
@@ -47,7 +48,7 @@ export function TaskRow({
   onOpen: () => void
   onToggle: () => void
   onStar: () => void
-  onMenu: (x: number, y: number) => void
+  onMenu: (at: MenuPlace) => void
   drag?: RowDrag
 }) {
   const key = useKey()

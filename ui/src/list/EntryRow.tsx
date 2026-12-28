@@ -1,6 +1,7 @@
 import { CalendarDays, Circle, CircleCheck, Mail, Paperclip, User } from 'lucide-react'
 import { classes } from '../classes'
 import { useAppearance } from '../appearance'
+import type { MenuPlace } from '../components/ContextMenu'
 import { SenderAvatar } from '../components/Avatar'
 import { FileKind } from '../components/FileCard'
 import { useNow } from '../useNow'
@@ -57,7 +58,7 @@ export function EntryLine({ entry, context }: { entry: Entry; context: EntryCont
   )
 }
 
-export function EntryRow({ entry, selected, checked, selecting, context, onOpen, onCheck, onMenu }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; context: EntryContext; onOpen: () => void; onCheck: (range: boolean) => void; onMenu?: (x: number, y: number) => void }) {
+export function EntryRow({ entry, selected, checked, selecting, context, onOpen, onCheck, onMenu }: { entry: Entry; selected: boolean; checked: boolean; selecting: boolean; context: EntryContext; onOpen: () => void; onCheck: (range: boolean) => void; onMenu?: (at: MenuPlace) => void }) {
   const { density } = useAppearance()
   const { title, detail, date, over } = entryText(entry, context, useNow())
   const file = entry.kind === 'file'

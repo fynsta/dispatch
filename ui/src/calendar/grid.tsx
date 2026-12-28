@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { store, stored } from '../stored'
 import { clamp } from '../../../server/numbers.ts'
 import { useCalled } from '../useCalled'
@@ -128,7 +129,7 @@ export function Hours({ second }: { second: ZoneHours | null }) {
   )
 }
 
-export type EventMenuAt = (o: Occurrence, x: number, y: number) => void
+export type EventMenuAt = (o: Occurrence, at: MenuPlace) => void
 
 export type ShownEvents = {
   occurrences: Occurrence[]
@@ -140,12 +141,12 @@ export type ShownEvents = {
 
 export const eventTip = (o: Occurrence) => [o.summary || t('Untitled event'), spanWithinDay(o), o.location].filter(Boolean).join('\n')
 
-export const menuOn = (o: Occurrence, onMenu?: EventMenuAt) => onMenu && ((e: MouseEvent) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))
+export const menuOn = (o: Occurrence, onMenu?: EventMenuAt) => onMenu && ((e: MouseEvent) => (e.preventDefault(), onMenu(o, menuPlace(e))))
 
 export const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
   if (!onEmptyMenu || e.target !== e.currentTarget) return
   e.preventDefault()
-  onEmptyMenu(day, null, e.clientX, e.clientY)
+  onEmptyMenu(day, null, menuPlace(e))
 }
 
 export const newOn = (day: Date, onNew?: (day: Date) => void) => (e: MouseEvent) => e.target === e.currentTarget && onNew?.(day)

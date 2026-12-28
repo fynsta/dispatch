@@ -208,11 +208,7 @@ export const CalendarView = forwardRef<
         case 'calendar-color':
           return withChosen((o) => actions.colorTo(o.id))
         case 'calendar-menu':
-          return withChosen((o) => {
-            const shown = selectedShown()
-            const { x, y } = shown ? below(shown) : { x: 0, y: 0 }
-            onMenu(o, x, y)
-          })
+          return withChosen((o) => onMenu(o, below(selectedShown())))
         default: {
           const said = ANSWERS.find(({ key }) => id === key || id === `${key}-quietly`)
           if (!said || !chosen?.answer) return false

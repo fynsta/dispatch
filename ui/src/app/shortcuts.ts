@@ -99,10 +99,9 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       const at = openThread ? threads.findIndex((thread) => thread.id === openThread.id) : index
       const file = !openThread && selected?.kind === 'file' ? selected : null
       if (!threads[at] && !file) return false
-      const under = document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions')
-      const { x, y } = under ? below(under) : { x: 0, y: 0 }
-      if (file) scope.largeFiles.openMenu(file, x, y)
-      else scope.triage.openRowMenu(at, x, y)
+      const place = below(document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions'))
+      if (file) scope.largeFiles.openMenu(file, place)
+      else scope.triage.openRowMenu(at, place)
       return true
     }
     case 'person-into':

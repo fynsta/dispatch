@@ -102,7 +102,7 @@ export function MailList(scope: AppListScope) {
           onCheck={(range) => check(entry.id, range)}
           context={{ lists: tasks.taskData?.lists ?? [], accounts, isOwn }}
           onOpen={() => (select(entry.id), besideList || openEntry(entry))}
-          onMenu={entry.kind === 'file' ? (x, y) => largeFiles.openMenu(entry, x, y) : undefined}
+          onMenu={entry.kind === 'file' ? (at) => largeFiles.openMenu(entry, at) : undefined}
         />
       )}
       banner={

@@ -16,8 +16,6 @@ import type { Message, Summary } from '../../../server/api/mail.ts'
 
 type File = Message['attachments'][number]
 
-type ContextMenu = ReturnType<typeof useContextMenu>
-
 export const hasPreview = (file: File) => !file.locked && hasPages(file.filename)
 
 export const shownBelow = (file: File, message: Message) => Boolean((message.invite && isCalendarFile(file)) || (message.flights?.length && isPass(file)))
@@ -58,7 +56,7 @@ function useCardsFitting(count: number) {
   return { row, fit }
 }
 
-export function MessageFiles({ summary, message, previews, quickLook, onSaveAll, openMenu }: { summary: Summary; message: Message; previews: boolean; quickLook?: QuickLook; onSaveAll?: (summary: Summary) => void; openMenu: ContextMenu['openAt'] }) {
+export function MessageFiles({ summary, message, previews, quickLook, onSaveAll, openMenu }: { summary: Summary; message: Message; previews: boolean; quickLook?: QuickLook; onSaveAll?: (summary: Summary) => void; openMenu: ReturnType<typeof useContextMenu>['open'] }) {
   const key = useKey()
   const files = message.attachments
   const [all, setAll] = useState(false)
@@ -69,23 +67,16 @@ export function MessageFiles({ summary, message, previews, quickLook, onSaveAll,
   const saveAll = onSaveAll && files.length > 1 ? () => onSaveAll(summary) : undefined
   const look = (f: File) => (quickLook?.shows(f) ? () => quickLook.open(summary, f.index) : undefined)
 
-  function menu(f: File) {
+  function openFileMenu(e: MouseEvent, f: File) {
     const group = t('File')
     const openFile = look(f)
-    return (e: MouseEvent) => {
-      e.preventDefault()
-      openMenu(
-        e.clientX,
-        e.clientY,
-        [
-          ...(openFile ? [{ id: 'file-look', label: t('Preview'), group, keys: 'Space', run: openFile }] : []),
-          { id: 'file-save', label: t('Save…'), group, run: () => download(attachmentUrl(summary, f.index), f.filename) },
-          ...(saveAll ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: files.length }), group, keys: key('save-attachments'), run: saveAll }] : []),
-          { id: 'file-copy-name', label: t('Copy name'), group, run: () => void toClipboard(f.filename) },
-        ],
-        aboutFile(f),
-      )
-    }
+    const items = [
+      ...(openFile ? [{ id: 'file-look', label: t('Preview'), group, keys: 'Space', run: openFile }] : []),
+      { id: 'file-save', label: t('Save…'), group, run: () => download(attachmentUrl(summary, f.index), f.filename) },
+      ...(saveAll ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: files.length }), group, keys: key('save-attachments'), run: saveAll }] : []),
+      { id: 'file-copy-name', label: t('Copy name'), group, run: () => void toClipboard(f.filename) },
+    ]
+    openMenu(e, items, aboutFile(f))
   }
 
   return (
@@ -94,11 +85,11 @@ export function MessageFiles({ summary, message, previews, quickLook, onSaveAll,
         {shown.map((f) => {
           const url = attachmentUrl(summary, f.index)
           return pictures ? (
-            <a key={f.index} className="message-photo" title={f.filename} href={url} download={f.filename} onDragStart={dragOut(f, url)} onContextMenu={menu(f)} {...looking(look(f), moveAmongFiles)}>
+            <a key={f.index} className="message-photo" title={f.filename} href={url} download={f.filename} onDragStart={dragOut(f, url)} onContextMenu={(e) => openFileMenu(e, f)} {...looking(look(f), moveAmongFiles)}>
               <img src={url} alt={f.filename} draggable={false} />
             </a>
           ) : (
-            <FileCard key={f.index} file={f} meta={shownBelow(f, message) ? t('Shown below') : undefined} href={url} preview={previews && hasPreview(f) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
+            <FileCard key={f.index} file={f} meta={shownBelow(f, message) ? t('Shown below') : undefined} href={url} preview={previews && hasPreview(f) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={(e) => openFileMenu(e, f)} />
           )
         })}
         {shown.length < files.length && (

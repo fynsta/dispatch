@@ -96,8 +96,7 @@ export function EventEditor({
   })
   const colorMenu = useContextMenu()
   const pickColor = (e: MouseEvent<HTMLButtonElement>) => {
-    const { x, y } = below(e.currentTarget)
-    colorMenu.openAt(x, y, colorCommands(offered, '', (c) => set('color', c && { id: c.id, color: c.color })))
+    colorMenu.openAt(below(e.currentTarget), colorCommands(offered, '', (c) => set('color', c && { id: c.id, color: c.color })))
   }
   const [picking, setPicking] = useState(false)
   const changeRepeat = (changed: Partial<Fields>) => (setFields((f) => ({ ...f, ...changed })), setError(null))

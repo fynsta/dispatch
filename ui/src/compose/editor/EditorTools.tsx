@@ -32,8 +32,7 @@ export function EditorTools({ view, readOnly, onLink }: Props) {
   }
   const opening = (items: MenuItem[]) => (e: MouseEvent) => {
     if (readOnly) return
-    const { x, y } = below(e.currentTarget)
-    menu.openAt(x, y, items)
+    menu.openAt(below(e.currentTarget), items)
   }
   const openTableMenu = opening(TABLE_COMMANDS.map(({ label, keys, command }) => ({ id: label, label: t(label), keys, group: '', run: run(command) })))
   const openColors = opening([

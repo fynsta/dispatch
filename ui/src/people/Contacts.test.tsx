@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
-import { dragTo, firstShown, onScreen } from '../../../test/app'
+import { dragTo, firstShown, onScreen, opensAboveItsRow } from '../../../test/app'
 import { App } from '../App'
 import { byNextBirthday, filterContacts, memberRows } from './contactList'
 import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.ts'
@@ -369,7 +369,7 @@ describe('what can be done with someone', () => {
     expect(writeText).toHaveBeenCalledWith('anna@acme.example')
     expect(document.querySelector('.context-menu')).toBeNull()
 
-    press('.')
+    await opensAboveItsRow(() => press('.'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Always show images' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ imagesFrom: ['anna@acme.example'] }))
     press('.')

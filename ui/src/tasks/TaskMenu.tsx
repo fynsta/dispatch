@@ -1,4 +1,4 @@
-import { ContextMenu } from '../components/ContextMenu'
+import { ContextMenu, type MenuPlace } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
 import { useKey } from '../keys'
@@ -34,7 +34,7 @@ export function onTasks(tasks: Task[], lists: TaskList[], actions: TaskActions):
   }
 }
 
-export function TaskMenu({ tasks, lists, actions, x, y, onOpen, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
+export function TaskMenu({ tasks, lists, actions, onOpen, onClose, ...at }: MenuPlace & { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onOpen?: () => void; onClose: () => void }) {
   const key = useKey()
   const on = onTasks(tasks, lists, actions)
   const item = (id: TaskActionId, group = 'Task', more: Partial<Command> = {}): Command[] =>
@@ -52,5 +52,5 @@ export function TaskMenu({ tasks, lists, actions, x, y, onOpen, onClose }: { tas
     ...item('task-mail'),
     ...item('task-delete', 'Task', { danger: true }),
   ]
-  return <ContextMenu x={x} y={y} items={items} withKeys={!onOpen} onClose={onClose} />
+  return <ContextMenu {...at} items={items} withKeys={!onOpen} onClose={onClose} />
 }

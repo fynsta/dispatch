@@ -1,4 +1,5 @@
 import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { menuPlace } from '../components/ContextMenu'
 import { DAY_MINUTES, eventClass, HOUR_LINES, layoutDay, minuteOn } from './calendar'
 import { clamp } from '../../../server/numbers.ts'
 import { daysBetween, MINUTE_MS, minutesOfDay, msOf, on, sameDay, shiftedBy, startOfDay } from '../../../server/text/dates.ts'
@@ -216,7 +217,7 @@ export function DayColumn({
     const time = slotOf(e)
     if (!onEmptyMenu || !time) return
     e.preventDefault()
-    onEmptyMenu(day, time, e.clientX, e.clientY)
+    onEmptyMenu(day, time, menuPlace(e))
   }
 
   return (

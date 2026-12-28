@@ -11,7 +11,7 @@ import { dayDraft, slotDraft } from './eventDrafts'
 import { clock } from '../times'
 import { type EventActions } from './Events'
 import { t } from '../i18n'
-import { ContextMenu } from '../components/ContextMenu'
+import { ContextMenu, type MenuPlace } from '../components/ContextMenu'
 import { named, type Command } from '../components/Palette'
 import { labelOf, useKey } from '../keys'
 import type { CalendarEvent, Occurrence } from '../../../server/api/calendar.ts'
@@ -40,16 +40,13 @@ export function actionsOn(event: CalendarEvent, actions: EventActions): Record<E
 
 function EventMenu({
   occurrence,
-  x,
-  y,
   keyed,
   actions,
   onOpen,
   onClose,
-}: {
+  ...at
+}: MenuPlace & {
   occurrence: Occurrence
-  x: number
-  y: number
   keyed?: boolean
   actions: EventActions
   onOpen: (o: Occurrence) => void
@@ -81,22 +78,21 @@ function EventMenu({
       : []),
     ...item('calendar-delete', { danger: true }),
   ]
-  return <ContextMenu x={x} y={y} items={items} withKeys={keyed} onClose={onClose} />
+  return <ContextMenu {...at} items={items} withKeys={keyed} onClose={onClose} />
 }
 
-export type EmptyMenu = (day: Date, at: Date | null, x: number, y: number) => void
+export type EmptyMenu = (day: Date, time: Date | null, at: MenuPlace) => void
 
 export function useEventMenus({ writable, keyed, actions, onOpen, onPick }: { writable: Set<string>; keyed?: boolean; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
-  const [event, setEvent] = useState<{ occurrence: Occurrence; x: number; y: number } | null>(null)
-  const [empty, setEmpty] = useState<{ items: Command[]; x: number; y: number } | null>(null)
-  const onMenu = (occurrence: Occurrence, x: number, y: number) => (onPick?.(occurrence), setEvent({ occurrence, x, y }))
+  const [event, setEvent] = useState<(MenuPlace & { occurrence: Occurrence }) | null>(null)
+  const [empty, setEmpty] = useState<(MenuPlace & { items: Command[] }) | null>(null)
+  const onMenu = (occurrence: Occurrence, at: MenuPlace) => (onPick?.(occurrence), setEvent({ occurrence, ...at }))
   const onEmptyMenu: EmptyMenu | undefined = writable.size
-    ? (day, at, x, y) =>
+    ? (day, time, at) =>
         setEmpty({
-          x,
-          y,
+          ...at,
           items: [
-            ...(at ? [{ id: 'empty-event', label: t('New event at {time}…', { time: clock(at) }), group: '', run: () => actions.create(slotDraft(at), true) }] : []),
+            ...(time ? [{ id: 'empty-event', label: t('New event at {time}…', { time: clock(time) }), group: '', run: () => actions.create(slotDraft(time), true) }] : []),
             { id: 'empty-all-day', label: t('New all-day event…'), group: '', run: () => actions.create(dayDraft(day), true) },
           ],
         })

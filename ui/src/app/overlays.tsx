@@ -417,8 +417,8 @@ function writingOverlays(scope: AppOverlaysScope) {
       )}
       <ToastLine undo={undoLast} undoKey={kb('undo')} />
       {rowMenu}
-      {people.personMenu && <ContextMenu x={people.personMenu.x} y={people.personMenu.y} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
-      {people.groupMenu && <ContextMenu x={people.groupMenu.x} y={people.groupMenu.y} items={people.groupMenuCommands(people.groupMenu.group)} withKeys onClose={people.closeGroupMenu} />}
+      {people.personMenu && <ContextMenu {...people.personMenu.at} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
+      {people.groupMenu && <ContextMenu {...people.groupMenu.at} items={people.groupMenuCommands(people.groupMenu.group)} withKeys onClose={people.closeGroupMenu} />}
     </>
   )
 }

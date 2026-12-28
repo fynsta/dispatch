@@ -50,7 +50,7 @@ export function MessageBody(props: BodyProps) {
   const folded = usePart((unfolded && parts?.folded) || null, reading)
   const translated = folded.translated.running || folded.translated.error || folded.translated.downloading ? folded.translated : own.translated
   const { note, askFirst, asking } = useLinkWarnings(message, { dismissed, trustedSenders, onDismiss })
-  const { openAt, onLink, onSelection, onImage, onHover, menus } = useBodyMenus({ summary, translating, askFirst, onShowImage: showOne, onOpenLink, onOpenAs, opensBehind })
+  const { openMenu, onLink, onSelection, onImage, onHover, menus } = useBodyMenus({ summary, translating, askFirst, onShowImage: showOne, onOpenLink, onOpenAs, opensBehind })
 
   if (error) return <div className="error">{error}</div>
   const spinner = (
@@ -94,7 +94,7 @@ export function MessageBody(props: BodyProps) {
         </Strip>
       )}
       {held && <ImagesOff held={held} asked={images.asks(summary, message)} sender={message.from.address} onShow={() => images.show(summary.id)} onAllow={images.allow} />}
-      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} previews={Boolean(thumbnails) && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} openMenu={openAt} />}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} previews={Boolean(thumbnails) && showsImages} quickLook={quickLook} onSaveAll={onSaveAll} openMenu={openMenu} />}
       <MessageCards {...props} message={message} />
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}

@@ -15,7 +15,7 @@ import { isQuoted, withQuoted, type QuotedSummary } from './quoted'
 import { answeringMissing } from '../../../server/mail/answering.ts'
 import type { Bodies } from './bodies'
 import { Action } from '../components/Action'
-import { useContextMenu } from '../components/ContextMenu'
+import { menuPlace, useContextMenu, type MenuPlace } from '../components/ContextMenu'
 import { FileCount } from '../components/FileCard'
 import type { ReplyKind } from '../compose/drafts'
 import { Label } from '../components/Label'
@@ -87,7 +87,7 @@ export type Props = {
   onSaveAll?: (summary: Summary) => void
   onFocused?: (summary: Summary) => void
   onPerson?: (person: Person) => void
-  onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
+  onPersonMenu?: (person: Person, at: MenuPlace) => void
   onUnsubscribe?: () => void
   feedIcons?: ReadonlyMap<string, string | null | undefined>
   onFeed?: (feed: string) => void
@@ -506,7 +506,7 @@ function MessageHead({ m, isOwn, avatar, onSender, told, tag, quoteTag, newTag, 
         ((e) => {
           if (!(e.target as HTMLElement).closest('.avatar-button, strong')) return
           e.preventDefault()
-          onPersonMenu(m.from, { x: e.clientX, y: e.clientY })
+          onPersonMenu(m.from, menuPlace(e))
         })
       }
     >

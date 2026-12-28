@@ -22,7 +22,7 @@ export function useBodyMenus({
   askFirst: (url: string, onOpen: () => void) => boolean
   onShowImage: (src: string) => void
 } & Pick<Props, 'onOpenLink' | 'onOpenAs' | 'opensBehind'>) {
-  const { openAt, menu } = useContextMenu({ withKeys: true })
+  const { open: openMenu, openAt, menu } = useContextMenu({ withKeys: true })
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const [toTranslate, setToTranslate] = useState<{ text: string; x: number; y: number } | null>(null)
 
@@ -30,7 +30,7 @@ export function useBodyMenus({
 
   function onSelection(text: string, x: number, y: number) {
     const group = t('Selection')
-    openAt(x, y, [
+    openAt({ x, y }, [
       { id: 'selection-copy', label: t('Copy'), group, run: () => void toClipboard(text) },
       ...(translating.translates() ? [{ id: 'selection-translate', label: t('Translate'), group, run: () => setToTranslate({ text, x, y }) }] : []),
     ])
@@ -38,7 +38,7 @@ export function useBodyMenus({
 
   function onImage(src: string, x: number, y: number, link?: string) {
     const group = t('Image')
-    openAt(x, y, [
+    openAt({ x, y }, [
       { id: 'image-show', label: t('Show image'), group, run: () => onShowImage(src) },
       { id: 'image-copy', label: t('Copy image address'), group, run: () => void toClipboard(src) },
       ...(link ? linkItems(link) : []),
@@ -46,8 +46,8 @@ export function useBodyMenus({
   }
 
   return {
-    openAt,
-    onLink: (url: string, x: number, y: number) => openAt(x, y, linkItems(url)),
+    openMenu,
+    onLink: (url: string, x: number, y: number) => openAt({ x, y }, linkItems(url)),
     onSelection,
     onImage,
     onHover: (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null),

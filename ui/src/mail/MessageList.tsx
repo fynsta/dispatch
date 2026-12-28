@@ -11,6 +11,7 @@ import { fullDate, shortDate } from '../times'
 import { useNow } from '../useNow'
 import { subjectOf, type Thread } from './threads'
 import { recipientName, senderName } from './Recipients'
+import type { MenuPlace } from '../components/ContextMenu'
 import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
 import { useAppearance } from '../appearance'
@@ -56,7 +57,7 @@ type Props = {
   entryRow?: (entry: Entry) => ReactNode
   onOpen: (index: number) => void
   onOpenFile: (message: Summary, name: string) => void
-  onMenu?: (index: number, x: number, y: number) => void
+  onMenu?: (index: number, at: MenuPlace) => void
   onHover?: (thread: Thread) => void
   onCheck: (index: number, range: boolean) => void
   onDrag?: (index: number, event: DragEvent<HTMLElement>) => void
@@ -203,7 +204,7 @@ const ConversationRow = memo(function ConversationRow({ thread, id, selected, ch
       onCheck={(range) => list.current.onCheck(index(), range)}
       pick={{ key: 'select' }}
       onMouseEnter={() => list.current.onHover?.(thread)}
-      onMenu={hasMenu ? (x, y) => list.current.onMenu?.(index(), x, y) : undefined}
+      onMenu={hasMenu ? (at) => list.current.onMenu?.(index(), at) : undefined}
       draggable={draggable}
       onDragStart={(e) => list.current.onDrag?.(index(), e)}
       onDragEnd={() => list.current.onDragEnd?.()}

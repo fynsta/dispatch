@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail, Refusal } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, paletteLabel, pickCommand, typeInPalette, sidebarRow, sheet, sidebar, folderItems, openFolder, runCommand, toasted, railItem, paletteItems, firstShown, onScreen, dragTo } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, paletteLabel, pickCommand, typeInPalette, sidebarRow, sheet, sidebar, folderItems, openFolder, runCommand, toasted, railItem, paletteItems, firstShown, onScreen, dragTo, opensAboveItsRow } from '../../test/app'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -220,6 +220,12 @@ describe('search and the palette', () => {
       expect(onScreen('.row-bytes').map((s) => s.textContent)).toEqual(['31 MB', '20 MB', '4 MB'])
       expect(server.requests('GET messages').at(-1)!.params.get('order')).toBe('largest')
       expect(screen.getByRole('option', { name: /one\.pdf.*20 MB.*Holiday pictures/ })).toBeInTheDocument()
+    })
+
+    it('open their menu above a row near the window’s bottom', async () => {
+      await start(withLargeFiles())
+      await findLarge()
+      await opensAboveItsRow(() => press('.'))
     })
 
     const passSettling = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)

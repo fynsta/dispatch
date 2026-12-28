@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { useMeasured } from '../useMeasured'
 import { displayName } from '../../../server/text/addresses.ts'
 import { useAsked } from '../useCalled'
@@ -16,9 +17,9 @@ export const recipientName = (person: Person, isOwn: (p: Person) => boolean) => 
 
 export const senderName = (person: Person, isOwn: (p: Person) => boolean) => (isOwn(person) ? t('Me') : displayName(person))
 
-type PersonActions = { isOwn: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
+type PersonActions = { isOwn: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: MenuPlace) => void }
 
-export function Named({ person, onPerson, onMenu, title, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; title?: string; children: ReactNode }) {
+export function Named({ person, onPerson, onMenu, title, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: MenuPlace) => void; title?: string; children: ReactNode }) {
   if (!onPerson || !person.address) return <span title={title}>{children}</span>
   return (
     <button
@@ -30,7 +31,7 @@ export function Named({ person, onPerson, onMenu, title, children }: { person: P
         ((e) => {
           e.preventDefault()
           e.stopPropagation()
-          onMenu(person, { x: e.clientX, y: e.clientY })
+          onMenu(person, menuPlace(e))
         })
       }
     >

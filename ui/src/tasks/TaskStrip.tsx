@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import { dueText } from './tasks'
@@ -10,10 +11,10 @@ import type { Task, TaskList } from '../../../server/api/tasks.ts'
 export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists: TaskList[]; actions: TaskActions; onOpen: () => void }) {
   const key = useKey()
   const now = new Date()
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<MenuPlace | null>(null)
   return (
-    <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
-      {menu && <TaskMenu tasks={[task]}lists={lists} actions={actions} {...menu} onOpen={onOpen} onClose={() => setMenu(null)} />}
+    <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })} onContextMenu={(e) => (e.preventDefault(), setMenu(menuPlace(e)))}>
+      {menu && <TaskMenu tasks={[task]} lists={lists} actions={actions} {...menu} onOpen={onOpen} onClose={() => setMenu(null)} />}
       <Tick task={task} onToggle={() => actions.toggleDone(task)} />
       <span className="what">
         <strong>{task.title}</strong>

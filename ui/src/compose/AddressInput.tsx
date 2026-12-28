@@ -9,7 +9,7 @@ import { keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useDirectory } from '../people/directory'
 import { Avatar } from '../components/Avatar'
-import { ContextMenu } from '../components/ContextMenu'
+import { ContextMenu, menuPlace, type MenuPlace } from '../components/ContextMenu'
 import { Suggestions } from '../components/Suggestions'
 import { RemoveMark } from '../components/RemoveMark'
 import type { Command } from '../components/Palette'
@@ -58,7 +58,7 @@ export function AddressInput({
   const box = useRef<HTMLSpanElement>(null)
   const [focused, setFocused] = useState(Boolean(autoFocus))
   const [editing, setEditing] = useState<{ index: number; part: Part } | null>(null)
-  const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null)
+  const [menu, setMenu] = useState<{ index: number; at: MenuPlace } | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   const focusNext = useRef<number | 'input' | null>(null)
   const chipAt = (i: number) => box.current?.querySelector<HTMLElement>(`.recipient[data-index="${i}"]`)
@@ -262,7 +262,7 @@ export function AddressInput({
             onClick={(e) => e.preventDefault()}
             onDoubleClick={() => setEditing({ index: i, part: person.name ? 'name' : 'address' })}
             onKeyDown={(e) => onChipKeyDown(e, i)}
-            onContextMenu={(e) => (e.preventDefault(), e.currentTarget.focus(), setMenu({ x: e.clientX, y: e.clientY, index: i }))}
+            onContextMenu={(e) => (e.preventDefault(), e.currentTarget.focus(), setMenu({ index: i, at: menuPlace(e) }))}
             onDragStart={(e) => startDrag(e, i)}
             onDragOver={(e) => dragOver(e, i)}
             onDragEnd={() => ((dragged = null), setDropAt(null))}
@@ -274,7 +274,7 @@ export function AddressInput({
           </span>
         )
       })}
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuFor(menu.index)} withKeys onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu {...menu.at} items={menuFor(menu.index)} withKeys onClose={() => setMenu(null)} />}
       <input
         ref={input}
         value={left}

@@ -14,7 +14,7 @@ import { usePeopleList } from './usePeopleList'
 import { usePersonPanel } from './usePersonPanel'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { below } from '../components/ContextMenu'
+import { below, type MenuPlace } from '../components/ContextMenu'
 import { threadsOf, type Thread } from '../mail/threads'
 import type { Undo } from './screen'
 import type { QuickLook } from '../mail/FileViewer'
@@ -69,8 +69,8 @@ export function usePeople({
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, showPeople })
   const { everyone: contacts, shownGroup, order, selection, pickedContact, markedRows, showContacts } = list
   const [editing, setEditing] = useState<string | null>(null)
-  const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
-  const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: ContactGroup } | null>(null)
+  const [personMenu, setPersonMenu] = useState<{ person: Person & { inGroup?: string }; at: MenuPlace } | null>(null)
+  const [groupMenu, setGroupMenu] = useState<{ group: ContactGroup; at: MenuPlace } | null>(null)
 
   useCalled('GET /api/groups', inContacts && accountIds ? [] : null, [inContacts, accountIds], setGroups, { failed: () => setGroups([]) })
 
@@ -224,10 +224,8 @@ export function usePeople({
 
   const newContact = () => setOverlay({ name: 'new-contact' })
 
-  function openPersonMenu(person: (Person & { inGroup?: string }) | undefined, at?: { x: number; y: number }) {
-    if (!person?.address) return
-    const under = document.querySelector('.contacts [data-selected] .more') ?? document.querySelector('.person h2')
-    setPersonMenu({ person, ...(at ?? (under ? below(under) : { x: 200, y: 120 })) })
+  function openPersonMenu(person: (Person & { inGroup?: string }) | undefined, at = below(document.querySelector('.contacts [data-selected] .more') ?? document.querySelector('.person h2'))) {
+    if (person?.address) setPersonMenu({ person, at })
   }
 
   const chosen = markedRows.length ? markedRows : pickedContact ? [pickedContact] : []
@@ -396,7 +394,7 @@ export function usePeople({
     addPeople: (group: ContactGroup) => addPeople(group, addable()),
     takeOut,
     renameGroup,
-    openGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => setGroupMenu({ group, ...at }),
+    openGroupMenu: (group: ContactGroup, at: MenuPlace) => setGroupMenu({ group, at }),
     groupMenu,
     groupMenuCommands: (group: ContactGroup) => groupCommands(group, addable(), () => writeToGroup(group), shownGroup?.id === group.id),
     closeGroupMenu: () => setGroupMenu(null),

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
-import { dragTo, firstShown } from '../../test/app'
+import { dragTo, firstShown, opensAboveItsRow } from '../../test/app'
 import { App } from './App'
 import { thisWeekend } from './times'
 import type { TaskFields } from '../../server/api/tasks.ts'
@@ -450,7 +450,7 @@ describe('a task’s menu', () => {
     const server = withTasks()
     server.taskLists.push({ ...server.taskLists[0], id: 'work', source: 'local', name: 'Work' })
     await openTasks(server)
-    press('.')
+    await opensAboveItsRow(() => press('.'))
     await waitFor(() => expect(items()).toContain('Open the conversation⇧O'))
     expect(items()).toContain('Move to another list…V')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
