@@ -51,7 +51,7 @@ export function quotedHeaderIn(lines: string[]): (ForwardHeader & { end: number 
   const date = fields.find((f) => f !== from && labelIs('sent', f))
   const subject = fields.find((f) => f !== from && labelIs('subject', f))
   const cc = fields.find((f) => f !== from && labelIs('cc', f))
-  const to = fields.find((f) => f !== from && f !== date && f !== subject && f !== cc)
+  const to = fields.find((f) => f !== from && !['sent', 'subject', 'cc'].some((other) => labelIs(other, f)))
   return {
     from: writtenPerson(from.value),
     date: date?.value ?? '',

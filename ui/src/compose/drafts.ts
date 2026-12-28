@@ -51,9 +51,6 @@ const withQuoted = (text: string, intro: string, { html, text: plain }: Original
     ? { text, quote: `${headerHtml([intro])}<blockquote type="cite" style="${QUOTE_STYLE}">${html}</blockquote>` }
     : { text: `${text}\n\n${plainAsMarkdown(intro)}\n${plainAsMarkdown(plain).split('\n').map((line) => `> ${line}`).join('\n')}` }
 
-const withForwarded = (text: string, header: string[], { html, text: plain }: Original) =>
-  html ? { text, quote: headerHtml(header) + html } : { text: `${text}\n\n${plainAsMarkdown([...header, '', plain].join('\n'))}` }
-
 const asHtml = (text: string) => `<div style="white-space:pre-wrap">${escape(text)}</div>`
 
 const originalOf = (message: Message, part?: string): Original =>
@@ -119,23 +116,23 @@ function answeringOf(kind: ReplyKind, message: Message, isOwn: (p: Person) => bo
   }
 }
 
-function forwardOf(messages: Message[], header: string[], original: Original, account: Account, signature?: string, from?: string): Draft {
-  const draft = draftAbout(messages, account, signature, from)
+function forwardedHtml(title: string[], message: Message, part?: string) {
+  const { html, text } = originalOf(message, part)
+  return headerHtml([...title, ...forwardedHeader(message)]) + (html || asHtml(text))
+}
+
+function forwardOf(messages: Message[], quote: string, account: Account, signature?: string, from?: string): Draft {
   const { subject, messageId } = messages.at(-1)!
-  return { ...draft, subject: prefixed('Fwd:', subject), ...withForwarded(draft.text, header, original), ...(messageId && { forwarding: messageId }), forward: true }
+  return { ...draftAbout(messages, account, signature, from), subject: prefixed('Fwd:', subject), quote, ...(messageId && { forwarding: messageId }), forward: true }
 }
 
 export function forwardDraft(message: Message, account: Account, signature?: string, from?: string, part?: string): Draft {
-  const { text, html = asHtml(text) } = originalOf(message, part)
-  return forwardOf([message], [t('---------- Forwarded message ----------'), ...forwardedHeader(message)], { text, html }, account, signature, from)
+  return forwardOf([message], forwardedHtml([t('---------- Forwarded message ----------')], message, part), account, signature, from)
 }
 
 export function forwardAllDraft(messages: Message[], account: Account, signature?: string, from?: string): Draft {
-  const header = [t('---------- Forwarded conversation ----------'), t('Subject: {subject}', { subject: messages.at(-1)!.subject })]
-  const original = messages.some((m) => m.html)
-    ? { text: '', html: messages.map((m) => headerHtml(forwardedHeader(m)) + (m.html ? bodyOf(m.html) : asHtml(m.text))).join('<hr>') }
-    : { text: messages.map((m) => [...forwardedHeader(m), '', m.text].join('\n')).join('\n\n') }
-  return forwardOf(messages, header, original, account, signature, from)
+  const header = headerHtml([t('---------- Forwarded conversation ----------'), t('Subject: {subject}', { subject: messages.at(-1)!.subject })])
+  return forwardOf(messages, header + messages.map((message) => forwardedHtml([], message)).join('<hr>'), account, signature, from)
 }
 
 export function replyAs(

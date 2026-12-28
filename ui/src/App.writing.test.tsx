@@ -240,11 +240,9 @@ describe('writing', () => {
     await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     press('F', { shiftKey: true })
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Re: Lunch on Friday?'))
-    const text = body().value
-    expect(text).toContain('---------- Forwarded conversation ----------')
-    const order = ['Text of Lunch on Friday?', 'Text of Re: Lunch on Friday?'].map((t) => text.indexOf(t))
-    expect(order.every((i) => i > 0)).toBe(true)
-    expect(text.match(/^From: /gm)).toHaveLength(3)
+    const forwarded = framed(document.querySelector('.composer-forwarded iframe'))
+    expect(forwarded).toMatch(/Text of Lunch on Friday\?[\s\S]*Text of Re: Lunch on Friday\?/)
+    expect(forwarded.match(/From: /g)).toHaveLength(2)
     await waitFor(() => expect(chipNames()).toEqual(['q3.pdf', 'notes.txt']))
   })
 

@@ -73,6 +73,11 @@ describe('markForwards', () => {
     expect(shown).toMatchObject({ note: 'Over to you.', from: 'Anna Becker', to: 'to me', body: 'Hi Fynn.' })
   })
 
+  it('names the recipient of a forwarded conversation’s first message', () => {
+    const html = `<p>---------- Forwarded conversation ----------<br>Subject: Re: Rooms</p><p>From: Anna Becker &lt;anna@example.org&gt;<br>Date: 28 Oct 2026, 09:14<br>Subject: Rooms<br>To: Ben Okafor &lt;ben@example.org&gt;</p><div>Hi Ben.</div>`
+    expect(card(markForwards(html, 'Fwd: Re: Rooms', nobody))).toMatchObject({ from: 'Anna Becker', to: 'to Ben Okafor', body: 'Hi Ben.' })
+  })
+
   it('names the user as Me, with no link to their own panel', () => {
     const html = `<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------<br>From: Fynn &lt;fynn@example.org&gt;<br>Date: Tue, 28 Oct 2026<br>To: Anna &lt;anna@example.org&gt;<br></div><div>Hi</div></div>`
     const shown = card(markForwards(html, 'Fwd: Hi', (p) => p.address === 'fynn@example.org'))

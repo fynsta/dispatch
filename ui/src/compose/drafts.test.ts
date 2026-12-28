@@ -355,11 +355,18 @@ describe('forwarding a whole conversation', () => {
     expect(draft.subject).toBe('Fwd: Re: Lunch')
     expect(draft.forwarding).toBe('<2@x>')
     expect(draft.to).toBe('')
-    expect(draft.text).toBe(
-      `\n\n-- \nSig\n\n---------- Forwarded conversation ----------\nSubject: Re: Lunch\n\n` +
-        `From: Anna <anna@example.com>\nDate: ${when(first)}\nSubject: Lunch\nTo: Me <me@example.com>, Ben <ben@example.com>\n\nFriday?\n\n` +
-        `From: Me <me@example.com>\nDate: ${when(second)}\nSubject: Re: Lunch\nTo: Anna <anna@example.com>\n\nNoon works.`,
+    expect(draft.text).toBe('\n\n-- \nSig')
+    expect(draft.quote).toBe(
+      '<p>---------- Forwarded conversation ----------<br>Subject: Re: Lunch</p>' +
+        `<p>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(first)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><div style="white-space:pre-wrap">Friday?</div><hr>` +
+        `<p>From: Me &lt;me@example.com&gt;<br>Date: ${when(second)}<br>Subject: Re: Lunch<br>To: Anna &lt;anna@example.com&gt;</p><div style="white-space:pre-wrap">Noon works.</div>`,
     )
+  })
+
+  it('passes on the text of a message with blank HTML', () => {
+    const blank = message({ html: '<html><body></body></html>', text: 'Friday?' })
+    expect(forwardDraft(blank, account).quote).toContain('Friday?')
+    expect(forwardAllDraft([blank, second], account).quote).toContain('Friday?')
   })
 
   it('passes it on formatted where one message is', () => {
