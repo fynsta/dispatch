@@ -170,6 +170,25 @@ describe('the plan calendar in Settings', () => {
       expect(onDaysOff).toHaveBeenLastCalledWith([{ from: '2026-12-31', to: '2026-12-31' }])
     })
 
+    it('come back every year when ticked', () => {
+      const onDaysOff = vi.fn()
+      shown({ plan: 'work:plan', daysOff: [christmas, easter], onDaysOff })
+      fireEvent.click(screen.getAllByRole('checkbox', { name: 'Every year' })[0])
+      expect(onDaysOff).toHaveBeenLastCalledWith([{ ...christmas, yearly: true }, easter])
+    })
+
+    it('still come back every year when their first or last day changes', () => {
+      const onDaysOff = vi.fn()
+      shown({ plan: 'work:plan', daysOff: [{ ...christmas, yearly: true }], onDaysOff })
+      expect(screen.getByRole('checkbox', { name: 'Every year' })).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: 'First day off' }))
+      fireEvent.click(screen.getByRole('gridcell', { name: 'Wednesday, December 23, 2026' }))
+      expect(onDaysOff).toHaveBeenLastCalledWith([{ from: '2026-12-23', to: '2026-12-26', yearly: true }])
+      fireEvent.click(screen.getByRole('button', { name: 'Last day off' }))
+      fireEvent.click(screen.getByRole('gridcell', { name: 'Sunday, December 27, 2026' }))
+      expect(onDaysOff).toHaveBeenLastCalledWith([{ from: '2026-12-24', to: '2026-12-27', yearly: true }])
+    })
+
     it('are given up one range at a time', () => {
       const onDaysOff = vi.fn()
       shown({ plan: 'work:plan', daysOff: [christmas, easter], onDaysOff })

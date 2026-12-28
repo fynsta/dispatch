@@ -55,7 +55,7 @@ describe('Busy in', () => {
 })
 
 describe('When', () => {
-  it('saves a time picked for the hours, and adds today as a day off', async () => {
+  it('saves a time picked for the hours, and today as a day off that comes back every year', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 20, 12) })
     render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
     await settle()
@@ -71,6 +71,9 @@ describe('When', () => {
     await settle()
     expect(saved.at(-1)).toEqual({ daysOff: [{ from: '2026-11-20', to: '2026-11-20' }] })
     expect(screen.getByRole('button', { name: 'First day off' })).toHaveTextContent('Today')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Every year' }))
+    await settle()
+    expect(saved.at(-1)).toEqual({ daysOff: [{ from: '2026-11-20', to: '2026-11-20', yearly: true }] })
     vi.useRealTimers()
   })
 })

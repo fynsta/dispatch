@@ -14,6 +14,9 @@ export const PairsOfHours = v.array(v.tuple([v.string(), v.string()]))
 /** The same by weekday, 0 for Sunday to 6 for Saturday. */
 export const HoursByWeekday = v.record(v.pipe(v.string(), v.regex(/^[0-6]$/)), PairsOfHours)
 export type HoursByWeekday = v.InferOutput<typeof HoursByWeekday>
+/** A range of days off (YYYY-MM-DD, first to last). With `yearly` it comes back on the same days of every year. */
+export const DaysOff = v.object({ from: v.string(), to: v.string(), yearly: v.optional(v.boolean()) })
+export type DaysOff = v.InferOutput<typeof DaysOff>
 
 /**
  * A shown calendar: an account's (`source` is the account's ID), a subscription (`source` 'subscription', `url` is its

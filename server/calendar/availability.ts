@@ -1,5 +1,6 @@
 import { dayIn, instantOf, wallIn, wallMs } from '../text/zones.ts'
 import { isDay, MINUTE_MS, nextDay, weekdayOf } from '../text/dates.ts'
+import type { DaysOff } from '../api/calendar.ts'
 import type { BookingSettings } from '../api/link.ts'
 
 export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
@@ -36,7 +37,7 @@ export function withDefaults(given: Settings = {}) {
   return {
     ...merged,
     hours,
-    daysOff: (Array.isArray(merged.daysOff) ? merged.daysOff : []).filter((d) => isDay(d?.from) && isDay(d?.to ?? d.from)).map((d) => ({ from: d.from, to: d.to ?? d.from })),
+    daysOff: (Array.isArray(merged.daysOff) ? merged.daysOff : []).filter((d) => isDay(d?.from) && isDay(d?.to ?? d.from)).map(({ from, to, yearly }) => ({ from, to: to ?? from, ...(yearly === true && { yearly }) })),
     notice: minutes(merged.notice, DEFAULTS.notice, 60 * 24 * 60),
     ahead: Math.max(1, minutes(merged.ahead, DEFAULTS.ahead, 365)),
     perDay: merged.perDay != null && Number.isFinite(merged.perDay) && merged.perDay > 0 ? Math.round(merged.perDay) : null,
@@ -74,9 +75,23 @@ export function hoursUntil(picked: string, [from]: Hours): Hours {
   return [from < until ? from : DAY.first, until]
 }
 
-export type DaysOff = { from: string; to: string }
+const yearOf = (day: string) => Number(day.slice(0, 4))
+const inYear = (day: string) => day.slice(5)
 
-export const isDayOff = (daysOff: DaysOff[], day: string) => daysOff.some(({ from, to }) => from <= day && day <= to)
+export const inOrder = ({ from, to }: DaysOff) => from <= to
+
+function fallsIn(range: DaysOff, day: string) {
+  const { from, to, yearly } = range
+  if (!inOrder(range)) return false
+  if (!yearly) return from <= day && day <= to
+  const newYears = yearOf(to) - yearOf(from)
+  const begun = inYear(from) <= inYear(day)
+  const notOver = inYear(day) <= inYear(to)
+  if (newYears === 0) return begun && notOver
+  return newYears > 1 || begun || notOver
+}
+
+export const isDayOff = (daysOff: DaysOff[], day: string) => daysOff.some((range) => fallsIn(range, day))
 
 export function instantAt(day: string, wall: string, zone: string, { forward = false } = {}) {
   const wanted = `${day.replace(/-/g, '')}T${wall.replace(':', '')}00`

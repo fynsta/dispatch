@@ -18,12 +18,11 @@ import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './calendar'
 import { writableOf } from './eventDrafts'
 import { BATCH_TIMES, MOVE_HOURS } from '../../../server/calendar/plan.ts'
-import type { DaysOff } from '../../../server/calendar/availability.ts'
 import { DaysOffList } from './DaysOffList'
 import { WeekdayHours } from './WeekdayHours'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo, HoursByWeekday } from '../../../server/api/calendar.ts'
+import type { CalendarInfo, DaysOff, HoursByWeekday } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export const calendarsSection: SectionEntry = {

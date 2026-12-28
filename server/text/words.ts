@@ -318,6 +318,7 @@ export const GERMAN = {
   'That is not a web address.': 'Das ist keine Webadresse.',
   'That is no address.': 'Das ist keine Adresse.',
   'That is not a time.': 'Das ist keine Uhrzeit.',
+  'The last day off can’t come before the first.': 'Der letzte freie Tag kann nicht vor dem ersten liegen.',
   'A folder needs a name.': 'Ein Ordner braucht einen Namen.',
   'That file is no longer there.': 'Diese Datei ist nicht mehr da.',
   'No such attachment.': 'Diesen Anhang gibt es nicht.',

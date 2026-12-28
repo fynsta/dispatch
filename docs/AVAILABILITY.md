@@ -57,8 +57,9 @@ server on `127.0.0.1` never has them. What they can do, and nothing else:
 - *Your booking link*, with Copy and Make a new one (the old one stops working), and a switch to close it.
 - *When:* working hours for each day of the week (Monday to Friday, 9 to 17 to begin with), how much notice (4 hours),
   how far ahead (3 weeks), and at most how many booked a day.
-- *Days off:* dates and ranges with no times offered at all, such as holidays (none). The calendar's own busy days count
-  anyway; these are for the days it doesn't show.
+- *Days off:* dates and ranges with no times offered at all, such as holidays (none). One marked Every year
+  (`yearly`) comes back on the same days of every year. The calendar's own busy days count anyway; these are for the
+  days it doesn't show.
 - *How long:* the lengths offered (30 minutes and an hour), and a gap kept before and after each booking (none).
 - *Busy in:* which calendars count; all that aren't hidden, to begin with. An event counts by whether it is marked busy
   (`busy` in `calendars.ts`): not one marked free, cancelled or declined. All-day events count too, as a holiday or a

@@ -1,7 +1,7 @@
 // The Dispatch server's routes the window calls (server/routes/link.ts): linking to it from the Mac, and booking. What
 // the server receives from the Mac is in api/handing.ts.
 import * as v from 'valibot'
-import { HoursByWeekday } from './calendar.ts'
+import { DaysOff, HoursByWeekday } from './calendar.ts'
 import { nothing, type Contracts } from './contract.ts'
 import { Bounce } from './mail.ts'
 
@@ -25,15 +25,15 @@ export const ServerState = v.union([
 ])
 export type ServerState = v.InferOutput<typeof ServerState>
 /**
- * Settings → Booking (AVAILABILITY.md): `hours` by weekday (0 is Sunday) as wall-clock times; `daysOff` ranges as
- * YYYY-MM-DD; `notice`, `lengths` and `gap` in minutes, `ahead` in days; `busy` records only calendars that differ from
- * the default (a shown calendar counts, a hidden one doesn't), so calendars added later follow the default; `bookedIn`
- * is the calendar bookings go into; `title` may use {name} for the booker's name; `place` is 'meeting' for a Meet or Teams
- * link, else a location.
+ * Settings → Booking (AVAILABILITY.md): `hours` by weekday (0 is Sunday) as wall-clock times; `notice`,
+ * `lengths` and `gap` in minutes, `ahead` in days; `busy` records only calendars that differ from the default (a shown
+ * calendar counts, a hidden one doesn't), so calendars added later follow the default; `bookedIn` is the calendar
+ * bookings go into; `title` may use {name} for the booker's name; `place` is 'meeting' for a Meet or Teams link, else a
+ * location.
  */
 export const BookingSettings = v.object({
   hours: HoursByWeekday,
-  daysOff: v.array(v.object({ from: v.string(), to: v.string() })),
+  daysOff: v.array(DaysOff),
   notice: v.number(),
   ahead: v.number(),
   perDay: v.nullable(v.number()),

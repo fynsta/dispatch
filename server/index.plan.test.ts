@@ -406,6 +406,22 @@ describe('a to-do whose time is over', () => {
     expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 15) }])
   })
 
+  const fourYearsBefore = (day) => `${Number(day.slice(0, 4)) - 4}${day.slice(4)}`
+  const yearlySetEarlier = (first, last) => ({ from: fourYearsBefore(dayOf(first)), to: fourYearsBefore(dayOf(last)), yearly: true })
+
+  it('passes over a yearly day off set in an earlier year', async () => {
+    updateSettings({ planMoveHours: everyDay([['08:00', '12:30']]), planDaysOff: [yearlySetEarlier(1, 2)] })
+    await study()
+    expect(await moved()).toEqual([{ summary: 'Study', start: at(8, 0, 3) }])
+  })
+
+  it('stays on a yearly day off set in an earlier year', async () => {
+    updateSettings({ planDaysOff: [yearlySetEarlier(0, 0)] })
+    await study()
+    expect(await moved()).toEqual([])
+    expect(await timesOf('Study')).toEqual([[at(8), at(9)]])
+  })
+
   it('stays on a day off, on the days after it too', async () => {
     updateSettings({ planDaysOff: [{ from: dayOf(0), to: dayOf(0) }] })
     await study()
@@ -676,5 +692,23 @@ describe('a to-do whose time is over', () => {
   it('tells in one sentence what it moved', async () => {
     expect(movedText([{ summary: 'Stretch', start: at(18) }], noon)).toMatch(/^Moved Stretch to .*6:00 PM, as it was not done\.$/)
     expect(movedText([{ summary: 'Stretch', start: at(18) }, { summary: 'Study', start: at(19) }], noon)).toBe('Moved 2 to-dos that were not done.')
+  })
+})
+
+describe('days off whose last day comes before their first', () => {
+  const backwards = [{ from: '2027-01-05', to: '2026-12-24', yearly: true }]
+
+  it('are refused for moving, for booking and from a settings file', async () => {
+    const refused = { status: 400, body: { error: 'The last day off can’t come before the first.' } }
+    expect(await api('settings', { planDaysOff: backwards })).toMatchObject(refused)
+    expect(await api('booking', { daysOff: backwards }, 'PUT')).toMatchObject(refused)
+    const file = JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { planDaysOff: backwards } })
+    expect(await api('settings/file', { text: file })).toMatchObject(refused)
+    expect((await api('settings')).body.planDaysOff).toEqual([])
+  })
+
+  it('leave the settings readable when they were stored before', async () => {
+    updateSettings({ planDaysOff: backwards })
+    expect((await api('settings')).body.planDaysOff).toEqual(backwards)
   })
 })
