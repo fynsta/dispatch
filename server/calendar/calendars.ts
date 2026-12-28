@@ -149,15 +149,19 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
 
 export const counted = (chosen: Record<string, boolean> = keptBooking().settings?.busy ?? {}) => new Set(list().filter((c) => countsAsBusy(chosen, c)).map((c) => c.id))
 
-const busyIn = (from: number, to: number, { uid, calendars = counted() }: { uid?: string; calendars?: Set<string> } = {}) =>
-  between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && o.uid !== uid)
+export type Except = (o: Occurrence) => boolean
+
+export const ofEvent = (uid: string | undefined): Except => (o) => o.uid === uid
+
+const busyIn = (from: number, to: number, { except = () => false, calendars = counted() }: { except?: Except; calendars?: Set<string> } = {}) =>
+  between(from, to, { hidden: true }).filter((o) => o.busy && calendars.has(o.calendar) && !except(o))
 
 export const busyBetween = (from: number, to: number, given: Parameters<typeof busyIn>[2] = {}) => busyIn(from, to, given).map(({ start, end, allDay }) => ({ start, end, allDay }))
 
 export function clashes(start: string, end: string, { uid } = ({} as { uid?: string })) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
-  return onePerEvent(busyIn(from, to, { uid })).filter((o) => o.overlaps(from, to))
+  return onePerEvent(busyIn(from, to, { except: ofEvent(uid) })).filter((o) => o.overlaps(from, to))
 }
 
 export async function refresh(id: string, { queue = false } = {}) {

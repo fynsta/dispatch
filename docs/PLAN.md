@@ -27,7 +27,10 @@ phone's calendar shows the plan without Dispatch on it.
   the first batch time still ahead, or, once both have passed, from the next quarter hour (`batchStart`, `firstFree`).
 - **The gap.** Settings can keep some minutes free before and after everything taken, events and other to-dos alike
   (`planGap`, none unless set). It counts wherever a free time is looked for, for something new and for what moves
-  (`takenIn`); a to-do that moves is not in its own way. A time typed or dragged to is kept as it is.
+  (`takenIn`); a to-do that moves is not in its own way, though another day of the same habit is. Something new that
+  finds no time with the gap takes the first without it, before it overlaps anything. A to-do typed with a time of day,
+  or dragged to one, is kept there as it is; on a line that repeats, a part of the day is only from when the free time
+  is looked for, so the gap counts. A batch grows with its lines whatever follows it, so its gap may shrink.
 - **What one line makes** (`B`, or `C` in the calendar), with a plan calendar picked:
 
   | Typed | Makes |
@@ -107,7 +110,7 @@ phone's calendar shows the plan without Dispatch on it.
 
 - **Where a to-do with a length may go.** From the first batch time to midnight, around everything busy; working hours
   come with step 3.
-- **A batch that grows into what follows it.** It overlaps until step 3 moves one of them.
+- **A batch that grows into what follows it.** It takes up the gap first, then overlaps until step 3 moves one of them.
 - **Marks in a shared calendar.** Whoever sees the plan calendar sees the ✓ and the checklist.
 - **Events with other people.** An invitation in the plan calendar is no to-do, and an event with guests is never a
   batch: nothing is written into notes its guests are sent (`keepsList`). Ticking one's own event with guests changes

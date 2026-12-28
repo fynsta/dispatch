@@ -84,7 +84,7 @@ function freeFor(plan: string, o: Occurrence, read: CalendarEvent, now: number):
   return freeTimes(
     { hours: hoursOf(o.uid), zone, gap: 0, notice: 0, ahead: FURTHEST_DAY_AHEAD + 1, perDay: null, daysOff: daysOff() },
     {
-      busy: takenIn(plan, midnight(days[0]), midnight(nextDay(days.at(-1) as string)), { uid: o.uid }),
+      busy: takenIn(plan, midnight(days[0]), midnight(nextDay(days.at(-1) as string)), { except: (each) => each.id === o.id }),
       now,
       days,
       length: lines.length ? batchMinutes(lines) : Math.round((o.endMs - o.startMs) / MINUTE_MS),

@@ -92,7 +92,6 @@ export type Taken = { start: number; end: number }
 
 export function firstFree(taken: Taken[], from: number, until: number, length: number) {
   for (let start = from; start + length <= until; start += QUARTER) if (!taken.some((t) => t.start < start + length && t.end > start)) return start
-  return from
 }
 
 export const startOfSearch = (slot: number, now: number) => Math.max(slot, nextQuarter(now))

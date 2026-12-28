@@ -8,6 +8,8 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, palette, reveal, s
   const planGroup = () => [...document.querySelectorAll('.setting-group')].find((g) => g.querySelector('h3')?.textContent === 'Plan')
   const choice = (label) => [...(planGroup()?.querySelectorAll('.stacked') ?? [])].find((row) => row.textContent.startsWith(label))
 
+  const chosen = (label) => choice(label)?.querySelector('[aria-checked="true"]')?.textContent ?? choice(label)?.querySelector('select')?.selectedOptions[0]?.textContent
+
   async function choose(label, option) {
     const row = await until(`the choice “${label}”`, () => choice(label), 10000)
     const radio = [...row.querySelectorAll('[role="radio"]')].find((r) => option.test(r.textContent))
@@ -37,7 +39,7 @@ async ({ sleep, until, $, say, press, keydown, click, typeIn, palette, reveal, s
   await choose('Plan calendar', /Plan$/)
   await say('In Settings, keep some minutes free around every block')
   await choose('Kept free before and after', /^15 minutes$/)
-  await until('the gap picked', () => /15 minutes/.test(choice('Kept free')?.querySelector('[aria-checked="true"], select')?.textContent ?? ''), 10000)
+  await until('the gap picked', () => chosen('Kept free before and after') === '15 minutes', 10000)
   await shot('plan-gap')
   await sleep(1600)
   await press('Esc', () => key('Escape'))

@@ -77,7 +77,7 @@ export function CalendarSettings({
   onPlan,
   batches = BATCH_TIMES,
   onBatches,
-  gap = 0,
+  gap,
   onGap,
   moves,
   onMoves,
@@ -242,7 +242,7 @@ export function CalendarSettings({
               </div>
             </div>
           )}
-          {planned && onGap && <GapChoice gap={gap} onChange={onGap} />}
+          {planned && gap !== undefined && onGap && <GapChoice gap={gap} onChange={onGap} />}
           {planned && onMoves && <Switch label={t('Move what is not done to the next free time')} checked={Boolean(moves)} onChange={onMoves} />}
           {planned && moves && moveHours && onMoveHours && (
             <WeekdayHours hours={moveHours} weekStart={weekStart} begins={MOVE_HOURS} none={t('Nothing is moved')} onChange={onMoveHours} />
