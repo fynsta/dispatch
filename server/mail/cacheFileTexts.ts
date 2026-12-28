@@ -8,7 +8,7 @@ const dropUnheld = `
   DELETE FROM file_texts WHERE source = old.file_text AND NOT EXISTS (SELECT 1 FROM messages WHERE file_text <> '' AND file_text = old.file_text);`
 
 export const FILE_TEXTS = `
-  CREATE TABLE file_texts (id INTEGER PRIMARY KEY, source TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, text BLOB NOT NULL);
+  CREATE TABLE file_texts (id INTEGER PRIMARY KEY, source TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, text BLOB NOT NULL, length INTEGER NOT NULL);
   CREATE INDEX file_texts_by_source ON file_texts (source);
   CREATE INDEX messages_by_source ON messages (source) WHERE source <> '';
   CREATE INDEX messages_by_file_text ON messages (file_text) WHERE file_text <> '';
@@ -34,13 +34,13 @@ export function putFileTexts(source: string, files: FileText[]) {
   inTransaction((db) => {
     const { changes } = db.prepare("UPDATE messages SET file_text = ? WHERE source <> '' AND source = ?").run(files.length ? source : '', source)
     if (!changes) return
-    const add = db.prepare('INSERT INTO file_texts (source, name, type, text) VALUES (?, ?, ?, ?)')
+    const add = db.prepare('INSERT INTO file_texts (source, name, type, text, length) VALUES (?, ?, ?, ?, ?)')
     const index = db.prepare('INSERT INTO file_words (rowid, text) VALUES (?, ?)')
-    for (const { name, type, text } of files) index.run(add.run(source, name, type, gzipSync(text)).lastInsertRowid, fold(text))
+    for (const { name, type, text } of files) index.run(add.run(source, name, type, gzipSync(text), text.length).lastInsertRowid, fold(text))
   })
 }
 
-export const fileTextBytes = () => counted(database()?.prepare('SELECT coalesce(sum(length(text)), 0) AS n FROM file_texts').get())
+export const fileTextLength = () => counted(database()?.prepare('SELECT coalesce(sum(length), 0) AS n FROM file_texts').get())
 
 export function fileSaying(source: string, match: string): FileText | null {
   const file = database()

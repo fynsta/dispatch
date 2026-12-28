@@ -2,14 +2,15 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { docxOf, mailWith, pdfOf, type Attached } from '../../test/files.ts'
+import { docxOf, mailWith, pdfOf, pdfUnpackingTo, type Attached } from '../../test/files.ts'
 import * as cache from './cache.ts'
 import * as cacheSources from './cacheSources.ts'
 import { database } from './cacheDb.ts'
 import * as cacheSearch from './cacheSearch.ts'
 import { putEmailIds } from './cacheGmail.ts'
-import { nextUnread } from './cacheFileTexts.ts'
-import { readFileTexts, timing } from './fileTexts.ts'
+import { fileTextLength, nextUnread } from './cacheFileTexts.ts'
+import { limits, readFileTexts } from './fileTexts.ts'
+import { MB } from '../text/sizes.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -37,7 +38,7 @@ beforeEach(() => {
   cache.open(dir)
 })
 afterEach(() => {
-  timing.file = 20_000
+  Object.assign(limits, { time: 20_000, memory: 1000 * MB })
   cache.close()
 })
 
@@ -142,12 +143,26 @@ describe('reading attachments', () => {
     expect(nextUnread('')).toBeUndefined()
   })
 
+  it('goes on after a file that takes too much memory', async () => {
+    Object.assign(limits, { time: 60_000, memory: 300 * MB })
+    keep(1, [{ name: 'Bomb.pdf', type: PDF, content: await pdfUnpackingTo(400 * MB, 'The notice period') }, await lease()])
+    await readFileTexts()
+    expect(search('notice').map((m) => m.foundIn?.name)).toEqual(['Lease.pdf'])
+    expect(countIn('file_texts')).toBe(1)
+  })
+
+  it('counts what is kept by its length, not by how small it packs', async () => {
+    keep(1, [{ name: 'Same.txt', type: 'text/plain', content: Buffer.from('again '.repeat(10_000)) }])
+    await readFileTexts()
+    expect(fileTextLength()).toBe(59_999)
+  })
+
   it('goes on after a file that takes too long', async () => {
-    timing.file = 1
+    limits.time = 1
     keep(1, [await lease('Slow.pdf')])
     await readFileTexts()
     expect(nextUnread('')).toBeUndefined()
-    timing.file = 20_000
+    limits.time = 20_000
     keep(2, [await lease()])
     await readFileTexts()
     expect(found('notice')).toEqual([2])

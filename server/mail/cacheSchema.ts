@@ -103,4 +103,4 @@ const SCHEMA = `
 const searched: SqlFunction = (body, html) =>
   foldSql(body || (html instanceof Uint8Array && html.length ? wordsOfHtml(gunzipSync(html).toString('utf8')) : null))
 
-export const COPY = { version: 31, schema: SCHEMA, rebuildable: true, keep: ['waiting'], functions: { fold: foldSql, searched } }
+export const COPY = { version: 32, schema: SCHEMA, rebuildable: true, keep: ['waiting'], functions: { fold: foldSql, searched } }
