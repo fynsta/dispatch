@@ -335,6 +335,8 @@ export const GERMAN = {
   'It was changed after it was signed.': 'Sie wurde nach dem Signieren verändert.',
   'Its signature can’t be read.': 'Ihre Signatur kann nicht gelesen werden.',
   'Only part of it is signed: the words around the signed block are not.': 'Nur ein Teil ist signiert: die Worte um den signierten Block herum sind es nicht.',
+  'Only part of this message was encrypted: the words around the encrypted block were not.':
+    'Nur ein Teil dieser Nachricht war verschlüsselt: die Worte um den verschlüsselten Block herum waren es nicht.',
   'That account no longer exists.': 'Dieses Konto gibt es nicht mehr.',
   'No password or sign-in is saved for this account.': 'Für dieses Konto ist kein Passwort und keine Anmeldung gespeichert.',
   'This account has no certificate.': 'Dieses Konto hat kein Zertifikat.',

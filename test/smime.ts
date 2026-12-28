@@ -67,18 +67,20 @@ export const der = (cert) => Buffer.from(forge.asn1.toDer(pki.certificateToAsn1(
 
 export const anchor = (ca) => der(ca.cert)
 
+const base64Of = (p7) => Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary').toString('base64').match(/.{1,76}/g).join('\r\n')
+
+const enclosed = (headers, type, body) =>
+  Buffer.from(`${headers}\r\nMIME-Version: 1.0\r\nContent-Type: application/pkcs7-mime; smime-type=${type}; name="smime.p7m"\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}\r\n`)
+
 export function encrypted(headers, content, cert) {
   const p7 = forge.pkcs7.createEnvelopedData()
   p7.addRecipient(cert)
   p7.content = forge.util.createBuffer(content.toString('binary'))
   p7.encrypt()
-  const body = Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary').toString('base64').match(/.{1,76}/g).join('\r\n')
-  return Buffer.from(
-    `${headers}\r\nMIME-Version: 1.0\r\nContent-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}\r\n`,
-  )
+  return enclosed(headers, 'enveloped-data', base64Of(p7))
 }
 
-export function signed(headers, content, person, ca) {
+export function signature(content, person, ca, { detached }) {
   const p7 = forge.pkcs7.createSignedData()
   p7.content = forge.util.createBuffer(content.toString('binary'))
   p7.addCertificate(person.cert)
@@ -89,12 +91,17 @@ export function signed(headers, content, person, ca) {
     digestAlgorithm: pki.oids.sha256,
     authenticatedAttributes: [{ type: pki.oids.contentType, value: pki.oids.data }, { type: pki.oids.messageDigest }, { type: pki.oids.signingTime, value: new Date() }],
   })
-  p7.sign({ detached: true })
-  const signature = Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary').toString('base64').match(/.{1,76}/g).join('\r\n')
+  p7.sign({ detached })
+  return base64Of(p7)
+}
+
+export const opaque = (headers, content, person, ca) => enclosed(headers, 'signed-data', signature(content, person, ca, { detached: false }))
+
+export function signed(headers, content, person, ca, p7s = signature(content, person, ca, { detached: true })) {
   const b = 'signed-boundary'
   return Buffer.concat([
     Buffer.from(`${headers}\r\nMIME-Version: 1.0\r\nContent-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256; boundary="${b}"\r\n\r\n--${b}\r\n`),
     content,
-    Buffer.from(`\r\n--${b}\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\nContent-Transfer-Encoding: base64\r\n\r\n${signature}\r\n--${b}--\r\n`),
+    Buffer.from(`\r\n--${b}\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\nContent-Transfer-Encoding: base64\r\n\r\n${p7s}\r\n--${b}--\r\n`),
   ])
 }

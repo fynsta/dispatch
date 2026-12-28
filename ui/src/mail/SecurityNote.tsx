@@ -6,6 +6,7 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
   const problems = [
     signed && !signed.ok && t('The signature doesn’t hold. {problem}', { problem: signed.problem ?? '' }),
     encrypted && !encrypted.ok && t('This message is encrypted, and Dispatch can’t open it. {problem}', { problem: encrypted.problem ?? '' }),
+    encrypted?.ok && encrypted.problem,
   ].filter((p): p is string => Boolean(p))
   return (
     <>
@@ -19,7 +20,7 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
           </div>
         </div>
       )}
-      {encrypted?.ok && (
+      {encrypted?.ok && !encrypted.problem && (
         <div className="secured" role="note" aria-label={t('Signature and encryption')}>
           <span>
             <Lock size={13} /> {t('Encrypted')}

@@ -930,6 +930,13 @@ describe('signed and encrypted mail', () => {
     expect(document.querySelector('.caution')).toBeNull()
   })
 
+  it('cautions when only part was encrypted', () => {
+    const problem = 'Only part of this message was encrypted: the words around the encrypted block were not.'
+    render(<SecurityNote security={{ encrypted: { ok: true, problem } }} />)
+    expect(screen.getByRole('note')).toHaveTextContent(problem)
+    expect(document.querySelector('.secured')).toBeNull()
+  })
+
   it('marks a held signature beside the sender with who signed it on hover', async () => {
     const bodies = { ready: () => ({ security: { signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } } }), get: async () => ({ security: { signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } } }) }
     render(<SignedMark summary={{ id: 'x' } as Summary} bodies={bodies as unknown as Bodies} />)
@@ -1430,10 +1437,15 @@ describe('HTML mail', () => {
   })
 
   it('has every link open in a window of its own, whatever target the mail names, but leaves places in the mail alone', () => {
-    const doc = new DOMParser().parseFromString('<a id="self" href="https://example.com/" target="_self">a</a><a id="top" href="https://example.com/" target="_top">b</a><a id="plain" href="https://example.com/">c</a><a id="note" href="#n" target="_self">d</a>', 'text/html')
+    const doc = new DOMParser().parseFromString('<a id="self" href="https://example.com/" target="_self">a</a><a id="top" href="https://example.com/" target="_top">b</a><a id="plain" href="https://example.com/">c</a><a id="note" href="#n" target="_self">d</a><svg><a id="drawn" xlink:href="https://example.com/" target="_self"><text>e</text></a></svg>', 'text/html')
     opensOutside(doc)
     const target = (id: string) => doc.getElementById(id)!.getAttribute('target')
-    expect([target('self'), target('top'), target('plain'), target('note')]).toEqual(['_blank', '_blank', '_blank', '_self'])
+    expect([target('self'), target('top'), target('plain'), target('note'), target('drawn')]).toEqual(['_blank', '_blank', '_blank', '_self', '_blank'])
+  })
+
+  it('looks up no address a mail’s links name', () => {
+    const doc = new DOMParser().parseFromString(frameStyle(false, 16), 'text/html')
+    expect(doc.querySelector('meta[http-equiv="x-dns-prefetch-control"]')?.getAttribute('content')).toBe('off')
   })
 
   it('leaves no part of a mail editable', () => {
@@ -1541,6 +1553,35 @@ describe('links in mail', () => {
     act(() => void (opens = doc.querySelector('a')!.dispatchEvent(middle)))
     expect(opens).toBe(false)
     expect(screen.getByRole('alertdialog')).toHaveTextContent('The link says paypal.com, but goes to paypal-verify.ru.')
+  })
+
+  it.each([
+    ['in a drawing', '<svg><a xlink:href="https://paypal-verify.example/login"><text class="target">www.paypal.com</text></a></svg>'],
+    ['in a drawing, as SVG 2 writes it', '<svg><a href="https://paypal-verify.example/login"><text class="target">www.paypal.com</text></a></svg>'],
+    ['around a drawing with an anchor of its own', '<a href="https://paypal-verify.example/login"><svg><a><text class="target">www.paypal.com</text></a></svg></a>'],
+    ['on an image map', '<img usemap="#m"><map name="m"><area class="target" shape="default" href="https://paypal-verify.example/login"></map>'],
+    ['relative to the mail’s base', '<base href="https://paypal-verify.example/"><a class="target" href="/login">www.paypal.com</a>'],
+  ])('shows where a link %s goes, and asks before it opens', async (_, html) => {
+    const address = 'https://paypal-verify.example/login'
+    const { doc, click, point } = await inFrame(html, { deceptive: [{ href: address, says: 'paypal.com', goes: 'paypal-verify.example' }] })
+    const target = doc.querySelector('.target')!
+    point(target)
+    expect(document.querySelector('.link-tip')).toHaveTextContent('paypal-verify.example/login')
+    const asks = (open: () => boolean) => {
+      expect(open()).toBe(false)
+      expect(screen.getByRole('alertdialog', { name: 'Open this link?' })).toHaveTextContent('The link says paypal.com, but goes to paypal-verify.example.')
+      fireEvent.click(screen.getByRole('button', { name: /Don’t open/ }))
+    }
+    asks(() => click(target))
+    asks(() => {
+      let opens = true
+      act(() => void (opens = target.dispatchEvent(new (doc.defaultView as Window & typeof globalThis).MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))))
+      return opens
+    })
+    asks(() => {
+      act(() => void target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 })))
+      return fireEvent.click(screen.getByRole('menuitem', { name: 'Open link' })) && !screen.queryByRole('alertdialog')
+    })
   })
 
   it('also guards a listed link opened through its context menu', async () => {

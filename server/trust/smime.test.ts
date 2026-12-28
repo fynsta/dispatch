@@ -1,7 +1,7 @@
 import { simpleParser } from 'mailparser'
 import { X509Certificate } from 'node:crypto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { anchor, authority, der, encrypted, signed } from '../../test/smime.ts'
+import { anchor, authority, der, encrypted, opaque, signature, signed } from '../../test/smime.ts'
 import { encrypt, open, readIdentity, sign, trustedByRoots, unusable } from './smime.ts'
 import { here } from '../text/system.ts'
 import { setLanguage } from '../text/words.ts'
@@ -59,6 +59,21 @@ describe('open', () => {
   it('says when a message was changed after it was signed', async () => {
     const changed = Buffer.from(signed(headers, content, alice, ca).toString().replace('this is signed', 'this is forged'))
     expect((await open(changed, { anchors })).security.signed).toMatchObject({ ok: false, problem: 'It was changed after it was signed.' })
+  })
+
+  it('checks a signature that carries the text it signs', async () => {
+    const { source, security } = await open(opaque(headers, content, alice, ca), { anchors })
+    expect(security).toEqual({ signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } })
+    expect(await textOf(source)).toBe('Hi Bob,\nthis is signed.\n')
+  })
+
+  it('does not take a signature over other text for the text shown', async () => {
+    const other = Buffer.from('Content-Type: text/plain; charset=utf-8\r\n\r\nPay invoice 88 to DE00 1234 today.\r\n')
+    const forged = signed(headers, other, alice, ca, signature(content, alice, ca, { detached: false }))
+    const { source, security, signer } = await open(forged, { anchors })
+    expect(await textOf(source)).toBe('Pay invoice 88 to DE00 1234 today.\n')
+    expect(security.signed).toMatchObject({ ok: false, problem: 'It was changed after it was signed.' })
+    expect(signer).toBeNull()
   })
 
   it('says when it was signed by someone else', async () => {

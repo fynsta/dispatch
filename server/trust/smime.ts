@@ -163,7 +163,9 @@ async function checkSignature(der: Buffer, content: Buffer | null, from: string 
   const addresses = addressesOf(leaf)
   const result = { address: addresses[0] ?? null, name: nameIn(leaf), ok: false }
   const problem = (text: string) => ({ result: { ...result, problem: text }, content: carried })
-  if (!verified.signatureVerified) return problem(t('It was changed after it was signed.'))
+  // pkijs verifies the content inside the signature and ignores the content it is given.
+  const signsOtherContent = Boolean(content && signed.encapContentInfo.eContent)
+  if (!verified.signatureVerified || signsOtherContent) return problem(t('It was changed after it was signed.'))
   const cert = new X509Certificate(leaf)
   const at = signingTime(signed.signerInfos[0]) ?? new Date()
   if (at > new Date(cert.validTo)) return problem(t('Its certificate had expired, on {day}.', { day: longDate(new Date(cert.validTo)) }))

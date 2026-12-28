@@ -9,6 +9,8 @@ export type Signatures = Awaited<ReturnType<typeof openpgp.verify>>['signatures'
 
 export type Carried = { address: string; key: string }
 
+type Signed = NonNullable<Security['signed']>
+
 const addressesIn = (key: openpgp.Key) => ([...new Set(key.users.map((u) => u.userID?.email?.toLowerCase()).filter(Boolean))] as string[])
 const nameIn = (key: openpgp.Key) => key.users.map((u) => u.userID?.name).find(Boolean) ?? null
 
@@ -133,14 +135,22 @@ const ARMOURED = /-----BEGIN PGP (MESSAGE|SIGNED MESSAGE)-----[\s\S]*?-----END P
 
 const unreadable = (from: string | undefined) => ({ address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') })
 
+function covering(block: string, text: string) {
+  const isWhole = !text.replace(block, '').trim()
+  return {
+    signed: (result: Signed): Signed => (isWhole || !result.ok ? result : { ...result, ok: false, problem: t('Only part of it is signed: the words around the signed block are not.') }),
+    encrypted: isWhole ? { ok: true } : { ok: true, problem: t('Only part of this message was encrypted: the words around the encrypted block were not.') },
+  }
+}
+
 const plainPart = (text: string) => Buffer.from(`Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${crlfText(text)}`, 'utf8')
 
-export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { keys?: string[]; keysFor?: (address: string) => string[] } = {}) {
+export async function open(source: Buffer, { keys = [], keysFor = () => [], forged = false }: { keys?: string[]; keysFor?: (address: string) => string[]; forged?: boolean } = {}) {
   let raw = source
   const security: Security = {}
   const outer = entity(source).headers
   const from = senderOf(outer)
-  const header = valueOf(outer, 'autocrypt')
+  const header = !forged && valueOf(outer, 'autocrypt')
   const autocrypt = header ? await autocryptOf(header).catch(() => null) : null
   const carried = autocrypt && autocrypt.address === from ? autocrypt : null
   const known = from ? keysFor(from) : []
@@ -149,7 +159,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
   const recipients = new Set(['to', 'cc'].flatMap((name) => addressparser(valueOf(outer, name), { flatten: true })).map((a) => a.address?.toLowerCase()))
   let gossip: Carried[] = []
 
-  async function decrypt(armored: string, format: 'binary' | 'utf8'): Promise<{ content?: string | Uint8Array; problem?: string }> {
+  async function decrypt(armored: string, format: 'binary' | 'utf8'): Promise<{ content?: string | Uint8Array; signed?: Signed; problem?: string }> {
     if (!own.length) return { problem: t('Add your PGP key in Settings → Accounts.') }
     let message
     try {
@@ -159,8 +169,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
     }
     try {
       const opened = await openpgp.decrypt({ message, decryptionKeys: own, verificationKeys: senders, format, expectSigned: false })
-      if (opened.signatures.length) security.signed ??= (await checked(opened.signatures, from, senders)).result
-      return { content: opened.data }
+      return { content: opened.data, signed: opened.signatures.length ? (await checked(opened.signatures, from, senders)).result : undefined }
     } catch (error) {
       return { problem: /decryption key|Session key decryption failed|No decryption key/i.test((error as Error).message) ? t('It was encrypted for a PGP key that isn’t in Dispatch.') : t('It couldn’t be decrypted.') }
     }
@@ -177,6 +186,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
       const { headers: partHeaders, body: partBody } = entity(part)
       const opened = await decrypt(decoded(partHeaders, partBody).toString('latin1'), 'binary')
       security.encrypted = opened.content ? { ok: true } : { ok: false, problem: opened.problem }
+      if (opened.signed) security.signed ??= opened.signed
       if (!opened.content) break
       gossip = await gossipOf(entity(crlfWhereBare(Buffer.from(opened.content))).headers)
       raw = withContent(headers, Buffer.from(opened.content))
@@ -201,18 +211,19 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
       const text = decoded(headers, body).toString('utf8')
       const block = text.match(ARMOURED)
       if (!block) break
+      const covered = covering(block[0], text)
       if (block[1] === 'MESSAGE') {
         if (security.encrypted) break
         const opened = await decrypt(block[0], 'utf8')
-        security.encrypted = opened.content ? { ok: true } : { ok: false, problem: opened.problem }
+        security.encrypted = opened.content ? covered.encrypted : { ok: false, problem: opened.problem }
+        if (opened.signed) security.signed ??= covered.signed(opened.signed)
         if (!opened.content) break
         raw = withContent(headers, plainPart(text.replace(block[0], () => opened.content as string)))
       } else {
         try {
           const message = await openpgp.readCleartextMessage({ cleartextMessage: block[0] })
           const verified = await openpgp.verify({ message, verificationKeys: senders })
-          const { result } = await checked(verified.signatures, from, senders)
-          security.signed ??= result.ok && text.replace(block[0], '').trim() ? { ...result, ok: false, problem: t('Only part of it is signed: the words around the signed block are not.') } : result
+          security.signed ??= covered.signed((await checked(verified.signatures, from, senders)).result)
           raw = withContent(headers, plainPart(text.replace(block[0], () => message.getText())))
         } catch {
           security.signed ??= unreadable(from)

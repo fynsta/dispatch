@@ -66,14 +66,23 @@ describe('sign', () => {
     expect((await open(byCarol, { keysFor: alices })).security.signed).toMatchObject({ ok: false, problem: 'It was signed with a PGP key Dispatch doesn’t have for alice@example.test.' })
   })
 
+  const signedWithItsKey = async ({ key, publicKey }) =>
+    Buffer.from((await sign(plain, key)).toString().replace('MIME-Version: 1.0', `Autocrypt: ${await autocryptHeader('alice@example.test', publicKey)}\r\nMIME-Version: 1.0`))
+
   it('trusts a message’s Autocrypt key only until another is known', async () => {
-    const withHeader = (key) => async (raw) => Buffer.from(raw.toString().replace('MIME-Version: 1.0', `Autocrypt: ${await autocryptHeader('alice@example.test', key)}\r\nMIME-Version: 1.0`))
-    const first = await withHeader(alice.publicKey)(await sign(plain, alice.key))
-    const opened = await open(first)
+    const opened = await open(await signedWithItsKey(alice))
     expect(opened.security.signed.ok).toBe(true)
     expect(opened.autocrypt.address).toBe('alice@example.test')
-    const forged = await withHeader(carol.publicKey)(await sign(plain, carol.key))
+    const forged = await signedWithItsKey(await generate({ name: 'Mallory', address: 'alice@example.test' }))
     expect((await open(forged, { keysFor: alices })).security.signed.ok).toBe(false)
+  })
+
+  it('does not let forged mail vouch for itself', async () => {
+    const vouching = await signedWithItsKey(alice)
+    const opened = await open(vouching, { forged: true })
+    expect(opened.security.signed).toMatchObject({ ok: false, problem: 'It was signed with a PGP key Dispatch doesn’t have for alice@example.test.' })
+    expect(opened.autocrypt).toBeNull()
+    expect((await open(vouching, { forged: true, keysFor: alices })).security.signed.ok).toBe(true)
   })
 })
 
@@ -134,11 +143,31 @@ describe('Autocrypt-Gossip', () => {
 describe('inline PGP', () => {
   const inline = (body, encoding = '8bit') => Buffer.from(`${headers}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n${body.replace(/\r?\n/g, '\r\n')}`)
 
+  const encryptedBlock = async (text, signedBy = undefined) =>
+    openpgp.encrypt({
+      message: await openpgp.createMessage({ text }),
+      encryptionKeys: await openpgp.readKey({ armoredKey: bob.publicKey }),
+      signingKeys: signedBy && (await openpgp.readPrivateKey({ armoredKey: signedBy.key })),
+    })
+  const partlyEncrypted = { ok: true, problem: 'Only part of this message was encrypted: the words around the encrypted block were not.' }
+
   it('opens a block encrypted into a plain text body', async () => {
-    const block = await openpgp.encrypt({ message: await openpgp.createMessage({ text: 'Grüße, the code is 4711.' }), encryptionKeys: await openpgp.readKey({ armoredKey: bob.publicKey }) })
-    const { source, security } = await open(inline(`Hi,\n\n${block}\n`), { keys: [bob.key] })
-    expect(security).toEqual({ encrypted: { ok: true } })
+    const { source, security } = await open(inline(`${await encryptedBlock('Grüße, the code is 4711.', alice)}\n`), { keys: [bob.key], keysFor: alices })
+    expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } })
+    expect((await textOf(source)).trim()).toBe('Grüße, the code is 4711.')
+  })
+
+  it('says when only part was encrypted', async () => {
+    const { source, security } = await open(inline(`Hi,\n\n${await encryptedBlock('Grüße, the code is 4711.')}\n`), { keys: [bob.key] })
+    expect(security).toEqual({ encrypted: partlyEncrypted })
     expect(await textOf(source)).toContain('Hi,\n\nGrüße, the code is 4711.')
+  })
+
+  it('does not call words around an encrypted block signed', async () => {
+    const body = `New bank account: DE00 1234.\n\n${await encryptedBlock('Meet at noon.', alice)}\nPlease pay today.\n`
+    const { security } = await open(inline(body), { keys: [bob.key], keysFor: alices })
+    expect(security.encrypted).toEqual(partlyEncrypted)
+    expect(security.signed).toMatchObject({ address: 'alice@example.test', ok: false, problem: 'Only part of it is signed: the words around the signed block are not.' })
   })
 
   it('checks text signed in the clear', async () => {

@@ -1,6 +1,6 @@
 import { Splitter, type MimeNode } from '@zone-eu/mailsplit'
 import { bareId, isRobot, ownBy, peopleIn } from '../text/addresses.ts'
-import { addressesOf } from './identities.ts'
+import { addressesOf, ownAddresses } from './identities.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
@@ -11,7 +11,8 @@ import * as cached from './cacheReading.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
 import { isCalendarFile } from './filekinds.ts'
-import { headerIn, headOf, textOfBytes } from '../text/mime.ts'
+import { entity, headerIn, headOf, senderOf, textOfBytes } from '../text/mime.ts'
+import { Incoming } from '../trust/incoming.ts'
 import * as pgp from '../trust/pgp.ts'
 import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
@@ -289,7 +290,7 @@ const PARSING = { keepDeliveryStatus: true }
 
 export function message(account: MailAccount, path: string, uid: number | string) {
   const fromCopy = async (bytes: Buffer): Promise<Parsed> => {
-    const message = await parsed(bytes)
+    const message = await parsed(account, bytes)
     const flags = message.headers.has('disposition-notification-to') ? await serverFlags(account, path, uid).catch(() => undefined) : undefined
     return Object.assign(message, { kept: true, flags })
   }
@@ -297,21 +298,34 @@ export function message(account: MailAccount, path: string, uid: number | string
     inMailbox(account, path, async (client) => {
       const fetched = await fetchUid(client, uid, { source: true, flags: true })
       if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
-      return parsed(fetched.source, fetched.flags)
+      return parsed(account, fetched.source, fetched.flags)
     }),
   )
 }
 
-async function parsed(bytes: Buffer, flags?: Set<string>): Promise<Parsed> {
-  const keys = smimeIdentities()
-  const opened = await smime.open(bytes, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
-  if (opened.signer) learn(opened.signer)
-  if (opened.security) return withKeys(Object.assign(await parse(opened.source), { security: opened.security, flags }))
-  const own = pgpIdentities()
-  const { source, security, autocrypt, gossip } = await pgp.open(bytes, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
+async function parsed(account: MailAccount, bytes: Buffer, flags?: Set<string>): Promise<Parsed> {
+  const forged = isForged(account, bytes)
+  const { source, security, autocrypt, gossip } = await opened(bytes, forged)
+  const mail = Object.assign(await parse(source), { security, flags })
+  if (forged) return mail
   if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
   for (const { address, key } of gossip) await learnGossip(address, key)
-  return withKeys(Object.assign(await parse(source), { security, flags }))
+  await learnKeyFiles(peopleIn(mail.from)[0]?.address?.toLowerCase(), mail.attachments)
+  return mail
+}
+
+function isForged(account: MailAccount, bytes: Buffer) {
+  const { headers } = entity(bytes)
+  return Incoming.headed(headers.join('\r\n'), { address: senderOf(headers) }, account, ownAddresses()).check() === 'failed'
+}
+
+async function opened(bytes: Buffer, forged: boolean): ReturnType<typeof pgp.open> {
+  const keys = smimeIdentities()
+  const { source, security, signer } = await smime.open(bytes, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
+  if (signer) learn(signer)
+  if (security) return { source, security, autocrypt: null, gossip: [] }
+  const own = pgpIdentities()
+  return pgp.open(bytes, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)], forged })
 }
 
 export async function parse(source: Buffer): Promise<Omit<ParsedMail, 'attachments'> & { attachments: Attachment[] }> {
@@ -342,11 +356,6 @@ async function keptFirst<T>(account: MailAccount, path: string, uid: number | st
 
 const serverFlags = (account: MailAccount, path: string, uid: number | string) =>
   inMailbox(account, path, async (client) => (await fetchUid(client, uid, { flags: true }))?.flags)
-
-export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'>>(parsed: P) {
-  await learnKeyFiles(peopleIn(parsed.from)[0]?.address?.toLowerCase(), parsed.attachments)
-  return parsed
-}
 
 export async function source(account: MailAccount, path: string, uid: number | string) {
   const bytes = await original(account, path, uid)
