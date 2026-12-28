@@ -23,6 +23,7 @@ vi.mock('./send.ts', { spy: true })
 
 import * as outbox from './outbox.ts'
 import { moveMail, undoMove } from './moving.ts'
+import { saveDraft } from './outgoing.ts'
 import * as reach from '../net/reach.ts'
 import * as schedule from './schedule.ts'
 import * as scheduler from '../scheduler.ts'
@@ -65,7 +66,7 @@ const sendJob = (fields = {}, draft = {}) => ({
 
 async function begin(list = []) {
   saveJobs(list)
-  schedule.start((event) => events.push(event), { leave: () => false, send: async () => ({}) })
+  schedule.start((event) => events.push(event), { leave: () => false, send: async () => ({}), save: saveDraft })
   await settle()
 }
 
@@ -440,7 +441,7 @@ describe('sending what is due', () => {
     vi.mocked(smtp.send).mockRejectedValue(new Error('Connection refused'))
     await begin([sendJob()])
     expect(smtp.compose).toHaveBeenCalledWith(account, sendJob().draft, { forDrafts: true })
-    expect(drafts.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'))
+    expect(drafts.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'), null)
     expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (Connection refused). It is in Drafts.', alert: true })
     expect(jobs()).toEqual([])
   })
@@ -521,7 +522,7 @@ describe('sending what is due', () => {
   it('does not send again a message found being sent at start', async () => {
     await begin([sendJob({ sending: iso(-30_000) })])
     expect(smtp.send).not.toHaveBeenCalled()
-    expect(drafts.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'))
+    expect(drafts.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'), null)
     expect(jobs()).toEqual([])
     expect(events).toContainEqual({
       type: 'notice',
@@ -614,7 +615,7 @@ describe('waking', () => {
       { was: 12, uid: 6 },
     ])
     await begin([due()])
-    expect(changes.restore).toHaveBeenCalledWith(account, due())
+    expect(changes.restore).toHaveBeenCalledWith(account, due({ messages: due().messages.map((m) => ({ ...m, uid: null })) }))
     expect(changes.setFlag).toHaveBeenCalledTimes(1)
     expect(changes.setFlag).toHaveBeenCalledWith(account, 'INBOX', [6], '\\Seen', false)
     expect(vi.mocked(changes.restore).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.setFlag).mock.invocationCallOrder[0])
@@ -700,7 +701,7 @@ describe('waking', () => {
 describe('handed over', () => {
   it('leaves what another runs, and runs the rest', async () => {
     saveJobs([sendJob({ id: 'theirs' }), sendJob({ id: 'ours' }, { sign: true })])
-    schedule.start((event) => events.push(event), { leave: (job) => !job.draft.sign, send: async () => ({}) })
+    schedule.start((event) => events.push(event), { leave: (job) => !job.draft.sign, send: async () => ({}), save: saveDraft })
     await settle()
     expect(smtp.send).toHaveBeenCalledTimes(1)
     expect(jobs().map((j) => j.id)).toEqual(['theirs'])
@@ -743,9 +744,26 @@ describe('handed over', () => {
   it('gives a job back whole, but not one being sent', async () => {
     await begin([snoozeJob(), sendJob({ id: 'busy', at: iso(MINUTE), sending: iso(0) })])
     expect(schedule.give('snooze-1')).toMatchObject({ kind: 'snooze', messages: [{ uid: 11 }, { uid: 12 }] })
-    expect(schedule.give('snooze-1')).toBeNull()
+    expect(schedule.give('nope')).toBeNull()
     expect(schedule.give('busy')).toBeNull()
     expect(jobs().map((j) => j.id)).toEqual(['busy'])
+  })
+
+  it('gives a job back again when asked again, for two days', async () => {
+    await begin([sendJob({ at: iso(MINUTE) })])
+    const given = schedule.give('send-1')
+    expect(schedule.give('send-1')).toEqual(given)
+    vi.setSystemTime(NOW.getTime() + 49 * 60 * MINUTE)
+    expect(schedule.give('send-1')).toBeNull()
+  })
+
+  it('gives nothing back of a job taken again and done', async () => {
+    await begin([sendJob({ at: iso(MINUTE) })])
+    const given = schedule.give('send-1')
+    schedule.take([{ ...given, at: iso(-MINUTE) }])
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    expect(schedule.give('send-1')).toBeNull()
   })
 
   it('lists and reminds from the jobs it is given', async () => {
@@ -762,7 +780,7 @@ describe('held for Undo', () => {
   async function holding(list = [], leave = () => false, answer = async () => ({ messageId: '<sent@x>' })) {
     saveJobs(list)
     deliver = vi.fn(answer)
-    schedule.start((event) => events.push(event), { leave, send: deliver })
+    schedule.start((event) => events.push(event), { leave, send: deliver, save: saveDraft })
     await settle()
   }
 
@@ -864,6 +882,44 @@ describe('held for Undo', () => {
       text: '“Hi” may not have been sent: the connection broke (fetch failed). It is in Drafts; check Sent before sending it again.',
       alert: true,
     })
+  })
+
+  describe('and saved in Drafts before', () => {
+    const saved = () => ({ accountId: account.id, folder: 'Drafts', uid: 7 })
+    const refused = async () => {
+      throw new Error('Mailbox full')
+    }
+    const refusedWith = (fields) => holding([{ id: 'h1', kind: 'send', at: iso(-1000), held: true, draft: { ...draft(), saved: saved(), ...fields } }], undefined, refused)
+    const cutOffWith = (fields) => holding([{ id: 'h1', kind: 'send', at: iso(-1000), held: true, sending: iso(-1000), draft: { ...draft(), saved: saved(), ...fields } }])
+
+    it('puts newer text that was not sent in place of the saved copy', async () => {
+      await refusedWith({ newer: true })
+      expect(drafts.saveDraft.mock.calls).toEqual([[account, Buffer.from('raw'), saved()]])
+      expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (Mailbox full). It is in Drafts.', alert: true })
+      expect(jobs()).toEqual([])
+    })
+
+    it('puts newer text a quit cut off in place of the saved copy', async () => {
+      await cutOffWith({ newer: true })
+      expect(drafts.saveDraft.mock.calls).toEqual([[account, Buffer.from('raw'), saved()]])
+      expect(jobs()).toEqual([])
+    })
+
+    it('leaves a saved copy with the newest text alone', async () => {
+      await refusedWith({})
+      await cutOffWith({})
+      expect(drafts.saveDraft).not.toHaveBeenCalled()
+      expect(jobs()).toEqual([])
+    })
+  })
+
+  it('keeps what was not sent to write on when its account was removed', async () => {
+    await holding([{ id: 'h1', kind: 'send', at: iso(-1000), held: true, draft: { ...draft(), accountId: 'removed' } }], undefined, async () => {
+      throw new Error('No such account')
+    })
+    expect(schedule.list().sends).toMatchObject([{ id: 'h1' }])
+    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent: its account was removed. Edit it to send it from another account.', alert: true })
+    expect(schedule.unschedule('h1')).toMatchObject({ text: 'Hello' })
   })
 
   it('stays on this Mac, though another runs what is scheduled', async () => {

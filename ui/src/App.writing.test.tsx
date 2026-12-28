@@ -324,6 +324,40 @@ describe('writing', () => {
     await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toHaveTextContent('Draft'))
   })
 
+  it('undoes deleting a draft with the next Z when the server could not be reached', async () => {
+    const { server } = withReply()
+    let down = true
+    server.on('POST drafts/undelete', () => {
+      if (!down) return { restored: [] }
+      down = false
+      throw new Refusal('The server can’t be reached.', 503)
+    })
+    await start(server)
+    await openLunch()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+    await toasted('Draft deleted')
+    press('z')
+    await toasted('The server can’t be reached.')
+    press('z')
+    await toasted('Draft back in Drafts')
+    expect(server.requests('POST drafts/undelete')).toHaveLength(2)
+  })
+
+  it('does not offer again to undo what can’t be undone', async () => {
+    const { server } = withReply()
+    server.on('POST drafts/undelete', () => {
+      throw new Refusal('That can’t be undone.', 404)
+    })
+    await start(server)
+    await openLunch()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+    await toasted('Draft deleted')
+    press('z')
+    await toasted('That can’t be undone.')
+    press('z')
+    await toasted('Nothing to undo')
+  })
+
   it('takes the mark and the count of a deleted draft away before its server answers', async () => {
     const { server } = withReply()
     let answer = () => {}

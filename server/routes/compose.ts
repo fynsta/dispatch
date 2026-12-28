@@ -80,10 +80,11 @@ export function composeRoutes(server: Express, { broadcast }: Context) {
 
   app.post('/api/drafts/delete', async (req, res) => res.json({ undo: await deleteDrafts(req.body.items) }))
   app.post('/api/drafts/undelete', async (req, res) => {
-    const restored = await undeleteDrafts(req.body.undo)
-    if (!restored) throw refusal(404, t('That can’t be undone.'))
-    for (const accountId of new Set(restored.map((draft) => draft.accountId))) broadcast({ type: 'mail', accountId })
-    res.json({ restored })
+    const undone = await undeleteDrafts(req.body.undo)
+    if (!undone) throw refusal(404, t('That can’t be undone.'))
+    for (const accountId of new Set(undone.restored.map((draft) => draft.accountId))) broadcast({ type: 'mail', accountId })
+    if (undone.failure) throw undone.failure
+    res.json({ restored: undone.restored })
   })
 
   app.get('/api/templates', (req, res) => res.json(templates.list()))

@@ -25,7 +25,7 @@ export const routes = {
   'GET /api/link/jobs': { answer: v.array(StoredJob) },
   // `taken`: how many jobs were new and runnable.
   'POST /api/link/jobs': { body: v.object({ jobs: v.array(StoredJob) }), answer: v.object({ taken: v.number() }) },
-  // Returns a job to the Mac; 404 when it is gone or being sent.
+  // Returns a job to the Mac, and the same one if asked again within two days; 404 when it is gone or being sent.
   'DELETE /api/link/jobs/:id': { answer: v.object({ job: StoredJob }) },
   // Mail the server woke from snoozing in the last two weeks.
   'GET /api/link/woken': { answer: v.array(Woken) },

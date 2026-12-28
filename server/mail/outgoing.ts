@@ -77,21 +77,21 @@ export async function answerReceipt(account: MailAccount, { folder, uid }: { fol
 
 type Deleted = { accountId: string; raw: Buffer | null; queued: string | null }
 
-const deletedDrafts: Map<string, Deleted[]> = new Map()
+const deletedDrafts: Map<string, Set<Deleted>> = new Map()
 outbox.onDiscarded((id, raw) => {
-  for (const list of deletedDrafts.values()) for (const one of list) if (one.queued === id) one.raw = raw
+  for (const deleted of deletedDrafts.values()) for (const draft of deleted) if (draft.queued === id) draft.raw = raw
 })
 
 export async function deleteDrafts(items: { accountId: string; folder: string; uid: number }[]) {
-  const deleted: Deleted[] = []
+  const deleted: Set<Deleted> = new Set()
   for (const item of items) {
     const account = getAccount(item.accountId)
     // Keep the raw bytes: a draft from another app may be 8-bit text in its own charset, which a string would alter.
     const raw = cacheSources.keptSource(account.id, item.folder, Number(item.uid))
     const queued = await outbox.discard(account, item, { read: !raw })
-    if (raw || queued) deleted.push({ accountId: account.id, raw, queued })
+    if (raw || queued) deleted.add({ accountId: account.id, raw, queued })
   }
-  if (!deleted.length) return null
+  if (!deleted.size) return null
   const undo = randomUUID()
   deletedDrafts.set(undo, deleted)
   if (deletedDrafts.size > 20) deletedDrafts.delete(deletedDrafts.keys().next().value as string)
@@ -100,17 +100,33 @@ export async function deleteDrafts(items: { accountId: string; folder: string; u
 
 export async function undeleteDrafts(undo: string) {
   const deleted = deletedDrafts.get(undo)
-  if (!deleted) return null
-  deletedDrafts.delete(undo)
+  if (!deleted?.size) return null
   const restored: Saved[] = []
-  for (const { accountId, raw, queued } of deleted) {
-    if ((queued && outbox.cancel(queued)) || !raw) continue
-    const account = getAccount(accountId)
-    const at = await drafts.saveDraft(account, raw, null)
-    sync.soon(account, at.folder)
-    restored.push({ accountId, ...at })
+  let failure: unknown = null
+  for (const draft of [...deleted]) {
+    if (await deletionCalledOff(draft)) deleted.delete(draft)
+    else if (!draft.raw) failure ??= refusal(404, t('That can’t be undone.'))
+    else if (deleted.delete(draft)) {
+      try {
+        const account = getAccount(draft.accountId)
+        const at = await drafts.saveDraft(account, draft.raw, null)
+        sync.soon(account, at.folder)
+        restored.push({ accountId: account.id, ...at })
+      } catch (error) {
+        failure = error
+        deleted.add(draft)
+      }
+    }
   }
-  return restored
+  return { restored, failure }
+}
+
+async function deletionCalledOff({ accountId, raw, queued }: Deleted) {
+  if (!queued) return false
+  if (outbox.cancel(queued)) return true
+  if (raw) return false
+  await outbox.ready(accountId).catch(() => {})
+  return Boolean(outbox.cancel(queued))
 }
 
 export async function sendNow({ accountId, saved, kept: keptAs, remind, ...draft }: Draft): Promise<Sent> {

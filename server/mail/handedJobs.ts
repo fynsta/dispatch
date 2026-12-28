@@ -16,19 +16,47 @@ export function handable(job: Job) {
 
 export const remoteJobs = () => (linked() ? remote : [])
 
+const unanswered: Set<string> = new Set()
+
+const givenBack = (id: string): Promise<Job | null> =>
+  call('DELETE /api/link/jobs/:id', undefined, { params: { id } }).then(
+    ({ job }) => job,
+    (error) => {
+      if (error.status === 404) return null
+      throw error
+    },
+  )
+
 export async function take(id: string) {
   if (!linked()) return null
-  const { job } = await call('DELETE /api/link/jobs/:id', undefined, { params: { id } }).catch((error) => {
-    if (error.status === 404) return { job: null }
+  unanswered.delete(id)
+  const job = await givenBack(id).catch((error) => {
+    unanswered.add(id)
+    fetchedHearing = false
     throw error
   })
   remote = remote.filter((remoteJob) => remoteJob.id !== id)
-  return job ?? null
+  return job
+}
+
+function keepHere(job: Job | null) {
+  if (!job || jobs().some((existing) => existing.id === job.id)) return
+  saveJobs([...jobs(), job])
+  announce({ type: 'scheduled' })
+}
+
+async function keepUnanswered(listed: Job[]) {
+  for (const id of [...unanswered]) {
+    const job = listed.some((remoteJob) => remoteJob.id === id) ? null : await givenBack(id)
+    if (unanswered.delete(id)) keepHere(job)
+  }
 }
 
 async function fetchJobs() {
+  const listed = await call('GET /api/link/jobs')
+  await keepUnanswered(listed)
   const before = JSON.stringify(remote)
-  remote = await call('GET /api/link/jobs')
+  remote = listed
   if (JSON.stringify(remote) !== before) announce({ type: 'scheduled' })
   await fetchWoken()
 }
@@ -66,10 +94,8 @@ addPart('jobs', {
   },
   async takeBack() {
     try {
-      for (const job of await call('GET /api/link/jobs')) {
-        const back = await call('DELETE /api/link/jobs/:id', undefined, { params: { id: job.id } }).catch(() => null)
-        if (back?.job && !jobs().some((existing) => existing.id === back.job.id)) saveJobs([...jobs(), back.job])
-      }
+      const listed = await call('GET /api/link/jobs')
+      for (const id of new Set([...unanswered, ...listed.map((job) => job.id)])) keepHere(await take(id))
     } finally {
       remote = []
       fetchedHearing = false

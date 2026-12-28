@@ -11,7 +11,7 @@ import * as scheduler from '../scheduler.ts'
 import * as smtp from './send.ts'
 import { afterSent, failureOf, draftName, onSent, reason, sentNotice, type Failure } from './sending.ts'
 import { t } from '../text/words.ts'
-import type { Draft, Sent } from '../api/compose.ts'
+import type { Draft, Saved, Sent } from '../api/compose.ts'
 import type { Action, Back } from './outboxActions.ts'
 import type { Loop } from '../scheduler.ts'
 import type { Broadcast } from '../events.ts'
@@ -24,7 +24,6 @@ import * as changes from './changes.ts'
 import { answeredBySomeone } from './finding.ts'
 import { addressesOf } from './identities.ts'
 import { ownBy } from '../text/addresses.ts'
-import * as mailDrafts from './drafts.ts'
 
 export type Item = { uid?: number | null; messageId?: string | null }
 type Fields = { id: string; at: string; retry?: string; error?: string; sending?: string; soon?: boolean; held?: boolean; orphaned?: boolean }
@@ -38,10 +37,16 @@ type Waiting = { resolve: (answer: Sent) => void; reject: (error: unknown) => vo
 export const jobs = (): Job[] => readData('schedule.json', [])
 export const saveJobs = (list: Job[]) => writeData('schedule.json', list)
 
-const taken = (): { id: string; at: string }[] => readData('taken.json', [])
-function saveTaken(list: { id: string; at: string }[]) {
+type Handover = { id: string; at: string; givenBack?: Job }
+function handovers() {
   const since = new Date(Date.now() - 2 * DAY_MS).toISOString()
-  writeData('taken.json', list.filter((entry) => entry.at > since))
+  const noted: Handover[] = readData('handovers.json', [])
+  return noted.filter((entry) => entry.at > since)
+}
+function noteHandovers(noted: { id: string; givenBack?: Job }[]) {
+  const at = new Date().toISOString()
+  const ids = new Set(noted.map((entry) => entry.id))
+  writeData('handovers.json', [...handovers().filter((entry) => !ids.has(entry.id)), ...noted.map((entry) => ({ ...entry, at }))])
 }
 
 const RETRY = MINUTE_MS
@@ -49,6 +54,7 @@ const retryAt = () => new Date(Date.now() + RETRY).toISOString()
 let timer: Loop | null = null
 let emit: Broadcast = () => {}
 let deliver: (draft: Draft) => Promise<Sent>
+let saveDraft: (draft: Draft) => Promise<Saved>
 const waiting: Map<string, Waiting> = new Map()
 let elsewhere: (job: Job) => boolean
 
@@ -58,10 +64,11 @@ const drop = (id: string) => update((list) => list.filter((j) => j.id !== id))
 const setJob = (id: string, fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === id ? { ...j, ...fields } : j)))
 const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
-export function start(onEvent: Broadcast, { leave, send: sender }: { leave: (job: Job) => boolean; send: (draft: Draft) => Promise<Sent> }) {
+export function start(onEvent: Broadcast, { leave, send: sender, save }: { leave: (job: Job) => boolean; send: (draft: Draft) => Promise<Sent>; save: (draft: Draft) => Promise<Saved> }) {
   emit = onEvent
   elsewhere = leave
   deliver = sender
+  saveDraft = save
   outbox.onSettled(settled)
   outbox.onCancelled(cancelled)
   timer?.stop()
@@ -284,7 +291,7 @@ export function unschedule(id: string) {
 }
 
 export function take(handed: unknown) {
-  const known = new Set([...jobs(), ...taken()].map((j) => j.id))
+  const known = new Set([...jobs(), ...handovers().filter((entry) => !entry.givenBack)].map((j) => j.id))
   const runnable = (j: any) =>
     typeof j?.id === 'string' &&
     Number.isFinite(Date.parse(j.at)) &&
@@ -293,8 +300,7 @@ export function take(handed: unknown) {
       (j.kind === 'remind' && typeof j.accountId === 'string' && typeof j.messageId === 'string'))
   const fresh = (Array.isArray(handed) ? handed : []).filter((j) => runnable(j) && !known.has(j.id))
   if (!fresh.length) return 0
-  const at = new Date().toISOString()
-  saveTaken([...taken(), ...fresh.map((j) => ({ id: j.id, at }))])
+  noteHandovers(fresh.map(({ id }) => ({ id })))
   update((list) => [...list, ...fresh])
   log.info('schedule: took jobs handed over', { jobs: fresh.length })
   changed()
@@ -304,9 +310,10 @@ export function take(handed: unknown) {
 
 export function give(id: string) {
   const job = jobs().find((j) => j.id === id)
-  if (!job || job.sending || job.id === sendingNow) return null
+  if (!job) return handovers().find((entry) => entry.id === id)?.givenBack ?? null
+  if (job.sending || job.id === sendingNow) return null
+  noteHandovers([{ id, givenBack: job }])
   drop(id)
-  saveTaken(taken().filter((entry) => entry.id !== id))
   changed()
   return job
 }
@@ -390,7 +397,9 @@ async function followUp(job: Remind) {
   changed()
 }
 
-const backInDrafts = async (account: Account, draft: Draft) => mailDrafts.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+async function backInDrafts(draft: Draft) {
+  if (!draft.saved || draft.newer) await saveDraft(draft)
+}
 
 const notSent = (draft: Draft, gone: boolean, error: string) =>
   gone
@@ -419,7 +428,7 @@ async function send(job: Send) {
         return changed()
       }
       try {
-        await backInDrafts(account, draft)
+        await backInDrafts(draft)
         drop(job.id)
         log.warn(gone ? 'schedule: may have been sent, put back in Drafts' : 'schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
         emit({ type: 'notice', text: notSent(draft, gone, reason(e)), alert: true })
@@ -442,6 +451,7 @@ async function send(job: Send) {
 async function sendHeld(job: Send) {
   const { draft } = job
   const asking = waiting.get(job.id)
+  if (!asking && !findAccount(draft.accountId)) return orphaned(job)
   waiting.delete(job.id)
   const sending = new Date().toISOString()
   setJob(job.id, { sending })
@@ -459,8 +469,7 @@ async function sendHeld(job: Send) {
     }
     const gone = failureOf(e) === 'mayHaveGone'
     try {
-      const account = findAccount(draft.accountId)
-      if (account && !draft.saved) await backInDrafts(account, draft)
+      await backInDrafts(draft)
       drop(job.id)
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
       emit({ type: 'notice', text: notSent(draft, gone, reason(gone ? ((e as Failure).cause ?? e) : e)), alert: true })
@@ -479,7 +488,7 @@ async function unsure(job: Send) {
   const account = findAccount(draft.accountId)
   if (!account) return orphaned(job)
   try {
-    if (!(job.held && draft.saved)) await backInDrafts(account, draft)
+    await backInDrafts(draft)
     drop(job.id)
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
     emit({ type: 'notice', text: t('{name} may not have been sent: Dispatch quit while sending it. It is in Drafts; check Sent before sending it again.', { name: draftName(draft) }), alert: true })
@@ -491,7 +500,7 @@ async function unsure(job: Send) {
 }
 
 function orphaned(job: Send) {
-  setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true })
+  setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true, held: undefined })
   if (!job.orphaned) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
     emit({ type: 'notice', text: t('{name} was not sent: its account was removed. Edit it to send it from another account.', { name: draftName(job.draft) }), alert: true })

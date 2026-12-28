@@ -35,6 +35,7 @@ async function request(route: keyof All, url: string, { json, bytes, signal }: {
   if (response.ok) return response
   const data = await response.json().catch(() => ({}))
   const fields: Omit<ServerError, keyof Error> = {
+    status: response.status,
     access: data.access,
     permission: data.permission,
     accountId: data.accountId,
@@ -45,7 +46,7 @@ async function request(route: keyof All, url: string, { json, bytes, signal }: {
   throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), fields)
 }
 
-export type ServerError = Error & { access?: Account['kind']; permission?: string; accountId?: string; servers?: boolean; privacy?: boolean; needs?: string }
+export type ServerError = Error & { status?: number; access?: Account['kind']; permission?: string; accountId?: string; servers?: boolean; privacy?: boolean; needs?: string }
 
 function address(route: keyof All, params: Record<string, string> = {}, asked?: Record<string, string | number | undefined>) {
   const path = route.split(' ')[1].replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { call, itemOf } from '../api'
+import { call, itemOf, type ServerError } from '../api'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedsCannot, isFeed, threadFacts, type Destination, type ThreadFacts } from '../mail/threadFacts'
@@ -97,16 +97,20 @@ export function useTriage({
     uncountDrafts(gone)
     const request = call('POST /api/drafts/delete', { items: gone.map(itemOf) })
     hold(ids, null, request)
-    remember({
+    const undoing: Undo = {
       run: async () => {
         const { undo } = await request
         if (!undo) return notify(t('That can’t be undone.'))
-        await call('POST /api/drafts/undelete', { undo })
+        await call('POST /api/drafts/undelete', { undo }).catch((error: ServerError) => {
+          if (error.status !== 404) remember(undoing)
+          throw error
+        })
         notify(tn(gone.length, 'Draft back in Drafts', '{n} drafts back in Drafts'))
         if (viewRole === 'drafts') latest.current.refresh()
         refreshUnread()
       },
-    })
+    }
+    remember(undoing)
     notify(tn(gone.length, 'Draft deleted', '{n} drafts deleted'), true)
     await settled(request)
     refreshUnread()
