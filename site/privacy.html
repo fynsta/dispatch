@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="What Dispatch, a mail client for the Mac, does with your data." />
+    <meta name="description" content="What Dispatch, a mail client for the Mac, Windows and Linux, does with your data." />
     <meta name="theme-color" content="#ffffff" />
     <title>Dispatch Privacy Policy</title>
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -27,7 +27,8 @@
           <p class="eyebrow">DISPATCH</p>
           <h1>Privacy policy<span>.</span></h1>
           <p class="bio">
-            Dispatch runs on your Mac and connects straight to your mail provider. Nobody else, including its developer, receives your mail or your data.
+            Dispatch runs on your computer and connects straight to your mail provider. Its developer never receives your mail, and nobody else does unless you use
+            one of the features below that send it.
           </p>
         </section>
 
@@ -40,39 +41,65 @@
                 <tr><td><code>https://mail.google.com/</code></td><td>Read, search, organize, delete and send your mail; read your Gmail signatures, auto-reply, filters and labels.</td><td>Required</td></tr>
                 <tr><td><code>openid email profile</code></td><td>Label the account with your name and address, and put your name on mail you send.</td><td>Required</td></tr>
                 <tr><td><code>https://www.googleapis.com/auth/gmail.settings.basic</code></td><td>Change your auto-reply, filters and signatures, only when you do so in Dispatch.</td><td>Optional</td></tr>
-                <tr><td><code>https://www.googleapis.com/auth/contacts.readonly, https://www.googleapis.com/auth/contacts.other.readonly</code></td><td>Read names, addresses, pictures and organizations of your contacts, to show who a message is from.</td><td>Optional</td></tr>
-                <tr><td><code>https://www.googleapis.com/auth/contacts</code></td><td>Add a contact when you ask Dispatch to save someone. Never changes or deletes one.</td><td>Optional</td></tr>
-                <tr><td><code>https://www.googleapis.com/auth/calendar.calendarlist.readonly, https://www.googleapis.com/auth/calendar.events</code></td><td>Show your calendars, their events and what an invitation clashes with. Never changes your events.</td><td>Optional</td></tr>
+                <tr><td><code>https://www.googleapis.com/auth/contacts.readonly, https://www.googleapis.com/auth/contacts.other.readonly</code></td><td>Read your contacts and their details, such as pictures, organizations, phone numbers, birthdays and notes, to show them and who a message is from.</td><td>Optional</td></tr>
+                <tr><td><code>https://www.googleapis.com/auth/contacts</code></td><td>Add, change and delete contacts and their labels, only when you do so in Dispatch. If you link copies of a contact, a change to one is made in the others too.</td><td>Optional</td></tr>
+                <tr><td><code>https://www.googleapis.com/auth/calendar.calendarlist.readonly, https://www.googleapis.com/auth/calendar.events</code></td><td>Show your calendars, their events and what an invitation clashes with. Add, change, answer and delete events, only when you do so in Dispatch, with two exceptions: people who book or cancel on your booking page add or remove that meeting, and an event you added from a booking in your mail is removed once Gmail adds the same one.</td><td>Optional</td></tr>
                 <tr><td><code>https://www.googleapis.com/auth/calendar.events.freebusy</code></td><td>Show when the guests you add to an event are busy, as their calendars allow. Never sees what fills their time.</td><td>Optional</td></tr>
-                <tr><td><code>https://www.googleapis.com/auth/tasks</code></td><td>Show and change your Google Tasks.</td><td>Optional</td></tr>
+                <tr><td><code>https://www.googleapis.com/auth/tasks</code></td><td>Show your Google Tasks. Add, change and delete them, only when you do so in Dispatch.</td><td>Optional</td></tr>
                 <tr><td><code>https://www.googleapis.com/auth/drive.metadata.readonly</code></td><td>Read the name of a Drive file whose link you paste into a message, to show it in the link’s place, and who it is shared with, to tell you before sending if a recipient can’t open it. Never reads, lists or changes file contents.</td><td>Optional</td></tr>
                 <tr><td><code>https://www.googleapis.com/auth/drive.file</code></td><td>Put a file too large to send in a Dispatch folder in your Drive, with a link anyone who has it can open, only when you ask. Sees no other files.</td><td>Optional</td></tr>
               </tbody>
             </table>
-            <p>Dispatch uses this only to show you your mail and do what you ask. In the background it only checks for new messages and changed events.</p>
+            <p>
+              With a Microsoft account, Dispatch asks for the same kinds of access to your mail, contacts, calendars, tasks and OneDrive files, and, at work or school, to
+              shared mailboxes and colleagues’ names and pictures. It adds, changes and deletes there only when you do so in Dispatch, except for linked contacts and your booking page, as above.
+            </p>
+            <p>
+              Dispatch uses this only to show you your mail, contacts, calendars and tasks and do what you ask. In the background it checks for what is new or changed, and
+              does what you set up, such as snoozed and scheduled mail and filters.
+            </p>
           </div>
         </section>
         <section>
           <div class="section-heading"><h2>Where your data goes</h2></div>
           <div class="prose">
             <ul>
-              <li>Your Mac connects directly to Google and your mail provider. There is no Dispatch server, no analytics, no ads and no tracking, and nothing goes to the developer.</li>
+              <li>
+                Your computer connects directly to Google, Microsoft and your other mail providers. The developer runs no server, and there are no analytics, no ads and no
+                tracking. Nothing goes to the developer unless you send a bug report, a mail you can read first, with Dispatch’s log attached.
+              </li>
               <li>
                 A Dispatch server of your own, if you link one in Settings → Dispatch server, receives your accounts and sign-ins so it can send, snooze and filter
-                while your Mac sleeps. You run it; the developer never sees what it holds. Its booking page shows only when you are free; what a guest types goes
-                into the meeting, and the server keeps their name, a cancel link and the time until the meeting is over.
+                while your computer sleeps, and keeps a copy of your mail, contacts, calendars and tasks. You run it; the developer never sees what it holds. Its booking page shows your
+                name, what you write there and when you are free. A guest’s name and addresses go into the meeting, and their note comes to you by mail. The server keeps
+                their name, address, a cancel link and the time until after the meeting.
               </li>
               <li>
-                AI is off until you add your own key in Settings → AI. Then each request sends the AI provider you picked (Anthropic, OpenAI, Google or a server you
-                name) only what it needs, straight from your Mac. Nothing is sent in the background.
+                AI is off until you turn it on in Settings → AI, with your own key or a server you name. Then each request sends the AI provider you picked (Anthropic,
+                OpenAI, Google or that server) only what it needs, straight from your computer. Nothing is sent unless you ask, or have set it to always translate a
+                language or tidy up what you dictate.
               </li>
               <li>
-                Dictation is recognized on your Mac, by macOS or Whisper, and never kept. Only if you pick a speech provider (Groq, Mistral, OpenAI or a server you
+                Dictation is recognized on your computer, by macOS or Whisper, and the recording is never kept. Only if you pick a speech provider (Groq, Mistral, OpenAI or a server you
                 name) with your own key does your voice go to it. No mail goes with it.
               </li>
-              <li>A file too large to send goes to your own Drive or OneDrive only when you choose to share it as a link; anyone you give the link to can open it.</li>
-              <li>Images in a message load from the sender, as in any mail client, so the sender can tell it was opened.</li>
-              <li>For an address not with Google or Microsoft, Dispatch looks up its domain in DNS and in Thunderbird’s public mail-server database (<code>autoconfig.thunderbird.net</code>).</li>
+              <li>A file too large to send goes to your own Drive or OneDrive only when you choose to share it as a link; anyone with the link can open it, or only your organization where it allows no more.</li>
+              <li>
+                Images in a message load from the sender only once you allow them, for that message, for a sender or for all, or if it comes from your own organization. The
+                sender can then tell it was opened.
+              </li>
+              <li>
+                When you add an account, Dispatch looks up its domain in DNS and, if it is not with Google or Microsoft, in Thunderbird’s public mail-server database
+                (<code>autoconfig.thunderbird.net</code>). It may also ask the domain’s own server about the address.
+              </li>
+              <li>What you type as an event’s place goes to Photon, a public map search (<code>photon.komoot.io</code>), to suggest addresses.</li>
+              <li>
+                When you look for someone’s PGP key, their address goes to their domain and to <code>keys.openpgp.org</code>.
+              </li>
+              <li>
+                Feeds, calendars you subscribe to, updates (from GitHub), Whisper’s model (from Hugging Face) and the PhishTank list, if you turn it on, are downloaded from
+                where they are published. None of your mail goes with these.
+              </li>
             </ul>
           </div>
         </section>
@@ -80,10 +107,14 @@
           <div class="section-heading"><h2>What Dispatch stores</h2></div>
           <div class="prose">
             <p>
-              Your mail stays on your provider’s servers. For speed, a partial copy lives only on your Mac, in
-              <code>~/Library/Application Support/Dispatch</code> (left out of Time Machine): message headers and flags, the text of the last year’s mail, the whole messages of the last
-              three months’, attachments and all (Settings → Advanced sets how long, or none), and calendar events once shown. Your account details and Google’s sign-in token are kept there too, encrypted with a key in your Keychain. Contact details
-              and Drive file names are held in memory only.
+              Your mail stays on your provider’s servers. For speed, a partial copy lives on your computer: message headers and flags, the text of the last year’s mail, the
+              whole messages of the last three months, attachments and all (Settings → Advanced sets how long), and your calendars’ events. Time Machine leaves this
+              copy out. Your contacts, tasks, settings, feeds and account details are kept beside it. Drive file names are held in memory only.
+            </p>
+            <p>
+              All of it is in Dispatch’s data folder: <code>~/Library/Application Support/Dispatch</code> on the Mac, <code>%APPDATA%\Dispatch</code> on Windows and
+              <code>~/.config/Dispatch</code> on Linux. Passwords, sign-in tokens and AI keys in it are encrypted with a key your system keeps, in the Keychain on the Mac; on a
+              Linux desktop without a keyring, they are not protected this way.
             </p>
           </div>
         </section>
@@ -91,8 +122,8 @@
           <div class="section-heading"><h2>Sharing</h2></div>
           <div class="prose">
             <p>
-              Dispatch does not sell, share or transfer data it receives from Google to anyone, except that AI, when you turn it on and ask it something, sends what
-              you ask about to the AI provider you picked, to do what you asked for. It does not use that data for advertising, nobody reads it, and
+              Dispatch does not sell, share or transfer data it receives from Google to anyone, except that AI, when you turn it on, sends what a request needs to the AI
+              provider you picked, to do what you asked for, and that a Dispatch server of your own, if you link one, works with your accounts. It does not use that data for advertising, nobody reads it, and
               Dispatch does not use it to develop, improve or train AI or machine learning models. The paid APIs of Anthropic, OpenAI and Google don't train on what
               they are sent; Google's free Gemini keys may, which Settings → AI says beside them.
             </p>
@@ -108,8 +139,9 @@
           <div class="section-heading"><h2>Removing your data</h2></div>
           <div class="prose">
             <p>
-              Remove the account in Dispatch to delete its stored details, token and the copy of its mail from your Mac. To withdraw Dispatch's access at Google, remove it under
-              <a href="https://myaccount.google.com/connections">Third-party apps and services</a> in your Google account.
+              Remove the account in Dispatch to delete its stored details, token and the copy of its mail, contacts, calendars and tasks from your computer, and from a
+              Dispatch server you linked. To withdraw Dispatch's access at Google, remove it under
+              <a href="https://myaccount.google.com/connections">Third-party apps and services</a> in your Google account; at Microsoft, in your account’s app permissions.
             </p>
           </div>
         </section>
@@ -122,7 +154,7 @@
         </section>
       </main>
       <footer>
-        <p>Last updated 23 October 2026</p>
+        <p>Last updated 29 December 2026</p>
         <div class="footer-links">
           <a href="./">Dispatch</a>
           <a href="terms.html">Terms of service</a>

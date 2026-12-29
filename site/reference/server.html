@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Keep snooze and send later running while your Mac sleeps." />
+    <meta name="description" content="Keep snooze and send later running while your computer sleeps." />
     <meta name="theme-color" content="#ffffff" />
     <title>Set up your own server · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -26,19 +26,19 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>Set up your own server<span>.</span></h1>
-          <p class="bio">Keep snooze and send later running while your Mac sleeps.</p>
+          <p class="bio">Keep snooze and send later running while your computer sleeps.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#what">What it does</a></li><li><a href="#need">What you need</a></li><li><a href="#docker">Option 1: Docker</a></li><li><a href="#node">Option 2: Node and systemd, without Docker</a></li><li><a href="#reach">Reaching it from your Mac</a></li><li><a href="#link">Link your Mac</a></li><li><a href="#booking-pages">Booking pages</a></li><li><a href="#browser">Using it in a browser</a></li><li><a href="#update">Updating</a></li><li><a href="#problems">If it doesn't link</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#what">What it does</a></li><li><a href="#need">What you need</a></li><li><a href="#docker">Option 1: Docker</a></li><li><a href="#node">Option 2: Node and systemd, without Docker</a></li><li><a href="#reach">Reaching it from your computer</a></li><li><a href="#link">Link your computer</a></li><li><a href="#booking-pages">Booking pages</a></li><li><a href="#browser">Using it in a browser</a></li><li><a href="#update">Updating</a></li><li><a href="#problems">If it doesn't link</a></li></ol></div>
         </section>
 
 
         <section id="server">
           <div class="prose">
             <p>
-              Snooze, send later and <strong>Remind me if no reply</strong> wait while your Mac sleeps. A Dispatch server of your own, on a home server, a Raspberry Pi
+              Snooze, send later and <strong>Remind me if no reply</strong> wait while your computer sleeps. A Dispatch server of your own, on a home server, a Raspberry Pi
               or a cheap rented machine, stays awake for them. It is optional, and about fifteen minutes of work.
             </p>
 
@@ -54,7 +54,7 @@
             <h3 id="need">What you need</h3>
             <ul>
               <li>An always-on Linux machine with Docker or Node.js 22.15 or later.</li>
-              <li>A way for your Mac to reach it over <code>https://</code>: a domain name, or Tailscale.</li>
+              <li>A way for your computer to reach it over <code>https://</code>: a domain name, or Tailscale.</li>
             </ul>
 
             <h3 id="docker">Option 1: Docker</h3>
@@ -67,7 +67,7 @@ docker compose exec dispatch cat /data/token</code></pre>
             <ol>
               <li><strong>The key</strong> (<code>dispatch.key</code>) seals your passwords. Back it up: without it, accounts have to be added again.</li>
               <li><strong>Your time zone.</strong> Set <code>TZ</code> in <code>compose.yaml</code>, then <code>docker compose up -d</code> again.</li>
-              <li><strong>The token</strong> the last command prints is what your Mac links with. Keep it like a password.</li>
+              <li><strong>The token</strong> the last command prints is what your computer links with. Keep it like a password.</li>
             </ol>
 
             <h3 id="node">Option 2: Node and systemd, without Docker</h3>
@@ -86,11 +86,11 @@ install -d -o root -g dispatch -m 750 /etc/dispatch
             <pre><code>nginx -t &amp;&amp; systemctl reload nginx
 certbot --nginx -d &lt;its address&gt; --redirect
 systemctl enable dispatch-server</code></pre>
-            <p>From your Mac, in Dispatch's repository, this copies the server over and starts it:</p>
+            <p>From a Mac or Linux computer, in Dispatch's repository, this copies the server over and starts it:</p>
             <pre><code>scripts/deploy-server.sh &lt;ssh host&gt;</code></pre>
             <p>The token is in <code>/var/lib/dispatch/token</code>.</p>
 
-            <h3 id="reach">Reaching it from your Mac</h3>
+            <h3 id="reach">Reaching it from your computer</h3>
             <p>Your passwords go to the server, so the address must be <code>https://</code> unless it is reached over Tailscale. Pick one:</p>
             <ul>
               <li><strong>A domain with a proxy.</strong> nginx and certbot as in option 2, or Caddy or Traefik; pass on only <code>/api/link</code>, <code>/api/events</code> and <code>/book</code>. A proxy on another machine: set <code>DISPATCH_TRUST_PROXY</code> to its address.</li>
@@ -98,7 +98,7 @@ systemctl enable dispatch-server</code></pre>
               <li><strong>An SSH tunnel</strong>, for a try-out: <code>ssh -L 4517:127.0.0.1:4517 your-server</code>, then link to <code>http://127.0.0.1:4517</code>.</li>
             </ul>
 
-            <h3 id="link">Link your Mac</h3>
+            <h3 id="link">Link your computer</h3>
             <ol>
               <li>Open <kbd>⌘,</kbd> → <strong>Dispatch server</strong>.</li>
               <li>Type the server's address and the token, and press <strong>Link</strong>.</li>
@@ -114,7 +114,7 @@ systemctl enable dispatch-server</code></pre>
 
             <h3 id="booking-pages">Booking pages</h3>
             <p>
-              People <a href="calendar.html#booking">book time</a> with you at the address your Mac links to; <strong>Change</strong> sets another <code>https://</code> address for them.
+              People <a href="calendar.html#booking">book time</a> with you at the address your computer links to; <strong>Change</strong> sets another <code>https://</code> address for them.
             </p>
 
             <h3 id="browser">Using it in a browser</h3>
