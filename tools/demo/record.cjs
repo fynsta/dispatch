@@ -75,7 +75,7 @@ function askShortcut(what, query) {
     const plist = path.join(work, 'Info.plist')
     fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.fynsta.dispatch.demo-shortcut</string><key>DispatchConnection</key><string>${process.env.DEMO_SHORTCUTS}</string></dict></plist>`)
     const binary = path.join(work, 'shortcut')
-    await run('xcrun', ['swiftc', '-parse-as-library', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos13`, '-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', plist, 'native/shortcuts/Dispatch.swift', 'scripts/demo/shortcut.swift', '-o', binary])
+    await run('xcrun', ['swiftc', '-parse-as-library', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos13`, '-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', plist, 'native/shortcuts/Dispatch.swift', 'tools/demo/shortcut.swift', '-o', binary])
     return binary
   })()
   return shortcutHarness.then((binary) => run(binary, [what, JSON.stringify(query)])).then((out) => JSON.parse(out))
@@ -125,7 +125,7 @@ const answers = {
   file: checkoutFile,
   reminders,
   spotlight,
-  shortcut: ({ what, query }) => askShortcut(what, query).catch((e) => ({ error: e.message })),
+  shortcut: ({ what, query }) => askShortcut(what, query),
   guest: (action) => asGuest(action).catch((e) => ({ error: e.message })),
 }
 

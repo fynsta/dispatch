@@ -111,7 +111,7 @@ feedsite=$!
 
 echo "Recording ${driver:t}…"
 DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SYSTEM=${SYSTEM:-} DEMO_MEDIA=${MEDIA:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
-  npx electron tools/demo/record.cjs 2>&1 | grep -v deprecated
+  npx electron tools/demo/record.cjs 2>&1 | grep --line-buffered -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"
 
