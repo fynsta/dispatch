@@ -1,7 +1,7 @@
 import { Fragment, useContext, useRef, useState, type KeyboardEvent } from 'react'
 import { t } from '../i18n'
 import { byId, COMPOSING, EDITING, type Keymap } from '../../../server/keys.ts'
-import { findsShortcut, Keys, shown } from '../keys'
+import { findsShortcut, Keys, shown, stepsOf } from '../keys'
 import { Dialog } from './Dialog'
 import { SheetSearch } from './SheetSearch'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -201,8 +201,6 @@ type KeySet = { ways: string[][]; between: string }
 const or = () => t(' or ').trim()
 
 const writtenKeys = (keys: string): KeySet => ({ ways: shown(t(keys)).split(' / ').map((key) => [key]), between: '/' })
-
-const stepsOf = (key: string) => shown(key).split(' ')
 
 function assignedKeys(keymap: Keymap, ids: string[], then?: true): KeySet {
   if (ids.length === 1) return { ways: (keymap[ids[0]] ?? []).map(stepsOf), between: or() }

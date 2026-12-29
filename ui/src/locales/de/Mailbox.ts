@@ -1,8 +1,8 @@
 export default {
   'made on your mail server': 'erstellt auf deinem Mailserver',
   'made in {app}': 'erstellt in {app}',
-  'Only my contacts': 'Nur meinen Kontakten',
-  'Only my organization': 'Nur meiner Organisation',
+  'Only my contacts': 'Nur meine Kontakte',
+  'Only my organization': 'Nur meine Organisation',
   'Auto-reply for {account}': 'Automatische Antwort für {account}',
   'Auto-reply for all accounts': 'Automatische Antwort für alle Konten',
   'Auto-reply for {n} accounts': 'Automatische Antwort für {n} Konten',
@@ -69,6 +69,7 @@ export default {
   'Delete filter': 'Filter löschen',
   'Save filter': 'Filter speichern',
   'Add filter': 'Filter hinzufügen',
+  'Add filter…': 'Filter hinzufügen …',
   'Filters for {account}': 'Filter für {account}',
   'Loading the filters…': 'Filter werden geladen …',
   'It offers what every one of these accounts can do.': 'Angeboten wird, was jedes dieser Konten kann.',

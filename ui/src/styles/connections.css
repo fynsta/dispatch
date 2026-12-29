@@ -53,6 +53,14 @@
   white-space: nowrap;
 }
 
+.vip-row {
+  flex-wrap: wrap;
+}
+
+.vip-row > .identity-note {
+  flex-basis: 100%;
+}
+
 .connections .settings-card > .vip-row > .vip-add {
   flex: 1;
 }

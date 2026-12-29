@@ -97,6 +97,12 @@ describe('the Tasks view', () => {
     expect(width()).toBe('420px')
   })
 
+  it('leaves the task’s page room in a small window', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700)
+    await openTasks()
+    expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--tasks-width')).toBe('380px')
+  })
+
   it('shows what is upcoming, what has no day and each list with ⌘2, ⌘3 and ⌘6, and steps in their task', async () => {
     await openTasks()
     press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
@@ -201,6 +207,119 @@ describe('the Tasks view', () => {
     press('v')
     fireEvent.click(await screen.findByText('me@example.com · Reminders', { selector: '.palette *' }))
     await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ list: 'work' }))
+  })
+
+  describe('Z', () => {
+    async function change(server = withTasks()) {
+      await openTasks(server)
+      press('T', { shiftKey: true })
+      const line = await screen.findByRole('textbox', { name: 'New task' })
+      fireEvent.change(line, { target: { value: 'Water the plants' } })
+      fireEvent.keyDown(line, { key: 'Enter' })
+      await waitFor(() => expect(toast()).toHaveTextContent('Made Water the plants'))
+      return server
+    }
+    const deletedNone = () => expect(server.calls.filter((c) => c.method === 'DELETE')).toEqual([])
+    const pick = (title: string) => fireEvent.click([...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes(title))!)
+
+    it('moves tasks back to their list', async () => {
+      const server = withTasks()
+      server.taskLists.push({ ...server.taskLists[0], id: 'work', name: 'Work' })
+      await change(server)
+      pick('cost estimate')
+      press('v')
+      fireEvent.click(await screen.findByText(/Work/, { selector: '.palette *' }))
+      await waitFor(() => expect(toast()).toHaveTextContent('Moved to'))
+      const moved = server.tasks.find((t) => t.list === 'work')!
+      press('z')
+      await waitFor(() => expect(patches(moved.id)[0]?.body).toEqual({ list: 'local' }))
+      expect(await screen.findByText('Undone')).toBeInTheDocument()
+      deletedNone()
+    })
+
+    it('makes a step a task again, with what a step doesn’t keep', async () => {
+      await change()
+      press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
+      await waitFor(() => expect(rows()).toHaveLength(5))
+      pick('passport')
+      press('Tab')
+      await waitFor(() => expect(patches('t22')).toHaveLength(1))
+      await waitFor(() => expect(rows()).toHaveLength(4))
+      press('z')
+      await waitFor(() => expect(patches('t22')[1]?.body).toEqual({ parent: null, notes: '', due: dayOf(0), remind: null, repeat: null, important: true }))
+      deletedNone()
+    })
+
+    it('gives a task its name back', async () => {
+      await change()
+      pick('cost estimate')
+      const title = await screen.findByDisplayValue('Check the cost estimate')
+      fireEvent.change(title, { target: { value: 'Check the budget' } })
+      fireEvent.blur(title)
+      await waitFor(() => expect(patches('t1')).toHaveLength(1))
+      await waitFor(() => expect(rows()).toContain('Check the budget'))
+      press('z')
+      await waitFor(() => expect(patches('t1')[1]?.body).toEqual({ title: 'Check the cost estimate' }))
+      deletedNone()
+    })
+
+    it('takes back the day a repeat gave', async () => {
+      await openTasks()
+      press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
+      await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
+      fireEvent.click(await screen.findByRole('button', { name: /Doesn’t repeat/ }))
+      const field = await screen.findByRole('textbox', { name: 'How it repeats' })
+      fireEvent.change(field, { target: { value: 'week' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      await waitFor(() => expect(toast()).toHaveTextContent('Repeats:'))
+      expect(patches('t4444')[0].body).toEqual({ repeat: 'FREQ=WEEKLY', due: dayOf(0) })
+      press('z')
+      await waitFor(() => expect(patches('t4444')[1]?.body).toEqual({ repeat: null, due: null }))
+    })
+
+    it('takes back a change still on its way', async () => {
+      const server = await change()
+      let answer = () => {}
+      server.on('PATCH tasks/t1', async ({ body }) => (await new Promise<void>((resolve) => (answer = resolve)), { ...server.tasks[0], ...body }))
+      pick('cost estimate')
+      press('s')
+      await waitFor(() => expect(patches('t1')).toHaveLength(1))
+      press('z')
+      answer()
+      await waitFor(() => expect(patches('t1')[1]?.body).toEqual({ important: false }))
+      deletedNone()
+    })
+
+    it('takes the note’s Undo away', async () => {
+      await openTasks()
+      press('e')
+      await screen.findByRole('button', { name: /^Undo/ })
+      press('z')
+      await waitFor(() => expect(patches('t1')).toHaveLength(2))
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull())
+    })
+
+    it('gives each task deleted back on its own', async () => {
+      const server = await openTasks()
+      press('x')
+      press('J', { shiftKey: true })
+      press('#')
+      await waitFor(() => expect(toast()).toHaveTextContent('Deleted 2 tasks'))
+      press('z')
+      await waitFor(() => expect(server.requests('POST tasks/restore').map((r) => r.body.gone.length)).toEqual([1, 1]))
+    })
+
+    it('says a file taken off can’t come back', async () => {
+      const server = withTasks()
+      server.tasks[0].attachments = [{ id: 'file1', name: 'estimate.pdf', type: 'application/pdf', size: 10 }]
+      await change(server)
+      pick('cost estimate')
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove estimate.pdf' }))
+      await waitFor(() => expect(screen.queryByRole('link', { name: /estimate\.pdf/ })).toBeNull())
+      press('z')
+      await waitFor(() => expect(toast()).toHaveTextContent('That can’t be undone.'))
+      expect(server.tasks.map((t) => t.title)).toContain('Water the plants')
+    })
   })
 
   it('finds tasks by their words with the window’s search, which / opens here too', async () => {
@@ -997,16 +1116,29 @@ describe('⌘J suggesting tasks', () => {
     expect(await screen.findByRole('textbox', { name: 'New task from this conversation' })).toHaveValue('Book the room')
   })
 
-  async function suggested(server: FakeServer) {
+  async function suggesting(server: FakeServer) {
     await start(server)
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
     press('j', { metaKey: true })
     fireEvent.click(await screen.findByRole('button', { name: /Suggest tasks/ }))
-    await screen.findByRole('listbox', { name: 'Tasks to make' })
-    return screen.getByRole('region', { name: 'Suggested tasks' })
+    return screen.findByRole('region', { name: 'Suggested tasks' })
   }
+
+  async function suggested(server: FakeServer) {
+    const panel = await suggesting(server)
+    await within(panel).findByRole('listbox', { name: 'Tasks to make' })
+    return panel
+  }
+
+  it('shows only how to close it while there is no task to make', async () => {
+    const server = withAi()
+    server.on('POST ai/tasks', () => ({ suggestions: [] }))
+    const panel = await suggesting(server)
+    await within(panel).findByText('Nothing here asks anything of you.')
+    expect(panel.querySelector('.write-bar')).toHaveTextContent(/^Esc closes$/)
+  })
 
   it('drops the error once the task is made after all', async () => {
     const server = withAi()

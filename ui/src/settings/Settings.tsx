@@ -8,7 +8,9 @@ import { rank } from '../meaning'
 import { SubpageSlot } from './SetAside'
 import { GROUPS, SECTIONS, type Findable, type Section } from './sections'
 import { sectionOn, type Switched } from '../../../server/sections.ts'
-import type { Settings } from '../../../server/api/settings.ts'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Desktop } from '../../../server/api/desktop.ts'
+import type { Settings, ShownSettings } from '../../../server/api/settings.ts'
 
 type Entry = Findable & { section: Section }
 
@@ -16,14 +18,14 @@ const INDEX: Entry[] = SECTIONS.flatMap((s) => s.find.map((f) => ({ ...f, sectio
 const sectionOf = (entry: Entry) => SECTIONS.find((s) => s.id === entry.section)!
 const sectionLabel = (entry: Entry) => t(sectionOf(entry).label)
 
-export function findSettings(query: string, settings: Settings): Entry[] {
+export function findSettings(query: string, settings: ShownSettings, desktop: Desktop, accounts: Account[]): Entry[] {
   if (!query.trim()) return []
-  const shown = INDEX.filter((e) => !e.when || e.when(settings))
+  const shown = INDEX.filter((e) => !e.when || e.when(settings, desktop, accounts))
   return rank(shown, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)
 }
 
 const settingLabelled = (page: HTMLElement, label: string) =>
-  [...page.querySelectorAll<HTMLElement>('h2, h3, span, label')].find((el) => el.textContent?.trim() === label)
+  [...page.querySelectorAll<HTMLElement>('h2, h3, span, label, strong, button')].find((el) => el.textContent?.trim().replace(/…$/, '') === label)
 
 function centreIn(scroller: HTMLElement, target: HTMLElement) {
   scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - (scroller.clientHeight - target.offsetHeight) / 2
@@ -37,13 +39,17 @@ function flashFound(target: HTMLElement) {
 export function SettingsWindow({
   section,
   settings,
+  desktop,
+  accounts,
   hidden = [],
   onSection,
   onClose,
   children,
 }: {
   section: Section
-  settings: Settings
+  settings: ShownSettings
+  desktop: Desktop
+  accounts: Account[]
   hidden?: Section[]
   onSection: (section: Section) => void
   onClose: () => void
@@ -54,25 +60,36 @@ export function SettingsWindow({
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const [covered, setCovered] = useState(false)
   const [query, setQuery] = useState('')
-  const found = findSettings(query, settings).filter((e) => !hidden.includes(e.section))
+  const found = findSettings(query, settings, desktop, accounts).filter((e) => !hidden.includes(e.section))
   const sections = SECTIONS.filter((s) => !hidden.includes(s.id))
   const groups = GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !hidden.includes(s.id)) }))
   const [seeking, setSeeking] = useState<string>()
 
+  function show(section: Section, setting?: string) {
+    setSeeking(setting)
+    onSection(section)
+  }
+
   function open(entry: Entry) {
     setQuery('')
-    onSection(entry.section)
-    setSeeking(t(entry.label))
+    show(entry.section, t(entry.label))
   }
 
   useLayoutEffect(() => {
     const body = panel.current
-    const target = body && seeking ? settingLabelled(body, seeking) : undefined
-    if (!body || !target) return
-    setSeeking(undefined)
-    centreIn(body, target)
-    flashFound(target)
-  }, [seeking, section, children])
+    if (!body || !seeking) return
+    const seek = () => {
+      const target = settingLabelled(body, seeking)
+      if (!target) return
+      setSeeking(undefined)
+      centreIn(body, target)
+      flashFound(target)
+    }
+    const loading = new MutationObserver(seek)
+    loading.observe(body, { childList: true, subtree: true })
+    seek()
+    return () => loading.disconnect()
+  }, [seeking, section])
 
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
@@ -91,7 +108,7 @@ export function SettingsWindow({
       return
     }
     const next = sections[stepped(sections.findIndex((s) => s.id === section), step, sections.length, { wrap: true })].id
-    onSection(next)
+    show(next)
     requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`#settings-${next}`)?.focus())
   }
 
@@ -143,7 +160,7 @@ export function SettingsWindow({
                     aria-selected={id === section}
                     aria-controls="settings-panel"
                     tabIndex={id === section ? 0 : -1}
-                    onClick={() => onSection(id)}
+                    onClick={() => show(id)}
                   >
                     <Icon size={15} /> {t(label)}
                   </button>

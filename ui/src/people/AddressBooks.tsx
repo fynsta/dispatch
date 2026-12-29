@@ -208,10 +208,10 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
           ) : (
             <>
               <button className="settings-card-add" onClick={() => (setError(null), setAdding(blank('carddav')))}>
-                <Plus size={15} /> {t('CardDAV address book')}
+                <Plus size={15} /> {t('CardDAV address book…')}
               </button>
               <button className="settings-card-add" onClick={() => (setError(null), setAdding(blank('ldap')))}>
-                <Plus size={15} /> {t('LDAP directory')}
+                <Plus size={15} /> {t('LDAP directory…')}
               </button>
             </>
           )}

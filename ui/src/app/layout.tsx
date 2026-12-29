@@ -28,7 +28,7 @@ import type * as React from 'react'
 export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
   const { overlays } = scope
-  const { sizeOf, sidebarWidth, listWidth, listHeight } = scope.space
+  const { sizeOf, sidebarWidth, listWidth, listHeight, tasksWidth } = scope.space
   const { dropping, dropHint } = scope.fileDrop
   return (
     <Keys.Provider value={keymap}>
@@ -43,7 +43,7 @@ export function AppLayout(scope: AppLayoutScope) {
           '--list-height': `${listHeight}px`,
           '--person-width': `${sizeOf('person')}px`,
           '--day-width': `${sizeOf('day')}px`,
-          '--tasks-width': `${sizeOf('tasks')}px`,
+          '--tasks-width': `${tasksWidth}px`,
         } as CSSProperties
       }
     >

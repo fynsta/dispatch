@@ -29,6 +29,12 @@ type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?:
 
 type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; state: 'sending' | 'waiting' | 'sent'; messageId?: string; at?: string }
 
+function prefilled(blank: Draft, text: string, fields: Partial<Draft>): Draft {
+  const draft = { ...blank, ...fields, text: text + blank.text }
+  const { to, cc, bcc, subject, attachments } = draft
+  return { ...draft, prefilled: { to, cc, bcc, subject, text, files: attachments.map((file) => file.filename) } }
+}
+
 export function useCompose({
   images,
   writingAccount,
@@ -198,9 +204,8 @@ export function useCompose({
     if (!id) return
     try {
       const { about, ...fields } = await call('GET /api/bug-report')
-      const draft = newDraft(id)
       setOverlay(null)
-      showDraft({ draft: { ...draft, ...fields, text: `\n\n${about}${draft.text}` } })
+      showDraft({ draft: prefilled(newDraft(id), `\n\n${about}`, fields) })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -277,9 +282,7 @@ export function useCompose({
 
   function writeLink(accountId: string, from: string | undefined, { body: plain, ...fields }: MailLink) {
     if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6 * SECOND_MS)
-    const linked = { ...fields, text: plain && plainAsMarkdown(plain) }
-    const blank = newDraft(accountId, from)
-    const draft = { ...blank, ...fields, text: linked.text + blank.text, linked }
+    const draft = prefilled(newDraft(accountId, from), plain && plainAsMarkdown(plain), fields)
     if (composing) return openWindow(draft)
     setOverlay(null)
     showDraft({ draft })

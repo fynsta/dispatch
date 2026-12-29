@@ -10,7 +10,7 @@ import * as sources from './sources.ts'
 import * as writing from './writing.ts'
 import { saveCalendarChoices } from './choices.ts'
 import { newEvent } from './events.ts'
-import { eventsToImport, importEvents } from './importing.ts'
+import { eventsToImport, importEvents, restoreEvent } from './importing.ts'
 
 const ics = (...events) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n')
 const concert = ['UID:concert', 'DTSTART;TZID=Europe/Berlin:20270115T200000', 'DTEND;TZID=Europe/Berlin:20270115T223000', 'SUMMARY:Concert', 'LOCATION:Alte Oper', 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'END:VALARM']
@@ -27,6 +27,7 @@ beforeAll(() => {
     calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
     changes: async () => ({ cursor: null, all: stored }),
     create: () => gate.promise,
+    remove: () => gate.promise,
     colors: () => [{ id: '11', color: 'red', name: 'Tomato' }],
   })
   saveAccount({ id: 'importing', kind: 'password', email: 'me@example.com', name: 'Me', imap: {}, smtp: {} })
@@ -153,5 +154,52 @@ describe('importEvents', () => {
 
   it('refuses a file without events', async () => {
     await expect(importEvents(home, [ics()])).rejects.toThrow('There are no events in this file.')
+  })
+})
+
+describe('restoreEvent', () => {
+  const at = (start) => calendars.between(Date.parse('2027-01-01'), Date.parse('2027-03-01')).find((o) => o.start.startsWith(start)).id
+  const deleted = async (start, which) => (await writing.remove(at(start), { which })).gone
+
+  it('brings an event back with its reminders and color', async () => {
+    await holding([...concert, 'COLOR:red'])
+    const gone = await deleted('2027-01-15', 'all')
+    expect(shown()).toEqual([])
+    await restoreEvent(gone)
+    expect(reading.event(at('2027-01-15'))).toMatchObject({ summary: 'Concert', location: 'Alte Oper', reminders: [60], color: 'red' })
+  })
+
+  it('has nothing to bring back of an event with guests', async () => {
+    const guest = ['ORGANIZER:mailto:me@example.com', 'ATTENDEE;CN=Anna:mailto:anna@example.com']
+    await holding([...concert, ...guest])
+    expect(await deleted('2027-01-15', 'all')).toBeNull()
+  })
+
+  it('has nothing to bring back of a series with guests at one of its times', async () => {
+    stored = [{ href: '/cal/home/yoga.ics', etag: null, ics: ics(weekly, [...moved, 'ORGANIZER:mailto:me@example.com', 'ATTENDEE;CN=Anna:mailto:anna@example.com']) }]
+    await calendars.refreshNow()
+    expect(await deleted('2027-01-04', 'all')).toBeNull()
+  })
+
+  it('has nothing to bring back of part of a series', async () => {
+    await holding(weekly)
+    expect(await deleted('2027-01-11', 'one')).toBeNull()
+    expect(await deleted('2027-01-18', 'following')).toBeNull()
+  })
+
+  it('brings a series back with the times it was moved to', async () => {
+    stored = [{ href: '/cal/home/yoga.ics', etag: null, ics: ics([...weekly, 'EXDATE:20270118T180000Z'], moved) }]
+    await calendars.refreshNow()
+    const before = shown()
+    expect(before).toEqual(['2027-01-04T18:00:00.000Z Yoga', '2027-01-11T19:00:00.000Z Yoga', '2027-01-25T18:00:00.000Z Yoga'])
+    const gone = await deleted('2027-01-11', 'all')
+    expect(shown()).toEqual([])
+    await restoreEvent(gone)
+    expect(shown()).toEqual(before)
+  })
+
+  it('has nothing to bring back of a canceled event', async () => {
+    await holding(cancelled)
+    expect(await deleted('2027-01-05', 'all')).toBeNull()
   })
 })

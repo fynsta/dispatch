@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { t, tx } from '../i18n'
 import { spanText } from '../times'
-import { shown } from '../keys'
+import { useKey } from '../keys'
 import { parseEvent, type EventLine } from '../typedTimes'
 import { calendarName } from './calendar'
 import { colorOf } from '../placing'
 import { repeatText } from './repeat'
-import { defaultCalendar, NO_CALENDAR } from './eventDrafts'
+import { defaultCalendar, noCalendarText } from './eventDrafts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.ts'
 import { dayKey } from '../../../server/text/dates.ts'
@@ -38,6 +38,7 @@ export function QuickEvent({
   onEditor: (draft: Partial<EventDraft> & { calendar?: string }) => void
   onClose: () => void
 }) {
+  const key = useKey()
   const [text, setText] = useState('')
   const calendar = defaultCalendar(calendars)
   const line = useMemo(() => parseEvent(text), [text])
@@ -65,7 +66,7 @@ export function QuickEvent({
       onClose={onClose}
     >
       {!calendar ? (
-        <div className="palette-item muted">{shown(t(NO_CALENDAR))}</div>
+        <div className="palette-item muted">{noCalendarText(key('palette'))}</div>
       ) : (
         <QuickRead color={colorOf(calendar, accounts)} what={line.summary || <span className="muted">{t('Untitled event')}</span>}>
           <span className="muted">

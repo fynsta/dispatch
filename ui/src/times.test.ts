@@ -384,6 +384,78 @@ describe('parseEvent', () => {
     setLanguage('de')
     expect(event('Laufen jeden Tag 7 Uhr')).toMatchObject({ summary: 'Laufen', repeat: 'FREQ=DAILY' })
   })
+
+  it('repeats on each weekday named', () => {
+    expect(event('Gym every tuesday and thursday 18:00')).toMatchObject({ summary: 'Gym', repeat: 'FREQ=WEEKLY;BYDAY=TU,TH', start: at(10, 22, 18).getTime() })
+    expect(event('Gym every friday, monday and tuesday 9')).toMatchObject({ summary: 'Gym', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,FR', start: at(10, 23, 9).getTime() })
+    expect(event('Standup every weekday 9:00')).toMatchObject({ summary: 'Standup', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', start: at(10, 22, 9).getTime() })
+    expect(event('Standup every weekday 3.11. 9:00')).toMatchObject({ summary: 'Standup', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', start: at(11, 3, 9).getTime() })
+    setLanguage('de')
+    expect(event('Sport jeden Dienstag und Donnerstag 18 Uhr')).toMatchObject({ summary: 'Sport', repeat: 'FREQ=WEEKLY;BYDAY=TU,TH' })
+    expect(event('Standup jeden Werktag 9:00')).toMatchObject({ summary: 'Standup', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' })
+  })
+
+  it('keeps a leading “weekly” as the title and still reads “every”', () => {
+    expect(event('Weekly thing every tuesday 12:00 for 30 min')).toMatchObject({ summary: 'Weekly thing', repeat: 'FREQ=WEEKLY', start: at(10, 27, 12).getTime(), end: at(10, 27, 12, 30).getTime() })
+  })
+
+  it('stops repeating on the day after “until”', () => {
+    expect(event('Standup daily 9:30 until friday')).toMatchObject({ summary: 'Standup', repeat: 'FREQ=DAILY;UNTIL=20261023', start: at(10, 22, 9, 30).getTime() })
+    expect(event('Yoga every monday until 18.12. at Studio')).toMatchObject({ summary: 'Yoga', location: 'Studio', repeat: 'FREQ=WEEKLY;UNTIL=20261218' })
+    expect(event('Trip mon until friday every year')).toMatchObject({ summary: 'Trip', repeat: 'FREQ=YEARLY', start: at(10, 26, 0).getTime(), end: at(10, 31, 0).getTime() })
+  })
+
+  it('lasts an hour with a length of 0', () => {
+    expect(event('Sync tomorrow 3pm for 0 min')).toMatchObject({ summary: 'Sync', start: at(10, 22, 15).getTime(), end: at(10, 22, 16).getTime() })
+  })
+
+  it('ends repeating on the day “until” means now, not from its start', () => {
+    const monday = at(12, 28, 10)
+    expect(parseEvent('Gym daily until tomorrow 9am', monday)).toMatchObject({ summary: 'Gym', start: at(12, 29, 9), repeat: 'FREQ=DAILY;UNTIL=20261229' })
+    expect(parseTask('Gym every day until today', monday)).toMatchObject({ title: 'Gym', due: at(12, 28, 0), repeat: 'FREQ=DAILY;UNTIL=20261228' })
+  })
+
+  it('does not repeat where “until” comes before the first day', () => {
+    const monday = at(12, 28, 10)
+    expect(parseEvent('Report every friday until 30.12.', monday)).toMatchObject({ summary: 'Report', start: at(1, 1, 0, 0, 2027), repeat: null })
+    expect(parseTask('Report every friday until 30.12.', monday)).toMatchObject({ title: 'Report', due: at(1, 1, 0, 0, 2027), repeat: null })
+  })
+
+  it('keeps a bare range of numbers in the title', () => {
+    expect(event('Read chapters 3-5 tomorrow')).toMatchObject({ summary: 'Read chapters 3-5', allDay: true, start: at(10, 22, 0).getTime() })
+  })
+
+  it('does not take a number after a date for its year', () => {
+    expect(event('Team 1.1. 2000 people')).toMatchObject({ summary: 'Team 2000 people', start: at(1, 1, 0, 0, 2027).getTime() })
+  })
+
+  it('reads a year typed after a space', () => {
+    expect(event('Party 31.12. 2026 22:00-3:00')).toMatchObject({ summary: 'Party', start: at(12, 31, 22).getTime(), end: at(1, 1, 3, 0, 2027).getTime() })
+  })
+})
+
+describe('two days in one line', () => {
+  it('keeps a number like a date where the line has a day', () => {
+    expect(parseEvent('Review at Room 4.12 tomorrow 2pm', now)).toMatchObject({ summary: 'Review', location: 'Room 4.12', start: at(10, 22, 14) })
+    expect(parseEvent('Review at Room 4.12 at 2pm tomorrow', now)).toMatchObject({ location: 'Room 4.12', start: at(10, 22, 14) })
+    expect(parseTask('Update to 3.11 tomorrow', now)).toMatchObject({ title: 'Update to 3.11', due: at(10, 22, 0) })
+    expect(parseTask('Pay rent 3.11', now)).toMatchObject({ title: 'Pay rent', due: at(11, 3, 0) })
+  })
+
+  it('reads a weekday beside its own date or next week', () => {
+    expect(read('fri 6.11. 10:00')).toBe(at(11, 6, 10).getTime())
+    expect(read('friday next week')).toBe(at(10, 30, 8).getTime())
+    expect(read('tomorrow 6.11.')).toBeNull()
+    expect(read('mon 6.11.')).toBeNull()
+  })
+})
+
+describe('a long line', () => {
+  it('is read as fast as it is typed', () => {
+    const reading = vi.spyOn(String.prototype, 'match')
+    parseTask(Array(200).fill('word').join(' '), now)
+    expect(reading.mock.calls.length).toBeLessThan(60_000)
+  })
 })
 
 describe('parseTask', () => {
@@ -405,7 +477,7 @@ describe('parseTask', () => {
   })
 
   it('reads a day already gone, for a task overdue', () => {
-    expect(task('Check the estimate yesterday').due).toBeNull()
+    expect(task('Check the estimate yesterday')).toMatchObject({ title: 'Check the estimate', due: at(10, 20, 0).getTime() })
     expect(task('Check the estimate 19.10.')).toMatchObject({ title: 'Check the estimate', due: at(10, 19, 0).getTime() })
   })
 })
@@ -478,6 +550,13 @@ describe('parseTask, repeating', () => {
     expect(task('Team notes every monday')).toEqual({ title: 'Team notes', due: at(10, 26, 0).getTime(), repeat: 'FREQ=WEEKLY' })
   })
 
+  it('repeats on each weekday named, until the day given', () => {
+    expect(task('every monday and friday gym')).toEqual({ title: 'gym', due: at(10, 23, 0).getTime(), repeat: 'FREQ=WEEKLY;BYDAY=MO,FR' })
+    expect(task('Standup every weekday 9:00')).toMatchObject({ title: 'Standup', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' })
+    expect(task('gym daily until friday')).toEqual({ title: 'gym', due: at(10, 21, 0).getTime(), repeat: 'FREQ=DAILY;UNTIL=20261023' })
+    expect(task('every monday and buy milk')).toMatchObject({ title: 'and buy milk', repeat: 'FREQ=WEEKLY' })
+  })
+
   it('leaves “every” that says no repeat in the title', () => {
     expect(task('Read every page')).toEqual({ title: 'Read every page', due: null, repeat: null })
   })
@@ -508,6 +587,10 @@ describe('quick entry, words that only look like times', () => {
     expect(parseTask('Run thurs', now).due).toEqual(at(10, 22, 0))
     expect(parseTask('Run weds', now).due).toEqual(at(10, 28, 0))
     expect(parseTask('Run saturday', now).due).toEqual(at(10, 24, 0))
+  })
+
+  it('does not take “and” for “an d”', () => {
+    expect(parseTask('Buy milk and eggs', now)).toMatchObject({ title: 'Buy milk and eggs', due: null })
   })
 
   it('takes a month only by a name it has', () => {

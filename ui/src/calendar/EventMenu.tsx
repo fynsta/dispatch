@@ -34,7 +34,7 @@ export function actionsOn(event: CalendarEvent, actions: EventActions): Record<E
     'calendar-color': { label: t('Color…'), available: !event.inReadOnlyCalendar(), run: () => actions.colorTo(event.id) },
     'calendar-duplicate': { label: t('Duplicate…'), available: !event.birthday, run: () => actions.duplicate(event.id) },
     'calendar-save': { label: t('Save as .ics…'), available: !event.birthday, run: () => download(eventFileUrl(event.id)), onDragStart: (e) => dragOutEvent(e, event) },
-    'calendar-delete': { label: t('Delete'), available: !event.inReadOnlyCalendar() && event.mayDelete(), run: () => actions.remove(event) },
+    'calendar-delete': { label: t('Delete…'), available: !event.inReadOnlyCalendar() && event.mayDelete(), run: () => actions.remove(event) },
   }
 }
 

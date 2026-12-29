@@ -312,12 +312,13 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
-  it('keeps the reminder and the choice of signing in Drafts only', async () => {
-    const choices = { remind: '2026-11-02T09:00:00.000Z', sign: false }
+  it('keeps the reminder, the choice of signing and whom it answers in Drafts only', async () => {
+    const choices = { remind: '2026-11-02T09:00:00.000Z', sign: false, answering: { sender: 'anna@example.com', people: ['anna@example.com'] } }
     const saved = (await simpleParser(await compose(account(), draft(choices), { forDrafts: true }))).headers
     expect([saved.get('x-dispatch-remind'), saved.get('x-dispatch-sign')]).toEqual(['2026-11-02T09:00:00.000Z', 'no'])
+    expect(saved.has('x-dispatch-answering')).toBe(true)
     const sent = (await simpleParser(await compose(account(), draft(choices)))).headers
-    expect([sent.has('x-dispatch-remind'), sent.has('x-dispatch-sign')]).toEqual([false, false])
+    expect([sent.has('x-dispatch-remind'), sent.has('x-dispatch-sign'), sent.has('x-dispatch-answering')]).toEqual([false, false, false])
     expect((await simpleParser(await compose(account(), draft(), { forDrafts: true }))).headers.has('x-dispatch-sign')).toBe(false)
   })
 

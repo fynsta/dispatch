@@ -6,7 +6,7 @@ import { Avatar } from '../components/Avatar'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { Empty } from '../components/EmptyArt'
 import { listed, t, tn } from '../i18n'
-import { titled } from '../keys'
+import { keyName, titled } from '../keys'
 import { stepped } from '../listKeys'
 import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
@@ -63,16 +63,17 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   const apart = () => group && act(() => call('POST /api/contacts/duplicates/apart', { id: group.id }))
   const skip = () => group && setSkipped((s) => [...s, group.id])
 
+  const fromKept = (by: number, wrap = false) => group && kept && group.records[stepped(group.records.indexOf(kept), by, group.records.length, { wrap })]
+  const belowKept = fromKept(1, true)
   const step = (by: number) => {
-    if (!group || !kept) return
-    const at = group.records.indexOf(kept)
-    setKeep(group.records[stepped(at, by, group.records.length)].id)
+    const to = fromKept(by)
+    if (to) setKeep(to.id)
   }
   const leaveOut = (id: string) => setLeft((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
 
   function onKey(e: KeyboardEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('button') && (e.key === 'Enter' || e.key === ' ')) return
-    const keys: Record<string, () => unknown> = { ArrowDown: () => step(1), ArrowUp: () => step(-1), ' ': () => kept && leaveOut(kept.id), Enter: merge, ArrowRight: skip, d: apart }
+    const keys: Record<string, () => unknown> = { ArrowDown: () => step(1), ArrowUp: () => step(-1), ' ': () => belowKept && leaveOut(belowKept.id), Enter: merge, ArrowRight: skip, d: apart }
     const pressed = keys[e.key]
     if (!pressed || e.metaKey || e.ctrlKey || e.altKey) return
     e.preventDefault()
@@ -175,7 +176,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
             className={out ? 'contact-merge-box' : 'contact-merge-box on'}
             role="checkbox"
             aria-checked={!out}
-            title={titled(out ? t('Merge this one too') : t('Leave this one out'), 'Space')}
+            title={titled(out ? t('Merge this one too') : t('Leave this one out'), r === belowKept ? keyName('Space') : undefined)}
             aria-label={t('Merge {name}', { name })}
             onClick={(e) => (e.stopPropagation(), leaveOut(r.id))}
           >

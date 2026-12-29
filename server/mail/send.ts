@@ -30,7 +30,7 @@ import { markdownToHtml } from '../text/markdownToHtml.ts'
 import { htmlIfFormatted, sentFiles } from './messageHtml.ts'
 import { withoutEscapes } from '../text/markdown.ts'
 import { isLoopback } from '../net/public-only.ts'
-import { saveToSent } from './drafts.ts'
+import { answeringHeader, saveToSent } from './drafts.ts'
 import { phrase } from '../text/i18n.ts'
 
 type Outgoing = Partial<Draft> & { replyTo?: string; messageId?: string; icalEvent?: { method: string; content: string } }
@@ -139,6 +139,7 @@ export async function compose(account: MailAccount, draft: Outgoing, { keepBcc =
       ...(draft.receipt && { 'Disposition-Notification-To': from.address }),
       ...(forDrafts && draft.remind && { 'X-Dispatch-Remind': draft.remind }),
       ...(forDrafts && typeof draft.sign === 'boolean' && { 'X-Dispatch-Sign': draft.sign ? 'yes' : 'no' }),
+      ...(forDrafts && draft.answering && { 'X-Dispatch-Answering': answeringHeader(draft.answering) }),
     },
     // A server may strip trailing spaces, which would break the signature; quoted-printable preserves them.
     ...((signer || lock) && { textEncoding: 'quoted-printable' }),

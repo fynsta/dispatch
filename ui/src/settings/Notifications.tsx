@@ -1,13 +1,14 @@
 import { AtSign, Bell, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useAbilities } from '../abilities'
-import { addressKey, isAddress } from '../../../server/text/addresses.ts'
+import { addressIn, isRecipient } from '../../../server/text/addresses.ts'
 import { SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
 import { CardEmpty, Choice, Group, Switch, SwitchToggle } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { t } from '../i18n'
 import { mac } from '../platform'
+import { clock } from '../times'
 import type { SectionEntry } from './sections'
 import { TONES, toneFile } from '../../../server/system/tones.ts'
 import { sectionOn } from '../../../server/sections.ts'
@@ -15,23 +16,23 @@ import type { Account } from '../../../server/api/accounts.ts'
 import type { Notifications, Settings, SettingsChange } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
+const TASK_TIMES = [7, 8, 9, 10, 12]
+const mailNotifies = (settings: Settings) => settings.notifications.on
+const reminds = (settings: Settings) => sectionOn(settings, 'calendar') || sectionOn(settings, 'tasks')
+
 export const notificationsSection: SectionEntry = {
   id: 'notifications',
   label: phrase('Notifications'),
   icon: Bell,
   find: [
     { label: phrase('Notify of new mail'), also: 'notification alerts banners' },
-    { label: phrase('Mail from'), also: 'people everyone vip' },
-    ...(mac
-      ? [
-          { label: phrase('Sound'), also: 'tone chime silent quiet mute play' },
-          { label: phrase('Reminder sound'), also: 'tone chime event task alarm' },
-        ]
-      : [{ label: phrase('Play a sound'), also: 'tone silent quiet mute' }]),
-    { label: phrase('Show a preview'), also: 'subject text privacy' },
-    { label: phrase('VIPs'), also: 'important senders always notify' },
-    { label: phrase('Event reminders'), also: 'calendar alarm alert meeting starts' },
-    { label: phrase('Tasks due today'), also: 'morning reminder' },
+    { label: phrase('Mail from'), also: 'people everyone vip', when: mailNotifies },
+    mac ? { label: phrase('Sound'), also: 'tone chime silent quiet mute play', when: mailNotifies } : { label: phrase('Play a sound'), also: 'tone silent quiet mute', when: mailNotifies },
+    { label: phrase('Show a preview'), also: 'subject text privacy', when: mailNotifies },
+    { label: phrase('VIPs'), also: 'important senders always notify', when: mailNotifies },
+    { label: phrase('Event reminders'), also: 'calendar alarm alert meeting starts', when: (s) => sectionOn(s, 'calendar') },
+    { label: phrase('Tasks due today'), also: 'morning reminder', when: (s) => sectionOn(s, 'tasks') },
+    { label: phrase('Reminder sound'), also: 'tone chime event task alarm', when: reminds },
   ],
 }
 
@@ -61,7 +62,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   const set = (change: Partial<Notifications>) => onSave({ notifications: { ...notifications, ...change } })
   const calendarOn = sectionOn(settings, 'calendar')
   const tasksOn = sectionOn(settings, 'tasks')
-  const reminders = calendarOn || tasksOn
   return (
     <div className="notifications connections">
       <h2>{t('Notifications')}</h2>
@@ -74,7 +74,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
               label={t('Mail from')}
               value={notifications.from}
               options={[
-                ['everyone', t('Everyone')],
+                ['everyone', t('Everyone', undefined, 'dative')],
                 ['people', t('People you’ve written to')],
                 ['vips', t('VIPs')],
               ]}
@@ -103,14 +103,17 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
         </Group>
       )}
 
-      {reminders && (
+      {reminds(settings) && (
         <Group title={t('Reminders')}>
           {calendarOn && <Switch label={t('Event reminders')} checked={notifications.events} onChange={(events) => set({ events })} />}
           {tasksOn && (
             <Choice
               label={t('Tasks due today')}
               value={notifications.tasksAt ?? 'off'}
-              options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
+              options={[
+                ['off', t('Never')],
+                ...TASK_TIMES.map((hour): [string, string] => [`${String(hour).padStart(2, '0')}:00`, t('Each morning at {time}', { time: clock(new Date(2000, 0, 1, hour)) })]),
+              ]}
               onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
             />
           )}
@@ -148,9 +151,10 @@ function Sound({ label, sound, tone, onChange }: { label: string; sound: boolean
 function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {
   const [adding, setAdding] = useState(false)
   const [typed, setTyped] = useState('')
-  const address = addressKey(typed)
+  const refused = Boolean(typed.trim()) && !isRecipient(typed)
   const add = () => {
-    if (isAddress(address)) onChange([...new Set([...vips, address])])
+    if (!isRecipient(typed)) return
+    onChange([...new Set([...vips, addressIn(typed)])])
     setTyped('')
   }
   return (
@@ -176,11 +180,13 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
               if (e.key === 'Enter') e.preventDefault(), add()
               if (e.key === 'Escape') e.stopPropagation(), setTyped(''), setAdding(false)
             }}
-            onBlur={() => (add(), setAdding(false))}
+            onBlur={() => (add(), setAdding(refused))}
             placeholder="name@example.com"
             aria-label={t('Address of a VIP')}
+            aria-invalid={refused}
             spellCheck={false}
           />
+          {refused && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
         </div>
       ) : (
         <button className="settings-card-add" onClick={() => setAdding(true)}>

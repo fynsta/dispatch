@@ -89,14 +89,14 @@ describe('address books', () => {
   it('adds a CardDAV address book and an LDAP directory', async () => {
     const { server } = setup([])
     server.on('POST address-books', ({ body }) => book({ id: 'b9', kind: body.kind, name: 'x', url: 'x' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'CardDAV address book' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'CardDAV address book…' }))
     type('Username', 'me@fastmail.com')
     type('Password', 'app-password')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(server.requests('POST address-books')).toHaveLength(1))
     expect(server.requests('POST address-books')[0].body).toEqual({ kind: 'carddav', url: '', username: 'me@fastmail.com', password: 'app-password', base: '' })
 
-    fireEvent.click(await screen.findByRole('button', { name: 'LDAP directory' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'LDAP directory…' }))
     type('Server', 'ldaps://ldap.example.com')
     expect(screen.queryByLabelText('Password')).toBeNull()
     type('Sign in as', 'cn=reader,dc=example,dc=com')

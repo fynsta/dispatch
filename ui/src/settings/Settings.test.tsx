@@ -9,10 +9,17 @@ import { AdvancedSettings } from './Advanced'
 import { Blocked } from '../people/AddressBooks'
 import { ReadingSettings } from './Reading'
 import { GeneralSettings } from './General'
-import { DEFAULT_SETTINGS, DEFAULT_SHOWN_SETTINGS } from '../../../server/api/settings.ts'
+import { NotificationSettings } from './Notifications'
+import { DEFAULT_SHOWN_SETTINGS } from '../../../server/api/settings.ts'
+import type { Desktop } from '../../../server/api/desktop.ts'
+
+const browser: Desktop = { quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true, tab: false }
+const desktop: Desktop = { ...browser, mailApp: 'other', login: false, updates: { status: 'idle', version: '1.0.0' }, open: true, menuBar: true, spotlight: true }
+
+const find = (query: string, settings = DEFAULT_SHOWN_SETTINGS, on = desktop) => findSettings(query, settings, on, [])
 
 const inWindow = (section: ReactNode) => (
-  <SettingsWindow section="reading" settings={DEFAULT_SHOWN_SETTINGS} onSection={() => {}} onClose={() => {}}>
+  <SettingsWindow section="reading" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}>
     {section}
   </SettingsWindow>
 )
@@ -53,7 +60,7 @@ describe('General', () => {
     expect(hours.getByRole('radio', { name: '8:00 AM' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(hours.getByRole('radio', { name: '7:00 AM' }))
     expect(onSave).toHaveBeenCalledWith({ morning: 7 })
-    expect(findSettings('snooze', DEFAULT_SETTINGS)[0]).toMatchObject({ label: 'Mornings start at', section: 'general' })
+    expect(find('snooze')[0]).toMatchObject({ label: 'Mornings start at', section: 'general' })
   })
 })
 
@@ -69,36 +76,36 @@ describe('Settings search', () => {
     } finally { vi.unstubAllGlobals() }
   })
   it('finds a setting by the words it shows', () => {
-    expect(findSettings('undo', DEFAULT_SETTINGS)[0]).toMatchObject({ label: 'Undo send', section: 'writing' })
-    expect(findSettings('dark', DEFAULT_SETTINGS).map((e) => e.section)).toContain('appearance')
-    expect(findSettings('pgp', DEFAULT_SETTINGS)[0].section).toBe('accounts')
-    expect(findSettings('privacy', DEFAULT_SETTINGS).map((e) => e.section)).toContain('reading')
-    expect(findSettings('  ', DEFAULT_SETTINGS)).toEqual([])
-    expect(findSettings('zzzz', DEFAULT_SETTINGS)).toEqual([])
+    expect(find('undo')[0]).toMatchObject({ label: 'Undo send', section: 'writing' })
+    expect(find('dark').map((e) => e.section)).toContain('appearance')
+    expect(find('pgp')[0].section).toBe('accounts')
+    expect(find('privacy').map((e) => e.section)).toContain('reading')
+    expect(find('  ')).toEqual([])
+    expect(find('zzzz')).toEqual([])
   })
 
   it('finds Spotlight, and the German words people look for settings by', () => {
-    expect(findSettings('spotlight', DEFAULT_SETTINGS)[0]).toMatchObject({ label: 'Show mail in Spotlight', section: 'general' })
-    expect(findSettings('benachrichtigung', DEFAULT_SETTINGS).map((e) => e.section)).toContain('notifications')
-    expect(findSettings('benachrichtigungen', DEFAULT_SETTINGS).map((e) => e.section)).toContain('notifications')
-    expect(findSettings('groesse', DEFAULT_SETTINGS)[0].label).toBe('Text size')
-    expect(findSettings('schrift', DEFAULT_SETTINGS)[0].label).toBe('Text size')
-    expect(findSettings('verschlüsselung', DEFAULT_SETTINGS)[0].section).toBe('accounts')
-    expect(findSettings('verschluesselung', DEFAULT_SETTINGS)[0].section).toBe('accounts')
+    expect(find('spotlight')[0]).toMatchObject({ label: 'Show mail in Spotlight', section: 'general' })
+    expect(find('benachrichtigung').map((e) => e.section)).toContain('notifications')
+    expect(find('benachrichtigungen').map((e) => e.section)).toContain('notifications')
+    expect(find('groesse')[0].label).toBe('Text size')
+    expect(find('schrift')[0].label).toBe('Text size')
+    expect(find('verschlüsselung')[0].section).toBe('accounts')
+    expect(find('verschluesselung')[0].section).toBe('accounts')
   })
 
   it('needs every word and ranks names above other words', () => {
-    expect(findSettings('mail read', DEFAULT_SETTINGS)[0].label).toBe('Mark mail read')
-    expect(findSettings('mail zzzz', DEFAULT_SETTINGS)).toEqual([])
-    expect(findSettings('spell', DEFAULT_SETTINGS)[0].label).toBe('Check spelling as you type')
-    expect(findSettings('vacation', DEFAULT_SETTINGS)[0].label).toBe('Days off')
-    expect(findSettings('rules', DEFAULT_SETTINGS)[0].label).toBe('Saved searches')
-    expect(findSettings('apperance', DEFAULT_SETTINGS)[0].section).toBe('appearance')
+    expect(find('mail read')[0].label).toBe('Mark mail read')
+    expect(find('mail zzzz')).toEqual([])
+    expect(find('spell')[0].label).toBe('Check spelling as you type')
+    expect(find('vacation')[0].label).toBe('Days off')
+    expect(find('rules')[0].label).toBe('Saved searches')
+    expect(find('apperance')[0].section).toBe('appearance')
   })
 
   it('lists the results in place of the sections', () => {
     const onSection = vi.fn()
-    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'sound' } })
     expect(screen.queryByRole('tab')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Sound/ }))
@@ -109,7 +116,7 @@ describe('Settings search', () => {
   it('has a German field whose hint fits the sidebar', () => {
     setLanguage('de')
     try {
-      render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+      render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
       const hint = screen.getByRole('searchbox', { name: 'Einstellungen suchen' }).getAttribute('placeholder')!
       expect(hint.length).toBeLessThanOrEqual(21)
     } finally {
@@ -119,7 +126,7 @@ describe('Settings search', () => {
 
   it('goes down and up the results with ↓ and ↑', () => {
     const onSection = vi.fn()
-    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     const field = screen.getByRole('searchbox')
     fireEvent.change(field, { target: { value: 'mail' } })
     const results = [...document.querySelectorAll<HTMLElement>('.settings-results button')]
@@ -135,7 +142,7 @@ describe('Settings search', () => {
   })
 
   it('makes only the sections a list of tabs', () => {
-    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     const tabs = () => screen.getByRole('tablist', { name: 'Settings' })
     expect(tabs()).not.toContainElement(screen.getByRole('searchbox'))
     expect(within(tabs()).getAllByRole('tab').length).toBeGreaterThan(5)
@@ -145,7 +152,7 @@ describe('Settings search', () => {
 
   it('opens the first result with ↵ and says when there is none', () => {
     const onSection = vi.fn()
-    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     const field = screen.getByRole('searchbox')
     fireEvent.change(field, { target: { value: 'zzzz' } })
     expect(screen.getByText('No setting found.')).toBeTruthy()
@@ -157,20 +164,20 @@ describe('Settings search', () => {
   it('scrolls only the panel to a found setting, before it paints', () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
-    const { rerender } = render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    const { rerender } = render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'theme' } })
     fireEvent.click(screen.getByRole('button', { name: /Theme/ }))
-    rerender(<SettingsWindow section="appearance" settings={DEFAULT_SHOWN_SETTINGS} onSection={() => {}} onClose={() => {}}><label>Theme</label></SettingsWindow>)
+    rerender(<SettingsWindow section="appearance" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}><label>Theme</label></SettingsWindow>)
     expect(screen.getByText('Theme', { selector: 'label' })).toHaveClass('found')
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
   it('leaves out a hidden section from the results', () => {
-    const { rerender } = render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    const { rerender } = render(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.queryByRole('tab', { name: 'Booking' })).toBeNull()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'days off' } })
     expect(screen.getByText('No setting found.')).toBeTruthy()
-    rerender(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    rerender(<SettingsWindow section="general" settings={DEFAULT_SHOWN_SETTINGS} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.getByRole('button', { name: /Days off/ })).toBeTruthy()
   })
 })
@@ -197,8 +204,8 @@ describe('the settings file', () => {
     setup({})
     expect(screen.getByRole('link', { name: 'Export' })).toHaveAttribute('download', 'Dispatch settings.json')
     expect(screen.getByRole('link', { name: 'Export' }).getAttribute('href')).toBe('/api/settings/file')
-    expect(findSettings('backup', DEFAULT_SETTINGS).map((e) => e.label)).toContain('Settings file')
-    expect(findSettings('new mac', DEFAULT_SETTINGS)[0]).toMatchObject({ label: 'Settings file', section: 'advanced' })
+    expect(find('backup').map((e) => e.label)).toContain('Settings file')
+    expect(find('new mac')[0]).toMatchObject({ label: 'Settings file', section: 'advanced' })
   })
 
   it('says what an import took', async () => {
@@ -222,17 +229,102 @@ describe('the settings file', () => {
 
 describe('Settings search of the sections', () => {
   it('finds feeds and who is blocked', () => {
-    expect(findSettings('rss', DEFAULT_SETTINGS)[0]).toMatchObject({ label: 'Feeds', section: 'feeds' })
-    expect(findSettings('unblock', { ...DEFAULT_SETTINGS, blocked: { 'spam@example.com': [] } })[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
+    expect(find('rss')[0]).toMatchObject({ label: 'Feeds', section: 'feeds' })
+    expect(find('unblock', { ...DEFAULT_SHOWN_SETTINGS, blocked: { 'spam@example.com': [] } })[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
   })
 
   it('finds only what the sections show', () => {
-    expect(findSettings('unblock', DEFAULT_SETTINGS).map((e) => e.label)).not.toContain('Blocked')
-    expect(findSettings('opml', DEFAULT_SETTINGS).map((e) => e.label)).not.toContain('Import OPML')
-    expect(findSettings('opml', { ...DEFAULT_SETTINGS, feeds: true })[0]).toMatchObject({ label: 'Import OPML', section: 'feeds' })
-    expect(findSettings('allowed senders', DEFAULT_SETTINGS).map((e) => e.label)).not.toContain('Images always shown from')
-    expect(findSettings('allowed senders', { ...DEFAULT_SETTINGS, imagesFrom: ['anna@example.com'] })[0].label).toBe('Images always shown from')
-    expect(findSettings('allowed senders', { ...DEFAULT_SETTINGS, imagesFrom: ['anna@example.com'], images: 'always' }).map((e) => e.label)).not.toContain('Images always shown from')
+    expect(find('unblock').map((e) => e.label)).not.toContain('Blocked')
+    expect(find('opml').map((e) => e.label)).not.toContain('Import OPML')
+    expect(find('opml', { ...DEFAULT_SHOWN_SETTINGS, feeds: true })[0]).toMatchObject({ label: 'Import OPML', section: 'feeds' })
+    expect(find('allowed senders').map((e) => e.label)).not.toContain('Images always shown from')
+    expect(find('allowed senders', { ...DEFAULT_SHOWN_SETTINGS, imagesFrom: ['anna@example.com'] })[0].label).toBe('Images always shown from')
+    expect(find('allowed senders', { ...DEFAULT_SHOWN_SETTINGS, imagesFrom: ['anna@example.com'], images: 'always' }).map((e) => e.label)).not.toContain('Images always shown from')
+  })
+})
+
+describe('Settings search of what this app can do', () => {
+  it('offers only what the page shows', () => {
+    const labels = (query: string, ...at: [settings?: typeof DEFAULT_SHOWN_SETTINGS, on?: Desktop]) => find(query, ...at).map((e) => e.label)
+    for (const setting of ['Mail links', 'Open Dispatch when you log in', 'Update Dispatch automatically', 'Show mail in Spotlight']) {
+      expect(labels(setting)).toContain(setting)
+      expect(labels(setting, DEFAULT_SHOWN_SETTINGS, browser)).not.toContain(setting)
+    }
+    expect(labels('splits')).not.toContain('Splits of the inbox')
+    expect(labels('splits', { ...DEFAULT_SHOWN_SETTINGS, searches: [{ id: '1', name: 'Work', query: 'from:work', split: true }] })).toContain('Splits of the inbox')
+    expect(labels('how you write')).not.toContain('How you write')
+    expect(labels('vips', { ...DEFAULT_SHOWN_SETTINGS, notifications: { ...DEFAULT_SHOWN_SETTINGS.notifications, on: false } })).not.toContain('VIPs')
+    for (const setting of ['Hide declined events', 'Hide done tasks', 'Second time zone', 'Week starts on']) {
+      expect(labels(setting, { ...DEFAULT_SHOWN_SETTINGS, calendar: true, tasks: true })).toContain(setting)
+      expect(labels(setting, { ...DEFAULT_SHOWN_SETTINGS, calendar: false, tasks: true })).not.toContain(setting)
+    }
+  })
+
+  it.each([
+    ['Number unread', <button>Number unread</button>],
+    ['Enable AI features', <strong>Enable AI features</strong>],
+    ['Import OPML', <button>Import OPML…</button>],
+  ])('shows where %s is', (label, page) => {
+    const at = (section: 'reading' | 'general', content: ReactNode) => (
+      <SettingsWindow section={section} settings={{ ...DEFAULT_SHOWN_SETTINGS, feeds: true }} desktop={desktop} accounts={[]} onSection={() => {}} onClose={() => {}}>
+        {content}
+      </SettingsWindow>
+    )
+    const { rerender } = render(at('reading', null))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: label } })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }))
+    rerender(at('general', page))
+    expect(screen.getByText(new RegExp(label))).toHaveClass('found')
+  })
+
+  it('shows one that loads later', async () => {
+    render(inWindow(<div data-testid="page" />))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'other address books' } })
+    fireEvent.click(screen.getByRole('button', { name: /Other address books/ }))
+    const loaded = document.createElement('h3')
+    loaded.textContent = 'Other address books'
+    screen.getByTestId('page').append(loaded)
+    await waitFor(() => expect(loaded).toHaveClass('found'))
+  })
+})
+
+describe('Advanced', () => {
+  it('keeps whole messages no longer than mail', () => {
+    render(<AdvancedSettings settings={{ ...DEFAULT_SHOWN_SETTINGS, keepMail: 90, keepOriginals: 365 }} accounts={[]} onSave={vi.fn()} />)
+    const whole = within(screen.getByRole('radiogroup', { name: 'Keep whole messages, with attachments, for' }))
+    expect(whole.getAllByRole('radio').map((o) => o.textContent)).toEqual(['Off', '1 month', '3 months'])
+    expect(whole.getByRole('radio', { name: '3 months' })).toBeChecked()
+  })
+})
+
+describe('Notifications', () => {
+  const show = () => {
+    const onSave = vi.fn()
+    render(<NotificationSettings settings={DEFAULT_SHOWN_SETTINGS} accounts={[]} onSave={onSave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add a VIP' }))
+    return { onSave, field: screen.getByRole('textbox', { name: 'Address of a VIP' }) }
+  }
+
+  it('keeps what isn’t an address, with a note', () => {
+    const { onSave, field } = show()
+    fireEvent.change(field, { target: { value: 'anna' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.blur(field)
+    expect(screen.getByRole('textbox', { name: 'Address of a VIP' })).toHaveValue('anna')
+    expect(screen.getByText(/^Not an address yet/)).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('takes the address of a pasted name and address', () => {
+    const { onSave, field } = show()
+    fireEvent.change(field, { target: { value: 'Anna Schmidt <Anna@northwind.test>' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onSave).toHaveBeenCalledWith({ notifications: expect.objectContaining({ vips: ['anna@northwind.test'] }) })
+  })
+
+  it('writes the times of due tasks as the system does', () => {
+    show()
+    expect(screen.getByRole('option', { name: /^Each morning at 7:00\sAM$/ })).toBeInTheDocument()
   })
 })
 
@@ -250,7 +342,7 @@ describe('Mark mail read', () => {
   })
 
   it('says the palette when it has no key', () => {
-    general(keymapOf({ read: [] }))
-    expect(screen.getByText('Only from ⌘K')).toBeInTheDocument()
+    general(keymapOf({ read: [], palette: ['⌘Y'] }))
+    expect(screen.getByText('Only from ⌘Y')).toBeInTheDocument()
   })
 })

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { AiSettings } from './Ai'
 import { setLanguage } from '../i18n'
+import { Keys, keymapOf } from '../keys'
 import { AI_OFF, type AiState } from '../../../server/api/ai.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -43,6 +44,18 @@ describe('Settings → AI', () => {
     expect(screen.getByRole('switch', { name: /Enable AI features/ })).not.toBeChecked()
     expect(screen.getByText(/Only what you ask about is sent/)).toBeInTheDocument()
     expect(screen.queryByRole('tablist', { name: 'Provider' })).toBeNull()
+  })
+
+  it('names the keys as they are set', () => {
+    const state: AiState = { ...AI_OFF, on: true, ready: true }
+    new FakeServer({ accounts: [me] }).install()
+    render(
+      <Keys.Provider value={keymapOf({ ai: ['⌘B'], palette: ['⌘Y'] })}>
+        <AiSettings state={state} accounts={[me]} onChange={vi.fn()} onTour={vi.fn()} />
+      </Keys.Provider>,
+    )
+    expect(screen.getByText(/Only what you ask about is sent/)).toHaveTextContent('when you press ⌘B.')
+    expect(screen.getByText(/Later, ⌘Y → Tour: AI/)).toBeInTheDocument()
   })
 
   it('shows only the end of a key once it is saved', async () => {

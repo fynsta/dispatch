@@ -2,7 +2,7 @@ export default {
   'Calendar address': 'Kalenderadresse',
   'Subscribe to a calendar… its .ics or webcal:// address': 'Kalender abonnieren … seine .ics- oder webcal://-Adresse',
   'Fetching the calendar…': 'Kalender wird geladen …',
-  'Press Enter to subscribe.': 'Drücke Enter zum Abonnieren.',
+  'Press Enter to subscribe.': 'Drück Enter zum Abonnieren.',
   'Color of {name}': 'Farbe von {name}',
   'Name of {name}': 'Name von {name}',
   'Fetched {when}': 'Geladen {when}',

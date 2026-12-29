@@ -47,7 +47,7 @@ function calendarSide(scope: SidebarScope) {
   const { calendar, tasks, accounts } = scope
   const { setOverlay, openSettings } = scope.screen
   const { collapsed, onCollapse, onOrder } = arranged(scope)
-  const { menu, showTasks } = calendarMenus(scope)
+  const { menu, showCalendars, showTasks } = calendarMenus(scope)
   return (
     <CalendarSidebar
       calendars={calendar.calendars}
@@ -57,7 +57,7 @@ function calendarSide(scope: SidebarScope) {
       onCollapse={onCollapse}
       shown={calendar.viewed}
       onDay={(day) => calendar.calendarView.current?.show(day)}
-      onShown={calendar.showCalendar}
+      onShown={(c, shown) => showCalendars([c], shown)}
       menu={menu}
       onBookingLink={scope.booking.bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
       onManage={() => openSettings('calendars')}

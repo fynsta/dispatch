@@ -21,7 +21,7 @@ export const advancedSection: SectionEntry = {
 }
 
 const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')], [730, phrase('2 years')], [0, phrase('All')]]
-const KEEP_ORIGINALS: [number, string][] = [[0, phrase('Off')], [30, phrase('1 month')], [90, phrase('3 months')], [365, phrase('12 months')]]
+const KEEP_ORIGINALS: [number, string][] = [[0, phrase('Off')], [30, phrase('1 month')], [90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')]]
 
 export function AdvancedSettings({
   settings,
@@ -38,6 +38,7 @@ export function AdvancedSettings({
   exporting?: boolean
   onImported?: (shown: ShownSettings) => void
 }) {
+  const originals = KEEP_ORIGINALS.filter(([days]) => !settings.keepMail || days <= settings.keepMail)
   const [exporting, setExporting] = useState(openAtExport && canExport)
   if (exporting)
     return (
@@ -58,8 +59,8 @@ export function AdvancedSettings({
         />
         <Choice
           label={t('Keep whole messages, with attachments, for')}
-          value={settings.keepOriginals}
-          options={KEEP_ORIGINALS.map(([days, text]) => [days, t(text)])}
+          value={Math.min(settings.keepOriginals, originals.at(-1)![0])}
+          options={originals.map(([days, text]) => [days, t(text)])}
           onChange={(keepOriginals) => onSave({ keepOriginals })}
         />
       </Group>

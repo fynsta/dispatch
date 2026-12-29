@@ -389,7 +389,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
             />
           ) : (
             <button className="ghost" onClick={onNew}>
-              <Plus size={15} /> {t('Add filter')}
+              <Plus size={15} /> {t('Add filter…')}
             </button>
           )}
         </>

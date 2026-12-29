@@ -92,8 +92,14 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
     setStep(accountId ? { name: 'settings', id: accountId } : { name: 'list' })
   }
 
-  const leave = () => setStep({ name: 'list' })
-  const toEmail = () => setStep({ name: 'email' })
+  function goTo(step: Step) {
+    work.setError(null)
+    setServersWrong(false)
+    setStep(step)
+  }
+
+  const leave = () => goTo({ name: 'list' })
+  const toEmail = () => goTo({ name: 'email' })
   const editing = step.name === 'settings' ? accounts.find((a) => a.id === step.id) : undefined
   const lookUp = (email: string) =>
     run(async () => {

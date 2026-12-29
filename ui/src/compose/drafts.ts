@@ -61,6 +61,7 @@ const forwardedHeader = (message: Message) => [
   t('Date: {date}', { date: when(message) }),
   t('Subject: {subject}', { subject: message.subject }),
   t('To: {to}', { to: list(message.to) }),
+  ...(message.cc.length ? [t('Cc: {cc}', { cc: list(message.cc) })] : []),
 ]
 
 const draftAbout = (messages: Message[], account: Account, signature?: string, from?: string): Draft => ({

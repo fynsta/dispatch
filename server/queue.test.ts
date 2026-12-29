@@ -386,4 +386,13 @@ describe('stand-ins', () => {
     ids.forget()
     expect(ids.current(id)).toBe(id)
   })
+
+  it('follow what was made in place of another, and back', () => {
+    const ids = standIns()
+    ids.renamed('a', 'b')
+    ids.renamed('b', 'c')
+    expect(ids.current('a')).toBe('c')
+    ids.renamed('c', 'a')
+    expect(['a', 'b', 'c'].map(ids.current)).toEqual(['a', 'a', 'a'])
+  })
 })

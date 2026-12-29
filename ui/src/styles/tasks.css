@@ -275,6 +275,7 @@
 
 .task-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   max-width: 720px;
@@ -328,6 +329,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
   height: 28px;
   padding: 0 var(--s3);
   border-radius: var(--pill);

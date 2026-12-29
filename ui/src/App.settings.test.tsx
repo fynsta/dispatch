@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { dropEvents, emit, FakeServer, Refusal } from '../../test/fake-backend'
-import { inbox, press, start, toasted } from '../../test/app'
+import { inbox, press, runCommand, start, toasted } from '../../test/app'
 
 const team = { id: 's1', name: 'Team', query: 'from:team.example' }
 const bills = { id: 's2', name: 'Bills', query: 'from:bills.example' }
@@ -47,6 +47,30 @@ describe('settings changed in another window', () => {
     server.settings = { searches: [team] }
     connection.reconnect()
     await waitFor(() => expect(names()).toEqual(['Team']))
+  })
+})
+
+describe('⌘K over Settings', () => {
+  const tab = () => screen.queryByRole('tab', { name: 'Searches', selected: true })
+  const palette = () => screen.queryByPlaceholderText('Type a command or folder…')
+
+  it('gives Settings back on Esc, and on ⌘K again', async () => {
+    await openSettings('Searches')
+    press('k', { metaKey: true })
+    expect(tab()).toBeNull()
+    fireEvent.keyDown(palette()!, { key: 'Escape' })
+    expect(palette()).toBeNull()
+    expect(tab()).toBeInTheDocument()
+    press('k', { metaKey: true })
+    press('k', { metaKey: true })
+    expect(tab()).toBeInTheDocument()
+  })
+
+  it('leaves Settings for the command run', async () => {
+    await openSettings('Searches')
+    runCommand('Fetch tasks again')
+    expect(palette()).toBeNull()
+    expect(tab()).toBeNull()
   })
 })
 

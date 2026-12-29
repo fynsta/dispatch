@@ -93,8 +93,12 @@ export function shown(text: string, on = system): string {
   return text.replace(/[⌃⌥⇧⌘]+(?:Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (written) => spelledKey(written, modifiers))
 }
 
+export const keyName = (key: string) => shown(key).replace('Space', t('Space'))
+export const keyOrDash = (key: string | undefined) => (key ? keyName(key) : '–')
+export const stepsOf =(key: string) => keyName(key).split(' ')
+
 export const spokenKey = (key: string) => {
-  const [first, second] = shown(key).split(' ')
+  const [first, second] = stepsOf(key)
   return second ? t('{first} then {second}', { first, second }) : first
 }
 
@@ -129,7 +133,7 @@ export const useKey = () => {
   const keymap = useContext(Keys)
   return (id: string): string | undefined => {
     const key = keymap[id]?.[0]
-    return key && shown(key)
+    return key && keyName(key)
   }
 }
 

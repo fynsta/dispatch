@@ -349,7 +349,7 @@
 }
 
 .contact-details-row > .contact-details-short {
-  flex: 0 0 5.5em;
+  flex: 0 1 5.5em;
 }
 
 .contact-edit .text-area {
@@ -362,6 +362,7 @@
 
 .contact-details-place {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s1);
   margin-bottom: var(--s3);
 }

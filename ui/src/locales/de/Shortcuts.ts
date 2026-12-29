@@ -70,7 +70,7 @@ export default {
   'Send password-protected / as it is': 'Mit Passwort geschützt / so senden, wie sie ist',
   'Next / previous task': 'Nächste / vorherige Aufgabe',
   'Make it a step of the task above': 'Zum Schritt der Aufgabe darüber machen',
-  'Today / upcoming / anytime / starred / done / all lists': 'Heute / demnächst / irgendwann / mit Stern / erledigt / alle Listen',
+  'Today / upcoming / anytime / starred / done / all lists': 'Heute / demnächst / irgendwann / markiert / erledigt / alle Listen',
   'Select the next / previous task too': 'Auch die nächste / vorherige Aufgabe auswählen',
   'Larger / smaller / actual size': 'Größer / kleiner / Originalgröße',
   'Tabs of a split inbox: Inbox, then each split': 'Tabs eines geteilten Posteingangs: Posteingang, dann jeder Bereich',

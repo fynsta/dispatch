@@ -1,6 +1,6 @@
 export default {
   'Mail from several people came to you through it': 'Mail von mehreren Leuten kam darüber zu dir',
-  'People in this conversation': 'Personen in dieser Unterhaltung',
+  'People in this conversation': 'Personen in dieser Konversation',
   'What to do with {name}': 'Was du mit {name} tun kannst',
   'All mail': 'Alle Nachrichten',
   'More for {name}': 'Mehr zu {name}',

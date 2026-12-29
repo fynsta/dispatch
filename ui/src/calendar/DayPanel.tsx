@@ -2,12 +2,12 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { openingHour } from './calendar'
 import { addDays, startOfDay } from '../../../server/text/dates.ts'
-import { NO_CALENDAR } from './eventDrafts'
+import { noCalendarText } from './eventDrafts'
 import { AllDay, Hours, useDayGrid, useFollow, useScrolledTo, type CalendarScope } from './grid'
 import { t } from '../i18n'
 import { dayText } from '../times'
 import { DayTasks, tasksOn } from '../tasks/DayTasks'
-import { shown, useKey } from '../keys'
+import { useKey } from '../keys'
 import { Action } from '../components/Action'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
@@ -56,7 +56,7 @@ export function DayPanel({
         <EventDetail {...detailOf(open)} onClose={() => setOpen(null)} />
       ) : (
         <>
-          {!calendars.length && <p className="muted small day-panel-note">{shown(t(NO_CALENDAR))}</p>}
+          {!calendars.length && <p className="muted small day-panel-note">{noCalendarText(key('palette'))}</p>}
           {(allDay.length > 0 || tasksOn(tasks, day).length > 0) && (
             <AllDay
               day={day}

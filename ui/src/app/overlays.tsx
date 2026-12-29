@@ -109,7 +109,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { confirmed, move } = scope.triage
   const { inboxView, makeSplit, searches } = scope.saved
   const { settings, folders, notify } = scope.data
-  const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
+  const { overlay, setOverlay, closeOverlay, closeOverlays, openSettings } = scope.screen
   const { showResults } = scope.nav
   const { foundWhileTyping } = scope
   const { bookable } = booking
@@ -125,6 +125,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           placeholder={overlay.placeholder}
           typed={overlay.typed}
           onClose={closeOverlay}
+          onChosen={closeOverlays}
         />
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={closeOverlay} />}
@@ -199,7 +200,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onClose={closeOverlay}
         />
       )}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar url={overlay.url} onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => (overlay.fromSettings ? openSettings('calendars') : closeOverlay())} />}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar url={overlay.url} onDone={calendar.showFollowed} onClose={() => (overlay.fromSettings ? openSettings('calendars') : closeOverlay())} />}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
@@ -265,7 +266,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   return (
     <>
       {overlay?.name === 'settings' && (
-        <SettingsWindow section={overlay.section} settings={settings} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (closeOverlay(), booking.refreshBooking())}>
+        <SettingsWindow section={overlay.section} settings={settings} desktop={desktop} accounts={accounts} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (closeOverlay(), booking.refreshBooking())}>
           {overlay.section === 'general' && (
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={() => makeDefault('mailApp')} onMailLinksHere={openMailLinksHere} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}

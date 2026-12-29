@@ -23,15 +23,13 @@ export function askName(setOverlay: SetOverlay, { placeholder, group, label, onN
   setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed })
 }
 
-export const renamed = (old: string, name: string) => t('Renamed {old} to {name}', { old, name })
-
 export function askRename(setOverlay: SetOverlay, old: string, group: string, rename: (name: string, done: string) => void, refused?: (name: string) => string | null) {
   askName(setOverlay, {
     placeholder: t('New name for {old}…', { old }),
     group,
     initial: old,
     label: (name) => named('Rename {old} to {name}', { old, name }),
-    onName: (name) => rename(name, renamed(old, name)),
+    onName: (name) => rename(name, t('Renamed {old} to {name}', { old, name })),
     refused,
   })
 }

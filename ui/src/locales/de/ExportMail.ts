@@ -5,7 +5,7 @@ export default {
   'Nothing to export.': 'Nichts zu exportieren.',
   '.eml files in folders': '.eml-Dateien in Ordnern',
   'One .mbox file per folder': 'Eine .mbox-Datei pro Ordner',
-  'Export…': 'Exportieren…',
+  'Export…': 'Exportieren …',
   'Exporting {account} · {folder}…': 'Exportiere {account} · {folder} …',
   'Exporting…': 'Exportiere …',
   '{n} message so far': '{n} Nachricht bisher',

@@ -31,7 +31,7 @@ export default {
   Languages: 'Sprachen',
   'Download it in System Settings → Keyboard → Dictation.': 'Lade sie in den Systemeinstellungen → Tastatur → Diktat.',
   'macOS can’t hear it': 'macOS kann sie nicht hören',
-  'The conversation’s to begin with; {key} switches.': 'Zuerst die der Unterhaltung; {key} wechselt.',
+  'The conversation’s to begin with; {key} switches.': 'Zuerst die der Konversation; {key} wechselt.',
   'Recognize speech with': 'Sprache erkennen mit',
   'Whisper’s model': 'Whispers Modell',
   'Accurate, {size}': 'Genau, {size}',
@@ -51,5 +51,5 @@ export default {
   '{n} minute heard': '{n} Minute gehört',
   '{n} minutes heard': '{n} Minuten gehört',
   'Tap to start and stop, or hold while you speak.': 'Tippen zum Starten und Stoppen, oder halten, während du sprichst.',
-  'Your voice goes to your provider only while you dictate, with the names of the people in the conversation.': 'Deine Stimme geht nur beim Diktieren an deinen Anbieter, mit den Namen der Leute in der Unterhaltung.',
+  'Your voice goes to your provider only while you dictate, with the names of the people in the conversation.': 'Deine Stimme geht nur beim Diktieren an deinen Anbieter, mit den Namen der Leute in der Konversation.',
 } satisfies Record<string, string>

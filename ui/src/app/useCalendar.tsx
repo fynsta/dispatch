@@ -22,11 +22,12 @@ import type { Person } from '../../../server/api/person.ts'
 import { bareSubject } from '../../../server/mail/subjects.ts'
 import { defaultCalendar } from '../calendar/eventDrafts'
 import type { Thread } from '../mail/threads'
+import { before } from '../undoing'
 
 export function useCalendar() {
   const { section, showSection } = useView()
-  const { accounts, settings, saveSettings, notify } = useData()
-  const { setOverlay, openSettings } = useScreen()
+  const { accounts, settings, saveSettings, notify, k } = useData()
+  const { setOverlay, openSettings, undoable, cannotUndo } = useScreen()
   const calendarOpen = section === 'calendar'
   const [fetched, setCalendars] = useState<CalendarInfo[]>([])
   const calendarOrder = settings.sidebar.order.calendars
@@ -60,7 +61,10 @@ export function useCalendar() {
   const eventDialogs = useEventActions({
     calendars,
     accounts: accounts ?? [],
-    notify: (text) => notify(text, false, 6 * SECOND_MS),
+    notify: (text, undo) => notify(text, undo, 6 * SECOND_MS),
+    undoable,
+    cannotUndo,
+    palette: k('palette'),
     choose: (commands, placeholder) => setOverlay({ name: 'palette', commands, placeholder }),
   })
   const importEvents = eventDialogs.actions.importEvents
@@ -119,15 +123,32 @@ export function useCalendar() {
     return showDay(link.date ?? new Date(), { mode: link.view ?? undefined })
   }
 
-  const refreshAfter = (change: Promise<unknown>, done?: string) =>
-    change
-      .then(() => refreshCalendars())
-      .then(() => done && notify(done))
-      .catch((e) => notify((e as Error).message))
   const patch = (calendar: CalendarInfo, change: CalendarChange) => call('PATCH /api/calendars/:id', { id: calendar.id }, change)
-  const changeCalendar = (calendar: CalendarInfo, change: CalendarChange, done?: string) => refreshAfter(patch(calendar, change), done)
-  const showCalendars = (among: CalendarInfo[], shown: boolean) => refreshAfter(Promise.all(among.filter((c) => c.hidden === shown).map((c) => patch(c, { hidden: !shown }))))
-  const showCalendar = (calendar: CalendarInfo, shown: boolean) => showCalendars([calendar], shown)
+  const changeCalendar = (calendar: CalendarInfo, change: CalendarChange, done: string) => {
+    const save = (to: CalendarChange) => patch(calendar, to).then(() => refreshCalendars())
+    undoable(save(change), () => save(before({ ...calendar, name: calendar.named ? calendar.name : '' }, change)))
+      .then(() => notify(done, true))
+      .catch((e) => notify((e as Error).message))
+  }
+  function showFollowed(calendar: CalendarInfo) {
+    void undoable(Promise.resolve(calendar), ({ id }) => call('DELETE /api/calendars/:id', { id }).then(() => refreshCalendars()))
+    void refreshCalendars()
+    notify(t('Subscribed to {feed}', { feed: calendar.name }), true)
+  }
+  function showInCalendars(among: CalendarInfo[], isShown: (calendar: CalendarInfo) => boolean, tasksHidden = settings.calendarTasksHidden) {
+    const changing = among.filter((c) => c.hidden === isShown(c))
+    const wereHidden = settings.calendarTasksHidden
+    const sameTasks = tasksHidden.join() === wereHidden.join()
+    if (!changing.length && sameTasks) return
+    const show = (hidden: (calendar: CalendarInfo) => boolean, lists: string[]) => {
+      if (!sameTasks) saveSettings({ calendarTasksHidden: lists })
+      return Promise.all(changing.map((c) => patch(c, { hidden: hidden(c) }))).then(() => refreshCalendars())
+    }
+    undoable(
+      show((c) => !isShown(c), tasksHidden),
+      () => show((c) => c.hidden, wereHidden),
+    ).catch((e) => notify((e as Error).message))
+  }
 
   const calendarCommands = (): Command[] => [
     { id: 'new-event-editor', label: t('New event in the editor…'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
@@ -151,8 +172,8 @@ export function useCalendar() {
     setViewed,
     refreshCalendars,
     changeCalendar,
-    showCalendar,
-    showCalendars,
+    showFollowed,
+    showInCalendars,
     renamed,
     dayShown,
     setDayShown,

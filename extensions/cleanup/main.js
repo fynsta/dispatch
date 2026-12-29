@@ -32,7 +32,7 @@ const WORDS = {
     noAi: 'Clean up mail needs AI. Turn it on in Settings → AI.',
   },
   de: {
-    command: 'Nachrichten aufräumen…',
+    command: 'Nachrichten aufräumen …',
     title: 'Nachrichten aufräumen',
     folders: 'Ordner',
     days: 'Tage',
@@ -42,7 +42,7 @@ const WORDS = {
     count: (n, cost) => `${n.toLocaleString('de')} ${n === 1 ? 'Nachricht' : 'Nachrichten'}${cost}`,
     more: '10.000 Nachrichten oder mehr; wähle weniger Ordner oder Tage',
     about: (dollars) => ` · etwa ${dollars.replace('.', ',')} $`,
-    checking: 'Deine Nachrichten werden geprüft…',
+    checking: 'Deine Nachrichten werden geprüft …',
     review: (n) => `${n} ${n === 1 ? 'Nachricht' : 'Nachrichten'} zum Löschen`,
     trash: (n) => `${n} in den Papierkorb`,
     none: 'Nichts davon passt.',

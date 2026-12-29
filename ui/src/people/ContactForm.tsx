@@ -12,6 +12,8 @@ import { useWork } from '../useWork'
 import { keyOf } from '../keys'
 import { Kbd } from '../components/Kbd'
 import { TextBox } from '../components/TextBox'
+import { AllowAccess } from '../settings/Access'
+import type { Account } from '../../../server/api/accounts.ts'
 import type { PersonInfo } from '../../../server/api/people.ts'
 
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details: ContactDetails }
@@ -29,9 +31,10 @@ export const contactOf = (info: PersonInfo): Start => ({
   details: info.details,
 })
 
-export function ContactForm({ title, contact: { details, ...contact } = NOBODY, onSave, onCancel, children }: {
+export function ContactForm({ title, contact: { details, ...contact } = NOBODY, account, onSave, onCancel, children }: {
   title: string
   contact?: Start
+  account?: Account
   onSave?: (fields: ContactFields) => Promise<void>
   onCancel: () => void
   children?: ReactNode
@@ -39,7 +42,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
   const [fields, setFields] = useState(contact)
   const [draft, setDraft] = useState(() => draftOf(details))
   const [adding, setAdding] = useState('')
-  const { busy, error, setError, run } = useWork()
+  const { busy, error, failure, setError, run } = useWork()
   const set = (change: Partial<typeof fields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
   const typed = addressKey(adding)
   const addresses = !typed || fields.addresses.includes(typed) ? fields.addresses : [...fields.addresses, typed]
@@ -70,7 +73,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
   }
 
   return (
-    <form className="contact-edit" aria-label={title} onSubmit={submit} onKeyDown={onKey} noValidate>
+    <form className="contact-edit" aria-label={title} onSubmit={submit} onChange={() => setError(null)} onKeyDown={onKey} noValidate>
       <header>
         <Avatar person={{ name: fields.name, address: addresses[0] }} large />
         <h2>{title}</h2>
@@ -124,7 +127,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
             placeholder={t('Add an address')}
             aria-label={t('Add an address')}
             spellCheck={false}
-            onChange={(e) => (setAdding(e.target.value), setError(null))}
+            onChange={(e) => setAdding(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && typed && !e.metaKey && !e.ctrlKey && (e.preventDefault(), add())}
           />
           <Action className="small" icon={<Plus size={14} />} label={t('Add')} disabled={!typed} onClick={add} />
@@ -137,6 +140,7 @@ export function ContactForm({ title, contact: { details, ...contact } = NOBODY, 
           {error}
         </p>
       )}
+      {account && failure?.error.access && <AllowAccess account={account} permission={failure.error.permission} onAllowed={submit} />}
       <div className="contact-edit-buttons">
         <button type="submit" className="primary" disabled={busy || !onSave || !addresses.length}>
           {t('Save')} <Kbd keys="⌘↵" />

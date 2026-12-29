@@ -415,6 +415,7 @@ export type TimeWords = {
   dayAfterTomorrow?: string
   yesterday: string
   dayBeforeYesterday?: string
+  workday: string
   last: string
   next: string
   coming: string
@@ -463,6 +464,7 @@ export const TIME_WORDS: Record<'en' | 'de', TimeWords> = {
     today: 'today',
     tomorrow: 'tomorrow|tmrw?',
     yesterday: 'yesterday',
+    workday: 'weekday|workday',
     last: 'last|previous',
     next: 'next',
     coming: 'coming|upcoming',
@@ -510,6 +512,7 @@ export const TIME_WORDS: Record<'en' | 'de', TimeWords> = {
     dayAfterTomorrow: 'übermorgen',
     yesterday: 'gestern',
     dayBeforeYesterday: 'vorgestern',
+    workday: 'werktag|arbeitstag',
     last: 'letzte[mnrs]?|vergangene[mnrs]?|vorige[mnrs]?',
     next: 'nächste[mnrs]?',
     coming: 'kommende[mnrs]?|bevorstehende[mnrs]?|anstehende[mnrs]?',

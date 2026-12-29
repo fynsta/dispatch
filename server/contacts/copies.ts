@@ -1,9 +1,10 @@
 import { findAccount, getAccount } from '../accounts/accounts.ts'
+import type { Account } from '../accounts/accounts.ts'
 import { storedSetting, updateSettings } from '../settings.ts'
 import { t } from '../text/words.ts'
 import { addressKey } from '../text/addresses.ts'
 import * as log from '../log.ts'
-import type { Where } from '../api/people.ts'
+import type { ContactRecord, Where } from '../api/people.ts'
 import { link } from './links.ts'
 import { forget, recordAt, savedContacts, savedRecords } from './saved.ts'
 import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
@@ -32,17 +33,39 @@ const hasContacts = (accountId: string) => {
   return Boolean(account && sourceOf(account))
 }
 
+async function recordOf(address: string) {
+  const from = (await savedContacts()).get(address)?.place
+  return from?.contact ? recordAt(from) : undefined
+}
+
+const fieldsOf = ({ name, organization, title, addresses, labels, details }: ContactRecord): Fields => ({ name, organization: organization ?? '', title: title ?? '', addresses, labels, details })
+
 export async function keepCopy(address: string, accountId: string) {
   address = addressKey(address)
-  const from =(await savedContacts()).get(address)?.place
-  const record = from?.contact ? await recordAt(from) : undefined
-  if (!from || !record) throw new Error(t('{name} isn’t among your saved contacts.', { name: address }))
+  const record = await recordOf(address)
+  if (!record) throw new Error(t('{name} isn’t among your saved contacts.', { name: address }))
   if (!(await copyPlaces(address, record.addresses, [accountId])).length) throw new Error(t('{place} has {name} already.', { place: placeName({ account: accountId }), name: record.name || address }))
   const place = { account: accountId }
   await mayChange(place, { addresses: record.addresses, details: record.details })
-  const { name, organization, title, addresses, labels, details } = record
-  wait({ kind: 'copy', line: lineOf(place), place, from, address, name, organization: organization ?? '', title: title ?? '', addresses, labels, details })
+  wait({ kind: 'copy', line: lineOf(place), place, from: record.place, address, ...fieldsOf(record) })
   told()
+}
+
+export async function copyFromElsewhere(account: Account, address: string): Promise<string | undefined> {
+  const record = await recordOf(address)
+  return record && record.place.account !== account.id ? copyInto(account, record.place, fieldsOf(record)) : undefined
+}
+
+async function copyInto(account: Account, from: Where, fields: Fields) {
+  const source = sourceOf(account)
+  if (!source) throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
+  const contact = await source.save(account, fields)
+  link([from, { account: account.id, contact }])
+  const picture = await contactPicture(from).catch(() => null)
+  if (picture) await source.setPhoto(account, contact, picture).catch((error) => log.warn('contacts: made a copy without its picture', { account: account.id, error }))
+  forget(account.id)
+  log.info('contacts: kept a copy of a contact in another account', { account: account.id })
+  return contact
 }
 
 export function keepApart(address: string, accounts: string[]) {
@@ -53,16 +76,6 @@ export function keepApart(address: string, accounts: string[]) {
 
 doer<CopyAction>('copy', {
   where: (action) => placeName(action.place),
-  async run({ place, from, ...fields }) {
-    const account = getAccount(place.account)
-    const source = sourceOf(account)
-    if (!source) throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
-    const contact = await source.save(account, fields)
-    link([from, { account: account.id, contact }])
-    const picture = await contactPicture(from).catch(() => null)
-    if (picture) await source.setPhoto(account, contact, picture)
-    forget(account.id)
-    log.info('contacts: kept a copy of a contact in another account', { account: account.id })
-  },
+  run: ({ place, from, ...fields }) => copyInto(getAccount(place.account), from, fields),
   refused: (action, error) => say(t('Couldn’t keep a copy of {name} in {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message })),
 })

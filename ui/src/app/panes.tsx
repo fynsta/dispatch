@@ -132,7 +132,7 @@ function sectionPage(scope: AppLayoutScope) {
         group={people.shownGroup}
         onAddPeople={people.addPeople}
         onGroupMenu={people.openGroupMenu}
-        onTakeOut={people.takeOut}
+        onTakeOut={(group, c) => people.takeOut(group, [c])}
         duplicates={people.duplicates}
         onDuplicates={people.findDuplicates}
         vips={scope.data.settings.notifications.vips}

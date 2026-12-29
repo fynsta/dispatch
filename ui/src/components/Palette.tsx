@@ -43,12 +43,14 @@ export function Palette({
   placeholder = t('Type a command or folder…'),
   typed,
   onClose,
+  onChosen = onClose,
 }: {
   commands: Command[]
   initial?: string
   placeholder?: string
   typed?: (text: string) => Command | string | null
   onClose: () => void
+  onChosen?: () => void
 }) {
   const [text, setText] = useState(initial)
   const [chosen, setIndex] = useState(0)
@@ -84,7 +86,7 @@ export function Palette({
     if (!command || !action) return
     if (query && command !== own) remember(palette, query, command.id)
     commandRan(list.current)
-    onClose()
+    onChosen()
     action.run()
   }
 

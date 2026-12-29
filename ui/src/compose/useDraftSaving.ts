@@ -34,11 +34,13 @@ export function useDraftSaving({ initial, draft, latest, forwarding, signatures,
 
   const isEmpty = (d: Draft) => {
     const answering = Boolean(initial.inReplyTo || initial.forwarding || initial.forward)
-    const filledIn = initial.linked ?? (answering ? initial : undefined)
+    const { prefilled } = initial
+    const filledIn = prefilled ?? (answering ? initial : undefined)
     const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || d[field] === filledIn?.[field]
+    const filesGiven = d.attachments.every((file) => prefilled?.files.includes(file.filename))
     const signature = signatureBlockOf(signatures, d)
     const own = (answering ? ownText : withoutSignature)(d.text, signature).trim()
-    return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signature.trim() || !own || own === initial.linked?.text.trim())
+    return given('to') && given('cc') && given('bcc') && given('subject') && filesGiven && (d.text.trim() === signature.trim() || !own || own === prefilled?.text.trim())
   }
 
   useEffect(() => {

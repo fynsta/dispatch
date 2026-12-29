@@ -411,6 +411,7 @@ describe('editing a contact', () => {
 
 describe('Google labels', () => {
   const sent = (path) => requests.filter((r) => r.path === path).map((r) => r.body)
+  const savedNowhereElse = async () => undefined
 
   it('renames one with its etag, and deletes one keeping the contacts in it', async () => {
     googleAllowed.add(google.id)
@@ -440,9 +441,9 @@ describe('Google labels', () => {
   it('puts a contact in, found by address', async () => {
     googleAllowed.add(google.id)
     connections = [[{ resourceName: 'people/anna', emailAddresses: [{ value: 'other@x.de' }] }], [{ resourceName: 'people/ben', emailAddresses: [{ value: 'Ben@x.de' }] }]]
-    await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'ben@x.de', name: 'Ben' } })
+    await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'ben@x.de', name: 'Ben' } }, savedNowhereElse)
     expect(sent('/v1/contactGroups/club/members:modify')).toEqual([{ resourceNamesToAdd: ['people/ben'] }])
-    await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'mara@x.de', name: 'Mara Klein' } })
+    await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'mara@x.de', name: 'Mara Klein' } }, savedNowhereElse)
     expect(sent('/v1/people:createContact')).toEqual([{ names: [{ unstructuredName: 'Mara Klein' }], emailAddresses: [{ value: 'mara@x.de' }] }])
     expect(sent('/v1/contactGroups/club/members:modify').at(-1)).toEqual({ resourceNamesToAdd: ['people/c1'] })
   })
@@ -450,9 +451,9 @@ describe('Google labels', () => {
   it('takes out every contact with an address', async () => {
     googleAllowed.add(google.id)
     connections = [[{ resourceName: 'people/ben', emailAddresses: [{ value: 'ben@x.de' }] }, { resourceName: 'people/ben2', emailAddresses: [{ value: 'BEN@x.de' }] }]]
-    await changeGoogleGroup(google, 'contactGroups/club', { remove: 'ben@x.de' })
+    await changeGoogleGroup(google, 'contactGroups/club', { remove: 'ben@x.de' }, savedNowhereElse)
     expect(sent('/v1/contactGroups/club/members:modify')).toEqual([{ resourceNamesToRemove: ['people/ben', 'people/ben2'] }])
-    await changeGoogleGroup(google, 'contactGroups/club', { remove: 'nobody@x.de' })
+    await changeGoogleGroup(google, 'contactGroups/club', { remove: 'nobody@x.de' }, savedNowhereElse)
     expect(sent('/v1/contactGroups/club/members:modify')).toHaveLength(1)
   })
 })

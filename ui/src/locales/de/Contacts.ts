@@ -8,7 +8,7 @@ export default {
   Directory: 'Verzeichnis',
   'Actions for {name}': 'Aktionen für {name}',
   '{n} person': '{n} Person',
-  'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Accounts und Adressbüchern gespeichert sind',
+  'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Konten und Adressbüchern gespeichert sind',
   'No saved contacts yet.': 'Noch keine gespeicherten Kontakte.',
   'No VIPs yet.': 'Noch keine VIPs.',
   'Manage address books': 'Adressbücher verwalten',

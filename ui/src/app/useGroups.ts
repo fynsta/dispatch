@@ -7,21 +7,24 @@ import { placesFor, type ContactPlace } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { askName, askRename } from './asking'
-import type { Overlay } from './screen'
+import type { Overlay, Screen } from './screen'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { AddressBook, ContactGroup } from '../../../server/api/people.ts'
 import type { Person } from '../../../server/api/person.ts'
+
+type Group = Pick<ContactGroup, 'place' | 'id'>
 
 export function useGroups({
   accounts,
   addressBooks,
   notify,
   setOverlay,
+  undoable,
   k,
-}: {
+}: Pick<Screen, 'undoable'> & {
   accounts: Account[] | null
   addressBooks: AddressBook[]
-  notify: (text: string) => void
+  notify: (text: string, undo?: boolean) => void
   setOverlay: (overlay: Overlay) => void
   k: (id: string) => string | undefined
 }) {
@@ -53,76 +56,74 @@ export function useGroups({
         placeholder: t('Name of the new group…'),
         group: placeName(place),
         label: (name) => named('New group {name}', { name }),
-        onName: (name) => void makeGroup(place, name, people),
+        onName: (name) => makeGroup(place, name, people),
         refused: (name) => (taken(name) ? '' : null),
       }),
     )
   }
 
-  async function makeGroup(place: ContactPlace, name: string, people: Person[]) {
-    try {
-      const { id } = await call('POST /api/groups', { place: placeOf(place), name })
-      for (const p of people) if (p.address) await call('POST /api/groups/members', { place: placeOf(place), id, add: { address: p.address, name: displayName(p) } })
-      notify(people.length ? t('Put {name} in the new group {group}', { name: who(people), group: name }) : t('Made the group {group}', { group: name }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-    groupsChanged()
+  const change = <T,>(changing: Promise<T>, putBack: (changed: T) => Promise<unknown>, done: string) =>
+    void undoable(changing, (changed) => putBack(changed).finally(groupsChanged))
+      .then(() => notify(done, true))
+      .catch((e) => notify((e as Error).message))
+      .finally(groupsChanged)
+
+  async function putAll({ place, id }: Group, people: Person[]) {
+    for (const p of people) if (p.address) await call('POST /api/groups/members', { place, id, add: { address: p.address, name: displayName(p) } })
   }
+
+  async function takeAll({ place, id }: Group, people: Person[]) {
+    for (const p of people) if (p.address) await call('POST /api/groups/members', { place, id, remove: p.address })
+  }
+
+  async function create(place: Group['place'], name: string, people: Person[]): Promise<Group> {
+    const made = { place, id: (await call('POST /api/groups', { place, name })).id }
+    await putAll(made, people)
+    return made
+  }
+
+  const remove = ({ place, id }: Group) => call('DELETE /api/groups', { place, id })
+
+  const makeGroup = (place: ContactPlace, name: string, people: Person[]) =>
+    change(create(placeOf(place), name, people), remove, people.length ? t('Put {name} in the new group {group}', { name: who(people), group: name }) : t('Made the group {group}', { group: name }))
 
   async function addToGroup(people: Person[]) {
     const known = await loadGroups()
     const hasAll = (g: ContactGroup) => people.every((p) => g.members.some((m) => m.address === p.address?.toLowerCase()))
     setOverlay({
       name: 'palette',
-      commands: known.filter((g) => !hasAll(g)).map((g) => ({ id: `group ${g.id}`, label: g.name, group: g.where, run: () => void putIn(g, people) })),
+      commands: known.filter((g) => !hasAll(g)).map((g) => ({ id: `group ${g.id}`, label: g.name, group: g.where, run: () => putIn(g, people) })),
       placeholder: t('Add to group…'),
       typed: (name: string) =>
-        taken(name, known) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: t('Groups'), run: () => choosePlace((place) => void makeGroup(place, name, people)) },
+        taken(name, known) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: t('Groups'), run: () => choosePlace((place) => makeGroup(place, name, people)) },
     })
   }
 
-  async function putIn(group: ContactGroup, people: Person[]) {
+  function putIn(group: ContactGroup, people: Person[]) {
     const fresh = people.filter((p) => p.address && !group.members.some((m) => m.address === p.address!.toLowerCase()))
-    try {
-      for (const p of fresh) await call('POST /api/groups/members', { place: group.place, id: group.id, add: { address: p.address!, name: displayName(p) } })
-      notify(t('Put {name} in {group}', { name: who(fresh), group: group.name }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-    groupsChanged()
+    change(putAll(group, fresh), () => takeAll(group, fresh), t('Put {name} in {group}', { name: who(fresh), group: group.name }))
   }
 
-  async function takeOut(group: ContactGroup, person: Person) {
-    try {
-      await call('POST /api/groups/members', { place: group.place, id: group.id, remove: person.address! })
-      notify(t('Removed {name} from {group}', { name: displayName(person), group: group.name }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-    groupsChanged()
-  }
+  const takeOut = (group: ContactGroup, people: Person[]) =>
+    change(takeAll(group, people), () => putAll(group, people), t('Removed {name} from {group}', { name: who(people), group: group.name }))
 
   function addPeople(group: ContactGroup, known: Person[]) {
     const inIt = new Set(group.members.map((m) => m.address))
     setOverlay({
       name: 'palette',
       placeholder: t('Add people to {group}…', { group: group.name }),
-      commands: known.filter((p) => p.address && !inIt.has(p.address)).map((p) => ({ id: `member ${p.address}`, label: displayName(p), group: p.address!, run: () => void putIn(group, [p]) })),
-      typed: (text: string) => (isAddress(text.trim()) ? { id: 'member-typed', ...named('Add {name}', { name: text.trim() }), group: group.name, run: () => void putIn(group, [{ name: '', address: addressKey(text) }]) } : null),
+      commands: known.filter((p) => p.address && !inIt.has(p.address)).map((p) => ({ id: `member ${p.address}`, label: displayName(p), group: p.address!, run: () => putIn(group, [p]) })),
+      typed: (text: string) => (isAddress(text.trim()) ? { id: 'member-typed', ...named('Add {name}', { name: text.trim() }), group: group.name, run: () => putIn(group, [{ name: '', address: addressKey(text) }]) } : null),
     })
   }
 
   function renameGroup(group: ContactGroup) {
+    const rename = (name: string) => call('PATCH /api/groups', { place: group.place, id: group.id, name })
     askRename(
       setOverlay,
       group.name,
       group.name,
-      (name, done) =>
-        void call('PATCH /api/groups', { place: group.place, id: group.id, name })
-          .then(() => notify(done))
-          .catch((e) => notify((e as Error).message))
-          .finally(groupsChanged),
+      (name, done) => change(rename(name), () => rename(group.name), done),
       (name) => (name === group.name || taken(name, groups ?? [], group) ? '' : null),
     )
   }
@@ -135,11 +136,7 @@ export function useGroups({
       confirm: t('Delete {group}', { group: group.name }),
       cancel: t('Keep'),
       danger: true,
-      run: () =>
-        void call('DELETE /api/groups', { place: group.place, id: group.id })
-          .then(() => notify(t('Deleted the group {group}', { group: group.name })))
-          .catch((e) => notify((e as Error).message))
-          .finally(groupsChanged),
+      run: () => change(remove(group), () => create(group.place, group.name, group.members), t('Deleted the group {group}', { group: group.name })),
     })
   }
 
@@ -160,7 +157,7 @@ export function useGroups({
     return [
       ...(groupPlaces().length ? [{ id: 'person-group', short: t('Add to group…'), long: named('Add {name} to group…', { name }), keys: keyed ? k('people-group') : undefined, run: () => void addToGroup([person]) }] : []),
       ...(inGroup
-        ? [{ id: 'person-ungroup', short: t('Remove from {group}', { group: inGroup.name }), long: named('Remove {name} from {group}', { name, group: inGroup.name }), run: () => void takeOut(inGroup, person) }]
+        ? [{ id: 'person-ungroup', short: t('Remove from {group}', { group: inGroup.name }), long: named('Remove {name} from {group}', { name, group: inGroup.name }), run: () => takeOut(inGroup, [person]) }]
         : []),
     ]
   }

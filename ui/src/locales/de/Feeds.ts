@@ -1,6 +1,7 @@
 export default {
   'Its items go with it.': 'Seine Beiträge werden mit gelöscht.',
   'Their items go with them.': 'Ihre Beiträge werden mit gelöscht.',
+  'You stay subscribed to its feeds.': 'Seine Feeds bleiben abonniert.',
   'Its events go with it.': 'Seine Ereignisse werden mit gelöscht.',
   'Unsubscribe from {n} feeds?': '{n} Feeds abbestellen?',
   'Following the feeds in the file…': 'Feeds aus der Datei werden abonniert …',

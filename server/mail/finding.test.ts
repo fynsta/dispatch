@@ -31,4 +31,9 @@ describe('searchFolders', () => {
     const paths = (await searchFolders(account, 'INBOX', 'invoice in:anywhere')).map((p) => p.path)
     expect(paths).toEqual(expect.arrayContaining(['Trash', 'Shared/anna/Trash', 'Shared/anna/Junk']))
   })
+
+  it('finds nothing in Snoozed before anything was snoozed', async () => {
+    expect(await searchFolders(account, 'INBOX', 'in:snoozed')).toEqual([])
+    await expect(searchFolders(account, 'INBOX', 'in:receipts')).rejects.toThrow('has no folder “receipts”')
+  })
 })

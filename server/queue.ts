@@ -270,7 +270,10 @@ export function standIns() {
   const ids: Map<string, string> = new Map()
   return {
     current: (id: string) => ids.get(id) ?? id,
-    renamed: (from: string, to: string) => void ids.set(from, to),
+    renamed: (from: string, to: string) => {
+      for (const [id, now] of ids) if (now === from) ids.set(id, to)
+      ids.set(from, to)
+    },
     forget: () => ids.clear(),
   }
 }

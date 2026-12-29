@@ -6,6 +6,7 @@ import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend
 import { dragTo, firstShown, onScreen, opensAboveItsRow } from '../../../test/app'
 import { App } from '../App'
 import { byNextBirthday, filterContacts, memberRows } from './contactList'
+import { AI_OFF } from '../../../server/api/ai.ts'
 import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.ts'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -318,6 +319,22 @@ describe('groups', () => {
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 
+  it('puts someone taken out of a group back with Z', async () => {
+    const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    const server = await start({}, [work], (server) => {
+      server.on('GET groups', () => [board, family])
+      server.on('POST groups/members', () => ({ changed: true }))
+    })
+    await openContacts()
+    fireEvent.click(await within(screen.getByRole('navigation', { name: 'People' })).findByRole('button', { name: /^Board/ }))
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Board' }))
+    expect(await screen.findByText('Removed Anna Schmidt from Board')).toBeInTheDocument()
+    press('z')
+    await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', add: { address: 'anna@acme.example', name: 'Anna Schmidt' } }))
+  })
+
   it('edits a group’s members where Google keeps them', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     const server = await start({}, [work], (server) => {
@@ -388,6 +405,18 @@ describe('what can be done with someone', () => {
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from VIPs' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toMatchObject({ notifications: { vips: [] } }))
+  })
+
+  it('takes a VIP back with Z, leaving the others', async () => {
+    const server = await start({ notifications: { vips: ['nora@far.example'] } })
+    const vips = () => server.requests('POST settings').at(-1)?.body.notifications.vips
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('s')
+    await waitFor(() => expect(vips()).toEqual(['nora@far.example', 'anna@acme.example']))
+    press('z')
+    await waitFor(() => expect(vips()).toEqual(['nora@far.example']))
+    expect(await screen.findByText('Undone')).toBeInTheDocument()
   })
 
   it('makes VIPs with S, and lists them under VIPs', async () => {
@@ -495,8 +524,14 @@ describe('saving someone to contacts', () => {
     const name = await screen.findByRole('textbox', { name: 'Name' })
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a3', addresses: ['anna@acme.example'] })
     expect((name as HTMLInputElement).value).toBe('Anna Schmidt')
+    fireEvent.change(name, { target: { value: 'Anna Weber' } })
     fireEvent.keyDown(name, { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(server.requests('PATCH contacts')[0]?.body).toMatchObject({ address: 'anna@acme.example', name: 'Anna Schmidt', addresses: ['anna@acme.example'] }))
+    await waitFor(() => expect(server.requests('PATCH contacts')[0]?.body).toMatchObject({ address: 'anna@acme.example', name: 'Anna Weber', addresses: ['anna@acme.example'] }))
+    expect(await screen.findByText('Saved Anna Weber')).toBeInTheDocument()
+    press('z')
+    await waitFor(() => expect(server.requests('PATCH contacts')[1]?.body).toMatchObject({ address: 'anna@acme.example', name: 'Anna Schmidt' }))
+    press('z')
+    expect(await screen.findByText('That can’t be undone.')).toBeInTheDocument()
   })
 
   it('adds the address to a saved contact from the panel instead', async () => {
@@ -510,6 +545,8 @@ describe('saving someone to contacts', () => {
     fireEvent.click(document.querySelector('.palette-item')!)
     await waitFor(() => expect(server.requests('PATCH contacts')[0]?.body).toMatchObject({ address: 'zoe@quiet.example', addresses: ['zoe@quiet.example', 'anna@acme.example'] }))
     expect(server.requests('POST contacts/save')).toEqual([])
+    press('z')
+    await waitFor(() => expect(server.requests('PATCH contacts')[1]?.body).toMatchObject({ address: 'zoe@quiet.example', addresses: ['zoe@quiet.example'] }))
   })
 
   it('lists the accounts their mail comes to first', async () => {
@@ -563,6 +600,13 @@ describe('saving someone to contacts', () => {
   })
 })
 
+it('asks your mail with ⌘J from People', async () => {
+  await start({ ai: { ...AI_OFF, on: true, provider: 'anthropic', model: 'Sonnet', key: '4f2a', ready: true } })
+  await openContacts()
+  fireEvent.keyDown(document.body, { key: 'j', metaKey: true })
+  expect(await screen.findByRole('dialog', { name: 'Ask your mail' })).toBeInTheDocument()
+})
+
 describe('a new contact', () => {
   const work = { ...account('a3', 'me@work.example'), kind: 'google' as const }
   const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
@@ -600,9 +644,10 @@ describe('a new contact', () => {
     expect(await within(sheet()).findByRole('alert')).toHaveTextContent('lea@vogel.example is among your contacts already.')
   })
 
-  it('asks the account for the permission it lacks', async () => {
-    const server = await start({}, [work])
-    server.on('POST contacts/save', () => {
+  it('asks the account for the permission it lacks, keeping what was typed for another', async () => {
+    const server = await start({}, [work, home])
+    server.on('POST contacts/save', ({ body }) => {
+      if (body.accountId === 'a2') return { saved: true }
       throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google', permission: 'save-contacts' })
     })
     await openContacts()
@@ -610,7 +655,32 @@ describe('a new contact', () => {
     fill('Name', 'Lea Vogel')
     fill('Add an address', 'lea@vogel.example')
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
-    expect(await screen.findByRole('alertdialog', { name: 'Save Lea Vogel to contacts' })).toBeInTheDocument()
+    expect(await within(sheet()).findByRole('button', { name: 'Sign in to Google again' })).toBeInTheDocument()
+    expect(within(sheet()).getByLabelText('Name')).toHaveValue('Lea Vogel')
+    fill('Save to', 'account:a2')
+    expect(within(sheet()).queryByRole('alert')).toBeNull()
+    expect(within(sheet()).queryByRole('button', { name: 'Sign in to Google again' })).toBeNull()
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(server.requests('POST contacts/save')[1]?.body).toMatchObject({ accountId: 'a2', name: 'Lea Vogel', addresses: ['lea@vogel.example'] }))
+  })
+
+  it('saves once the account has allowed it', async () => {
+    const server = await start({}, [work])
+    let allowed = false
+    server.on('POST contacts/save', () => {
+      if (allowed) return { saved: true }
+      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google', permission: 'save-contacts' })
+    })
+    server.on('POST oauth', () => ((allowed = true), { state: 's1', url: '', opened: true }))
+    server.on('GET oauth/s1', () => ({ status: 'done', accountId: 'a3' }))
+    await openContacts()
+    fireEvent.click(document.querySelector('header button.compose')!)
+    fill('Name', 'Lea Vogel')
+    fill('Add an address', 'lea@vogel.example')
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
+    fireEvent.click(await within(sheet()).findByRole('button', { name: 'Sign in to Google again' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New contact' })).toBeNull(), { timeout: 4000 })
+    expect(server.requests('POST contacts/save')[1].body).toMatchObject({ accountId: 'a3', name: 'Lea Vogel' })
   })
 
   it('says where contacts can go when there is nowhere', async () => {

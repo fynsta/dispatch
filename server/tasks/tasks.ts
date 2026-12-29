@@ -12,7 +12,7 @@ import { lists, task } from './reading.ts'
 import { kindOf, listSource, writerFor } from './sources.ts'
 import { tooLong } from './limits.ts'
 import { asKept } from './due.ts'
-import { current, making, reaching, remoteOf, told, unwaitTask, wait } from './waiting.ts'
+import { current, making, reaching, remade, remoteOf, told, unwaitTask, wait } from './waiting.ts'
 import { nextOf } from './when.ts'
 import type { GoneTask, TaskListChange, Task, TaskChange, TaskList, TaskMail, TaskUpload } from '../api/tasks.ts'
 import { phrase } from '../text/i18n.ts'
@@ -66,16 +66,17 @@ function unused(name: string, list?: string) {
   return name
 }
 
-export function order(ids: string[]) {
-  if (!Array.isArray(ids) || !ids.length) throw new Error(t('There is nothing to put in order.'))
+export function order(given: string[]) {
+  if (!Array.isArray(given) || !given.length) throw new Error(t('There is nothing to put in order.'))
+  const ids = given.map((id) => current(String(id)))
   inTransaction(() => {
     let last = (data().prepare('SELECT max(position) AS last FROM positions').get() as { last: number | null }).last ?? 0
     for (const { id } of (data().prepare('SELECT id FROM tasks WHERE id NOT IN (SELECT task FROM positions) ORDER BY created, rowid').all() as Pick<TaskRow, 'id'>[])) {
       data().prepare('INSERT INTO positions (task, position) VALUES (?, ?)').run(id, ++last)
     }
-    const places = (ids.map((id) => (data().prepare('SELECT position FROM positions WHERE task = ?').get(String(id)) as Pick<PositionRow, 'position'> | undefined)?.position) as number[])
+    const places = (ids.map((id) => (data().prepare('SELECT position FROM positions WHERE task = ?').get(id) as Pick<PositionRow, 'position'> | undefined)?.position) as number[])
     if (places.some((p) => p === undefined)) throw new Error(t('That task is no longer there.'))
-    places.sort((a, b) => a - b).forEach((place, i) => data().prepare('UPDATE positions SET position = ? WHERE task = ?').run(place, String(ids[i])))
+    places.sort((a, b) => a - b).forEach((place, i) => data().prepare('UPDATE positions SET position = ? WHERE task = ?').run(place, ids[i]))
   })
   log.info('tasks: put in order', { tasks: ids.length })
   told()
@@ -236,6 +237,7 @@ async function remake(before: TaskRow, fields: Fields) {
   const was = (task(before.id) as Task)
   const made = await make(before.list, { title: was.title, notes: was.notes, due: was.due, remind: was.remind, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
   await removeRows([before])
+  remade(before.id, made)
   return task(made)
 }
 
@@ -311,12 +313,14 @@ async function makeAgain(list: string, item: GoneTask, parent: string | null) {
   const made = await make(list, { title, notes, due, remind, repeat, important, done: Boolean(done), parent }, { mail: item.mail ?? undefined })
   if (item.position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(made, item.position)
   data().prepare('UPDATE tasks SET created = COALESCE(?, created), done = COALESCE(?, done) WHERE id = ?').run(item.created ?? null, done ?? null, made)
+  remade(item.id, made)
   return made
 }
 
 export async function restore(gone: GoneTask[]) {
   const [first, ...steps] = gone
-  const made = await makeAgain(first.list, first, first.parent && task(first.parent) ? first.parent : null)
+  const parent = first.parent && current(first.parent)
+  const made = await makeAgain(first.list, first, parent && task(parent) ? parent : null)
   for (const step of steps) await makeAgain(first.list, step, made)
   for (const upload of first.files ?? []) await attach(made, upload).catch((error) => log.warn('tasks: could not give a file back', { error }))
   told()

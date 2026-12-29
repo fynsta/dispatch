@@ -14,7 +14,7 @@ const link = (name: string) => `https://drive.google.com/file/d/${name}/view`
 function open(accounts: Account[], data: CalendarEventFields | null = null, eventColors: FakeServer['eventColors'] = {}) {
   const server = Object.assign(new FakeServer({ accounts }), { eventColors }).install()
   server.on('POST cloud/upload', ({ body }) => ({ link: link((body as { filename: string }).filename), scope: 'anyone' }))
-  const onSave = vi.fn(async () => {})
+  const onSave = vi.fn(async () => true)
   const event = data && new CalendarEvent(data)
   render(<EventEditor event={event} draft={event ? null : { summary: 'Review' }} calendars={accounts.map((a) => calendar(a.id))} accounts={accounts} onSave={onSave} onClose={() => {}} />)
   return { server, onSave, editor: screen.getByRole('dialog', { name: event ? 'Edit event' : 'New event' }) }
@@ -63,6 +63,32 @@ describe('the time', () => {
     const opened = open([google], review)
     setTime(opened.editor, 'End time', '02:00')
     expect(await changesSaved(opened)).toMatchObject({ end: '2026-11-04T02:00:00.000Z' })
+  })
+
+  it('ends on its own day again once a mistyped end is put right', async () => {
+    const opened = open([google], review)
+    setTime(opened.editor, 'End time', '09:00')
+    setTime(opened.editor, 'End time', '12:00')
+    expect(await changesSaved(opened)).toMatchObject({ end: '2026-11-03T12:00:00.000Z' })
+  })
+
+  it('keeps the end day picked', async () => {
+    const opened = open([google], { ...review, start: '2026-11-14T10:00:00.000Z', end: '2026-11-15T09:00:00.000Z' })
+    setDay(opened.editor, 'End date', 15)
+    setTime(opened.editor, 'End time', '12:00')
+    expect(await changesSaved(opened)).toMatchObject({ end: '2026-11-15T12:00:00.000Z' })
+  })
+
+  it('repeats from once to 999 times', () => {
+    const { editor } = open([google], { ...review, repeats: true, repeat: 'FREQ=DAILY;COUNT=10' })
+    const times = within(editor).getByRole('spinbutton', { name: 'Times' })
+    const leaveWith = (value: string) => (fireEvent.change(times, { target: { value } }), fireEvent.blur(times))
+    leaveWith('-3')
+    expect(times).toHaveValue(1)
+    leaveWith('5000')
+    expect(times).toHaveValue(999)
+    leaveWith('2.6')
+    expect(times).toHaveValue(3)
   })
 
   it('drops the error once the start or a time zone changes', () => {

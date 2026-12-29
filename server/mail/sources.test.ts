@@ -24,6 +24,7 @@ import { gmailAddsUntil } from '../bookings/inMail.ts'
 import * as sync from './sync.ts'
 import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
+import * as outbox from './outbox.ts'
 import { unreadCounts } from '../unread.ts'
 
 vi.mock('imapflow', { spy: true })
@@ -242,6 +243,18 @@ describe('recent mail with attachments, offline', () => {
     cache.copy(account.id, 'INBOX', 'Archive', [{ from: 1, to: -7 }])
     expect(await sourceOf(account.id).message('Archive', -7)).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf' }] })
     expect((await readMessage(account, 'Archive', -7)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
+  })
+
+  it('opens right after a move is undone, before its real UID is known', async () => {
+    updateSettings({ keepOriginals: 0 })
+    host.add('INBOX', { source: ticket('Ticket') })
+    await synced()
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<Ticket@trip.com>' }], { role: 'archive' })
+    await outbox.ready(account.id)
+    const [{ uid }] = await outbox.restore(account, undo)
+    expect(uid).toBeLessThan(0)
+    expect(await sourceOf(account.id).message('INBOX', uid)).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf' }] })
+    expect(await mailMessages.source(account, 'INBOX', uid)).toContain('Subject: Ticket')
   })
 
   it('isn’t kept where Settings → Advanced keeps none', async () => {

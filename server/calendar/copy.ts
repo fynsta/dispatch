@@ -208,7 +208,12 @@ export function fromId(id: unknown): OccurrenceKey | null {
   }
 }
 
-export const { current, renamed } = standIns()
+const ids = standIns()
+export const renamed = ids.renamed
+export function current(id: string) {
+  const name = fromId(id)
+  return name && resourceOf(name.calendar, name.href) ? id : ids.current(id)
+}
 
 export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean; reschedulable?: number | boolean; color?: string | null }) =>
   new Occurrence({

@@ -24,10 +24,11 @@ import { shownInCalendar } from '../tasks/DayTasks'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.ts'
 import type { TaskSuggestion } from '../../../server/api/ai.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
+import { before } from '../undoing'
 
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
-  const { setOverlay, openSettings, remember } = useScreen()
+  const { setOverlay, openSettings, undoable, cannotUndo } = useScreen()
   const { section, showSection } = useView()
   const tasksOpen = section === 'tasks'
   const [place, setPlace] = usePlace('tasks', { mode: 'today', list: null })
@@ -76,7 +77,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     reload: () => refreshTasks(),
     accounts: all,
     notify: (text, undo) => notify(text, undo, 6 * SECOND_MS),
-    remember: (run) => remember({ run }),
+    undoable,
+    cannotUndo,
     onShow: showTask,
   })
   const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: chooseTaskList, openMail: openTaskMail }
@@ -114,7 +116,10 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
       .catch((e) => notify((e as Error).message))
 
   const changeTaskList = (list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color' | 'hidden'>>, done: string) =>
-    refreshAfter(call('PATCH /api/tasks/lists/:id', { id: list.id }, patch), () => notify(done))
+    refreshAfter(
+      undoable(call('PATCH /api/tasks/lists/:id', { id: list.id }, patch), () => call('PATCH /api/tasks/lists/:id', { id: list.id }, before(list, patch)).then(() => refreshTasks())),
+      () => notify(done, true),
+    )
 
   function renameTaskList(list?: TaskList) {
     if (!list) return chooseList(taskData?.lists ?? [], t('Rename task list…'), renameTaskList)
@@ -136,7 +141,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   }
 
   const confirmDeleteTaskList = (list: TaskList) =>
-    refreshAfter(call('DELETE /api/tasks/lists/:id', { id: list.id }), () => notify(t('Deleted {list}', { list: listName(list, all) })))
+    refreshAfter(cannotUndo(call('DELETE /api/tasks/lists/:id', { id: list.id })), () => notify(t('Deleted {list}', { list: listName(list, all) })))
 
   const tasksIn = (list: TaskList) => (taskData?.tasks ?? []).filter((task) => task.list === list.id && !task.isStep()).length
 
@@ -167,8 +172,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
       group: t('Tasks'),
       label: (name) => named('New list {name}', { name }),
       onName: (name) =>
-        void refreshAfter(call('POST /api/tasks/lists', { name }), (list) => {
-          notify(t('Made the list {name}', { name: list.name }))
+        void refreshAfter(undoable(call('POST /api/tasks/lists', { name }), (list) => call('DELETE /api/tasks/lists/:id', { id: list.id }).then(() => refreshTasks())), (list) => {
+          notify(t('Made the list {name}', { name: list.name }), true)
           showMode('lists')
         }),
     })
@@ -194,8 +199,8 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   }
 
   async function moveTasks(tasks: Task[], list: TaskList) {
-    const moved = await Promise.all(tasks.filter((task) => task.list !== list.id).map((task) => taskActions.change(task, { list: list.id })))
-    if (moved.some(Boolean)) notify(t('Moved to {list}', { list: listName(list, all) }))
+    const moving = tasks.filter((task) => task.list !== list.id)
+    if (await taskActions.change(moving, { list: list.id })) notify(t('Moved to {list}', { list: listName(list, all) }), true)
   }
 
   function openLink(link: Extract<AppLink, { action: 'tasks' | 'task' }>) {

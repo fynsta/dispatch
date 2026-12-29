@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dataOf, listExtensions, saveData, scriptOf } from './extensions.ts'
 import { updateSettings } from '../settings.ts'
+import { setLanguage } from '../text/words.ts'
 import { userData } from '../../test/platform.ts'
 
 const own = join(userData, 'extensions')
@@ -13,13 +14,21 @@ function addOwn(id: string, manifest: object, script = true) {
   if (script) writeFileSync(join(own, id, 'main.js'), 'export default () => {}')
 }
 
-afterEach(() => (rmSync(own, { recursive: true, force: true }), updateSettings({ extensions: [] })))
+afterEach(() => (setLanguage('en'), rmSync(own, { recursive: true, force: true }), updateSettings({ extensions: [] })))
 
 describe('extensions', () => {
   it('lists the ones Dispatch comes with, off until turned on', () => {
     expect(listExtensions()).toContainEqual(expect.objectContaining({ id: 'cleanup', bundled: true, on: false }))
     updateSettings({ extensions: ['cleanup'] })
     expect(listExtensions()).toContainEqual(expect.objectContaining({ id: 'cleanup', on: true }))
+  })
+
+  it('names them in the user’s language', () => {
+    addOwn('mine', { id: 'mine', name: 'Mine', description: 'Sorts', de: { name: 'Meine' } })
+    const mine = () => listExtensions().find((e) => e.id === 'mine')
+    expect(mine()).toMatchObject({ name: 'Mine', description: 'Sorts' })
+    setLanguage('de')
+    expect(mine()).toMatchObject({ name: 'Meine', description: 'Sorts' })
   })
 
   it('lets one of the user’s take the place of Dispatch’s with the same ID', () => {

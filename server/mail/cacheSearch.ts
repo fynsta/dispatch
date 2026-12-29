@@ -36,10 +36,12 @@ export function withAddress(accountId: string, address: string, skip: string[] =
 }
 
 function matchingIn(accountId: string, places: Place[], text: string, now: Date, own: string[]) {
+  const notIn = (folder: string) => (column: 'message_id' | 'thread_id'): Condition => ({
+    sql: `coalesce(${column}, '') NOT IN (SELECT ${column} FROM messages WHERE account = ? AND folder = ? AND ${column} IS NOT NULL)`,
+    params: [accountId, folder],
+  })
   const inPlace = ({ path, outOf }: Place): Condition =>
-    outOf
-      ? { sql: "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))", params: [path, accountId, outOf] }
-      : { sql: 'folder = ?', params: [path] }
+    allOf([{ sql: 'folder = ?', params: [path] }, ...(outOf ? (['message_id', 'thread_id'] as const).map(notIn(outOf)) : [])])
   return allOf([{ sql: 'account = ?', params: [accountId] }, anyOf(places.map(inPlace)), matching(text, now, own)])
 }
 

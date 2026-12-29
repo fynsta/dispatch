@@ -1,3 +1,4 @@
+import * as v from 'valibot'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
@@ -8,7 +9,7 @@ import { saveInto, upload } from './saving.ts'
 import { readMessage } from './reading.ts'
 import { formatPerson, peopleIn } from '../text/addresses.ts'
 import { isTime } from '../text/dates.ts'
-import type { Draft, Saved } from '../api/compose.ts'
+import { Draft, type Saved } from '../api/compose.ts'
 import { catchUpTo, expunge } from './changes.ts'
 import { parseHtmlFragment } from '../text/html.ts'
 import { htmlToMarkdown } from '../text/htmlToMarkdown.ts'
@@ -67,6 +68,11 @@ export async function discardDraft(account: MailAccount, { folder, uid, uidvalid
   cache.remove(account.id, folder, [Number(uid)])
 }
 
+const AnsweringHeader = v.pipe(v.string(), v.transform((header) => Buffer.from(header, 'base64').toString()), v.parseJson(), Draft.entries.answering)
+
+// Header lines may be no longer than 998 characters, and are folded only at spaces.
+export const answeringHeader = (answering: Draft['answering']) => Buffer.from(JSON.stringify(answering)).toString('base64').replace(/.{60}/g, '$& ')
+
 export async function draftAt(account: MailAccount, { folder, uid }: { folder: string; uid: number | string }): Promise<Draft> {
   const parsed = await readMessage(account, folder, uid)
   const uidvalidity = cached.folder(account.id, folder)?.uidvalidity
@@ -75,6 +81,7 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
   const elsewhere = draftOfHtml(parsed.html)
   const quote = quoteOf(parsed.html) || elsewhere?.quote
   const header = (name: string) => String(parsed.headers?.get(name) ?? '')
+  const answering = v.safeParse(AnsweringHeader, header('x-dispatch-answering'))
   return {
     accountId: account.id,
     ...(from && from !== account.email && { from }),
@@ -85,7 +92,8 @@ export async function draftAt(account: MailAccount, { folder, uid }: { folder: s
     text: elsewhere ? elsewhere.text : (parsed.text ?? '').replace(/\n$/, ''),
     inReplyTo: parsed.inReplyTo,
     references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
-    ...(header('x-forwarded-message-id') && { forwarding: header('x-forwarded-message-id') }),
+    ...(answering.success && { answering: answering.output }),
+    ...(header('x-forwarded-message-id') && { forwarding: header('x-forwarded-message-id'), forward: true }),
     ...(header('disposition-notification-to') && { receipt: true }),
     ...(isTime(header('x-dispatch-remind')) && { remind: header('x-dispatch-remind') }),
     ...(header('x-dispatch-sign') && { sign: header('x-dispatch-sign') === 'yes' }),

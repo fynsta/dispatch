@@ -5,7 +5,7 @@ import { displayName } from '../../../server/text/addresses.ts'
 import { number, t, tn } from '../i18n'
 import { named } from '../components/Palette'
 import { placesFor, type ContactPlace } from '../people/NewContact'
-import type { ContactFields } from '../people/ContactForm'
+import { contactOf, type ContactFields } from '../people/ContactForm'
 import { addressesOf, hasAddress } from '../people/contactList'
 import { useData } from './data'
 import { useScreen } from './screen'
@@ -33,7 +33,7 @@ export function useContactSaving({
   afterSaving: (address: string) => void
 }) {
   const { accounts, notify } = useData()
-  const { setOverlay, remember } = useScreen()
+  const { setOverlay, remember, undoable, cannotUndo } = useScreen()
   const { everyone: contacts, shownContacts } = list
 
   const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => hasAddress(c, address))?.saved
@@ -51,7 +51,7 @@ export function useContactSaving({
     }))
 
   const saveIn = (place: ContactPlace, fields: Pick<ContactFields, 'name' | 'organization' | 'addresses'> & Partial<ContactFields>) =>
-    call('POST /api/contacts/save', { ...target(place), ...fields })
+    cannotUndo(call('POST /api/contacts/save', { ...target(place), ...fields }))
 
   async function importContactFiles(files: File[]) {
     const places = contactPlaces()
@@ -62,7 +62,7 @@ export function useContactSaving({
 
   async function importInto(place: ContactPlace, files: string[]) {
     try {
-      notify(importedNotice(await call('POST /api/contacts/import', { ...target(place), files }), 'email' in place ? accountName(place) : place.name))
+      notify(importedNotice(await cannotUndo(call('POST /api/contacts/import', { ...target(place), files })),'email' in place ? accountName(place) : place.name))
     } catch (e) {
       if (!askedAccess(e, place, t('Import contacts'), () => void importInto(place, files))) notify((e as Error).message)
     }
@@ -88,15 +88,10 @@ export function useContactSaving({
         run: async () => {
           try {
             const info = await call('GET /api/person', { address: c.address })
-            await call('PATCH /api/contacts', {
-              address: c.address,
-              name: info.name,
-              organization: info.organization ?? '',
-              title: info.title ?? '',
-              addresses: [c.address, ...info.addresses, address],
-              labels: info.labels,
-            })
-            notify(t('{address} is {name}’s now', { address, name: c.name || c.address }))
+            const { name, organization, title, labels, addresses } = contactOf(info)
+            const save = (addresses: string[]) => call('PATCH /api/contacts', { address: c.address, name, organization, title, labels, addresses })
+            await undoable(save([...addresses, address]), () => save(addresses).then(contactsChanged))
+            notify(t('{address} is {name}’s now', { address, name: c.name || c.address }), true)
             list.pickWhenListed(c.address)
             contactsChanged()
           } catch (e) {
@@ -109,7 +104,7 @@ export function useContactSaving({
 
   async function stopSyncing(address: string, name: string) {
     try {
-      await call('POST /api/contacts/unlink', { address })
+      await cannotUndo(call('POST /api/contacts/unlink', { address }))
       notify(t('{name}’s copies are no longer kept in sync', { name: name || address }))
     } catch (e) {
       notify((e as Error).message)
@@ -123,12 +118,7 @@ export function useContactSaving({
 
   async function saveNewContact(fields: ContactFields, place: ContactPlace) {
     const { name, organization, addresses } = fields
-    try {
-      await saveIn(place, fields)
-    } catch (e) {
-      if (askedAccess(e, place, t('Save {name} to contacts', { name: name || addresses[0] }), () => void saveNewContact(fields, place).catch((again) => notify((again as Error).message)))) return
-      throw e
-    }
+    await saveIn(place, fields)
     setOverlay(null)
     saved(place, { name, address: addresses[0], organization }, true)
   }
@@ -177,7 +167,7 @@ export function useContactSaving({
 
   async function keepCopy(address: string, name: string, account: Account) {
     try {
-      await call('POST /api/contacts/copy', { address, accountId: account.id })
+      await cannotUndo(call('POST /api/contacts/copy', { address, accountId: account.id }))
       notify(t('Saved a copy of {name} to {account}’s contacts', { name, account: accountName(account) }))
       askAgain()
     } catch (e) {
@@ -187,7 +177,7 @@ export function useContactSaving({
 
   async function keepApart(address: string, accountIds: string[]) {
     try {
-      await call('POST /api/contacts/keep-apart', { address, accountIds })
+      await cannotUndo(call('POST /api/contacts/keep-apart', { address, accountIds }))
       askAgain()
     } catch (e) {
       notify((e as Error).message)

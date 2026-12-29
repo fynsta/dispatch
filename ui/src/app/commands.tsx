@@ -111,7 +111,7 @@ function planningCommands(scope: CommandsScope): Command[] {
           { id: 'duplicates', label: t('Merge duplicate contacts…'), group: t('People'), run: people.findDuplicates },
         ]
       : []),
-    { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
+    { id: 'address-books', label: t('Manage address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
     ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: askMoveToBcc }] : []),
   ]

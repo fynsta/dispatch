@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, answeringAs, ownAddressesOf, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameInAddress, nameOf, typedRecipients, workDomain } from './addresses.ts'
+import { addressIn, answeringAs, ownAddressesOf, ownBy, displayName, domainOf, entriesEnd, entriesIn, firstNameOf, formatPerson, isAddress, isFreeMail, isRecipient, isRobot, lineWithout, mailtoAddress, messageIdFor, named, nameInAddress, nameOf, personIn, typedRecipients, workDomain } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -158,6 +158,13 @@ describe('someone shown and written', () => {
   it('quotes a name that has an @, a comma or a quote', () => {
     expect(formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })).toBe('"Support@ACME, Inc" <s@acme.com>')
     expect(formatPerson({ name: 'Anna "Ace" Schmidt', address: 'anna@example.com' })).toBe('"Anna \\"Ace\\" Schmidt" <anna@example.com>')
+  })
+
+  it('reads a person back as written', () => {
+    for (const name of ['Anna "Ace" Schmidt', 'Example\\Anna', 'Support@ACME, Inc']) {
+      const person = { name, address: 'anna@example.com' }
+      expect(personIn(formatPerson(person))).toEqual(person)
+    }
   })
 })
 

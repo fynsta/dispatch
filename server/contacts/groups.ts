@@ -6,6 +6,7 @@ import { t } from '../text/words.ts'
 import { forget, googleGroups, labelDeleted } from './saved.ts'
 import type { Where } from '../api/people.ts'
 import { changeGoogleGroup, changeGoogleLabel, newGoogleGroup } from './google.ts'
+import { copyFromElsewhere } from './copies.ts'
 import { lineOf, placeName } from './save-contact.ts'
 import { callOff, current, doer, rewrite, say, told, wait, waitingOf } from './writing.ts'
 import { providerOf } from '../mail/providers.ts'
@@ -109,7 +110,7 @@ doer<MembersAction>('members', {
   async run({ place, group, add, remove }) {
     if (standsIn(group)) throw new Error(t('That group is no longer there.'))
     if (place.book) await addressBooks.changeGroup(place.book, group, { add, remove })
-    else await inGoogle(place, (account) => changeGoogleGroup(account, group, { add, remove }))
+    else await inGoogle(place, (account) => changeGoogleGroup(account, group, { add, remove }, copyFromElsewhere))
   },
   refused: ({ place, add, remove }, error) => say(t('Couldn’t change who is in a group in {place}: {error}', { place: placeName(place), error: error.message }), Boolean(remove && !add)),
 })

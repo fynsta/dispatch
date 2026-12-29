@@ -386,6 +386,10 @@ const InMail = { accountId: v.string(), folder: v.string(), uid: v.number() }
 const Between = { start: v.string(), end: v.string(), uid: v.optional(v.string()) }
 const EventChange = v.partial(EventDraft).entries
 
+/** A deleted event as iCalendar text, which restoring takes back. */
+export const GoneEvent = v.object({ calendar: v.string(), ics: v.string(), reminders: v.nullable(v.array(v.number())) })
+export type GoneEvent = v.InferOutput<typeof GoneEvent>
+
 export const routes = {
   // `calendar` is set when it was answered in the account's calendar rather than by mail; `warning` when the mail went
   // but couldn't be saved to Sent. `tell: false` answers without notifying the organizer.
@@ -430,8 +434,10 @@ export const routes = {
   'POST /api/calendars/:id/import': { body: v.object({ files: v.array(v.string()) }), answer: v.object({ added: v.number(), known: v.number(), failed: v.number() }) },
   // `id` is the occurrence it appears as right away; null when it falls outside the retained time span.
   'POST /api/event': { body: v.object({ ...EventChange, calendar: v.string() }), answer: v.object({ id: v.nullable(v.string()) }) },
-  // `calendar` moves the whole event there, after the change.
-  'PATCH /api/event': { body: v.object({ ...EventChange, id: v.string(), which: v.optional(Which), calendar: v.optional(v.string()) }), answer: nothing },
-  'DELETE /api/event': { body: v.object({ id: v.string(), which: v.optional(Which), done: v.optional(v.boolean()) }), answer: nothing },
+  // `calendar` moves the whole event there, after the change. `id` is the occurrence's after it, null when it is gone.
+  'PATCH /api/event': { body: v.object({ ...EventChange, id: v.string(), which: v.optional(Which), calendar: v.optional(v.string()) }), answer: v.object({ id: v.nullable(v.string()) }) },
+  // `gone` is null when it can't be restored as it was: part of a series, or an event with guests.
+  'DELETE /api/event': { body: v.object({ id: v.string(), which: v.optional(Which), done: v.optional(v.boolean()) }), answer: v.object({ gone: v.nullable(GoneEvent) }) },
+  'POST /api/event/restore': { body: GoneEvent, answer: nothing },
   'POST /api/event/answer': { body: v.object({ id: v.string(), answer: Rsvp, tell: v.optional(v.boolean()), which: v.optional(Answering) }), answer: v.object({ answer: Rsvp }) },
 } satisfies Contracts

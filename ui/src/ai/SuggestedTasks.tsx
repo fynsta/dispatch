@@ -62,7 +62,9 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
       )}
       <div className="write-bar">
         <span className="muted small">
-          {tx('{enter} makes it, linked to this conversation · {tab} changes it first · {esc} closes', { enter: <kbd key="e">↵</kbd>, tab: <kbd key="t">Tab</kbd>, esc: <kbd key="x">Esc</kbd> })}
+          {suggestions?.length
+            ? tx('{enter} makes it, linked to this conversation · {tab} changes it first · {esc} closes', { enter: <kbd key="e">↵</kbd>, tab: <kbd key="t">Tab</kbd>, esc: <kbd key="x">Esc</kbd> })
+            : tx('{key} closes', { key: <kbd key="key">Esc</kbd> })}
         </span>
       </div>
     </section>

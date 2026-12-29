@@ -6,6 +6,7 @@ import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../.
 import { addDays, dayKey, dayOf, daysBetween, hereZone, HOUR_MS, msOf, nextDay } from '../../../server/text/dates.ts'
 import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 import { defaultReminders } from '../../../server/calendar/reminders.ts'
+import { clamp } from '../../../server/numbers.ts'
 import { t } from '../i18n'
 
 export type Fields = {
@@ -87,10 +88,14 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   }
 }
 
+export const MOST_TIMES = 999
+
+export const timesOf = (typed: number) => clamp(Math.round(typed) || 1, 1, MOST_TIMES)
+
 function ruleFrom(fields: Fields) {
   if (fields.repeat === KEPT) return undefined
   if (!fields.repeat) return null
-  return withEnd(fields.repeat, fields.ends === 'on' ? { until: fields.until } : fields.ends === 'after' ? { count: Math.max(1, Math.round(fields.count) || 1) } : null)
+  return withEnd(fields.repeat, fields.ends === 'on' ? { until: fields.until } : fields.ends === 'after' ? { count: timesOf(fields.count) } : null)
 }
 
 export const startsAt = (fields: Fields) => instantIn(fields.startDate, fields.startTime, fields.zone)

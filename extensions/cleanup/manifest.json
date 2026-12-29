@@ -2,5 +2,9 @@
   "id": "cleanup",
   "name": "Clean up mail",
   "version": "1.0.0",
-  "description": "Say in your own words what can go, and AI picks it out of the folders you choose, for you to look over before it goes to Trash."
+  "description": "Say in your own words what can go, and AI picks it out of the folders you choose, for you to look over before it goes to Trash.",
+  "de": {
+    "name": "Nachrichten aufräumen",
+    "description": "Sag in eigenen Worten, was weg kann. KI sucht es aus den Ordnern heraus, die du wählst, und du siehst es durch, bevor es in den Papierkorb kommt."
+  }
 }

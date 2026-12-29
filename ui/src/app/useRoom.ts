@@ -36,7 +36,8 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
   const sidebar = sizeOf('sidebar')
   const sidebarWidth = sidebar > 0 && sidebar < SIZES.sidebar.min ? SIZES.sidebar.standard : sidebar
   const listMax = pane === 'below' ? listHeightRoom : listRoom
-  const tasksMax = measured ? room.width - TASK_DETAIL_WIDTH : undefined
+  const tasksMax = measured ? Math.max(room.width - TASK_DETAIL_WIDTH, room.width / 2) : undefined
+  const tasksWidth = Math.min(sizeOf('tasks'), tasksMax ?? Infinity)
 
   function panels({ besideList, inContacts, dayShown }: { besideList: boolean; inContacts: boolean; dayShown: boolean }) {
     const panelRoom = room.width - (besideList && pane === 'right' ? listWidth : 0)
@@ -49,5 +50,5 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
     }
   }
 
-  return { room, measureRoom, measured, sizeOf, setDragged, sidebarWidth, listWidth, listHeight, listMax, tasksMax, paneFits, sash, hidingSash, panels }
+  return { room, measureRoom, measured, sizeOf, setDragged, sidebarWidth, listWidth, listHeight, listMax, tasksWidth, tasksMax, paneFits, sash, hidingSash, panels }
 }

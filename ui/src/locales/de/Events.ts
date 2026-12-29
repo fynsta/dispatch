@@ -44,7 +44,6 @@ export default {
   'Only {organizer} can move {event}.': 'Nur {organizer} kann {event} verschieben.',
   'The event was not moved': 'Das Ereignis wurde nicht verschoben',
   'Saved {event}': '{event} gespeichert',
-  'The event was not saved': 'Das Ereignis wurde nicht gespeichert',
   'You already said no to {event}. Only {organizer} can delete it.': 'Du hast {event} schon abgesagt. Nur {organizer} kann es löschen.',
   'Decline {event}?': '{event} absagen?',
   'Only {organizer} can delete it. Declining tells them; it stays struck through in your calendar.':

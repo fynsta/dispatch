@@ -18,6 +18,7 @@ import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { CalendarInfo } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
+import { sectionOn } from '../../../server/sections.ts'
 
 export const calendarsSection: SectionEntry = {
   id: 'calendars',
@@ -25,10 +26,10 @@ export const calendarsSection: SectionEntry = {
   icon: CalendarDays,
   find: [
     { label: phrase('Calendar'), also: 'calendars subscriptions ics turn off' },
-    { label: phrase('Hide declined events'), also: 'rejected no invitations' },
-    { label: phrase('Hide done tasks'), also: 'completed finished ticked' },
-    { label: phrase('Second time zone'), also: 'world clock timezone hours' },
-    { label: phrase('Week starts on'), also: 'first day monday sunday saturday' },
+    { label: phrase('Hide declined events'), also: 'rejected no invitations', when: (s) => sectionOn(s, 'calendar') },
+    { label: phrase('Hide done tasks'), also: 'completed finished ticked', when: (s) => sectionOn(s, 'calendar') && sectionOn(s, 'tasks') },
+    { label: phrase('Second time zone'), also: 'world clock timezone hours', when: (s) => sectionOn(s, 'calendar') },
+    { label: phrase('Week starts on'), also: 'first day monday sunday saturday', when: (s) => sectionOn(s, 'calendar') },
   ],
 }
 

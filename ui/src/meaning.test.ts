@@ -59,6 +59,19 @@ describe('rank', () => {
     expect(names(COMMANDS, 'snoozzze')).toEqual([])
   })
 
+  it('puts a whole name with a typo first', () => {
+    const items: Fields[] = [
+      { name: 'Go to date…', group: 'Calendar' },
+      { name: 'Dictation settings' },
+      { name: 'Calendar', group: 'Go to' },
+      { name: 'Settings' },
+      { name: 'Tasks' },
+    ]
+    expect(names(items, 'calender')[0]).toBe('Calendar')
+    expect(names(items, 'setings')[0]).toBe('Settings')
+    expect(names(items, 'taks')).toEqual(['Tasks'])
+  })
+
   it('needs every word to fit', () => {
     expect(names(COMMANDS, 'save pdf')).toEqual(['Save as PDF'])
     expect(names(COMMANDS, 'save zzzz')).toEqual([])

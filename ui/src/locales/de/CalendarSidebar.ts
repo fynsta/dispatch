@@ -2,7 +2,7 @@ export default {
   'Hide {name}': '{name} ausblenden',
   'Show the tasks of {name}': 'Aufgaben von {name} einblenden',
   'Hide the tasks of {name}': 'Aufgaben von {name} ausblenden',
-  'New event in it…': 'Neuer Termin darin …',
+  'New event in it…': 'Neues Ereignis darin …',
   'Show only this': 'Nur dies zeigen',
   'Show all': 'Alle zeigen',
   'Hide all': 'Alle ausblenden',

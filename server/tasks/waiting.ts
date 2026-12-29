@@ -161,6 +161,7 @@ async function replay(list: ListRow, account: TaskAccount, action: Action): Prom
 
 const ids = standIns()
 export const current = ids.current
+export const remade = ids.renamed
 
 function renamed(made: string, listId: string, remote: string) {
   const id = taskIdFor(listId, remote)

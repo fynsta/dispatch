@@ -5,7 +5,7 @@ import { withBookings } from '../calendar/links.ts'
 import { draftOf } from '../calendar/requested.ts'
 import { eventFile } from '../calendar/export.ts'
 import { eventFileName } from '../text/filenames.ts'
-import { importEvents } from '../calendar/importing.ts'
+import { importEvents, restoreEvent } from '../calendar/importing.ts'
 import { freeBusy, timesToPropose } from '../calendar/freebusy.ts'
 import { mapsLink, places } from '../calendar/places.ts'
 import { hideCalendars, showCalendars } from '../allowed.ts'
@@ -150,19 +150,24 @@ export function calendarRoutes(server: Express, { broadcast, openExternal }: Con
     const { id, which, calendar, ...fields } = req.body
     const draft = draftOf(fields)
     if (calendar !== undefined) writing.mayMove(id, calendar)
-    if (Object.keys(draft).length) await writing.change(id, draft, { which })
-    if (calendar !== undefined) await writing.move(id, calendar)
-    res.json({})
+    const changed = Object.keys(draft).length ? await writing.change(id, draft, { which }) : { id }
+    const moved = calendar === undefined ? changed : await writing.move(changed.id ?? id, calendar)
+    res.json({ id: moved.id })
   })
 
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
     const calling = done ? await cancellationOf(id) : null
-    await writing.remove(id, { which })
+    const { gone } = await writing.remove(id, { which })
     if (calling && (await hasDoneFolder(getAccount(calling.accountId), calling.folder))) {
       await moveMail([calling], 'archive')
       broadcast({ type: 'mail', accountId: calling.accountId })
     }
+    res.json({ gone })
+  })
+
+  app.post('/api/event/restore', async (req, res) => {
+    await restoreEvent(req.body)
     res.json({})
   })
 

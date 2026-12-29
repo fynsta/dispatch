@@ -3,9 +3,10 @@ import { FEEDS } from '../../../server/mail/listed.ts'
 import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import type { Looking } from './view'
+import { listKey, type Looking } from './view'
 import { folderPath } from '../../../server/feeds/spanning.ts'
-import { askName, askRename, renamed } from './asking'
+import { askName, askRename } from './asking'
+import type { Listing } from './listing'
 import type { Shared } from './screen'
 import { failed } from '../toast'
 import { markAllRead, markReadCommand } from './markAllRead'
@@ -21,6 +22,8 @@ export function feedActions({
   setOverlay,
   openSettings,
   remember,
+  undoable,
+  cannotUndo,
   folders,
   refreshFolders,
   refreshUnread,
@@ -29,29 +32,38 @@ export function feedActions({
   inFeeds,
   setView,
   show,
-  reload,
+  search,
+  latestView,
+  latest,
   bodies,
 }: Shared &
-  Pick<Looking, 'view' | 'inFeeds' | 'setView' | 'show'> & {
+  Pick<Looking, 'view' | 'inFeeds' | 'setView' | 'show' | 'search' | 'latestView'> &
+  Pick<Listing, 'latest'> & {
     folders: Data['folders']
     refreshFolders: Data['refreshFolders']
     refreshUnread: () => void
     refreshSettings: Data['refreshSettings']
-    reload: () => void
     bodies: Bodies
   }) {
   const feedAt = (path: string) => folders[FEEDS]?.at(path)
   const nameOf = (id: string) => feedAt(id)?.name ?? t('the feed')
 
-  async function changeFeeds<T>(work: () => Promise<T>, then: (result: T) => void = () => {}) {
-    try {
-      const result = await work()
-      await refreshFolders()
-      then(result)
-    } catch (e) {
-      failed(notify)(e)
-    }
+  async function showChanged() {
+    await refreshFolders()
+    refreshUnread()
+    void latest.current.reload()
   }
+
+  const showAndSay = (change: Promise<unknown>, done: string, undo: boolean) =>
+    void change
+      .then(showChanged)
+      .then(() => notify(done, undo))
+      .catch(failed(notify))
+  const changeFeeds = <T>(change: Promise<T>, putBack: (changed: T) => Promise<unknown>, done: string) =>
+    showAndSay(undoable(change, (changed) => putBack(changed).then(showChanged)), done, true)
+  const changeFeedsForGood = (change: Promise<unknown>, done: string) => showAndSay(cannotUndo(change), done, false)
+
+  const patchFeed = (id: string, change: { url?: string; title?: string; folder?: string; articles?: boolean }) => call('PATCH /api/feeds/:id', { id }, change)
 
   function feedMenu(path?: string): Command[] {
     const item = path ? feedAt(path) : undefined
@@ -73,7 +85,7 @@ export function feedActions({
     if (item.role === 'folder')
       return [
         { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
-        { id: 'menu:delete', label: t('Delete'), group: '', danger: true, run: () => deleteFeedFolder(item.name) },
+        { id: 'menu:delete', label: t('Delete…'), group: '', danger: true, run: () => confirmDeleteFolder(item.name) },
       ]
     if (item.role) return []
     return [
@@ -98,7 +110,7 @@ export function feedActions({
       {
         places: [{ accountId: FEEDS, folder: path }],
         name: feed,
-        after: () => (refreshUnread(), inFeeds && reload()),
+        after: () => (refreshUnread(), inFeeds && void latest.current.reload()),
         told: (n) => tn(n, 'Marked {n} item in {feed} read', 'Marked {n} items in {feed} read', { feed }),
       },
     )
@@ -134,52 +146,55 @@ export function feedActions({
   }
 
   function setArticles(feed: Folder, on: boolean) {
-    void changeFeeds(
-      async () => {
-        await call('PATCH /api/feeds/:id', { id: feed.path }, { articles: on })
-        bodies.outdateFeed(feed.path)
-      },
-      () => {
-        if (inFeeds) reload()
-        notify(on ? t('Showing whole articles in {feed}', { feed: feed.name }) : t('Showing only what {feed} sends', { feed: feed.name }))
-      },
-    )
+    const show = (articles: boolean) => patchFeed(feed.path, { articles }).then(() => bodies.outdateFeed(feed.path))
+    changeFeeds(show(on), () => show(!on), on ? t('Showing whole articles in {feed}', { feed: feed.name }) : t('Showing only what {feed} sends', { feed: feed.name }))
   }
+
+  const makeFolder = (name: string) => call('POST /api/feeds/folders', { name })
+  const removeFolder = (name: string) => call('POST /api/feeds/folders/delete', { name })
 
   function newFeedFolder() {
     askName(setOverlay, {
       placeholder: t('Name of the new folder of feeds…'),
       group: t('Folder'),
       label: (name) => named('New folder {name}', { name }),
-      onName: (name) => void changeFeeds(() => call('POST /api/feeds/folders', { name }), (made) => notify(t('Made the folder {name}', { name: made.name }))),
+      onName: (name) => changeFeeds(makeFolder(name), (made) => removeFolder(made.name), t('Made the folder {name}', { name })),
     })
   }
 
-  function renameFeedFolder(from: string) {
-    const rename = async (name: string) => {
-      const made = await call('POST /api/feeds/folders/rename', { from, name })
-      await refreshSettings()
-      return made
-    }
-    askRename(setOverlay, from, t('Folder'), (name) => void changeFeeds(() => rename(name), (made) => followRenamed(from, made.name)))
+  async function renameFolder(from: string, to: string) {
+    const showing = latestView.current === listKey({ account: FEEDS, folder: folderPath(from) }, search)
+    const { name } = await call('POST /api/feeds/folders/rename', { from, name: to })
+    await Promise.all([refreshSettings(), refreshFolders()])
+    if (showing) setView({ account: FEEDS, folder: folderPath(name) })
+    return name
   }
 
-  function followRenamed(from: string, name: string) {
-    refreshUnread()
-    if (inFeeds && view.folder === folderPath(from)) setView({ account: FEEDS, folder: folderPath(name) })
-    notify(renamed(from, name))
+  const renameFeedFolder = (from: string) =>
+    askRename(setOverlay, from, t('Folder'), (to, done) => changeFeeds(renameFolder(from, to), (name) => renameFolder(name, from), done))
+
+  function confirmDeleteFolder(name: string) {
+    setOverlay({
+      name: 'confirm',
+      title: t('Delete {folder}?', { folder: name }),
+      detail: t('You stay subscribed to its feeds.'),
+      confirm: t('Delete {folder}', { folder: name }),
+      danger: true,
+      run: () => deleteFeedFolder(name),
+    })
   }
 
   function deleteFeedFolder(name: string) {
-    void changeFeeds(
-      () => call('POST /api/feeds/folders/delete', { name }),
-      () => (refreshUnread(), notify(t('Deleted {folder}; its feeds are in no folder now', { folder: name }))),
-    )
+    const inIt = (folders[FEEDS]?.all ?? []).filter((f) => f.parent === folderPath(name))
+    const restore = async () => {
+      await makeFolder(name)
+      await Promise.all(inIt.map((feed) => patchFeed(feed.path, { folder: name })))
+    }
+    changeFeeds(removeFolder(name), restore, t('Deleted {folder}; its feeds are in no folder now', { folder: name }))
   }
 
-  function renameFeed(feed: Folder) {
-    askRename(setOverlay, feed.name, t('Feed'), (name, done) => void changeFeeds(() => call('PATCH /api/feeds/:id', { id: feed.path }, { title: name }), () => notify(done)))
-  }
+  const renameFeed = (feed: Folder) =>
+    askRename(setOverlay, feed.name, t('Feed'), (title, done) => changeFeeds(patchFeed(feed.path, { title }), () => patchFeed(feed.path, { title: feed.name }), done))
 
   function changeFeedAddress(feed: Folder) {
     askName(setOverlay, {
@@ -187,15 +202,7 @@ export function feedActions({
       placeholder: t('New address for {feed}…', { feed: feed.name }),
       group: t('Feed'),
       label: (url) => named('Change the address of {feed} to {url}', { feed: feed.name, url }),
-      onName: (url) =>
-        void changeFeeds(
-          () => call('PATCH /api/feeds/:id', { id: feed.path }, { url }),
-          () => {
-            refreshUnread()
-            if (inFeeds) reload()
-            notify(t('Changed the address of {feed}', { feed: feed.name }))
-          },
-        ),
+      onName: (url) => changeFeedsForGood(patchFeed(feed.path, { url }), t('Changed the address of {feed}', { feed: feed.name })),
     })
   }
 
@@ -203,12 +210,10 @@ export function feedActions({
     const feed = feedAt(id)
     const from = feed?.parent ? feedAt(feed.parent)?.name : undefined
     const name = nameOf(id)
-    void changeFeeds(
-      () => call('PATCH /api/feeds/:id', { id }, { folder }),
-      () => {
-        refreshUnread()
-        notify(folder ? t('Moved {feed} to {folder}', { feed: name, folder }) : t('Took {feed} out of {folder}', { feed: name, folder: from ?? t('its folder') }))
-      },
+    changeFeeds(
+      patchFeed(id, { folder }),
+      () => patchFeed(id, { folder: from ?? '' }),
+      folder ? t('Moved {feed} to {folder}', { feed: name, folder }) : t('Took {feed} out of {folder}', { feed: name, folder: from ?? t('its folder') }),
     )
   }
 
@@ -229,7 +234,7 @@ export function feedActions({
     })
   }
 
-  const fetchPlace = (path: string) => void changeFeeds(() => call('POST /api/refresh', { accountId: FEEDS, folder: path }))
+  const fetchPlace = (path: string) => void call('POST /api/refresh', { accountId: FEEDS, folder: path }).then(refreshFolders).catch(failed(notify))
 
   function confirmUnfollow(ids: string[]) {
     if (!ids.length) return
@@ -245,23 +250,19 @@ export function feedActions({
   }
 
   async function showFollowed(feed: Feed) {
+    void undoable(Promise.resolve(feed), () => unsubscribe([feed.id]).then(showChanged))
     await refreshFolders().catch(() => {})
     refreshUnread()
     show({ account: FEEDS, folder: feed.id })
-    notify(t('Subscribed to {feed}', { feed: feed.title }))
+    notify(t('Subscribed to {feed}', { feed: feed.title }), true)
+  }
+
+  async function unsubscribe(ids: string[]) {
+    for (const id of ids) await call('DELETE /api/feeds/:id', { id })
   }
 
   function unfollow(ids: string[]) {
-    const name = nameOf(ids[0])
-    void changeFeeds(
-      async () => {
-        for (const id of ids) await call('DELETE /api/feeds/:id', { id })
-      },
-      () => {
-        refreshUnread()
-        notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: name }))
-      },
-    )
+    changeFeedsForGood(unsubscribe(ids), ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: nameOf(ids[0]) }))
   }
 
   return { feedMenu, commands, moveFeed, showFollowed, confirmUnfollow }

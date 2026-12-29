@@ -64,6 +64,31 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual(['I will come at six.']))
   })
 
+  it('saves no draft of a bug report left as it came', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.settings = { signatures: { a1: 'Me' } }
+    const log = { filename: 'dispatch.log', contentType: 'text/plain', size: 2, content: 'aGk=' }
+    server.on('GET bug-report', () => ({ to: 'bugs@example.com', subject: 'Bug in Dispatch', about: 'Dispatch 1.2.3, macOS 27.1 (arm64)', attachments: [log] }))
+    await start(server)
+    await pickCommand('Report a bug')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Bug in Dispatch'))
+    expect(body().value).toContain('Dispatch 1.2.3')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    await waitFor(() => expect(document.querySelector('.composer')).toBeNull())
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('says where to restart with the palette’s key as it is set', async () => {
+    const server = inbox()
+    server.settings = { keys: { palette: ['⌘P'] } }
+    await start(server)
+    emit({ type: 'update', update: { status: 'ready', version: '1.2.2', next: '1.2.3' } })
+    await toasted('Dispatch 1.2.3 is ready: ⌘P → Restart to update, or it installs when you quit.')
+  })
+
   it('keeps the message being written when a mail link comes', async () => {
     await start()
     press('c')

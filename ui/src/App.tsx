@@ -248,7 +248,7 @@ function Main() {
 
   const side = useSidebar({ absent: lone || !arrived })
 
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, refreshSettings: data.refreshSettings, view, inFeeds, setView, show, reload, bodies })
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, refreshSettings: data.refreshSettings, ...looking, latest: lists.feeds.latest, bodies })
 
   const triage = useTriage({
     open,

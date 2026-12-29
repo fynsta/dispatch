@@ -5,16 +5,17 @@ import { Ask, Confirm, type Answer } from '../components/Confirm'
 import type { Command } from '../components/Palette'
 import { calendarName } from './calendar'
 import { number, t, tn } from '../i18n'
-import { shown } from '../keys'
 import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
-import { calendarCommands, colorCommands, defaultCalendar, NO_CALENDAR, notesOf, remember, writableDefaultFirst, writableOf, type Pending } from './eventDrafts'
+import { calendarCommands, colorCommands, defaultCalendar, noCalendarText, notesOf, remember, writableDefaultFirst, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
 import { answerOf } from './answers'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Booking, CalendarEvent, CalendarInfo, EventColor, EventDraft, Rsvp, Which, Occurrence } from '../../../server/api/calendar.ts'
 import { dayKey, SECOND_MS } from '../../../server/text/dates.ts'
 import { openEvent } from './openEvent'
+import { answerBack, canAnswerBack, canChangeBack, changeBack, eventBefore, hasGuests, restore, unmake, type EventChange } from './eventUndo'
+import type { Undoing } from '../undoing'
 import { phrase } from '../../../server/text/i18n.ts'
 
 type Opened = { event: CalendarEvent; booked: Booking | null }
@@ -23,7 +24,7 @@ export type EventActions = {
   create: (draft?: Partial<EventDraft> & { calendar?: string }, editor?: boolean) => void
   edit: (id: string) => void
   remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
-  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: Rsvp, tell?: boolean) => void
+  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats' | 'answer'>, answer: Rsvp, tell?: boolean) => void
   move: (o: Occurrence, start: Date, end: Date, allDay?: boolean) => Promise<boolean>
   resize: (o: Occurrence, end: Date) => Promise<boolean>
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
@@ -50,21 +51,7 @@ const OFFERED: Partial<Record<keyof typeof ASKS, Which[]>> = {
   declined: ['all', 'one'],
 }
 
-function AskWhich({
-  title,
-  question,
-  offered = ['one', 'following', 'all'],
-  onPick,
-  onCancel,
-  onClose,
-}: {
-  title: string
-  question: string
-  offered?: Which[]
-  onPick: (which: Which) => void
-  onCancel: () => void
-  onClose: () => void
-}) {
+function AskWhich({ title, question, offered = ['one', 'following', 'all'], onPick, onCancel, onClose }: Asking & { onClose: () => void }) {
   const choices: [Which, string, string][] = [
     ['all', t('All events'), 'A'],
     ['following', t('This and following'), 'F'],
@@ -87,11 +74,21 @@ function AskWhich({
 type Dialog =
   | { name: 'quick' }
   | { name: 'editor'; event: CalendarEvent | null; draft: (Partial<EventDraft> & { calendar?: string }) | null; replaces?: CalendarEvent }
-  | { name: 'which'; title: string; question: string; offered?: Which[]; onPick: (which: Which) => void; onCancel: () => void }
   | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
 
-export function useEventActions({ calendars, accounts, notify, choose }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void; choose: (commands: Command[], placeholder: string) => void }) {
+type Asking = { title: string; question: string; offered?: Which[]; onPick: (which: Which) => void; onCancel: () => void }
+
+export function useEventActions({
+  calendars,
+  accounts,
+  notify,
+  choose,
+  palette,
+  undoable,
+  cannotUndo,
+}: Undoing & { calendars: CalendarInfo[]; accounts: Account[]; palette?: string;notify: (text: string, undo?: boolean) => void; choose: (commands: Command[], placeholder: string) => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [asking, setAsking] = useState<Asking | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   useEffect(() => {
     if (!pending?.made) return
@@ -106,11 +103,10 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
   const named = (o: { summary: string }) => t('“{summary}”', { summary: o.summary || t('Untitled event') })
   const failed = (what: string) => (e: unknown) => notify(`${what}: ${(e as Error).message}`)
 
-  const which = <T,>(o: { summary: string; repeats: boolean }, ask: keyof typeof ASKS, act: (which: Which) => T): Promise<T | false> =>
+  const which = <T,>(o: { summary: string; repeats: boolean }, ask: keyof typeof ASKS, act: (which: Which) => Promise<T>): Promise<T | false> =>
     o.repeats
       ? new Promise((resolve) =>
-          setDialog({
-            name: 'which',
+          setAsking({
             title: t(ASKS[ask], { event: named(o) }),
             question: ask === 'repeat' ? '' : t('It repeats.'),
             ...(OFFERED[ask] && { offered: OFFERED[ask] }),
@@ -118,18 +114,34 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
             onCancel: () => resolve(false),
           }),
         )
-      : Promise.resolve(act('all'))
+      : act('all')
 
   const madeIn = (calendar: CalendarInfo, drafts: Partial<EventDraft>[]) => {
     const name = calendarName(calendar, accounts)
     return drafts.length === 1 ? t('Made {event} in {calendar}', { event: named({ summary: drafts[0].summary ?? '' }), calendar: name }) : t('Made {n} events in {calendar}', { n: drafts.length, calendar: name })
   }
-  const make = async (calendar: string, draft: Partial<EventDraft>) => {
-    await call('POST /api/event', { calendar, ...draft })
+  const tellMade = (calendar: string, draft: Partial<EventDraft>, undo: boolean) => {
     setPending((p) => p && { ...p, made: true })
     remember(calendar)
-    const made = calendars.find((c) => c.id === calendar)
-    if (made) notify(madeIn(made, [draft]))
+    const into = calendars.find((c) => c.id === calendar)
+    if (into) notify(madeIn(into, [draft]), undo)
+  }
+  const make = async (calendar: string, draft: Partial<EventDraft>) => {
+    const making = call('POST /api/event', { calendar, ...draft })
+    const undo = !hasGuests(draft)
+    await (undo ? undoable(making, unmake) : cannotUndo(making))
+    tellMade(calendar, draft, undo)
+  }
+  const replace = async (gmailEvent: CalendarEvent, calendar: string, draft: Partial<EventDraft>) => {
+    await cannotUndo(call('POST /api/event', { calendar, ...draft }))
+    tellMade(calendar, draft, false)
+    call('DELETE /api/event', { id: gmailEvent.id, which: 'all' }).catch(failed(t('The event Gmail made was not deleted')))
+  }
+  const change = async (event: CalendarEvent, which: Which, patch: EventChange, done: string) => {
+    const changing = call('PATCH /api/event', { id: event.id, which, ...patch })
+    const undo = canChangeBack(event, patch)
+    await (undo ? undoable(changing, async (now) => changeBack(now, await eventBefore(event, patch))) : cannotUndo(changing))
+    notify(done, undo)
   }
 
   const copyOf = ({ event, booked }: Opened): Partial<EventDraft> & { calendar?: string } => ({
@@ -137,7 +149,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     ...event.draft(booked),
   })
   const importInto = async (calendar: CalendarInfo, files: string[]) => {
-    const { added, known, failed } = await call('POST /api/calendars/:id/import', { id: calendar.id }, { files })
+    const { added, known, failed } = await cannotUndo(call('POST /api/calendars/:id/import', { id: calendar.id }, { files }))
     remember(calendar.id)
     const name = calendarName(calendar, accounts)
     const said = added || !known ? tn(added, 'Added {n} event to {calendar}', 'Added {n} events to {calendar}', { n: number(added), calendar: name }) : t('{calendar} already has these events', { calendar: name })
@@ -154,12 +166,13 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
 
   const retime = (o: Occurrence, ask: 'move' | 'change', time: { start: string; end: string; allDay: boolean }, done: string) =>
     which(o, ask, (w) =>
-      call('PATCH /api/event', { id: o.id, which: w, ...time })
-        .then(() => (notify(done), true))
+      openEvent(o.id)
+        .then((event) => change(event, w, time, done))
+        .then(() => true)
         .catch((e) => (failed(t('The event was not moved'))(e), false)),
-    ).then(Boolean)
+    )
 
-  const noCalendar = () => notify(shown(t(NO_CALENDAR)))
+  const noCalendar = () => notify(noCalendarText(palette))
 
   const actions: EventActions = {
     create: (draft, editor) => {
@@ -190,9 +203,9 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
             })
           }
           const go = (w: Which) =>
-            call('DELETE /api/event', { id: o.id, which: w, done: event.cancelled && !how?.then })
-              .then(() => {
-                notify(t('Deleted {event}', { event: named(event) }))
+            undoable(call('DELETE /api/event', { id: o.id, which: w, done: event.cancelled && !how?.then }), restore)
+              .then(({ gone }) => {
+                notify(t('Deleted {event}', { event: named(event) }), Boolean(gone))
                 how?.then?.()
               })
               .catch(failed(t('The event was not deleted')))
@@ -208,11 +221,14 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         })
         .catch(failed(t('The event could not be opened'))),
     answer: (o, answer, tell = true) =>
-      which(o, answer, (w) =>
-        call('POST /api/event/answer', { id: o.id, answer, tell, which: w === 'one' ? 'one' : 'all' })
-          .then(() => notify(t(answerOf(answer)!.saidTo, { event: named(o) })))
-          .catch(failed(t('The invitation was not answered'))),
-      ),
+      which(o, answer, (w) => {
+        const how = { tell, which: w === 'one' ? w : 'all' } as const
+        const answering = call('POST /api/event/answer', { id: o.id, answer, ...how })
+        const undo = canAnswerBack(o)
+        return (undo ? undoable(answering, () => answerBack(o, how)) : cannotUndo(answering))
+          .then(() => notify(t(answerOf(answer)!.saidTo, { event: named(o) }), undo))
+          .catch(failed(t('The invitation was not answered')))
+      }),
     move: (o, start, end, allDay = false) => {
       const time = allDay ? { start: dayKey(start), end: dayKey(end), allDay } : { start: start.toISOString(), end: end.toISOString(), allDay }
       const when = allDay ? dayText(start, new Date(), { inSentence: true }) : describe(start, new Date(), { inSentence: true })
@@ -236,9 +252,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
             return notify(event.mine ? t('Gmail made {event}, so it can’t be moved.', { event: named(event) }) : t('Only {organizer} can move {event}.', { event: named(event), organizer: organizerOf(event) }))
           choose(
             calendarCommands(writableOf(calendars).filter((c) => c.id !== event.calendar), accounts, (c) =>
-              call('PATCH /api/event', { id, which: 'all', calendar: c.id })
-                .then(() => notify(t('Moved {event} to {calendar}', { event: named(event), calendar: calendarName(c, accounts) })))
-                .catch(failed(t('The event was not moved'))),
+              change(event, 'all', { calendar: c.id }, t('Moved {event} to {calendar}', { event: named(event), calendar: calendarName(c, accounts) })).catch(failed(t('The event was not moved'))),
             ),
             t('Move “{title}” to…', { title: event.summary || t('Untitled event') }),
           )
@@ -251,9 +265,12 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           const offered = await call('GET /api/calendars/:id/colors', { id: event.calendar })
           if (!offered.length) return notify(t('Events in {calendar} can’t have colors of their own.', { calendar: event.calendarName }))
           const recolor = (color: EventColor | null) =>
-            call('PATCH /api/event', { id, which: 'all', color: color && { id: color.id, color: color.color } })
-              .then(() => notify(color ? t('Colored {event} {color}', { event: named(event), color: color.name }) : t('Gave {event} its calendar’s color', { event: named(event) })))
-              .catch(failed(t('The event was not colored')))
+            change(
+              event,
+              'all',
+              { color: color && { id: color.id, color: color.color } },
+              color ? t('Colored {event} {color}', { event: named(event), color: color.name }) : t('Gave {event} its calendar’s color', { event: named(event) }),
+            ).catch(failed(t('The event was not colored')))
           choose(colorCommands(offered, event.calendarName, recolor), t('Color for {event}…', { event: named(event) }))
         })
         .catch(failed(t('The event could not be opened'))),
@@ -273,13 +290,13 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     makeAll: (drafts, account) => {
       const calendar = defaultCalendar(calendars, account)
       if (!calendar) return noCalendar()
-      Promise.all(drafts.map((draft) => call('POST /api/event', { calendar: calendar.id, ...draft })))
-        .then(() => notify(madeIn(calendar, drafts)))
+      undoable(Promise.all(drafts.map((draft) => call('POST /api/event', { calendar: calendar.id, ...draft }))), (made) => Promise.all(made.map(unmake)))
+        .then(() => notify(madeIn(calendar, drafts), true))
         .catch(failed(t('The events were not made')))
     },
   }
 
-  const element =
+  const shownDialog =
     dialog?.name === 'quick' ? (
       <QuickEvent calendars={calendars} accounts={accounts} onMake={make} onEditor={(draft) => setDialog({ name: 'editor', event: null, draft })} onClose={close} />
     ) : dialog?.name === 'editor' ? (
@@ -294,23 +311,29 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           const event = dialog.event
           const replaced = dialog.replaces
           const made = { ...draft, ...(dialog.draft?.mail && { mail: dialog.draft.mail }) }
-          if (replaced) {
-            await make(calendar, made)
-            return void call('DELETE /api/event', { id: replaced.id, which: 'all' }).catch(failed(t('The event Gmail made was not deleted')))
+          if (!event) {
+            await (replaced ? replace(replaced, calendar, made) : make(calendar, made))
+            return true
           }
-          if (!event) return make(calendar, made)
           const changed = { ...patch, ...(calendar !== event.calendar && { calendar }) }
-          if (!Object.keys(changed).length) return
-          const save = (w: Which) => call('PATCH /api/event', { id: event.id, which: w, ...changed }).then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
-          if (event.repeats && Object.keys(patch).length && !changed.calendar) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', (w) => save(w).catch(failed(t('The event was not saved')))))
-          else await save('all')
+          if (!Object.keys(changed).length) return true
+          const save = async (w: Which) => {
+            await change(event, w, changed, t('Saved {event}', { event: named({ summary: draft.summary }) }))
+            return true
+          }
+          return changed.calendar ? save('all') : which(event, 'repeat' in patch ? 'repeat' : 'change', save)
         }}
       />
-    ) : dialog?.name === 'which' ? (
-      <AskWhich title={dialog.title} question={dialog.question} offered={dialog.offered} onPick={dialog.onPick} onCancel={dialog.onCancel} onClose={close} />
     ) : dialog?.name === 'confirm' ? (
       <Confirm title={dialog.title} detail={dialog.detail} confirm={dialog.confirm} cancel={t('Cancel')} danger onConfirm={dialog.onConfirm} onClose={close} />
     ) : null
 
-  return { actions, element, open: dialog !== null, pending, settle }
+  const element = (
+    <>
+      {shownDialog}
+      {asking && <AskWhich {...asking} onClose={() => setAsking(null)} />}
+    </>
+  )
+
+  return { actions, element, open: dialog !== null || asking !== null, pending, settle }
 }

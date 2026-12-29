@@ -58,8 +58,15 @@ describe('signatures', () => {
 
   it('leaves the text alone when the old signature is gone', () => {
     expect(swapSignature('Hello\n\n-- \nEdited', 'Old', 'New')).toBe('Hello\n\n-- \nEdited')
-    expect(swapSignature('Hello', undefined, 'New')).toBe('Hello')
-    expect(swapSignature('\n\nOn Monday, Anna wrote:\n> Hi', undefined, 'New')).toBe(`${signatureBlock('New')}\n\nOn Monday, Anna wrote:\n> Hi`)
+    expect(swapSignature('Hello\n\n-- \nEdited', undefined, 'New')).toBe('Hello\n\n-- \nEdited')
+  })
+
+  it('adds a signature where the old sender had none, above a quote', () => {
+    const quote = '\n\nOn Monday, Anna wrote:\n> Hi'
+    expect(swapSignature('Hello', undefined, 'New')).toBe(`Hello${signatureBlock('New')}`)
+    expect(swapSignature(quote, undefined, 'New')).toBe(`${signatureBlock('New')}${quote}`)
+    expect(swapSignature(`Hello${quote}`, undefined, 'New')).toBe(`Hello${signatureBlock('New')}${quote}`)
+    expect(swapSignature('Hello', undefined, undefined)).toBe('Hello')
   })
 
   it('starts a blank draft with the signature', () => {
@@ -198,7 +205,7 @@ describe('replyDraft', () => {
     expect(draft.references).toBeUndefined()
     expect(draft.text).toBe('\n\n-- \nSig')
     expect(draft.quote).toBe(
-      `<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(m)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><div style="white-space:pre-wrap">Line one\nLine two</div>`,
+      `<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(m)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;<br>Cc: carla@example.com</p><div style="white-space:pre-wrap">Line one\nLine two</div>`,
     )
   })
 
@@ -212,7 +219,7 @@ describe('replyDraft', () => {
   })
 
   it('forwards formatted mail as its HTML under the header', () => {
-    const m = message({ html: '<p>Lunch at <b>noon</b>?</p>' })
+    const m = message({ html: '<p>Lunch at <b>noon</b>?</p>', cc: [] })
     const draft = forwardDraft(m, account)
     expect(draft.text).toBe('')
     expect(draft.quote).toBe(
@@ -358,7 +365,7 @@ describe('forwarding a whole conversation', () => {
     expect(draft.text).toBe('\n\n-- \nSig')
     expect(draft.quote).toBe(
       '<p>---------- Forwarded conversation ----------<br>Subject: Re: Lunch</p>' +
-        `<p>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(first)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><div style="white-space:pre-wrap">Friday?</div><hr>` +
+        `<p>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(first)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;<br>Cc: carla@example.com</p><div style="white-space:pre-wrap">Friday?</div><hr>` +
         `<p>From: Me &lt;me@example.com&gt;<br>Date: ${when(second)}<br>Subject: Re: Lunch<br>To: Anna &lt;anna@example.com&gt;</p><div style="white-space:pre-wrap">Noon works.</div>`,
     )
   })

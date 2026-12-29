@@ -103,7 +103,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('forward', phrase('Forward'), 'F'),
   act('forward-all', phrase('Forward the whole conversation'), '⇧F'),
   actReading('print', phrase('Print'), '⌘P'),
-  act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
+  actAnywhere('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
   actReading('dictate-reply', phrase('Reply by voice'), '⌘D'),
 
   goTo('mail', phrase('Mail'), 'G M'),

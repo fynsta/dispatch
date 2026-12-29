@@ -279,6 +279,17 @@ describe('sign-in', () => {
     expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', code: 'c1' })
   })
 
+  it('tells the window of the account signed in', async () => {
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
+    const stream = await events()
+    await fetch(`${base}/oauth/callback?state=s1&code=c1`)
+    let event
+    do event = await stream.next()
+    while (event.type === 'settings')
+    expect(event).toEqual({ type: 'accounts' })
+    stream.close()
+  })
+
   it('hands on the reason the provider gives for a refusal', async () => {
     await fetch(`${base}/oauth/callback?state=s1&error=invalid_scope&error_description=Not%20allowed`)
     expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', error: 'invalid_scope', error_description: 'Not allowed' })

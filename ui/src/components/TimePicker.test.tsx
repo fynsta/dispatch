@@ -49,6 +49,18 @@ describe('TimePicker', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
+  it('takes a time typed again after ↵', () => {
+    const picked = vi.fn()
+    render(<TimePicker label="Start time" value="09:00" onChange={picked} />)
+    const field = screen.getByRole('combobox')
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: '10:00' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.change(field, { target: { value: '11:00' } })
+    fireEvent.blur(field)
+    expect(picked.mock.calls).toEqual([['10:00'], ['11:00']])
+  })
+
   it('takes a time typed as people type them', () => {
     const picked = vi.fn()
     render(<TimePicker label="End time" value="09:00" onChange={picked} />)

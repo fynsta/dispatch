@@ -18,7 +18,7 @@ import { calendarName, meetingName, ownedEventStyle } from './calendar'
 import { wallOf } from '../dates'
 import { repeatText } from './repeat'
 import { RepeatPicker } from './RepeatPicker'
-import { changes, draftFrom, endsAt, fieldsOf, KEPT, problemWith, rezoned, startingOn, startsAt, type Fields } from './editorFields'
+import { changes, draftFrom, endsAt, fieldsOf, KEPT, MOST_TIMES, problemWith, rezoned, startingOn, startsAt, timesOf, type Fields } from './editorFields'
 import { entriesIn, peopleOnLine } from '../../../server/text/addresses.ts'
 import { notAddresses } from '../people/notAddresses'
 import { colorCommands, defaultCalendar, remember, writableOf } from './eventDrafts'
@@ -67,7 +67,7 @@ export function EventEditor({
   replacing?: boolean
   calendars: CalendarInfo[]
   accounts: Account[]
-  onSave: (calendar: string, draft: EventDraft, patch: Partial<EventDraft>) => Promise<void>
+  onSave: (calendar: string, draft: EventDraft, patch: Partial<EventDraft>) => Promise<boolean>
   onClose: () => void
 }) {
   const writable = writableOf(calendars)
@@ -105,7 +105,7 @@ export function EventEditor({
     if (wrongGuests) return setError(wrongGuests)
     const after = draftFrom(fields)
     run(async () => {
-      await onSave(fields.calendar, after, changes(draftFrom(initial), after))
+      if (!(await onSave(fields.calendar, after, changes(draftFrom(initial), after)))) return title.current?.focus()
       remember(fields.calendar)
       onClose()
     })
@@ -126,8 +126,9 @@ export function EventEditor({
   const shownAsOneDay = !otherDay && fields.endDate === fields.startDate
 
   function setEndTime(endTime: string) {
-    const overnight = shownAsOneDay && endTime < fields.startTime
-    change({ endTime, ...(overnight && { endDate: nextDay(fields.startDate) }) })
+    const endsOvernight = fields.endDate === nextDay(fields.startDate) && fields.endTime < fields.startTime
+    const followsStart = !otherDay && (endsOvernight || fields.endDate === fields.startDate)
+    change({ endTime, ...(followsStart && { endDate: endTime < fields.startTime ? nextDay(fields.startDate) : fields.startDate }) })
   }
 
   function setAllDay(allDay: boolean) {
@@ -199,7 +200,7 @@ export function EventEditor({
                 </span>
               )}
               <span className="event-when-to">–</span>
-              {(fields.allDay || !shownAsOneDay) && <DatePicker label={t('End date')} value={fields.endDate} min={fields.startDate} onChange={(endDate) => change({ endDate })} />}
+              {(fields.allDay || !shownAsOneDay) && <DatePicker label={t('End date')} value={fields.endDate} min={fields.startDate} onChange={(endDate) => (setOtherDay(true), change({ endDate }))} />}
               {!fields.allDay && (
                 <span className="event-when-time">
                   <TimePicker label={t('End time')} value={fields.endTime} onChange={setEndTime} />
@@ -391,7 +392,7 @@ function RepeatField({ fields, onChange, onPick }: FieldProps & { onPick: () => 
           {fields.ends === 'on' && <DatePicker label={t('Last day')} value={fields.until} min={fields.startDate} onChange={(day) => onChange({ until: day })} />}
           {fields.ends === 'after' && (
             <label className="event-repeat-count">
-              <input type="number" aria-label={t('Times')} min={1} max={999} value={fields.count} onChange={(e) => onChange({ count: Number(e.target.value) })} /> {tn(fields.count, 'time', 'times')}
+              <input type="number" aria-label={t('Times')} min={1} max={MOST_TIMES} value={fields.count || ''} onChange={(e) => onChange({ count: Number(e.target.value) })} onBlur={() => onChange({ count: timesOf(fields.count) })} /> {tn(fields.count, 'time', 'times')}
             </label>
           )}
         </>

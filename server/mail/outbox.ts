@@ -464,6 +464,11 @@ export async function ready(accountId: string) {
   if (waits(accountId)) await flush(accountId)
 }
 
+mailMessages.findGivenUids(async (accountId, folder, uid) => {
+  if (uid < 0) await ready(accountId)
+  return uidNow(accountId, folder, uid)
+})
+
 export function watch(accountId: string, path: string) {
   const watcher = { accountId, path, kept: keptFor(accountId), settled: (new Set() as Set<number>) }
   watchers.add(watcher)

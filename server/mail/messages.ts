@@ -11,6 +11,7 @@ import * as cached from './cacheReading.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
 import { isCalendarFile } from './filekinds.ts'
+import { markdownToHtml } from '../text/markdownToHtml.ts'
 import { entity, headerIn, headOf, senderOf, textOfBytes } from '../text/mime.ts'
 import { Incoming } from '../trust/incoming.ts'
 import * as pgp from '../trust/pgp.ts'
@@ -86,7 +87,7 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
       ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(isOwn, m),
       ...withList(m),
-      ...(await shown(m)),
+      ...(await shown(m, flagsOf(m, inDrafts).has('\\Draft'))),
       ...withFiles(filesIn(m.bodyStructure)),
       ...(full && {
         cc: (m.envelope?.cc ?? []).map(fromMail),
@@ -138,11 +139,11 @@ export function zoneIn(headers: string) {
   return zone === '-0000' ? '' : /^[+-]/.test(zone) ? zone : zone && '+0000'
 }
 
-async function shown(m: Fetched) {
+async function shown(m: Fetched, isDraft: boolean) {
   const text = await bodyText(m)
   const subject = m.envelope?.subject ?? ''
   const origin = originOf(text, subject)
-  return { snippet: previewOf(text, '', subject), ...(origin && { origin }) }
+  return { snippet: isDraft ? previewOf('', markdownToHtml(text), subject) : previewOf(text, '', subject), ...(origin && { origin }) }
 }
 
 const nameOf = (part: Part) => part.dispositionParameters?.filename ?? part.parameters?.name
@@ -294,9 +295,9 @@ export function message(account: MailAccount, path: string, uid: number | string
     const flags = message.headers.has('disposition-notification-to') ? await serverFlags(account, path, uid).catch(() => undefined) : undefined
     return Object.assign(message, { kept: true, flags })
   }
-  return keptFirst(account, path, uid, fromCopy, () =>
+  return keptFirst(account, path, uid, fromCopy, (given) =>
     inMailbox(account, path, async (client) => {
-      const fetched = await fetchUid(client, uid, { source: true, flags: true })
+      const fetched = await fetchUid(client, given, { source: true, flags: true })
       if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
       return parsed(account, fetched.source, fetched.flags)
     }),
@@ -347,11 +348,16 @@ async function alternatives(source: Buffer) {
 
 export const partNumberOf = ({ partNr }: Pick<MimeNode, 'partNr'>) => (partNr || []).filter((nr) => typeof nr === 'number').join('.')
 
-async function keptFirst<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
+let givenUid = async (_accountId: string, _path: string, uid: number): Promise<number | null> => uid
+export const findGivenUids = (find: typeof givenUid) => void (givenUid = find)
+
+async function keptFirst<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: (given: number) => Promise<T>): Promise<T> {
   const kept = cacheSources.keptSource(account.id, path, Number(uid))
   if (kept) return fromKept(kept)
-  if (Number(uid) < 0 || reach.isDown(account.id)) throw Object.assign(new Error(t('{account} can’t be reached.', { account: accountName(account) })), { code: 'ENOTFOUND' })
-  return fromServer()
+  const given = reach.isDown(account.id) ? Number(uid) : await givenUid(account.id, path, Number(uid))
+  if (given === null) throw new Error(t('This message is gone; it may have been moved.'))
+  if (given < 0 || reach.isDown(account.id)) throw Object.assign(new Error(t('{account} can’t be reached.', { account: accountName(account) })), { code: 'ENOTFOUND' })
+  return fromServer(given)
 }
 
 const serverFlags = (account: MailAccount, path: string, uid: number | string) =>
@@ -364,8 +370,8 @@ export async function source(account: MailAccount, path: string, uid: number | s
 }
 
 export function original(account: MailAccount, path: string, uid: number | string) {
-  return keptFirst(account, path, uid, (bytes) => bytes, () =>
-    inMailbox(account, path, async (client) => (await fetchUid(client, uid, { source: true }))?.source ?? null),
+  return keptFirst(account, path, uid, (bytes) => bytes, (given) =>
+    inMailbox(account, path, async (client) => (await fetchUid(client, given, { source: true }))?.source ?? null),
   )
 }
 

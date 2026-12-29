@@ -3,7 +3,7 @@ import { useEffect, useReducer } from 'react'
 import { createRoot } from 'react-dom/client'
 import { motionAllowed } from '../appearance'
 import { t } from '../i18n'
-import { keyOf, titled } from '../keys'
+import { keyName, keyOf, titled } from '../keys'
 
 const SPEEDS = [1, 1.5, 2]
 const SKIP = 5
@@ -60,7 +60,7 @@ function VideoControls({ video }: { video: HTMLVideoElement }) {
   const full = box.ownerDocument.fullscreenElement === box
   return (
     <div className="video-player-bar" data-paused={video.paused || undefined}>
-      <button aria-label={video.paused ? t('Play') : t('Pause')} title={titled(video.paused ? t('Play') : t('Pause'), 'Space')} onClick={() => toggle(video)}>
+      <button aria-label={video.paused ? t('Play') : t('Pause')} title={titled(video.paused ? t('Play') : t('Pause'), keyName('Space'))} onClick={() => toggle(video)}>
         {video.paused ? <Play size={16} /> : <Pause size={16} />}
       </button>
       <input

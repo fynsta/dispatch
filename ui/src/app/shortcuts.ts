@@ -1,5 +1,6 @@
 import { actInSection, isSectionsOwn, runPressed, type ActionScope } from './actions'
 import type { AppScope } from './scope'
+import { beneath } from './screen'
 import { below } from '../components/ContextMenu'
 import { offNotice, turnedOffFor } from './sections'
 import { isExtensionShortcut } from '../../../server/keys.ts'
@@ -84,7 +85,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'files':
       return Boolean(openThread && reader.current?.act(id))
     case 'palette':
-      setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
+      setOverlay((o) => (o?.name === 'palette' ? beneath(o) : { name: 'palette', over: o }))
       return true
     case 'compose':
       if (!inFeeds || openThread) break

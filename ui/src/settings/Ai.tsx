@@ -2,19 +2,21 @@ import { Play, Sparkles } from 'lucide-react'
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { locale, number, t, tn, tx } from '../i18n'
-import { shown } from '../keys'
+import { keyOrDash, useKey } from '../keys'
 import { sideStepOf, stepped } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { CardEmpty, Group, Hint, Switch, SwitchToggle } from '../components/Controls'
 import { TextArea, TextBox } from '../components/TextBox'
 import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
-import { Kbd } from '../components/Kbd'
 import { AI_PROVIDERS } from '../../../server/ai/providers.ts'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { AiCatalog, AiChange, AiProvider, AiState } from '../../../server/api/ai.ts'
+import type { ShownSettings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
+
+const aiOn = (settings: ShownSettings) => settings.ai.on
 
 export const aiSection: SectionEntry = {
   id: 'ai',
@@ -22,10 +24,10 @@ export const aiSection: SectionEntry = {
   icon: Sparkles,
   find: [
     { label: phrase('Enable AI features'), also: 'write with ai anthropic openai google ollama key model' },
-    { label: phrase('Provider'), also: 'ai anthropic openai gemini ollama lm studio key model' },
-    { label: phrase('How you write'), also: 'ai style tone voice' },
-    { label: phrase('Accounts AI may read'), also: 'ai privacy mail sent provider left out' },
-    { label: phrase('This month'), also: 'ai cost price tokens usage spend' },
+    { label: phrase('Provider'), also: 'ai anthropic openai gemini ollama lm studio key model', when: aiOn },
+    { label: phrase('How you write'), also: 'ai style tone voice', when: aiOn },
+    { label: phrase('Accounts AI may read'), also: 'ai privacy mail sent provider left out', when: (settings, _, accounts) => aiOn(settings) && accounts.length > 0 },
+    { label: phrase('This month'), also: 'ai cost price tokens usage spend', when: aiOn },
   ],
 }
 
@@ -35,6 +37,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   const { error, run } = useWork()
   const save = (changes: AiChange) => run(async () => onChange(await call('PUT /api/ai', changes)))
   const tabs = useId()
+  const key = useKey()
   const provider = state.provider ? AI_PROVIDERS[state.provider] : null
   const reachable = state.on && !!state.provider && (state.provider === 'other' ? !!state.url : !!state.key)
 
@@ -79,7 +82,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
         <span className="ai-enable-text">
           <strong>{t('Enable AI features')}</strong>
           <span className="muted small">
-            {tx('With your own key. Only what you ask about is sent, when you press {key}.', { key: <Kbd key="key" keys="⌘J" /> })}
+            {tx('With your own key. Only what you ask about is sent, when you press {key}.', { key: <kbd key="key">{keyOrDash(key('ai'))}</kbd> })}
           </span>
         </span>
         <SwitchToggle checked={state.on} onChange={(on) => save({ on })} />
@@ -91,7 +94,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
           </span>
           <span>
             <strong>{t('Take the AI tour')}</strong>
-            <span className="muted small">{shown(t('Where each part of it is, a step at a time. Later, ⌘K → Tour: AI.'))}</span>
+            <span className="muted small">{t('Where each part of it is, a step at a time. Later, {palette} → Tour: AI.', { palette: keyOrDash(key('palette')) })}</span>
           </span>
         </button>
       )}

@@ -208,6 +208,11 @@ describe('pasting', () => {
     expect(pasted('<div>line</div><div><br></div><div>after</div>')).toBe('line\n\nafter')
   })
 
+  it('keeps the lines of preformatted text', () => {
+    expect(pasted('<pre>one\n  two\n\nthree\n</pre><p>after</p>')).toBe('one\n  two\n\nthree\nafter')
+    expect(pasted('<pre><code><span>const a = 1</span>\n<span>return a</span></code></pre>')).toBe('`const a = 1`\n`return a`')
+  })
+
   it('reads Markdown as what it formats', () => {
     const slice = sliceOfMarkdown('**Hi** there\n- a\n')
     expect(md(doc.create(null, slice.content))).toBe('**Hi** there\n- a')

@@ -407,6 +407,10 @@ export class FakeImapFlow extends EventEmitter {
     if (query.uid) return String(query.uid).split(',').some((part) => { const [a, b = a] = part.split(':').map((n) => (n === '*' ? Infinity : Number(n))); return m.uid >= a && m.uid <= b })
     if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
+    if (query.gmraw?.endsWith('-in:inbox')) {
+      const rest = query.gmraw.slice(0, -'-in:inbox'.length).trim()
+      return !this.host.messages('INBOX').some((other) => other.envelope.messageId === m.envelope.messageId) && this.matches(m, rest ? { gmraw: rest } : { all: true })
+    }
     const text = query.text ?? query.gmraw
     const id = query.gmraw?.match(/^rfc822msgid:<?([^>\s]+)>?$/i)?.[1]
     if (id) return (valueOf(fieldsOf(m.source), 'message-id') ?? '').replace(/^<|>$/g, '') === id

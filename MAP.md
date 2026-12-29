@@ -63,6 +63,7 @@ Use these rather than writing another:
 | `server/net/` | Reaching other servers: fetching, DAV, reachability, public-only addresses |
 | `server/extensions/` | Serving extensions to the window |
 | `ui/src/` | The React window; at the top what every part uses (`App.tsx`, `api.ts`, keys, times, files, appearance) |
+| `ui/src/undoing.ts`, `ui/src/calendar/eventUndo.ts` | What Undo puts back: how a change says it can be undone or can't; which changes to events can, and how |
 | `ui/src/app/` | App's hooks, one per part of the screen, the actions behind keys and palette, layout, tours |
 | `ui/src/components/` | Shared pieces: dialogs, menus, the palette, pickers, cards, toolbars, controls |
 | `ui/src/list/` | The entry list every section's list is made of |

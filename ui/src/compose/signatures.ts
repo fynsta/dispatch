@@ -1,3 +1,4 @@
+import { splitTextQuote } from '../../../server/mail/quoting.ts'
 import type { Draft } from '../../../server/api/compose.ts'
 
 export const signatureBlock = (signature?: string) => (signature?.trim() ? `\n\n-- \n${signature.trim()}` : '')
@@ -5,9 +6,15 @@ export const signatureBlock = (signature?: string) => (signature?.trim() ? `\n\n
 export function swapSignature(text: string, before?: string, after?: string) {
   const oldBlock = signatureBlock(before)
   if (!text.trim()) return signatureBlock(after)
-  if (!oldBlock) return text.startsWith('\n\n') ? signatureBlock(after) + text : text
+  if (!oldBlock) return withSignature(text, signatureBlock(after))
   // The replacer function keeps a `$` in the signature from being read as a replacement pattern.
   return text.includes(oldBlock) ? text.replace(oldBlock, () => signatureBlock(after)) : text
+}
+
+function withSignature(text: string, block: string) {
+  const { own, quote } = splitTextQuote(text, '', true) ?? { own: text.trimEnd(), quote: '' }
+  if (!block || /^-- $/m.test(own)) return text
+  return `${own}${block}${quote && `\n\n${quote}`}`
 }
 
 export const signatureOf = (signatures: Record<string, string>, accountId: string, from?: string) =>

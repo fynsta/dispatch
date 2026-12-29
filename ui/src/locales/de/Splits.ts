@@ -2,7 +2,7 @@ export default {
   'Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.':
     'Was diese Suche findet, wandert aus dem Posteingang in einen eigenen Tab. Die Suche bleibt in {palette} und unter Einstellungen → Suchen.',
   Newsletters: 'Newsletter',
-  'Looking in the inbox…': 'Suche im Posteingang…',
+  'Looking in the inbox…': 'Suche im Posteingang …',
   'Nothing in the inbox now': 'Gerade nichts im Posteingang',
   '{n} conversation in the inbox now, {unread} unread': '{n} Konversation gerade im Posteingang, {unread} ungelesen',
   '{n} conversations in the inbox now, {unread} unread': '{n} Konversationen gerade im Posteingang, {unread} ungelesen',

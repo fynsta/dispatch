@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useCalled } from '../useCalled'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { t, tn } from '../i18n'
-import { shown, titled } from '../keys'
+import { keyOrDash, titled, useKey } from '../keys'
 import { system } from '../platform'
 import { Hint, Switch } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
@@ -35,6 +35,7 @@ type SheetProps = {
 }
 
 export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps) {
+  const key = useKey()
   const [name, setName] = useState('')
   const [words, setWords] = useState(start)
   const [loud, setLoud] = useState(false)
@@ -52,7 +53,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
     <Dialog as="form" className="sheet split-sheet" label={t('Split off a search')} onClose={onClose} onSubmit={(e) => (e.preventDefault(), typed && onSplit({ name: name.trim(), query: typed, notify: loud }))}>
       <CloseButton onClick={onClose} />
       <h2>{t('Split off a search')}</h2>
-      <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
+      <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: keyOrDash(key('palette')) })}</p>
       <label className="stacked">
         <span>{t('Name')}</span>
         <TextBox value={name} onChange={(e) => setName(e.target.value)} placeholder={typed || t('Newsletters')} autoFocus={Boolean(start)} />

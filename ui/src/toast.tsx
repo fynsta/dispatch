@@ -77,14 +77,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function ToastLine({ undo, undoKey }: { undo?: () => void; undoKey?: ReactNode }) {
   const shown = useContext(ShownContext)
-  const { clearToast } = useToasting()
   if (!shown) return null
   return (
     <div className={shown.leaving ? 'toast leaving' : 'toast'} role="status">
       {shown.sent && <Send className="toast-plane" size={15} aria-hidden />}
       {shown.text}
       {shown.undo && undo && (
-        <button onClick={() => (clearToast(), undo())}>
+        <button onClick={undo}>
           {t('Undo')} {undoKey}
         </button>
       )}

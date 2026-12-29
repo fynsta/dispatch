@@ -10,7 +10,7 @@ export default {
   'Mail with files': 'Nachrichten mit Dateien',
   'Mail with a task not yet done': 'Nachrichten mit einer offenen Aufgabe',
   'Mail with a file of that name or kind': 'Nachrichten mit einer Datei dieses Namens oder Typs',
-  'Mail with a Gmail label': 'Nachrichten mit einem Gmail-Label',
+  'Mail with a label': 'Nachrichten mit einem Label',
   'Mail bigger than 5M or 500K': 'Nachrichten größer als 5M oder 500K',
   'Mail smaller than 5M or 500K': 'Nachrichten kleiner als 5M oder 500K',
   'Unread mail': 'Ungelesene Nachrichten',

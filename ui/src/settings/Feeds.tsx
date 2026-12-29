@@ -2,6 +2,7 @@ import { Download, Plus, Rss } from 'lucide-react'
 import { call, opmlUrl } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
+import { mac } from '../platform'
 import { useImport } from './useImport'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
@@ -20,7 +21,7 @@ export const feedsSection: SectionEntry = {
     { label: phrase('Feeds'), also: 'rss atom turn on' },
     { label: phrase('List items'), also: 'feeds order sort oldest newest first reverse', when: feedsOn },
     { label: phrase('Clicking an item'), also: 'feeds click open page browser read', when: feedsOn },
-    { label: phrase('Open pages behind Dispatch'), also: 'feeds browser background focus', when: feedsOn },
+    { label: phrase('Open pages behind Dispatch'), also: 'feeds browser background focus', when: (settings, desktop) => feedsOn(settings) && desktop.open && mac },
     { label: phrase('Import OPML'), also: 'feeds export opml subscribe', when: feedsOn },
   ],
 }

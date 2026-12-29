@@ -20,12 +20,12 @@ export const generalSection: SectionEntry = {
   find: [
     { label: phrase('Language'), also: 'english german deutsch' },
     { label: phrase('Mornings start at'), also: 'snooze send later remind tomorrow hour time' },
-    { label: phrase('Mail links'), also: 'default mail app mailto' },
-    { label: phrase('Open Dispatch when you log in'), also: 'login startup autostart' },
-    { label: phrase('Update Dispatch automatically'), also: 'version check for updates' },
-    { label: phrase('Show mail in Spotlight'), also: 'search find mac' },
+    { label: phrase('Mail links'), also: 'default mail app mailto', when: (_, desktop) => desktop.mailApp !== null },
+    { label: phrase('Open Dispatch when you log in'), also: 'login startup autostart', when: (_, desktop) => desktop.login !== null },
+    { label: phrase('Update Dispatch automatically'), also: 'version check for updates', when: (_, desktop) => Boolean(desktop.updates) },
+    { label: phrase('Show mail in Spotlight'), also: 'search find mac', when: (_, desktop) => Boolean(desktop.spotlight) },
     { label: phrase('Number unread'), also: 'badge dock taskbar launcher icon dot' },
-    { label: MENU_BAR_PLACE[system], also: 'tray popover status icon' },
+    { label: MENU_BAR_PLACE[system], also: 'tray popover status icon', when: (_, desktop) => Boolean(desktop.menuBar) },
   ],
 }
 

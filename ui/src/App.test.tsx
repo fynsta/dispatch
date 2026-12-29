@@ -251,7 +251,7 @@ describe('starting', () => {
     expect(await card('People')).toBeInTheDocument()
     go('p')
     expect(await card('No one here yet')).toHaveTextContent('Add an address book')
-    tap('Address books')
+    tap('Manage address books')
     expect(document.querySelector('.tour')).not.toBeNull()
   })
 

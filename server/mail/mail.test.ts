@@ -227,6 +227,21 @@ describe('search', () => {
     ])
   })
 
+  it('leaves conversations still in the inbox out of Gmail’s Done, on every page', async () => {
+    gmail.add('INBOX', { messageId: '<asked@x>', threadId: 't1' })
+    gmail.add('[Gmail]/All Mail', [
+      { subject: 'Done with', messageId: '<done@x>', threadId: 't2', date: day(1) },
+      { messageId: '<asked@x>', threadId: 't1', date: day(2) },
+      { subject: 'Re: Asked', messageId: '<answer@x>', threadId: 't1', date: day(3) },
+      { subject: 'Re: Re: Asked', messageId: '<draft@x>', threadId: 't1', date: day(4) },
+    ])
+    const account = gmailAccount()
+    const first = await finding.searchPage(account, 'INBOX', 'in:done', null, [], 2)
+    expect(first.messages).toEqual([])
+    const second = await finding.searchPage(account, 'INBOX', 'in:done', first.next, [], 2)
+    expect(second).toMatchObject({ messages: [{ subject: 'Done with' }], next: null })
+  })
+
   it('returns the newest 50 matches of a folder', async () => {
     host.add('INBOX', Array.from({ length: 60 }, () => ({ subject: 'Match' })))
     const found = await finding.search(imapAccount(), 'INBOX', 'match')
@@ -1770,6 +1785,13 @@ describe('summaries', () => {
     host.add('INBOX', { body: '<link rel=stylesheet href=https://example.com/font.css>\r\nThe Economist\r\n\r\nWrite to <jo@example.com> or 2 < 3' })
     const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('The Economist Write to <jo@example.com> or 2 < 3')
+  })
+
+  it('previews a draft without its Markdown and pictures', async () => {
+    const body = 'Hi **Ben**,\r\n\r\n- see [the slides](https://example.com/s)\r\n\r\n![shot.png](cid:shot@x)'
+    host.add('INBOX', [{ flags: ['\\Draft'], body }, { flags: ['\\Draft'], body: '![shot.png](cid:shot@x)' }, { body: 'Kept **as sent**' }])
+    const { messages } = await finding.page(imapAccount(), 'INBOX')
+    expect(messages.map((m) => m.snippet)).toEqual(['Hi Ben, * see the slides', '', 'Kept **as sent**'])
   })
 
   it('keeps the preview to 240 characters on one line', async () => {

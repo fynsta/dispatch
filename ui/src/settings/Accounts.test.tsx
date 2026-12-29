@@ -246,6 +246,16 @@ describe('adding the first account', () => {
     expect(screen.getByRole('textbox', { name: 'Your email address' })).toBeInTheDocument()
   })
 
+  it('leaves an error behind on going back', async () => {
+    serve({ 'POST /api/discover': () => ({ status: 500, body: { error: 'No such host.' } }) })
+    const user = userEvent.setup()
+    render(<Accounts accounts={accounts} start={{ name: 'email' }} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    expect(await screen.findByText('No such host.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Back/ }))
+    expect(screen.queryByText('No such host.')).toBeNull()
+  })
+
   it('goes back from the password to the address', async () => {
     serve({ 'POST /api/discover': () => ({ body: found }) })
     const user = userEvent.setup()

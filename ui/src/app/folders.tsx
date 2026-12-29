@@ -5,7 +5,7 @@ import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { folderName, NO_FOLDERS, roleName, viewedFolder } from '../mail/folders'
 import type { Trash } from '../mail/FolderDialogs'
 import { t, tn } from '../i18n'
-import { shown } from '../keys'
+import { keyOrDash } from '../keys'
 import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/view'
 import type { Data } from './data'
@@ -122,7 +122,7 @@ export function folderActions({
     const commands = (accounts ?? []).flatMap((a) =>
       (folders[a.id] ?? NO_FOLDERS).all.filter(fits).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
     )
-    if (!commands.length) return notify(shown(t('No folders of your own yet. Make one with ⌘K → New folder.')))
+    if (!commands.length) return notify(t('No folders of your own yet. Make one with {palette} → New folder.', { palette: keyOrDash(k('palette')) }))
     setOverlay({ name: 'palette', commands, placeholder })
   }
 

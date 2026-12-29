@@ -50,8 +50,8 @@
 
 .week-head {
   flex: none;
-  /* Only a box that can scroll keeps a scrollbar's gutter. */
-  overflow: hidden;
+  max-height: 40%;
+  overflow: hidden auto;
   border-bottom: 1px solid var(--line);
 }
 
@@ -71,6 +71,7 @@
 .week-day-date {
   display: inline-grid;
   place-items: center;
+  min-width: 26px;
   height: 24px;
   margin-left: var(--s1);
   padding: 0 4px;
@@ -80,7 +81,6 @@
 }
 
 .week-day.today .week-day-date {
-  min-width: 24px;
   background: var(--accent);
   color: var(--accent-fg);
 }

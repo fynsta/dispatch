@@ -4,7 +4,7 @@ import { serverCursor } from './cursors.ts'
 import { t } from '../text/words.ts'
 import { accountName } from '../accounts/names.ts'
 import { folderFor, knownFolders } from './folders.ts'
-import { deletesForGood } from './foldernames.ts'
+import { deletesForGood, ROLE_NAMES } from './foldernames.ts'
 import { fetchUid, imap, inMailbox, opened, pack, type MailAccount } from './imap.ts'
 import * as cached from './cacheReading.ts'
 import * as cachePages from './cachePages.ts'
@@ -64,12 +64,13 @@ export async function searchPage(account: MailAccount, path: string, query: stri
   const { text } = scope(query)
   const below = serverCursor.read(at)
   const pages = []
-  for (const { path: folder, also } of await searchFolders(account, path, query)) {
+  for (const { path: folder, also, outOf } of await searchFolders(account, path, query)) {
     if (below && !(folder in below)) continue
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
     const now = new Date()
     const page = await findIn(account, folder, gmail ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, now, own), below?.[folder], most)
-    pages.push({ folder, ...page, messages: gmail ? page.messages : page.messages.filter((m) => withinDates(text, new Date(m.date), now)) })
+    const elsewhere = outOf ? await threadsIn(account, outOf, page.messages) : null
+    pages.push({ folder, ...page, messages: page.messages.filter((m) => !elsewhere?.has(m.threadId) && (gmail || withinDates(text, new Date(m.date), now))) })
   }
   const newest = (a: Listed, b: Listed) => b.date.localeCompare(a.date) || b.uid - a.uid
   const all = pages.flatMap((p) => p.messages)
@@ -79,13 +80,13 @@ export async function searchPage(account: MailAccount, path: string, query: stri
   const shown: Listed[] = []
   const next: Record<string, number | null> = {}
   let left = 0
-  for (const { folder, messages, left: unfetched } of pages) {
+  for (const { folder, messages, left: unfetched, lowest } of pages) {
     const run = messages.toSorted((a, b) => b.uid - a.uid)
     const upTo = run.findIndex((m) => !taken.has(m))
     const these = upTo === -1 ? run : run.slice(0, upTo)
     shown.push(...these)
     const rest = unfetched + run.length - these.length
-    if (rest) (next[folder] = these.length ? these[these.length - 1].uid : (below?.[folder] ?? null)), (left += rest)
+    if (rest) (next[folder] = upTo === -1 ? lowest : (these.at(-1)?.uid ?? below?.[folder] ?? null)), (left += rest)
   }
   const messages = oncePerMessage(shown, (m) => m.messageId).sort(newest)
   return { messages, next: left ? serverCursor.write(next) : null, left }
@@ -105,6 +106,7 @@ export async function searchFolders(account: MailAccount, path: string, query: s
     if (gmail && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
     if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
     const folder = named(place)
+    if (!folder && Object.hasOwn(ROLE_NAMES, place)) return []
     if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: accountName(account), folder: place }))
     return [{ path: folder.path }]
   })
@@ -140,6 +142,16 @@ function findIn(account: MailAccount, folder: string, query: SearchObject, below
     const these = uids.slice(-most)
     const messages = these.length ? await summaries(account, folder, await client.fetchAll(pack(these), SUMMARY, { uid: true })) : []
     return { messages, left: uids.length - these.length, lowest: these[0] ?? null }
+  })
+}
+
+function threadsIn(account: MailAccount, folder: string, messages: Listed[]) {
+  const query = anyOf([...new Set(messages.map((m) => m.threadId))].flatMap((threadId) => (threadId ? [{ threadId }] : [])))
+  if (!query) return null
+  return inMailbox(account, folder, async (client) => {
+    const uids = (await client.search(query, { uid: true })) || []
+    const found = uids.length ? await client.fetchAll(pack(uids), { uid: true, threadId: true }, { uid: true }) : []
+    return new Set<string | null | undefined>(found.flatMap((m) => m.threadId ?? []))
   })
 }
 

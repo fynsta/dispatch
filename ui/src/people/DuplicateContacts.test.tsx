@@ -42,14 +42,25 @@ describe('merging duplicate contacts', () => {
     expect(fates()).toEqual(['Kept', 'Merged in and deleted', 'Merged in and deleted'])
     key('ArrowDown')
     expect(kept()).toBe('Anna')
-    key('ArrowDown')
     key(' ')
-    key('ArrowUp')
     expect(fates()).toEqual(['Merged in and deleted', 'Kept', 'Left as it is'])
     key('Enter')
     await waitFor(() => expect(server.requests('POST contacts/merge')).toHaveLength(1))
     expect(server.requests('POST contacts/merge')[0].body).toEqual({ keep: 'c2', merge: ['c1'] })
     await waitFor(() => expect(onMerged).toHaveBeenCalledWith('Anna Weber', 'merge-1'))
+  })
+
+  it('leaves the other of two out with Space, and takes it back in', async () => {
+    setup([ben])
+    await screen.findByText('1 person saved more than once')
+    expect(screen.getByRole('checkbox')).toHaveAttribute('title', 'Leave this one out  Space')
+    key(' ')
+    expect(fates()).toEqual(['Kept', 'Left as it is'])
+    key(' ')
+    expect(fates()).toEqual(['Kept', 'Merged in and deleted'])
+    key('ArrowDown')
+    key(' ')
+    expect(fates()).toEqual(['Left as it is', 'Kept'])
   })
 
   it('takes a key pressed the moment the copies show', async () => {

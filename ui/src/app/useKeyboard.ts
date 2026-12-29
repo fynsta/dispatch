@@ -18,7 +18,7 @@ const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [rol
 export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people }: UseKeyboardScope) {
   const { openThread, checked, setChecked, selectedLeftAt } = useList()
   const { keymap, accounts } = useData()
-  const { overlay, setOverlay } = useScreen()
+  const { overlay, closeOverlay } = useScreen()
   const { section } = useView()
   const { calendarView } = calendar
   const { tasksView } = tasks
@@ -49,7 +49,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       return
     }
     if (overlay || calendar.dialogs.open || tasks.dialogs.open) {
-      if (e.key === 'Escape' || (found === 'shortcuts' && overlay?.name === 'shortcuts')) setOverlay(null)
+      if (e.key === 'Escape' || (found === 'shortcuts' && overlay?.name === 'shortcuts')) closeOverlay()
       return
     }
     if (typing && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return

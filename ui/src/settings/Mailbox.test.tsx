@@ -139,7 +139,7 @@ describe('FiltersSheet', () => {
     const onNew = vi.fn()
     render(<FiltersSheet accounts={[gmail, imap]} folders={{}} onNew={onNew} onClose={() => {}} />)
     await screen.findAllByText('No filters yet.')
-    await userEvent.setup().click(screen.getAllByRole('button', { name: 'Add filter' })[1])
+    await userEvent.setup().click(screen.getAllByRole('button', { name: 'Add filter…' })[1])
     expect(onNew).toHaveBeenCalledWith(imap)
   })
 })

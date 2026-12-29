@@ -694,7 +694,7 @@ describe('feeds', () => {
     await waitFor(() => expect(title()).toBe('Reading'))
 
     fireEvent.contextMenu(feedRow('Reading'))
-    expect(menuItems()).toEqual(['Mark all read', 'Fetch now', 'Rename…', 'Delete'])
+    expect(menuItems()).toEqual(['Mark all read', 'Fetch now', 'Rename…', 'Delete…'])
     fireEvent.click(menuItem('Fetch now'))
     await waitFor(() => expect(server.requests('POST refresh')[0]?.body).toEqual({ accountId: 'feeds', folder: 'folder:Reading' }))
     chooseInMenuOf('Reading', 'Rename…')
@@ -704,10 +704,89 @@ describe('feeds', () => {
     expect(server.requests('POST feeds/folders/rename')[0].body).toEqual({ from: 'Reading', name: 'Later' })
     await waitFor(() => expect(title()).toBe('Later'))
 
-    chooseInMenuOf('Later', 'Delete')
+    chooseInMenuOf('Later', 'Delete…')
+    const asked = screen.getByRole('alertdialog', { name: 'Delete Later?' })
+    expect(server.requests('POST feeds/folders/delete')).toHaveLength(0)
+    fireEvent.click(within(asked).getByRole('button', { name: /^Delete Later/ }))
     await toasted('Deleted Later; its feeds are in no folder now')
     expect(server.requests('POST feeds/folders/delete')[0].body).toEqual({ name: 'Later' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
+  })
+
+  it('takes back with Z what was changed about feeds and their folders', async () => {
+    const server = withFeed()
+    server.feeds[0].folder = 'Reading'
+    await start(server)
+    openFeed('Reading')
+    await waitFor(() => expect(title()).toBe('Reading'))
+    const undone = async () => {
+      press('z')
+      await toasted('Undone')
+    }
+    const before = feedItems()
+
+    chooseInMenuOf('Reading', 'Rename…')
+    answerPalette('New name for Reading…', 'Later')
+    await toasted('Renamed Reading to Later')
+    await waitFor(() => expect(title()).toBe('Later'))
+    await undone()
+    await waitFor(() => expect(title()).toBe('Reading'))
+
+    chooseInMenuOf('Reading', 'Delete…')
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Delete Reading/ }))
+    await toasted('Deleted Reading; its feeds are in no folder now')
+    await undone()
+    expect(feedItems()).toEqual(before)
+
+    chooseInMenuOf('A Blog', 'Rename…')
+    answerPalette('New name for A Blog…', 'The Blog')
+    await toasted('Renamed A Blog to The Blog')
+    await undone()
+    expect(feedItems()).toEqual(before)
+
+    chooseInMenuOf('A Blog', 'Move to folder…')
+    fireEvent.click(palette().getByText('Out of', { exact: false }))
+    await toasted('Took A Blog out of Reading')
+    await undone()
+    expect(feedItems()).toEqual(before)
+  })
+
+  it('says a new address can’t be undone', async () => {
+    const server = withFeed()
+    await start(server)
+    await waitFor(() => expect(feedItems()).toContain('A Blog1'))
+    chooseInMenuOf('A Blog', 'Change address…')
+    answerPalette('New address for A Blog…', 'https://blog.example/best.xml')
+    await toasted('Changed the address of A Blog')
+    press('z')
+    await toasted('That can’t be undone.')
+    expect(server.requests('PATCH feeds/f1')).toHaveLength(1)
+  })
+
+  it('says unsubscribing can’t be undone, rather than undoing what came before', async () => {
+    const server = withFeed()
+    await start(server)
+    await waitFor(() => expect(feedItems()).toContain('A Blog1'))
+    chooseInMenuOf('A Blog', 'Rename…')
+    answerPalette('New name for A Blog…', 'The Blog')
+    await toasted('Renamed A Blog to The Blog')
+    await waitFor(() => expect(feedItems()).toContain('The Blog1'))
+    chooseInMenuOf('The Blog', 'Unsubscribe…')
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Unsubscribe/ }))
+    await toasted('Unsubscribed from The Blog')
+    press('z')
+    await toasted('That can’t be undone.')
+    expect(server.requests('PATCH feeds/f1')).toHaveLength(1)
+  })
+
+  it('names a renamed feed in its open list', async () => {
+    const server = await start(withFeed())
+    await openBlog()
+    for (const item of server.mail) if (item.feed === 'f1') item.from = { ...blog, name: 'Letters' }
+    chooseInMenuOf('A Blog', 'Rename…')
+    answerPalette('New name for A Blog…', 'Letters')
+    await toasted('Renamed A Blog to Letters')
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('Letters'))
   })
 
   it('shows a feed’s whole articles or only what it sends', async () => {

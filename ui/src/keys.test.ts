@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { clashes, shortcutFor, SHORTCUTS } from '../../server/keys.ts'
-import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown } from './keys'
+import { setLanguage } from './i18n'
+import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, keyOrDash, refused, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
 
@@ -160,6 +161,13 @@ describe('off the Mac', () => {
     expect(shown('No folders yet; ⌘K → New folder makes one.', 'linux')).toBe('No folders yet; Ctrl+K → New folder makes one.')
     expect(shown('G I', 'windows')).toBe('G I')
     expect(shown('⌘K', 'mac')).toBe('⌘K')
+  })
+
+  it('names a key in the app’s language, or shows a dash for none', () => {
+    setLanguage('de')
+    expect(keyOrDash('⇧Space')).toBe('⇧Leertaste')
+    expect(keyOrDash(undefined)).toBe('–')
+    setLanguage('en')
   })
 
   it('hides the sidebar with Ctrl+Shift+S, and refuses Alt+F4', async () => {

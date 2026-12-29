@@ -4,7 +4,7 @@ import { ServerEvent } from '../../../server/events.ts'
 import { events, mailtoAsked } from '../api'
 import { fileOf } from '../files'
 import { t } from '../i18n'
-import { shown } from '../keys'
+import { keyOrDash } from '../keys'
 import { askGroupAddressesAgain } from '../people/groups'
 import { useData } from './data'
 import { offerNewerPage } from './newerPage'
@@ -28,7 +28,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const lists = useLists()
   const { reload, refresh, reading, setConversationAsked } = useList()
   const { viewRole, search, show } = useView()
-  const { accounts, settingsLoaded, foldersLoaded, desktop, setDesktop, notify, offer, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshDownloading, refreshAccounts, refreshFolders, refreshMuted, refreshSettings } = useData()
+  const { accounts, settingsLoaded, foldersLoaded, desktop, setDesktop, k, notify, offer, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshDownloading, refreshAccounts, refreshFolders, refreshMuted, refreshSettings } = useData()
   const { setOverlay } = useScreen()
   const waiting = useRef<ServerEvent[]>(mailtoAsked ? [{ type: 'mailto', url: mailtoAsked }] : [])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
@@ -46,7 +46,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   }
   function updateChanged(update: EventOf<'update'>['update']) {
     setDesktop((d) => ({ ...d, updates: update }))
-    if (update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: update.next ?? '' })), false, 8 * SECOND_MS)
+    if (update.status === 'ready') notify(t('Dispatch {version} is ready: {palette} → Restart to update, or it installs when you quit.', { version: update.next ?? '', palette: keyOrDash(k('palette')) }), false, 8 * SECOND_MS)
     else if (update.status === 'current') notify(t('Dispatch is up to date.'))
     else if (update.status === 'error') notify(t('Couldn’t look for a new version: {error}', { error: update.error ?? '' }), false, 6 * SECOND_MS)
   }

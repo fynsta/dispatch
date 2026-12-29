@@ -628,6 +628,16 @@ describe('search in the copy', () => {
     expect(search('budget', [{ path: 'All', outOf: 'INBOX' }])).toEqual(['Archived budget'])
   })
 
+  it('leaves replies and drafts of a conversation still in the inbox out of Done', () => {
+    cache.put('a', 'INBOX', [record({ uid: 102, subject: 'Offsite', threadId: 't1' })])
+    cache.put('a', 'All', [record({ uid: 103, subject: 'Re: Offsite', threadId: 't1' }), record({ uid: 104, subject: 'Offsite last year', threadId: 't2' })])
+    expect(search('offsite', [{ path: 'All', outOf: 'INBOX' }])).toEqual(['Offsite last year'])
+  })
+
+  it('takes a search of over a thousand words', () => {
+    expect(search(`budget q2${' -nowhere'.repeat(1100)}`)).toEqual(['Budget for Q2'])
+  })
+
   it('shows a message in two folders once, from the first', () => {
     cache.put('a', 'Archive', [record({ uid: 200, subject: 'Twice', messageId: '<twice@x>' })])
     cache.put('a', 'INBOX', [record({ uid: 201, subject: 'Twice', messageId: '<twice@x>' })])

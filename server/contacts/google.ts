@@ -159,11 +159,11 @@ export async function changeGoogleLabel(account: Account, group: string, { renam
   log.info(rename ? 'contacts: renamed a label' : 'contacts: deleted a label', { account: account.id })
 }
 
-export async function changeGoogleGroup(account: Account, group: string, { add, remove }: { add?: { address: string; name?: string }; remove?: string }) {
+export async function changeGoogleGroup(account: Account, group: string, { add, remove }: { add?: { address: string; name?: string }; remove?: string }, copied: (account: Account, address: string) => Promise<string | undefined>) {
   if (add) {
     const address = addressKey(add.address)
     const [found] = await contactsWith(account, address)
-    const contact = found ?? (await save(account, { addresses: [address], name: String(add.name ?? '').trim(), organization: '', title: '', labels: {} }))
+    const contact = found ?? (await copied(account, address)) ?? (await save(account, { addresses: [address], name: String(add.name ?? '').trim(), organization: '', title: '', labels: {} }))
     await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
   }
   if (remove) {

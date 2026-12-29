@@ -29,7 +29,7 @@ export const SEARCH_TERMS: { term: string; hint: string }[] = [
   { term: 'has:attachment', hint: phrase('Mail with files') },
   { term: 'has:task', hint: phrase('Mail with a task not yet done') },
   { term: 'filename:', hint: phrase('Mail with a file of that name or kind') },
-  { term: 'label:', hint: phrase('Mail with a Gmail label') },
+  { term: 'label:', hint: phrase('Mail with a label') },
   { term: 'larger:', hint: phrase('Mail bigger than 5M or 500K') },
   { term: 'smaller:', hint: phrase('Mail smaller than 5M or 500K') },
   { term: 'is:unread', hint: phrase('Unread mail') },

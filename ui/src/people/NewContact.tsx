@@ -29,7 +29,7 @@ export function NewContactSheet({ places, onSave, onManage, onClose }: {
   return (
     <Dialog className="sheet new-contact" label={t('New contact')} onClose={onClose}>
       <CloseButton onClick={onClose} />
-      <ContactForm title={t('New contact')} onSave={place && ((fields) => onSave(fields, place))} onCancel={onClose}>
+      <ContactForm title={t('New contact')} account={place && 'email' in place ? place : undefined} onSave={place && ((fields) => onSave(fields, place))} onCancel={onClose}>
         {places.length > 1 && (
           <label className="stacked">
             <span>{t('Save to')}</span>

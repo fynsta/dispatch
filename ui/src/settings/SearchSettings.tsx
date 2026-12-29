@@ -2,7 +2,7 @@ import { Bell, BellOff, Filter, GripVertical, Plus, Search, Trash2 } from 'lucid
 import { classes } from '../classes'
 import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { t, tx } from '../i18n'
-import { shown, useKey } from '../keys'
+import { keyOrDash, shown, useKey } from '../keys'
 import { savedOf, splittable, viewOf } from '../search/searches'
 import { splitBell } from '../mail/Splits'
 import { Action } from '../components/Action'
@@ -19,7 +19,7 @@ export const searchesSection: SectionEntry = {
   icon: Search,
   find: [
     { label: phrase('Saved searches'), also: 'filters' },
-    { label: phrase('Splits of the inbox'), also: 'split inbox tabs' },
+    { label: phrase('Splits of the inbox'), also: 'split inbox tabs', when: (s) => s.searches.some((search) => search.split) },
   ],
 }
 
@@ -96,8 +96,8 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
       <h2>{t('Saved searches')}</h2>
       <p className="muted small">
         {tx('Save a search with {key} while searching. Saved searches show below the field as you type, and in {palette}.', {
-          key: <kbd key="key">{hint('save-search') ?? '–'}</kbd>,
-          palette: <kbd key="palette">{hint('palette') ?? '–'}</kbd>,
+          key: <kbd key="key">{keyOrDash(hint('save-search'))}</kbd>,
+          palette: <kbd key="palette">{keyOrDash(hint('palette'))}</kbd>,
         })}
       </p>
       {splits.length > 0 && (

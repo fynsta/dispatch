@@ -469,7 +469,7 @@ function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolea
             optional: true,
             ready: () => live.contacts() !== null,
             watch: () => () => (live.contacts() ?? 0) > 0,
-            action: { label: t('Address books'), run: addressBooks },
+            action: { label: t('Manage address books'), run: addressBooks },
           },
         ]
       : []),

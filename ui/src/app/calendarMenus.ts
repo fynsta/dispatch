@@ -8,16 +8,17 @@ import type { TaskList } from '../../../server/api/tasks.ts'
 import type { CalendarSpot } from '../calendar/CalendarSidebar'
 
 export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarScope, 'calendar' | 'tasks' | 'data' | 'screen'>) {
-  const { settings, saveSettings, notify } = data
-  const { setOverlay, openSettings } = screen
-  const { calendars, changeCalendar, showCalendars, refreshCalendars } = calendar
+  const { settings, notify } = data
+  const { setOverlay, openSettings, cannotUndo } = screen
+  const { calendars, changeCalendar, showInCalendars, refreshCalendars } = calendar
   const lists = tasks.tasksOn ? (tasks.taskData?.lists ?? []).filter((l) => !l.hidden) : []
   const listsHidden = settings.calendarTasksHidden
 
   const showTasks = (list: TaskList, shown: boolean) => {
     const hidden = listsHidden.filter((id) => id !== list.id)
-    saveSettings({ calendarTasksHidden: shown ? hidden : [...hidden, list.id] })
+    showInCalendars([], () => true, shown ? hidden : [...hidden, list.id])
   }
+  const showCalendars = (among: CalendarInfo[], shown: boolean) => showInCalendars(among, () => shown)
 
   const fetchNow = (among: CalendarInfo[]): Command => ({
     id: 'menu:fetch',
@@ -32,11 +33,12 @@ export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarSco
   const only = (id: string): Command[] => {
     if (calendars.length + lists.length < 2) return []
     const alone = calendars.every((c) => c.id === id || c.hidden) && lists.every((l) => l.id === id || listsHidden.includes(l.id))
-    const showOnly = (keep: (item: { id: string }) => boolean) => {
-      void showCalendars(calendars.filter(keep), true)
-      void showCalendars(calendars.filter((c) => !keep(c)), false)
-      saveSettings({ calendarTasksHidden: lists.filter((l) => !keep(l)).map((l) => l.id) })
-    }
+    const showOnly = (keep: (item: { id: string }) => boolean) =>
+      showInCalendars(
+        calendars,
+        keep,
+        lists.filter((l) => !keep(l)).map((l) => l.id),
+      )
     return [
       alone
         ? { id: 'menu:all', label: t('Show all'), group: 'only', run: () => showOnly(() => true) }
@@ -55,7 +57,7 @@ export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarSco
       confirm: t('Unsubscribe'),
       danger: true,
       run: () =>
-        void call('DELETE /api/calendars/:id', { id: c.id })
+        void cannotUndo(call('DELETE /api/calendars/:id', { id: c.id }))
           .then(() => refreshCalendars())
           .then(() => notify(t('Unsubscribed from {feed}', { feed: c.name })))
           .catch((e) => notify((e as Error).message)),
@@ -89,8 +91,8 @@ export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarSco
     among.length
       ? [
           among.some((c) => c.hidden)
-            ? { id: 'menu:all', label: t('Show all'), group: 'only', run: () => void showCalendars(among, true) }
-            : { id: 'menu:none', label: t('Hide all'), group: 'only', run: () => void showCalendars(among, false) },
+            ? { id: 'menu:all', label: t('Show all'), group: 'only', run: () => showCalendars(among, true) }
+            : { id: 'menu:none', label: t('Hide all'), group: 'only', run: () => showCalendars(among, false) },
           fetchNow(among),
         ]
       : []
@@ -106,5 +108,5 @@ export function calendarMenus({ calendar, tasks, data, screen }: Pick<SidebarSco
             ? [subscribe, ...groupMenu(calendars.filter((c) => c.source === 'subscription'))]
             : [subscribe, { id: 'menu:manage', label: t('Manage calendars'), group: '', run: () => openSettings('calendars') }]
 
-  return { menu, showTasks }
+  return { menu, showCalendars, showTasks }
 }

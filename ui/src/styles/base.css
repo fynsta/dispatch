@@ -455,6 +455,9 @@ kbd {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.top .actions:has(> .back-to-list) {
   min-width: 0;
 }
 

@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHORTCUTS } from '../../../server/keys.ts'
+import { setLanguage } from '../i18n'
 import { Keys, keymapOf } from '../keys'
 import { GROUPS, Shortcuts } from './Shortcuts'
 
 const EVERY_SECTION = ['mail', 'calendar', 'tasks', 'people', 'feeds']
+
+afterEach(() => setLanguage('en'))
 
 const keys = (label: string) => screen.getAllByText(label)[0].closest('.shortcuts-line')!.querySelector('.shortcuts-caps, code')
 
@@ -39,6 +42,12 @@ describe('Shortcuts', () => {
     expect(text('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⇧⌘D')
     expect(text('In To, Cc or Bcc with nothing typed, select the last recipient')).toBe('← / ⌫')
     expect(text('On a recipient: move it to the field above / below')).toBe('⌥↑ / ⌥↓')
+  })
+
+  it('names the space bar in German', () => {
+    setLanguage('de')
+    render(<Shortcuts on={EVERY_SECTION} onClose={() => {}} />)
+    expect(keys('Seite nach unten / oben')?.textContent).toBe('Leertaste / ⇧Leertaste')
   })
 
   it('shows the other keys that do the same as key caps', () => {

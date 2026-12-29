@@ -64,7 +64,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
         value={text}
         onFocus={show}
         onClick={() => !open && show()}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => (open || show(), setText(e.target.value))}
         onBlur={() => open && commit(typed(text))}
         onKeyDown={onKeyDown}
       />

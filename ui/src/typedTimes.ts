@@ -1,13 +1,15 @@
 import { language } from './i18n'
 import { ahead, nextWeek, weekendDay } from './times'
 import { morning } from './morning'
-import { addDays, addMonths, DAY_MS, HOUR_MS, isDayOf, MINUTE_MS, namesIn, on, startOfDay } from '../../server/text/dates.ts'
+import { byDayOf, WEEKDAYS, withEnd, WORKDAYS } from '../../server/calendar/rrule.ts'
+import { addDays, addMonths, DAY_MS, dayKey, HOUR_MS, isDayOf, MINUTE_MS, namesIn, on, sameDay, startOfDay } from '../../server/text/dates.ts'
 import type { Language } from '../../server/text/i18n.ts'
 import { TIME_WORDS } from '../../server/text/vocabulary.ts'
 import { anyOf } from '../../server/text/patterns.ts'
 import { monthComesFirst } from '../../server/text/maildates.ts'
 
 const DASH = '[-–—]'
+const MOST_WORDS_IN_A_TIME = 10
 
 const whole = (source: string) => new RegExp(`^(?:${source})$`, 'u')
 const spaced = (source: string) => new RegExp(` (?:${source}) `, 'u')
@@ -41,13 +43,11 @@ function compile(tongue: Language) {
     half: whole(words.half),
     am: words.am ? whole(words.am) : null,
     pm: words.pm ? whole(words.pm) : null,
-    relative: new RegExp(`^ (?:${words.in} )?(\\d+(?:\\.\\d+)?|${words.one}) ?(\\p{L}+) $`, 'u'),
-    ahead: new RegExp(` (?:${words.in} )?(\\d+|${words.one}) ?(${words.day}|${words.week}) `, 'u'),
+    relative: new RegExp(`^ (?:${words.in} )?(\\d+(?:\\.\\d+)?|(?:${words.one})(?= )) ?(\\p{L}+) $`, 'u'),
+    ahead: new RegExp(` (?:${words.in} )?(\\d+|(?:${words.one})(?= )) ?(${words.day}|${words.week}) `, 'u'),
     dayMonth: new RegExp(` (\\d{1,2})(?:${words.ordinal})? (${month})\\.?(?: (\\d{4}))? `, 'u'),
     monthDay: new RegExp(` (${month})\\.? (\\d{1,2})(?:${words.ordinal})?(?: (\\d{4}))? `, 'u'),
-    today: spaced(words.today),
-    dayAfterTomorrow: words.dayAfterTomorrow ? spaced(words.dayAfterTomorrow) : null,
-    tomorrow: spaced(words.tomorrow),
+    namedDays: ([[words.today, 0], [words.dayAfterTomorrow, 2], [words.tomorrow, 1], [words.yesterday, -1], [words.dayBeforeYesterday, -2]] as const).flatMap(([name, days]) => (name ? [[spaced(name), days] as const] : [])),
     nextWeek: spaced(words.nextWeek),
     weekend: spaced(words.weekend),
     nextMonth: spaced(words.nextMonth),
@@ -64,6 +64,8 @@ function compile(tongue: Language) {
     place: whole(words.place),
     every: whole(words.every),
     other: whole(words.other),
+    and: new Intl.ListFormat(tongue).formatToParts(['a', 'b']).find(({ type }) => type === 'literal')!.value.trim(),
+    workday: whole(words.workday),
     alone: whole([words.daily, words.weekly, words.monthly, words.yearly].join('|')),
     freqs: [
       [whole(`${words.day}|${words.daily}`), 'DAILY'],
@@ -78,7 +80,7 @@ export function parse(input: string, now = new Date()): Date | null {
   return read(input, now)?.at ?? null
 }
 
-export function read(input: string, now = new Date(), { past = false, afternoon = false } = {}): { at: Date; timed: boolean } | null {
+export function read(input: string, now = new Date(), { past = false, afternoon = false } = {}): { at: Date; timed: boolean; dated: boolean } | null {
   const here = wordsHere()
   let text = ` ${input.toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ')} `
 
@@ -87,10 +89,14 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   if (relative && unit) {
     const count = here.one.test(relative[1]) ? 1 : Number(relative[1])
     const days = (count * unit) / DAY_MS
-    return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
+    return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false, dated: false } : { at: new Date(now.getTime() + count * unit), timed: true, dated: false }
   }
 
-  const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean; exact?: boolean } = { day: null, hour: null, minute: 0 }
+  const got: { day: Date | null; severalDays?: boolean; hour: number | null; minute: number; wrong?: boolean; exact?: boolean } = { day: null, hour: null, minute: 0 }
+  const takeDay = (day: Date) => {
+    if (got.day && !sameDay(got.day, day)) got.wrong = true
+    got.day = day
+  }
   const take = (pattern: RegExp, use: (match: RegExpMatchArray) => void) => {
     const match = text.match(pattern)
     if (!match) return
@@ -108,30 +114,32 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
       }
     }
     if (!found) return void (got.wrong = true)
-    got.day = found
+    takeDay(found)
   }
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
 
   take(here.ahead, (m) => {
     const unit = here.units.find(([pattern]) => pattern.test(m[2]))![1]
     const count = here.one.test(m[1]) ? 1 : Number(m[1])
-    got.day = on(now, (count * unit) / DAY_MS, morning())
+    takeDay(on(now, (count * unit) / DAY_MS, morning()))
   })
   take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
-  take(/ (\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})?)? /, (m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
+  take(/ (\d{1,2})\.(\d{1,2})(?:\.( 20\d{2}(?= \d{1,2}:\d{2} )|\d{4}|\d{2})?)? /,(m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
   take(/ (\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))? /, (m) => {
     const monthFirst = monthComesFirst(Number(m[1]), Number(m[2]), language() === 'en') ?? navigator.language === 'en-US'
     date(fullYear(m[3]), Number(monthFirst ? m[1] : m[2]) - 1, Number(monthFirst ? m[2] : m[1]), Boolean(m[3]))
   })
   take(here.dayMonth, (m) => date(fullYear(m[3]), here.months.get(m[2])!, Number(m[1]), Boolean(m[3])))
   take(here.monthDay, (m) => date(fullYear(m[3]), here.months.get(m[1])!, Number(m[2]), Boolean(m[3])))
-  take(here.today, () => (got.day = on(now, 0, morning())))
-  if (here.dayAfterTomorrow) take(here.dayAfterTomorrow, () => (got.day = on(now, 2, morning())))
-  take(here.tomorrow, () => (got.day = on(now, 1, morning())))
-  take(here.nextWeek, () => (got.day = nextWeek(now)))
-  take(here.weekend, () => (got.day = weekendDay(now)))
-  take(here.nextMonth, () => (got.day = addMonths(on(now, 0, morning()), 1)))
-  take(here.weekday, (m) => (got.day = on(now, ahead(now, here.weekdays.get(m[1])!), morning())))
+  for (const [name, days] of here.namedDays) take(name, () => takeDay(on(now, days, morning())))
+  take(here.nextWeek, () => (takeDay(nextWeek(now)), (got.severalDays = true)))
+  take(here.weekend, () => (takeDay(weekendDay(now)), (got.severalDays = true)))
+  take(here.nextMonth, () => takeDay(addMonths(on(now, 0, morning()), 1)))
+  take(here.weekday, (m) => {
+    const weekday = here.weekdays.get(m[1])!
+    if (got.day && got.severalDays) got.day = on(got.day, (weekday - got.day.getDay() + 7) % 7, morning())
+    else if (got.day?.getDay() !== weekday) takeDay(on(now, ahead(now, weekday), morning()))
+  })
   take(here.hour, (m) => {
     const hour = Number(m[1])
     const twelve = !m[3] ? null : here.am?.test(m[3]) ? 0 : here.pm?.test(m[3]) ? 12 : null
@@ -151,11 +159,11 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   if (wrong || text.replace(here.filler, '').trim() || (!day && hour === null) || minute > 59 || (hour ?? 0) > 23) return null
   if (!day) {
     const today = on(now, 0, hour!, minute)
-    return { at: today > now ? today : on(now, 1, hour!, minute), timed: true }
+    return { at: today > now ? today : on(now, 1, hour!, minute), timed: true, dated: false }
   }
   const result = new Date(day)
   if (hour !== null) result.setHours(hour, minute, 0, 0)
-  return result > now || past ? { at: result, timed: hour !== null } : null
+  return result > now || past ? { at: result, timed: hour !== null, dated: true } : null
 }
 
 export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }
@@ -163,9 +171,8 @@ export type EventLine = { summary: string; location: string; start: Date | null;
 export function parseEvent(input: string, now = new Date()): EventLine {
   const here = wordsHere()
   const typed = input.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
-  const found = repeatIn(typed)
-  const repeat = found.repeat && !(found.rest.length === typed.length - 1 && found.rest.join(' ') === typed.slice(1).join(' ') && !here.every.test(typed[0].toLowerCase())) ? found.repeat : null
-  let text = ` ${(repeat ? found.rest : typed).join(' ')} `
+  const { repeat, rest: once } = repeatIn(typed, now, { aloneFrom: 1 })
+  let text = ` ${once.join(' ')} `
   let length: number | null = null
   let until: string | null = null
   let allDay = false
@@ -175,7 +182,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   const lasts = lower().match(here.length)
   if (lasts) {
     const count = here.half.test(lasts[1]) ? 0.5 : here.one.test(lasts[1]) ? 1 : Number(lasts[1].replace(',', '.'))
-    length = count * here.units.find(([pattern]) => pattern.test(lasts[2]))![1]
+    length = count * here.units.find(([pattern]) => pattern.test(lasts[2]))![1] || null
     cut(lasts)
   }
   const wholeDay = lower().match(here.allDay)
@@ -203,34 +210,50 @@ export function parseEvent(input: string, now = new Date()): EventLine {
       start = startOfDay(start)
       end = addDays(start, Math.max(1, Math.round((length ?? DAY_MS) / DAY_MS)))
     } else {
-      const ends = until && read(until, start, { past: true })
-      end = ends ? on(start, 0, ends.at.getHours(), ends.at.getMinutes()) : new Date(start.getTime() + (length ?? HOUR_MS))
-      const later = new Date(end.getTime() + 12 * HOUR_MS)
-      if (end <= start && /^\d{1,2}(:\d{2})?$/.test(until!.trim()) && end.getHours() < 12 && later > start && later.getDate() === start.getDate()) end = later
-      if (end <= start) end = new Date(end.getTime() + DAY_MS)
+      end = (until && endOfRange(until, start)) || new Date(start.getTime() + (length ?? HOUR_MS))
     }
   }
   const placeIndex = rest.findLastIndex((w, i) => i > 0 && (here.place.test(w.toLowerCase()) || w === '@' || (w.startsWith('@') && w.length > 1)))
   const place = placeIndex < 0 ? [] : rest[placeIndex].length > 1 && rest[placeIndex].startsWith('@') ? [rest[placeIndex].slice(1), ...rest.slice(placeIndex + 1)] : rest.slice(placeIndex + 1)
   const what = placeIndex < 0 ? rest : rest.slice(0, placeIndex)
-  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat }
+  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat: repeat && ruleFrom(repeat, start ?? now) }
 }
 
-function timeIn(words: string[], now: Date, range = false): { at: Date; timed: boolean; rest: string[] } | null {
+function endOfRange(until: string, start: Date) {
+  const ends = read(until, start, { past: true })
+  if (!ends) return null
+  const end = on(start, 0, ends.at.getHours(), ends.at.getMinutes())
+  if (end > start) return end
+  const later = new Date(end.getTime() + 12 * HOUR_MS)
+  const mayBeAfternoon = /^\d{1,2}(:\d{2})?$/.test(until.trim()) && end.getHours() < 12
+  return mayBeAfternoon && later > start && sameDay(later, start) ? later : new Date(end.getTime() + DAY_MS)
+}
+
+type TimeRun = NonNullable<ReturnType<typeof read>> & { from: number; to: number }
+
+function longestTimeIn(words: string[], now: Date, { range, without }: { range: boolean; without?: (word: string) => boolean }): TimeRun | null {
   const here = wordsHere()
-  let best: { from: number; to: number; at: Date; timed: boolean } | null = null
+  let best: TimeRun | null = null
   for (let from = 0; from < words.length; from++) {
-    for (let to = words.length; to > from; to--) {
+    for (let to = Math.min(words.length, from + MOST_WORDS_IN_A_TIME); to > from; to--) {
       if (best && to - from <= best.to - best.from) break
       const run = words.slice(from, to)
       if (run.length === 1 && /^\d{1,2}$/.test(run[0]) && !range && !here.beforeHour.test(words[from - 1]?.toLowerCase() ?? '')) continue
-      if (joinsAtEdge(run)) continue
+      if (joinsAtEdge(run) || (without && run.some(without))) continue
       const found = read(run.join(' '), now, { past: true, afternoon: true })
       if (found) best = { from, to, ...found }
     }
   }
+  return best
+}
+
+const mayBeDecimal = (word: string) => /^\d{1,2}\.\d{1,2}$/.test(word)
+
+function timeIn(words: string[], now: Date, range = false): { at: Date; timed: boolean; dated: boolean; rest: string[] } | null {
+  const sure = longestTimeIn(words, now, { range, without: mayBeDecimal })
+  const best = sure?.dated || !words.some(mayBeDecimal) ? sure : longestTimeIn(words, now, { range })
   if (!best) return null
-  return { at: best.at, timed: best.timed, rest: [...words.slice(0, best.from - joinedBefore(words, best.from)), ...words.slice(best.to)] }
+  return { at: best.at, timed: best.timed, dated: best.dated, rest: [...words.slice(0, best.from - joinedBefore(words, best.from)), ...words.slice(best.to)] }
 }
 
 const joins = (word: string) => wordsHere().joins.test(word.toLowerCase())
@@ -249,10 +272,10 @@ function daysIn(typed: string[], now: Date): { start: Date; end: Date; rest: str
   const wholeTo = (i: number) => pieces[i]?.source !== pieces[i - 1].source
   for (let through = 1; through < words.length - 1; through++) {
     if (!wordsHere().through.test(words[through].toLowerCase())) continue
-    for (let from = 0; from < through; from++) {
+    for (let from = Math.max(0, through - MOST_WORDS_IN_A_TIME); from < through; from++) {
       const first = wholeFrom(from) && day(words.slice(from, through), now, true)
       if (!first) continue
-      for (let to = words.length; to > through + 1; to--) {
+      for (let to = Math.min(words.length, through + 1 + MOST_WORDS_IN_A_TIME); to > through + 1; to--) {
         const last = wholeTo(to) && day(words.slice(through + 1, to), first, false)
         if (!last) continue
         const before = pieces[from].source
@@ -265,36 +288,90 @@ function daysIn(typed: string[], now: Date): { start: Date; end: Date; rest: str
 
 export type TaskLine = { title: string; due: Date | null; timed: boolean; important: boolean; repeat: string | null }
 
-function repeatIn(words: string[]): { repeat: string | null; rest: string[] } {
+type Repeat = { rule: string; days: number[]; until?: Date }
+
+const frequencyOf = (word: string) => wordsHere().freqs.find(([pattern]) => pattern.test(word))?.[1]
+
+function repeatIn(words: string[], now: Date, { aloneFrom = 0 } = {}): { repeat: Repeat | null; rest: string[] } {
   const here = wordsHere()
   for (let i = 0; i < words.length; i++) {
-    const word = words[i].toLowerCase()
-    const alone = here.alone.test(word) && here.freqs.find(([p]) => p.test(word))
-    if (alone) return { repeat: `FREQ=${alone[1]}`, rest: words.filter((_, j) => j !== i) }
-    if (!here.every.test(word)) continue
-    const found = everyFrom(words, i + 1)
-    if (found) return { repeat: found.repeat, rest: [...words.slice(0, i), ...words.slice(found.end)] }
+    const found = here.every.test(words[i].toLowerCase()) && everyFrom(words, i + 1)
+    if (!found) continue
+    const { until, rest } = lastDayIn(words.slice(found.end), now)
+    const before = words.slice(0, i)
+    const day = timeIn([...before, ...rest], now)?.dated ? [] : firstDayOf(found.days, words.slice(i, found.end), now)
+    return { repeat: { ...found, until }, rest: [...before, ...day, ...rest] }
   }
-  return { repeat: null, rest: words }
+  const alone = words.findIndex((word, i) => i >= aloneFrom && here.alone.test(word.toLowerCase()))
+  if (alone < 0) return { repeat: null, rest: words }
+  const { until, rest } = lastDayIn(words.slice(alone + 1), now)
+  return { repeat: { rule: `FREQ=${frequencyOf(words[alone].toLowerCase())}`, days: [], until }, rest: [...words.slice(0, alone), ...rest] }
 }
 
-function everyFrom(words: string[], at: number): { repeat: string; end: number } | null {
+const unpointed = (word = '') => word.toLowerCase().replace(/[.,]$/, '')
+
+function everyFrom(words: string[], at: number): Repeat & { end: number } | null {
   const here = wordsHere()
   const next = words[at]?.toLowerCase() ?? ''
   const counted = /^\d+$/.test(next)
   const count = counted ? Number(next) : here.other.test(next) ? 2 : 1
   const unitAt = counted || here.other.test(next) ? at + 1 : at
-  const unit = words[unitAt]?.toLowerCase() ?? ''
+  const unit = unpointed(words[unitAt])
   const rule = (freq: string) => `FREQ=${freq}${count > 1 ? `;INTERVAL=${count}` : ''}`
-  const freq = here.freqs.find(([p]) => p.test(unit))?.[1]
-  if (freq) return { repeat: rule(freq), end: unitAt + 1 }
-  if (here.weekdays.has(unit)) return { repeat: rule('WEEKLY'), end: unitAt }
-  return null
+  const freq = frequencyOf(unit)
+  if (freq) return { rule: rule(freq), days: [], end: unitAt + 1 }
+  if (here.workday.test(unit)) return { rule: rule('WEEKLY'), days: byDayOf(WORKDAYS).map((d) => d.weekday), end: unitAt + 1 }
+  const { days, end } = weekdaysFrom(words, unitAt)
+  return days.length ? { rule: rule('WEEKLY'), days, end } : null
 }
 
-export function repeatOf(typed: string) {
+function weekdaysFrom(words: string[], at: number): { days: number[]; end: number } {
+  const here = wordsHere()
+  const day = here.weekdays.get(unpointed(words[at]))
+  if (day === undefined) return { days: [], end: at }
+  const joined = words[at + 1]?.toLowerCase() === here.and ? at + 2 : words[at].endsWith(',') ? at + 1 : null
+  const more = joined === null ? null : weekdaysFrom(words, joined)
+  return more?.days.length ? { days: [...new Set([day, ...more.days])], end: more.end } : { days: [day], end: at + 1 }
+}
+
+function firstDayOf(days: number[], typed: string[], now: Date): string[] {
+  if (!days.length) return []
+  const { weekdays } = wordsHere()
+  const [first] = days.toSorted((a, b) => ahead(now, a) - ahead(now, b))
+  const name = typed.find((word) => weekdays.get(unpointed(word)) === first) ?? [...weekdays].find(([, day]) => day === first)![0]
+  return [name]
+}
+
+function lastDayIn(words: string[], now: Date): { until?: Date; rest: string[] } {
+  const here = wordsHere()
+  for (let i = 0; i < words.length; i++) {
+    if (!joins(words[i]) || !here.through.test(words[i].toLowerCase())) continue
+    for (let to = Math.min(words.length, i + 1 + MOST_WORDS_IN_A_TIME); to > i + 1; to--) {
+      const run = words.slice(i + 1, to)
+      const found = joinsAtEdge(run) ? null : read(run.join(' '), now, { past: true })
+      if (found && !found.timed) return { until: startOfDay(found.at), rest: [...words.slice(0, i), ...words.slice(to)] }
+    }
+  }
+  return { rest: words }
+}
+
+const mondayFirst = (day: number) => (day + 6) % 7
+
+function ruleFor({ rule, days }: Repeat, start: Date) {
+  if (days.every((day) => day === start.getDay())) return rule
+  return `${rule};BYDAY=${days.toSorted((a, b) => mondayFirst(a) - mondayFirst(b)).map((day) => WEEKDAYS[day]).join()}`
+}
+
+function ruleFrom(repeat: Repeat, start: Date) {
+  const { until } = repeat
+  if (until && until < startOfDay(start)) return null
+  return withEnd(ruleFor(repeat, start), until ? { until: dayKey(until) } : null)
+}
+
+export function repeatOf(typed: string, start: Date) {
   const words = typed.trim().split(/\s+/).filter(Boolean)
-  return repeatIn(words).repeat ?? everyFrom(words, 0)?.repeat ?? null
+  const repeat = repeatIn(words, start).repeat ?? everyFrom(words, 0)
+  return repeat && ruleFor(repeat, start)
 }
 
 export function parseTask(input: string, now = new Date()): TaskLine {
@@ -309,8 +386,8 @@ export function parseTask(input: string, now = new Date()): TaskLine {
       if (i === 0 && w.startsWith('!')) return (important = true), [w.replace(/^!+/, '')]
       return [w]
     })
-  const { repeat, rest: words } = repeatIn(typed)
-  const found = timeIn(words, now)
-  if (!found) return { title: words.join(' '), due: repeat ? startOfDay(now) : null, timed: false, important, repeat }
-  return { title: found.rest.join(' '), due: found.timed ? found.at : startOfDay(found.at), timed: found.timed, important, repeat }
+  const { repeat, rest: words } = repeatIn(typed, now)
+  const found = timeIn(words, now) ?? { at: repeat && now, timed: false, rest: words }
+  const due = found.at && !found.timed ? startOfDay(found.at) : found.at
+  return { title: found.rest.join(' '), due, timed: found.timed, important, repeat: repeat && ruleFrom(repeat, due ?? now) }
 }

@@ -17,7 +17,7 @@ import { notesToMarkdown } from '../text/htmlToMarkdown.ts'
 import { t } from '../text/words.ts'
 import type { Component } from '../text/contentlines.ts'
 import type { Draft } from './sources.ts'
-import type { EventColor } from '../api/calendar.ts'
+import type { EventColor, GoneEvent } from '../api/calendar.ts'
 
 type Dated = { key: string; draft: Draft }
 type Imported = { draft: Draft; starts: number[]; removed: string[]; changed: Dated[]; extra: Dated[] }
@@ -117,8 +117,16 @@ const TIME_FIELDS = ['start', 'end', 'allDay', 'timeZone', 'endTimeZone']
 const changesTo = (was: Draft, now: Draft): Draft =>
   Object.fromEntries(Object.entries(now).filter(([field, value]) => TIME_FIELDS.includes(field) || !isDeepStrictEqual(value, was[field as keyof Draft])))
 
+const colorsFor = (calendarId: string, files: string[]) => (files.some((ics) => /^COLOR[;:]/m.test(ics)) ? writing.colorsOf(calendarId).catch(() => []) : [])
+
+export async function restoreEvent({ calendar, ics, reminders }: GoneEvent) {
+  const [event] = eventsToImport(ics, await colorsFor(calendar, [ics])).events
+  if (!event) throw new Error(t('That event can no longer be read.'))
+  await add(calendar, { ...event, draft: { ...event.draft, ...(reminders && { reminders }) } })
+}
+
 export async function importEvents(calendarId: string, files: string[]) {
-  const colors = files.some((ics) => /^COLOR[;:]/m.test(ics)) ? await writing.colorsOf(calendarId).catch(() => []) : []
+  const colors = await colorsFor(calendarId, files)
   const read = files.map((ics) => eventsToImport(ics, colors))
   const events = read.flatMap((file) => file.events)
   const failed = read.reduce((sum, file) => sum + file.failed, 0)

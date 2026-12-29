@@ -43,4 +43,15 @@ describe('RepeatPicker', () => {
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
     expect(onPick).toHaveBeenCalledWith('FREQ=DAILY;INTERVAL=3')
   })
+
+  it('reads the weekdays typed, not the start’s', () => {
+    render(<RepeatPicker title="Standup" start={thursday} rule={null} onPick={() => {}} onClose={() => {}} />)
+    const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+    type('every tuesday')
+    expect(options()).toEqual(['Every week on Tuesday'])
+    type('every mon and wed')
+    expect(options()).toEqual(['Every week on Monday and Wednesday'])
+    type('every thu')
+    expect(options()).toEqual(['Every week on Thursday'])
+  })
 })

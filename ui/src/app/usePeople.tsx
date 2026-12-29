@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { inOrder } from '../order'
 import { call } from '../api'
 import { displayName, firstNameOf, formatPerson } from '../../../server/text/addresses.ts'
-import type { ContactFields } from '../people/ContactForm'
+import { contactOf, type ContactFields } from '../people/ContactForm'
 import { addressesOf, isVip, withAll, type ContactRow, type ContactsShown } from '../people/contactList'
 import { stepped } from '../listKeys'
 import { useBlocking } from './useBlocking'
@@ -61,9 +61,9 @@ export function usePeople({
   trust: (address: string) => void
 }) {
   const { accounts, accountIds, settings, saveSettings, refreshSettings, notify, inOwnOrganisation, isOwn, k } = useData()
-  const { setOverlay, remember } = useScreen()
+  const { setOverlay, remember, undoable } = useScreen()
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
-  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands, groupingCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, k })
+  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands, groupingCommands } = useGroups({ accounts, addressBooks, notify, setOverlay, undoable, k })
   const groupOrder = settings.sidebar.order.peopleGroups
   const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, showPeople })
@@ -122,13 +122,20 @@ export function usePeople({
   }
 
   const { vips } = settings.notifications
+  const latestNotifications = useRef(settings.notifications)
+  latestNotifications.current = settings.notifications
+
+  const saveVips = async (change: (vips: string[]) => string[]) =>
+    saveSettings({ notifications: { ...latestNotifications.current, vips: change(latestNotifications.current.vips) } })
 
   function setVips(list: { name: string; address: string; addresses?: string[] }[], on: boolean) {
-    const addresses = list.flatMap((p) => (on ? [p.address] : addressesOf(p)))
-    saveSettings({ notifications: { ...settings.notifications, vips: on ? [...new Set([...vips, ...addresses])] : vips.filter((a) => !addresses.includes(a)) } })
+    const changed = list.flatMap((p) => (on ? [p.address] : addressesOf(p))).filter((a) => vips.includes(a) !== on)
+    const add = (known: string[]) => [...new Set([...known, ...changed])]
+    const drop = (known: string[]) => known.filter((a) => !changed.includes(a))
+    void undoable(saveVips(on ? add : drop), () => saveVips(on ? drop : add))
     const [{ name }] = list
-    if (list.length > 1) notify(on ? t('{n} people are VIPs: their mail always notifies', { n: list.length }) : t('{n} people are no longer VIPs', { n: list.length }))
-    else notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
+    if (list.length > 1) notify(on ? t('{n} people are VIPs: their mail always notifies', { n: list.length }) : t('{n} people are no longer VIPs', { n: list.length }), true)
+    else notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }), true)
   }
 
   function toggleVips(rows: ContactRow[]) {
@@ -173,9 +180,10 @@ export function usePeople({
   }
 
   async function saveEdits(address: string, fields: ContactFields) {
-    await call('PATCH /api/contacts', { address, ...fields })
+    const { details, ...was } = contactOf(people[address])
+    await undoable(call('PATCH /api/contacts', { address, ...fields }), () => call('PATCH /api/contacts', { address: fields.addresses[0], ...was, ...(details && { details }) }).then(contactsChanged))
     setEditing(null)
-    notify(t('Saved {name}', { name: fields.name || fields.addresses[0] }))
+    notify(t('Saved {name}', { name: fields.name || fields.addresses[0] }), true)
     contactsChanged()
   }
 
@@ -277,7 +285,7 @@ export function usePeople({
         return toggleVips(chosen)
       case 'people-remove':
         if (!shownGroup || !chosen.length) return false
-        for (const c of chosen) void takeOut(shownGroup, c)
+        takeOut(shownGroup, chosen)
         selection.uncheckAll()
         return true
       case 'people-rename':

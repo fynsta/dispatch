@@ -10,8 +10,15 @@ export const NEVER: Condition = { sql: '0', params: [] }
 
 export const like = (value: string) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
+// SQLite refuses expressions over 1000 deep, and reads `a AND b AND c` as `(a AND b) AND c`, a level for each.
+function joinedInHalves(sqls: string[], by: 'AND' | 'OR'): string {
+  if (sqls.length === 1) return sqls[0]
+  const half = Math.ceil(sqls.length / 2)
+  return `(${joinedInHalves(sqls.slice(0, half), by)} ${by} ${joinedInHalves(sqls.slice(half), by)})`
+}
+
 const joined = (conditions: Condition[], by: 'AND' | 'OR'): Condition => ({
-  sql: `(${conditions.map((c) => c.sql).join(` ${by} `)})`,
+  sql: `(${joinedInHalves(conditions.map((c) => c.sql), by)})`,
   params: conditions.flatMap((c) => c.params),
 })
 

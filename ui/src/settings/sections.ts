@@ -17,12 +17,14 @@ import { bookingSection } from '../calendar/BookingSettings'
 import { calendarsSection } from '../calendar/Calendars'
 import { addressBooksSection } from '../people/AddressBooks'
 import { tasksSection } from '../tasks/TaskLists'
-import type { Settings } from '../../../server/api/settings.ts'
+import type { Account } from '../../../server/api/accounts.ts'
+import type { Desktop } from '../../../server/api/desktop.ts'
+import type { ShownSettings } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 export type Section = 'general' | 'reading' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'feeds' | 'searches' | 'ai' | 'extensions' | 'server' | 'advanced'
 
-export type Findable = { label: string; also?: string; when?: (settings: Settings) => boolean }
+export type Findable = { label: string; also?: string; when?: (settings: ShownSettings, desktop: Desktop, accounts: Account[]) => boolean }
 
 export type SectionEntry = { id: Section; label: string; icon: LucideIcon; find: Findable[] }
 

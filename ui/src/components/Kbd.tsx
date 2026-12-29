@@ -1,3 +1,3 @@
-import { shown } from '../keys'
+import { keyName } from '../keys'
 
-export const Kbd = ({ keys }: { keys: string }) => <kbd>{shown(keys)}</kbd>
+export const Kbd = ({ keys }: { keys: string }) => <kbd>{keyName(keys)}</kbd>

@@ -16,6 +16,13 @@ describe('where something new goes', () => {
     expect(defaultCalendar([calendar('old', { hidden: true })])?.id).toBe('old')
   })
 
+  it('is an account’s main calendar until another was used', () => {
+    const calendars = [calendar('birthdays'), calendar('home', { main: true })]
+    expect(defaultCalendar(calendars)?.id).toBe('home')
+    remember('birthdays')
+    expect(defaultCalendar(calendars)?.id).toBe('birthdays')
+  })
+
   it('takes a hidden list only when none is shown, as for calendars', () => {
     const list = (id: string, hidden: boolean) => ({ id, source: 'local', name: id, writable: true, hidden }) as TaskList
     expect(listFor([list('a', true), list('b', false)])?.id).toBe('b')

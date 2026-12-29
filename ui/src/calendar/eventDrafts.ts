@@ -8,17 +8,19 @@ import { addDays, dayKey, HOUR_MS, startOfDay } from '../../../server/text/dates
 import { colorOf, placeFor } from '../placing'
 import { accountName } from '../../../server/accounts/names.ts'
 import type { Account } from '../../../server/api/accounts.ts'
-import { phrase } from '../../../server/text/i18n.ts'
+import { keyOrDash } from '../keys'
 
 export type Pending = { start: string; end: string; made: boolean }
 
 const LAST_CALENDAR = 'calendar.last'
 
-export const NO_CALENDAR = phrase('No calendar to add events to yet. Show an account’s in ⌘K → Manage calendars.')
+export const noCalendarText = (palette: string | undefined) => t('No calendar to add events to yet. Show an account’s in {palette} → Manage calendars.', { palette: keyOrDash(palette) })
 
 export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) => c.writable).sort((a, b) => Number(a.hidden) - Number(b.hidden))
 
-export const defaultCalendar = (calendars: CalendarInfo[], account?: string) => placeFor(writableOf(calendars), (c) => Boolean(c.main) && c.source === account, stored<string>(LAST_CALENDAR))
+const mainFirst = (calendars: CalendarInfo[]) => calendars.toSorted((a, b) => Number(b.main ?? false) - Number(a.main ?? false))
+
+export const defaultCalendar = (calendars: CalendarInfo[], account?: string) => placeFor(mainFirst(writableOf(calendars)), (c) => Boolean(c.main) && c.source === account, stored<string>(LAST_CALENDAR))
 
 export function writableDefaultFirst(calendars: CalendarInfo[]) {
   const first = defaultCalendar(calendars)

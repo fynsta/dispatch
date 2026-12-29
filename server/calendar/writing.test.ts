@@ -124,6 +124,22 @@ describe('a change to an event', () => {
     expect(notices).toEqual([])
   })
 
+  it('says where the occurrence now is', async () => {
+    const weekly = ['UID:yoga', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Yoga', 'RRULE:FREQ=WEEKLY;COUNT=3']
+    stored = { '/cal/home/yoga.ics': ics(weekly) }
+    await calendars.refreshNow()
+    const starts = () => calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).map((o) => o.start)
+    const before = starts()
+    const time = (start, by) => ({ start: new Date(Date.parse(start) + by).toISOString(), end: new Date(Date.parse(start) + by + HOUR).toISOString(), allDay: false })
+    for (const [which, back] of [['one', 'one'], ['all', 'all'], ['following', 'all']]) {
+      const second = calendars.between(soon + HOUR, soon + 8 * 24 * HOUR)[0]
+      const { id } = await writing.change(second.id, time(second.start, HOUR), { which })
+      expect(starts()).not.toEqual(before)
+      await writing.change(id, time(second.start, 0), { which: back })
+      expect(starts()).toEqual(before)
+    }
+  })
+
   it('says of each occurrence whether its time can change, as a change to it would be let through', async () => {
     const at = (uid, hours, ...more) => [`UID:${uid}`, `DTSTART:${stamp(soon + hours * HOUR)}`, `DTEND:${stamp(soon + (hours + 1) * HOUR)}`, `SUMMARY:${uid}`, ...more]
     const invited = ['ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']
@@ -340,6 +356,21 @@ describe('moving an event to another calendar', () => {
     expect(mailed).toEqual([])
   })
 
+  it('is in its own calendar alone when its server refuses the move', async () => {
+    cursored = true
+    sources.sourceOf('queued').move = (owner, calendar, resource, to) => answer(['move', resource.href, to.remote])
+    const workId = await into()
+    const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    refuse = 'Not allowed'
+    const { done } = await writing.move(lunch.id, workId)
+    const [moved] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    gate.open()
+    await expect(done).rejects.toThrow('Not allowed')
+    await writing.settled()
+    expect(shownIn()).toEqual([['Lunch', lunch.calendar]])
+    expect(told).toContainEqual({ type: 'calendar', renamed: { [moved.id]: lunch.id } })
+  })
+
   it('makes it in the other calendar, then deletes it from its own', async () => {
     stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym', 'URL:mid:gym-booking@test']) }
     const workId = await into()
@@ -348,7 +379,9 @@ describe('moving an event to another calendar', () => {
     const drafts = []
     queued.create = (owner, calendar, draft, options) => (drafts.push(draft), create(owner, calendar, draft, options))
     const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    const { done } = await writing.move(gym.id, workId).finally(() => (queued.create = create))
+    const { done, id } = await writing.move(gym.id, workId).finally(() => (queued.create = create))
+    expect(reading.event(gym.id)?.calendar).toBe(workId)
+    expect(id).toBe(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id)
     expect(asked).toEqual([['create', 'Gym']])
     expect(shownIn()).toEqual([['Gym', workId]])
     const [standIn] = calendars.between(soon - HOUR, soon + 2 * HOUR)

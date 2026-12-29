@@ -220,6 +220,15 @@ describe('order', () => {
     expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
   })
 
+  it('finds a moved or restored task by the ID it had', async () => {
+    const { id } = await tasks.create('local', { title: 'Milk' })
+    const other = tasks.makeList({ name: 'Errands' })
+    await tasks.change(id, { list: other.id })
+    await tasks.change(id, { list: 'local' })
+    await tasks.restore(await tasks.remove(id))
+    expect(await tasks.change(id, { title: 'Oat milk' })).toMatchObject({ title: 'Oat milk', list: 'local' })
+  })
+
   it('keeps the place of a task never put in order when it is deleted and given back', async () => {
     for (const title of ['Milk', 'Bread', 'Eggs']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
     const id = (title) => reading.all().find((t) => t.title === title).id

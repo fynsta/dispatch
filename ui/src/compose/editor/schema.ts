@@ -20,7 +20,7 @@ export const schema = new Schema({
       group: 'block',
       content: 'inline*',
       attrs: { spaced: { default: false }, align: { default: null } },
-      parseDOM: [readFrom('p', (p) => ({ spaced: !p.hasAttribute('data-line'), align: alignOf(p) }))],
+      parseDOM: [readFrom('p', (p) => ({ spaced: !p.hasAttribute('data-line'), align: alignOf(p) })), { tag: 'pre', preserveWhitespace: true }],
       toDOM: (node) => ['p', { 'data-line': '', ...alignStyle(node) }, 0],
     },
     heading: {
@@ -61,7 +61,7 @@ export const schema = new Schema({
       toDOM: () => ['td', 0],
     },
     text: { group: 'inline' },
-    hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
+    hard_break: { inline: true, group: 'inline', selectable: false, linebreakReplacement: true, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
     image: {
       inline: true,
       group: 'inline',

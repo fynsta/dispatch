@@ -16,7 +16,7 @@ export function RepeatPicker({ title, start, rule, onPick, onClose }: { title: s
       placeholder={t('How does “{title}” repeat? Or type “every 3 days”', { title })}
       options={[now, ...usual.filter((o) => o !== now)]}
       read={(typed) => {
-        const read = repeatOf(typed)
+        const read = repeatOf(typed, start)
         return read ? option(read) : null
       }}
       nothing={t('That is not a way to repeat: try “every 3 days” or “every month”.')}

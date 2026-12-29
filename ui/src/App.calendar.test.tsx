@@ -217,6 +217,24 @@ describe('the calendar’s sidebar', () => {
     expect(await screen.findByPlaceholderText(/Subscribe to a calendar/)).toHaveValue('webcal://team.example/cal.ics')
   })
 
+  it('unsubscribes again with Z', async () => {
+    const server = await start()
+    emit({ type: 'link', url: 'webcal://holidays.example/cal.ics' })
+    fireEvent.submit(await screen.findByPlaceholderText(/Subscribe to a calendar/))
+    expect(await screen.findByText('Subscribed to holidays.example')).toBeInTheDocument()
+    press('z')
+    await waitFor(() => expect(server.calendars.map((c) => c.name)).toEqual(['Team']))
+    expect(await screen.findByText('Undone')).toBeInTheDocument()
+  })
+
+  it('names the palette’s key as set when there is no calendar to add to', async () => {
+    const server = withCalendar()
+    server.settings = { ...server.settings, keys: { palette: ['⌘P'] } }
+    await start(server)
+    press('b')
+    expect(await screen.findByText('No calendar to add events to yet. Show an account’s in ⌘P → Manage calendars.')).toBeInTheDocument()
+  })
+
   it('subscribes and unsubscribes', async () => {
     const server = await start()
     go('c')
@@ -1221,7 +1239,7 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
-    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Move to calendar…V', 'Color…L', 'Duplicate…⌘D', 'Save as .ics…', 'Delete#'])
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['OpenO', 'Edit…E', 'Move to calendar…V', 'Color…L', 'Duplicate…⌘D', 'Save as .ics…', 'Delete…#'])
   })
 
   it('moves an event to another calendar with V, and opens its menu with .', async () => {
@@ -1284,6 +1302,47 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed[1]).toEqual({ changed: { id, which: 'all', calendar: 'c2' } }))
   })
 
+  it('keeps what was typed into a repeating event when asking which is canceled or the change is refused', async () => {
+    const server = withHome()
+    server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
+    await start(server)
+    server.on('PATCH event', () => {
+      throw new Refusal('The calendar is locked.', 400)
+    })
+    await openAgenda()
+    pick('Yoga')
+    press('e')
+    const editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    const title = within(editor).getByRole('textbox', { name: 'Title' })
+    const asked = async () => {
+      fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+      return screen.findByRole('alertdialog', { name: 'Change “Yoga”?' })
+    }
+    fireEvent.change(title, { target: { value: 'Pilates' } })
+    fireEvent.keyDown(await asked(), { key: 'Escape' })
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(title).toHaveValue('Pilates')
+    fireEvent.keyDown(await asked(), { key: 'a' })
+    expect(await within(editor).findByRole('alert')).toHaveTextContent('The calendar is locked.')
+    expect(title).toHaveValue('Pilates')
+  })
+
+  it('gives focus back to the repeat button when its picker closes', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    pick('Dentist')
+    press('e')
+    const editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    const button = within(editor).getByTitle('How it repeats')
+    for (const key of ['Escape', 'Enter']) {
+      button.focus()
+      fireEvent.click(button)
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'How it repeats' }), { key })
+      await waitFor(() => expect(button).toHaveFocus())
+    }
+    expect(server.changed).toEqual([])
+  })
+
   it('moves all of a repeating event changed and put in another calendar, without asking which', async () => {
     const server = withHome()
     server.calendars.push({ id: 'c3', source: 'a1', name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
@@ -1313,7 +1372,157 @@ describe('making and changing events', () => {
     fireEvent.pointerMove(edge, { clientY: 564 })
     fireEvent.pointerUp(edge, { clientY: 564 })
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(0, 16), end: at(0, 18), allDay: false } }]))
-    expect((await screen.findByText(/“Dentist” to/)).textContent).toMatch(/^Moved the end of “Dentist” to today, 6:00\sPM$/)
+    expect((await screen.findByText(/“Dentist” to/)).textContent).toMatch(/^Moved the end of “Dentist” to today, 6:00\sPMUndo/)
+    press('z')
+    await waitFor(() => expect(server.changed[1]).toEqual({ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(0, 16), end: at(0, 17), allDay: false } }))
+  })
+
+  describe('undone with Z', () => {
+    const dentist = 'Dentist@' + at(0, 16)
+    const undone = async () => {
+      await waitFor(() => expect(document.querySelector('.toast button')).toBeTruthy())
+      press('z')
+      expect(await screen.findByText('Undone')).toBeInTheDocument()
+    }
+
+    it('takes a new event away again', async () => {
+      const server = await start(withHome())
+      press('b')
+      const input = await screen.findByRole('textbox', { name: 'New event' })
+      fireEvent.change(input, { target: { value: 'Lunch with Anna tomorrow 12:30' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(server.changed).toHaveLength(1))
+      await undone()
+      expect(server.changed[1]).toMatchObject({ deleted: expect.any(String), which: 'all' })
+      expect(server.occurrences.some((o) => o.summary === 'Lunch with Anna')).toBe(false)
+    })
+
+    it('brings a deleted event back', async () => {
+      const server = await start(withHome())
+      await openAgenda()
+      pick('Dentist')
+      press('#')
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Delete/ }))
+      await waitFor(() => expect(server.occurrences.some((o) => o.id === dentist)).toBe(false))
+      await undone()
+      expect(server.occurrences.some((o) => o.id === dentist)).toBe(true)
+    })
+
+    it('gives an edited event its title back', async () => {
+      const server = await start(withHome())
+      await retitle('Dentist', 'Checkup')
+      await waitFor(() => expect(server.changed).toHaveLength(1))
+      await undone()
+      expect(server.changed[1]).toEqual({ changed: { id: dentist, which: 'all', summary: 'Dentist' } })
+    })
+
+    const refused = async (done: RegExp) => {
+      const said = await screen.findByText(done)
+      expect(within(said.closest<HTMLElement>('.toast')!).queryByRole('button', { name: /Undo/ })).toBeNull()
+      press('z')
+      expect(await screen.findByText('That can’t be undone.')).toBeInTheDocument()
+    }
+    const retitle = async (event: string, title: string) => {
+      await openAgenda()
+      pick(event)
+      press('e')
+      const editor = await screen.findByRole('dialog', { name: 'Edit event' })
+      fireEvent.change(within(editor).getByRole('textbox', { name: 'Title' }), { target: { value: title } })
+      fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    }
+
+    const withAnna = { attendees: [{ name: 'Anna Schmidt', address: 'anna@example.com', status: 'accepted' }] }
+
+    it('does not change an event with guests again', async () => {
+      const server = withHome()
+      server.eventDetails[dentist] = withAnna
+      await start(server)
+      await retitle('Dentist', 'Checkup')
+      await refused(/^Saved “Checkup”/)
+      expect(server.changed).toHaveLength(1)
+    })
+
+    it('does not take back an event made with guests', async () => {
+      const server = withHome()
+      server.eventDetails[dentist] = withAnna
+      await start(server)
+      await openAgenda()
+      pick('Dentist')
+      press('d', { metaKey: true })
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'New event' })).getByRole('button', { name: /Make event/ }))
+      await refused(/^Made “Dentist”/)
+      expect(server.changed).toHaveLength(1)
+    })
+
+    it('does not change a repeating event again', async () => {
+      const server = withHome()
+      server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
+      await start(server)
+      await retitle('Yoga', 'Pilates')
+      fireEvent.keyDown(await screen.findByRole('alertdialog', { name: 'Change “Yoga”?' }), { key: 't' })
+      await refused(/^Saved “Pilates”/)
+      expect(server.changed).toHaveLength(1)
+    })
+
+    it('leaves an event in the calendar it was moved to', async () => {
+      const server = withHome()
+      server.calendars.push({ id: 'c3', source: 'a1', name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
+      await start(server)
+      await openAgenda()
+      pick('Dentist')
+      press('v')
+      await screen.findByPlaceholderText('Move “Dentist” to…')
+      fireEvent.click(palette().getByText('Work'))
+      await refused(/^Moved “Dentist” to/)
+      expect(server.changed).toHaveLength(1)
+    })
+
+    it('takes the color off again', async () => {
+      const server = withHome()
+      server.eventColors = { c2: [{ id: '2', color: 'mediumseagreen', name: 'Sage' }] }
+      await start(server)
+      await openAgenda()
+      pick('Dentist')
+      press('l')
+      await screen.findByPlaceholderText('Color for “Dentist”…')
+      fireEvent.click(palette().getByText('Sage'))
+      await waitFor(() => expect(server.changed).toHaveLength(1))
+      await undone()
+      expect(server.changed[1]).toEqual({ changed: { id: dentist, which: 'all', color: null } })
+    })
+
+    it('gives an invitation its answer back, but can’t unanswer it', async () => {
+      const server = await start(withHome())
+      await openAgenda()
+      pick('Party')
+      await screen.findByRole('group', { name: 'Going?' })
+      const party = 'Party@' + at(1, 20)
+      press('y')
+      await waitFor(() => expect(server.changed).toEqual([{ answered: party, answer: 'accepted' }]))
+      press('z')
+      expect(await screen.findByText('That can’t be undone.')).toBeInTheDocument()
+      emit({ type: 'calendar' })
+      const detail = screen.getByRole('complementary', { name: 'Event' })
+      await waitFor(() => expect(within(detail).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true'))
+      fireEvent.click(within(detail).getByRole('button', { name: 'No' }))
+      await waitFor(() => expect(server.changed).toHaveLength(2))
+      await undone()
+      expect(server.changed[2]).toEqual({ answered: party, answer: 'accepted' })
+    })
+
+    it('shows the calendars again that showing one alone hid', async () => {
+      await start(withHome())
+      go('c')
+      const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+      const shown = () => within(sidebar).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
+      await waitFor(() => expect(shown()).toContain('Team'))
+      const before = shown()
+      fireEvent.contextMenu(within(sidebar).getByRole('button', { name: 'Home' }), { clientX: 40, clientY: 80 })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Show only this' }))
+      await waitFor(() => expect(shown()).toEqual(['Home']))
+      press('z')
+      await waitFor(() => expect(shown()).toEqual(before))
+    })
   })
 
   it('shows when a half-hour event starts', async () => {
@@ -1348,7 +1557,7 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Color…', 'Duplicate…', 'Save as .ics…', 'Delete'])
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Color…', 'Duplicate…', 'Save as .ics…', 'Delete…'])
   })
 
   it('closes an event in the day beside the mail once it leaves that day', async () => {

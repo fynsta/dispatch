@@ -63,8 +63,11 @@ function matesOf(word: string): string[] {
   return [...new Set(named.flat())].filter((w) => w !== word)
 }
 
-const nearIn = (word: string, words: string[]) =>
-  word.length >= 5 && words.find((w) => [w, w.slice(0, word.length - 1), w.slice(0, word.length), w.slice(0, word.length + 1)].some((part) => oneEditApart(word, part)))
+function nearIn(word: string, words: string[]) {
+  if (word.length < 4 || (word.length === 4 && KNOWN.has(word))) return
+  const partsOf = (w: string) => (word.length === 4 ? [w] : [w, w.slice(0, word.length - 1), w.slice(0, word.length), w.slice(0, word.length + 1)])
+  return words.find((w) => partsOf(w).some((part) => oneEditApart(word, part)))
+}
 
 export type Fields = { name: string; group?: string; also?: string }
 type Fit = { score: number; via?: string }
@@ -102,7 +105,7 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => Fields):
         .reduce<Fit | null>((best, x) => (x && (!best || x.score < best.score) ? x : best), null),
     )
     if (!fits.every(Boolean)) continue
-    const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0) - (name === whole ? 5 : 0)
+    const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0) - (name === whole || (!KNOWN.has(whole) && oneEditApart(whole, name)) ? 5 : 0)
     found.push({ item, score, via: fits.find((x) => x!.via)?.via })
   }
   return found.sort((a, b) => a.score - b.score)

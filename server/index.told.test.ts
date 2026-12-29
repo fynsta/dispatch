@@ -141,6 +141,7 @@ const TELLS = {
   'POST /api/event': async () => (await withCalendar(), [{ calendar: home(), summary: 'Dentist', start: soon.toISOString(), end: new Date(+soon + HOUR).toISOString() }, 'calendar']),
   'PATCH /api/event': async () => (await withCalendar(), [{ id: occurrence(), summary: 'Brunch' }, 'calendar']),
   'DELETE /api/event': async () => (await withCalendar(), [{ id: occurrence() }, 'calendar']),
+  'POST /api/event/restore': async () => (await withCalendar(), [{ calendar: home(), ics: lunch, reminders: null }, 'calendar']),
   'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
   'POST /api/rsvp': () => {
     mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(lunch) }] })

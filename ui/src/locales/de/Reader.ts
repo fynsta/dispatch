@@ -85,7 +85,7 @@ export default {
   '{n} new message': '{n} neue Nachricht',
   '{n} new messages': '{n} neue Nachrichten',
   'Sent to or by you, but no longer in your mailbox.': 'An oder von dir gesendet, aber nicht mehr in deinem Postfach.',
-  'Sent before you were on the conversation.': 'Gesendet, bevor du an der Unterhaltung beteiligt warst.',
+  'Sent before you were on the conversation.': 'Gesendet, bevor du an der Konversation beteiligt warst.',
   'Read from your reply.': 'Aus deiner Antwort gelesen.',
   'Read from {name}’s reply.': 'Aus der Antwort von {name} gelesen.',
 } satisfies Record<string, string>

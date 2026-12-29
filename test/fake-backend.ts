@@ -153,6 +153,7 @@ export class FakeServer {
   bookings: Record<string, Booking> = {}
   meetings: Record<string, string> = {}
   changed: Record<string, unknown>[] = []
+  private goneEvents = new Map<string, Occurrence>()
   taskLists: TaskListFields[] = [{ id: 'local', source: 'local', kind: 'local', name: 'Tasks', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
   tasks: TaskFields[] = []
   taskAccess: string[] = []
@@ -260,7 +261,7 @@ export class FakeServer {
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
     const handler =
-      this.overrides.get(route) ?? this.routes[route] ?? this.routes[route.replace(/\/[^/]+$/, '/:id')] ?? this.routes[route.replace(/\/[^/]+(\/[^/]+)$/, '/:id$1')]
+      this.overrides.get(route) ?? this.routes[route] ?? this.routes[route.replace(/\/[^/]+$/, '/:id')] ?? this.routes[route.replace(/\/[^/]+(\/[^/]+)$/, '/:id$1')] ?? this.routes[route.replace(/\/[^/]+(\/files\/)[^/]+$/, '/:id$1:file')]
     if (!handler) return answer(404, { error: `No route for ${route}` })
     try {
       const result = await handler(call)
@@ -747,11 +748,19 @@ export class FakeServer {
     'PATCH event': ({ body }) => {
       this.changed.push({ changed: body })
       this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }), ...(body.calendar && { calendar: body.calendar }), ...('color' in body && { color: body.color?.color ?? null }) } : o))
-      return {}
+      return { id: body.id }
     },
     'DELETE event': ({ body }) => {
       this.changed.push({ deleted: body.id, which: body.which ?? null })
-      this.occurrences = this.occurrences.filter((o) => o.id !== body.id)
+      const [gone] = this.occurrences.filter((o) => o.id === body.id)
+      this.occurrences = this.occurrences.filter((o) => o !== gone)
+      if (!gone) return { gone: null }
+      this.goneEvents.set(gone.id, gone)
+      return { gone: { calendar: gone.calendar, ics: gone.id, reminders: null } }
+    },
+    'POST event/restore': ({ body }) => {
+      this.changed.push({ restored: body.ics })
+      this.occurrences.push(this.goneEvents.get(body.ics)!)
       return {}
     },
     'POST event/answer': ({ body }) => {

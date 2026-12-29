@@ -61,11 +61,13 @@ export function entriesEnd(line: string): number {
 const BRACKETED = /[<[](?:mailto:)?([^\s<>[\]]+@[^\s<>[\]]+)[>\]]/i
 const BARE = /[^\s<>"',;:[\]]+@[^\s<>"',;[\]]+/
 const BRACKETS = /[<[][^<>[\]]*[>\]]/g
+const QUOTED_STRING = /"(?:[^"\\]|\\.)*"/g
 
 export function personIn(entry: string): { name: string; address: string } {
   const text = entry.trim()
   const address = addressKey(text.match(BRACKETED)?.[1] ?? text.match(/<([^<>]*)>$/)?.[1] ?? text.match(BARE)?.[0])
-  return address ? { name: nameOf(text.replace(BRACKETS, ''), address), address } : { name: '', address: text }
+  const name = text.replace(BRACKETS, '').replace(QUOTED_STRING, (quoted) => quoted.replace(/\\(.)/g, '$1'))
+  return address ? { name: nameOf(name, address), address } : { name: '', address: text }
 }
 
 export function typedRecipients(text: string) {

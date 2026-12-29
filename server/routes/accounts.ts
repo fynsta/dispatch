@@ -73,6 +73,7 @@ export function accountsRoutes(server: Express, { broadcast, listening, openExte
     const { next } = await finishSignIn(callback)
     if (next) return { next }
     const signIn = signInStatus(callback.state) as SignIn & { accountId: string }
+    accountsChanged()
     arrived(signIn.accountId).catch((error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
     return { signIn }
   }

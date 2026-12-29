@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useCalled } from '../useCalled'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { languageName, t } from '../i18n'
-import { shown, useKey } from '../keys'
+import { keyOrDash, useKey } from '../keys'
 import { describe } from '../times'
 import { SetAside } from './SetAside'
 import { translatableOf } from '../ai/Translation'
@@ -23,7 +23,7 @@ export const readingSection: SectionEntry = {
     { label: phrase('Mark mail read'), also: 'unread' },
     { label: phrase('List mail'), also: 'order sort oldest newest first reverse' },
     { label: phrase('Done in the person panel'), also: 'archive answered' },
-    { label: phrase('Translate with'), also: 'translate translation apple ai on device' },
+    { label: phrase('Translate with'), also: 'translate translation apple ai on device', when: (s) => s.appleTranslates.length > 0 },
     { label: phrase('Not offered to translate'), also: 'translate translation languages read', when: (s) => Boolean(s.untranslated.length) },
     { label: phrase('Always translated'), also: 'translate translation languages automatic', when: (s) => Boolean(s.alwaysTranslated.length) },
     { label: phrase('Images in mail'), also: 'privacy remote pictures load show block tracking pixels trackers' },
@@ -34,7 +34,8 @@ export const readingSection: SectionEntry = {
 }
 
 export function ReadingSettings({ settings, onSave }: { settings: ShownSettings; onSave: (changes: SettingsChange) => void }) {
-  const readKey = useKey()('read')
+  const key = useKey()
+  const readKey = key('read')
   const allowed = imagesAllowedFrom(settings)
   return (
     <div className="reading">
@@ -47,7 +48,7 @@ export function ReadingSettings({ settings, onSave }: { settings: ShownSettings;
           options={[
             ['open', t('When it opens')],
             ['later', t('After 3 seconds')],
-            ['never', readKey ? t('Only with {key}', { key: readKey }) : shown(t('Only from ⌘K'))],
+            ['never', readKey ? t('Only with {key}', { key: readKey }) : t('Only from {palette}', { palette: keyOrDash(key('palette')) })],
           ]}
           onChange={(markRead) => onSave({ markRead })}
         />
