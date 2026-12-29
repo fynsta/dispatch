@@ -6,6 +6,7 @@ process.env.TZ = 'Europe/Berlin'
 
 export default defineConfig({
   test: {
+    globalSetup: ['test/turn-setup.ts'],
     pool: 'threads',
     maxWorkers: Math.min(4, availableParallelism()),
     projects: [

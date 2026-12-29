@@ -212,8 +212,12 @@ draft or opens a page to look at has none. A command says the same label everywh
   keeps a factory.
 - A test's name says the behaviour in a few words ("does not show any while a menu is open"), not each case its body checks.
 - Run only the test files relevant to the change, such as
-  `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.ts` (these start at once). Several agents share
-  this Mac; don't `pkill` vitest, as it kills other agents' runs, or switch off per-file isolation (`isolate: false`).
+  `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.ts`. Several agents share this Mac; don't `pkill`
+  vitest, as it kills other agents' runs, or switch off per-file isolation (`isolate: false`).
+- Test runs and demos take turns (`tools/turn.mjs`): two go at once on this Mac, only one of them a full `npm test`, and
+  the rest wait, saying so. So name all the files in one run rather than starting several, and don't raise
+  `--testTimeout` against load: a test that times out in its turn is slow or broken. Start a full run, `test:servers` or a
+  demo in the background and go on with other work; you are told when it ends, so don't `sleep` or poll for it.
 - Never use the user's real mail accounts or their running Dispatch. The headless backend shares the installed app's
   data unless it gets a folder of its own: `--user-data-dir=<scratch folder>`. Test mail goes to Dovecot and Mailpit.
 - Don't launch, focus or drive windows on the user's screen (no `open -a`, visible test windows, Quick Look or

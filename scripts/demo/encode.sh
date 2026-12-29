@@ -15,5 +15,8 @@ else
 fi
 
 # x264 wants even sides; a window filling a Linux screen comes out a pixel short.
-ff -framerate 25 -i "$in/%05d.jpg" -vf 'crop=trunc(iw/2)*2:trunc(ih/2)*2' -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart "$dest/${out:t}"
-ff -framerate 25 -i "$in/%05d.jpg" -vf 'fps=1/3,scale=640:-1,tile=4x5:padding=4' -frames:v 1 -update 1 "$dest/${out:t:r}-sheet.jpg"
+video='crop=trunc(iw/2)*2:trunc(ih/2)*2'
+sheet='fps=1/3,scale=640:-1,tile=4x5:padding=4'
+ff -framerate 25 -i "$in/%05d.jpg" -filter_complex "[0:v]split[all][some];[all]${video}[video];[some]${sheet}[sheet]" \
+  -map '[video]' -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 20 -movflags +faststart "$dest/${out:t}" \
+  -map '[sheet]' -frames:v 1 -update 1 "$dest/${out:t:r}-sheet.jpg"

@@ -7,6 +7,9 @@ out=${2:-demos/${driver:t:r}.mp4}
 mkdir -p "${out:h}"
 out=${out:A}
 
+coproc node tools/turn.mjs
+read -rp
+
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
@@ -35,6 +38,12 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+echo "Building the app…"
+npx vite build --logLevel error &
+ui=$!
+npx rolldown -c --logLevel warn &
+main=$!
+
 if [[ $fake != 1 ]]; then
 conf=$PWD/test/dovecot.conf
 if [[ -n $seed ]] && grep -q '"withoutDone": *true' "$seed"; then
@@ -51,10 +60,8 @@ docker run -d --name $name-radicale -p 127.0.0.1:$dav:5232 \
 docker build -q -t dispatch-test-ldap test/ldap >/dev/null
 docker run -d --name $name-ldap -p 127.0.0.1:$ldap:389 dispatch-test-ldap >/dev/null
 fi
-
-echo "Building the app…"
-npx vite build --logLevel error
-npx rolldown -c --logLevel warn
+wait $ui
+wait $main
 
 node tools/demo/reminders.mjs "$seed" "$work/reminders.json"
 export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.ts DISPATCH_FAKE_REMINDERS=$work/reminders.json

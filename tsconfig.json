@@ -3,6 +3,8 @@
   // are, stripping the types, so only syntax that strips away is allowed, and imports name the .ts files.
   "compilerOptions": {
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "dist/types/server.tsbuildinfo",
     "target": "ES2023",
     "lib": ["ES2024", "DOM"],
     "module": "NodeNext",

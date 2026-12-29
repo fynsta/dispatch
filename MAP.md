@@ -83,7 +83,7 @@ Use these rather than writing another:
 | --- | --- |
 | `test/` | What tests share: stand-ins (`fake-*`), the backend, Docker servers, and mail fixtures by kind |
 | `scripts/` | What a person or `npm run` starts, and nothing else: packaging, data updates (`update-*.mjs`), `checks/` that `npm run typecheck` runs, and `demo/` for videos and screenshots (`run.sh` and its drivers) |
-| `tools/` | What those scripts use: at the top, the checks' (parsing, listing and resolving modules) and the data updates'; `demo/` the demos' (the driver helpers, seeding, the recorder, Google's and Microsoft's stand-ins) |
+| `tools/` | What those scripts use: at the top, the checks' (parsing, listing and resolving modules), the data updates' and the turns test runs and demos take (`turn.mjs`); `demo/` the demos' (the driver helpers, seeding, the recorder, Google's and Microsoft's stand-ins) |
 | `native/` | Swift helpers for the Mac and the Shortcuts actions |
 | `raycast/` | The Raycast extension |
 | `site/` | The website and the reference |

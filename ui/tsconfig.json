@@ -9,6 +9,8 @@
     "allowJs": true,
     "strict": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../dist/types/ui.tsbuildinfo",
     "skipLibCheck": true,
     "types": ["vite/client", "@testing-library/jest-dom/vitest"]
   },

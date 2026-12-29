@@ -4,7 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { shownAction } from './actions.ts'
 import { Incoming, type Receiver } from '../trust/incoming.ts'
 import { ownAddresses } from './identities.ts'
-import { dataDir } from '../platform.ts'
+import { dataDir, packaged } from '../platform.ts'
 import { inTransaction, lacking, marks, setDatabase } from './cacheDb.ts'
 import { columnsOf, type File, type MessageRow, type Summarised } from './cacheRows.ts'
 import { COPY } from './cacheSchema.ts'
@@ -24,7 +24,7 @@ export function open(dir = join(dataDir(), 'cache')) {
   setDatabase(db)
   openSources(dir)
   sweepSources()
-  if (process.platform === 'darwin') execFile('tmutil', ['addexclusion', dir], () => {})
+  if (packaged() && process.platform === 'darwin') execFile('tmutil', ['addexclusion', dir], () => {})
 }
 
 export function close() {
