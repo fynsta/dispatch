@@ -43,5 +43,3 @@ export function soundOf(notifications: Notifications, { reminder = false }: { re
 }
 
 export const snoozeUntil = (morning: number, now = new Date()) => laterToday(now) ?? on(now, 1, morning)
-
-export const badgeOf = (badge: Settings['badge'], unread: number) => (!unread || badge === 'none' ? '' : badge === 'dot' ? '•' : String(unread))

@@ -27,7 +27,7 @@ export type ActionScope = Pick<
   looking: Pick<AppScope['looking'], 'viewRole' | 'search' | 'searchText'>
   saved: Pick<AppScope['saved'], 'saveSearch' | 'shownSaved'>
   nav: Pick<AppScope['nav'], 'openSearch' | 'goTo'>
-  files: Pick<AppScope['files'], 'print' | 'savePdf' | 'saveEml' | 'messageWithFiles' | 'saveAttachments' | 'saveMbox' | 'folderShown' | 'pickImport' | 'exportFolder'>
+  files: Pick<AppScope['files'], 'print' | 'prints' | 'savePdf' | 'saveEml' | 'messageWithFiles' | 'saveAttachments' | 'saveMbox' | 'folderShown' | 'pickImport' | 'exportFolder'>
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView' | 'eventFrom'>
   tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'tasksView' | 'taskData'>
@@ -299,7 +299,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   browser: onTargets('browser'),
 
   'find-in': { group: ACTIONS, label: () => t('Find in the conversation'), available: (s) => Boolean(s.list.openThread), run: (s) => Boolean(s.reader.current?.act('find')) },
-  print: { group: ACTIONS, label: () => t('Print…'), available: (s) => Boolean(s.list.openThread && s.data.desktop.print), run: (s) => s.files.print() },
+  print: { group: ACTIONS, label: () => t('Print…'), available: (s) => Boolean(s.list.openThread && s.files.prints), run: (s) => s.files.print() },
   'save-pdf': { group: ACTIONS, label: () => t('Save as PDF…'), available: (s) => Boolean(s.list.openThread && s.data.desktop.pdf), run: (s) => s.files.savePdf() },
   'save-eml': {
     group: ACTIONS,

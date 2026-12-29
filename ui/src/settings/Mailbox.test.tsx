@@ -85,7 +85,7 @@ describe('AutoReplySheet', () => {
   it('offers to sign in again where Google has not allowed it', async () => {
     answers['GET autoreply'] = replyState()
     answers['PUT autoreply'] = Object.assign(new Error('Google hasn’t allowed Dispatch to change this account’s Gmail settings.'), { access: 'google', permission: 'settings' })
-    answers['POST oauth'] = { state: 's1', url: 'https://accounts.example.com/sign-in' }
+    answers['POST oauth'] = { state: 's1', url: 'https://accounts.example.com/sign-in', opened: true }
     answers['GET oauth/s1'] = { status: 'waiting' }
     render(<AutoReplySheet accounts={[gmail]} onSaved={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()

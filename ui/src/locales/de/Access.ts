@@ -3,6 +3,10 @@ export default {
   'Sign in to {provider} again to allow it.': 'Melde dich noch einmal bei {provider} an, um es zu erlauben.',
   'Waiting for {provider}…': 'Warten auf {provider} …',
   'Sign in to {provider} again': 'Erneut bei {provider} anmelden',
+  'Sign in with {provider} in the new tab, then paste the address of the page that doesn’t load.':
+    'Melde dich im neuen Tab bei {provider} an und füge dann die Adresse der Seite ein, die nicht lädt.',
+  'Open the sign-in page': 'Anmeldeseite öffnen',
+  'Address of the page that doesn’t load': 'Adresse der Seite, die nicht lädt',
   Allowed: 'Erlaubt',
   'Not allowed': 'Nicht erlaubt',
   'only your organization’s admin can allow it': 'nur der Admin deiner Organisation kann es erlauben',

@@ -296,6 +296,8 @@ export default {
   'Change keyboard shortcuts': 'Tastaturkurzbefehle ändern',
   'Export mail and backup': 'Nachrichten exportieren und sichern',
   'Restart to update Dispatch': 'Dispatch zum Aktualisieren neu starten',
+  'Dispatch was updated.': 'Dispatch wurde aktualisiert.',
+  Reload: 'Neu laden',
   'Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.': 'Dispatch {version} ist bereit: ⌘K → Zum Aktualisieren neu starten, oder es wird beim Beenden installiert.',
   'Settings for…': 'Einstellungen für …',
   'Signatures, snippets and templates': 'Signaturen, Textbausteine und Vorlagen',

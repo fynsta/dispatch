@@ -90,6 +90,7 @@ import Tasks from './de/tasks'
 import Times from './de/times'
 import Query from './de/query'
 import ServerSettings from './de/ServerSettings'
+import SignIn from './de/SignIn'
 import Voice from './de/voice'
 
 export const TABLES: Record<string, Record<string, string>> = {
@@ -158,6 +159,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   SearchField: SearchField,
   SearchSettings: SearchSettings,
   ServerSettings: ServerSettings,
+  SignIn: SignIn,
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,

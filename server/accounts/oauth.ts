@@ -150,9 +150,22 @@ function signInUrl(state: string, { provider, loginHint, verifier, redirectUri, 
 
 export const signInStatus = (state: string): SignIn | { status: 'unknown'; error?: undefined; accountId?: undefined } => signIns.get(state) ?? { status: 'unknown' }
 
-export async function finishSignIn({ state, code, error, error_description }: { state: string; code?: string; error?: string; error_description?: string }): Promise<{ next?: string }> {
+const expired = () => refusal(400, t('This sign-in has expired. Start it again in Dispatch.'))
+
+export type Callback = { state: string; code?: string; error?: string; error_description?: string }
+
+export function pastedCallback(state: string, address: string): Callback {
   const signIn = signIns.get(state)
-  if (!signIn) throw new Error(t('This sign-in has expired. Start it again in Dispatch.'))
+  if (!signIn) throw expired()
+  const pasted = URL.parse(address.trim())
+  if (!pasted || pasted.origin + pasted.pathname !== signIn.redirectUri) throw refusal(400, t('Paste the whole address of the page that doesn’t load, starting with http://.'))
+  if (pasted.searchParams.get('state') !== state) throw refusal(400, t('That address is from another sign-in. Paste the one from the tab that just opened.'))
+  return { ...Object.fromEntries(pasted.searchParams), state }
+}
+
+export async function finishSignIn({ state, code, error, error_description }: Callback): Promise<{ next?: string }> {
+  const signIn = signIns.get(state)
+  if (!signIn) throw expired()
   if (signIn.status === 'done') return {}
   if (error && signIn.fallback) {
     log.info('oauth: refused with everything asked for, asking for mail alone', { provider: signIn.provider, error })

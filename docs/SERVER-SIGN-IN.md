@@ -1,8 +1,27 @@
 # Signing in with a Dispatch server
 
+## Built: browsers
+
+With `DISPATCH_UI=1` the server serves the app's page, and a browser signs in to it with the server's token
+(`server/authorizing.ts`, `server/browsers.ts`, `server/api/session.ts`):
+
+- `POST /api/sign-in` sets a cookie (`HttpOnly`, `SameSite=Strict`, for `/api` alone, `Secure` over `https://`). Plain
+  `http://` is refused except from the machine itself.
+- The session lasts until it signs out or goes 30 days unused. `browsers.json` keeps a hash of each cookie's key, what
+  the browser said it is, and when it signed in and was last used.
+- Settings → Dispatch server on the page lists the signed-in browsers with *Sign out*; `DELETE /api/browsers/:id`.
+- Twenty wrong tokens from one address in ten minutes lock it out until they age out; only a token actually sent
+  counts, so a browser whose session ran out locks nobody out.
+
+## Plan: signing in from another Mac
+
 A design for setting up Dispatch on another Mac by signing in with your Dispatch server, instead of adding every account
 again: its address, its token and a second step, and the accounts, their passwords and sign-ins, and the settings that
-belong to you rather than to one Mac come down from the server. Nothing of it is built yet.
+belong to you rather than to one Mac come down from the server. Nothing of it is built yet: no token per Mac, no
+authenticator app.
+
+A code at the browser's sign-in is left out on purpose: the one shared token still opens the whole API through the
+`x-dispatch-token` header, so it would stop no one until Macs have tokens of their own.
 
 Today linking goes one way (see the README's *On a server of your own* and [server/link.ts](../server/link.ts)): a Mac hands
 the server its accounts with their secrets, the filters, muted conversations, calendar choices and Settings → Booking,
@@ -23,8 +42,8 @@ copy.
 
 ## The second step
 
-The token alone gives everything to whoever sees it. Today that is already a lot (with `DISPATCH_UI=1` a browser reads
-and sends mail with it), but every password and sign-in, kept on a machine of theirs, is more: it outlives changing the
+The token alone gives everything to whoever sees it. Today that is already a lot (a browser signed in with it, where
+`DISPATCH_UI=1`, reads and sends mail), but every password and sign-in, kept on a machine of theirs, is more: it outlives changing the
 token. So handing secrets out needs a second step, and the server refuses without one.
 
 **Off until turned on.** Settings → Dispatch server → *Let other Macs sign in* is off at first, so a server linked today

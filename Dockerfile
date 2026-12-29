@@ -10,7 +10,7 @@ ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY vite.config.ts ./
-COPY assets/icon.svg assets/
+COPY assets/icon.svg assets/logo.svg assets/
 COPY ui ui
 COPY server server
 RUN npx vite build && npx rolldown -c server/rolldown.config.ts

@@ -532,6 +532,8 @@ export const GERMAN = {
   'Not signed in': 'Nicht angemeldet',
   'Not authorized.': 'Nicht berechtigt.',
   'Too many wrong tokens from here. Try again in a few minutes.': 'Zu viele falsche Tokens von hier. Versuch es in ein paar Minuten noch einmal.',
+  'That isn’t this server’s token.': 'Das ist nicht das Token dieses Servers.',
+  'Open this page with https:// to sign in.': 'Öffne diese Seite mit https://, um dich anzumelden.',
   'This certificate isn’t for an email address, so it can’t sign mail.': 'Dieses Zertifikat ist für keine E-Mail-Adresse, darum kann es keine Nachrichten signieren.',
   'This key isn’t for an email address, so it can’t sign mail.': 'Dieser Schlüssel ist für keine E-Mail-Adresse, darum kann er keine Nachrichten signieren.',
   'Only Trash can be cleared.': 'Nur der Papierkorb kann geleert werden.',
@@ -739,6 +741,8 @@ export const GERMAN = {
   'Show the names of OneDrive and SharePoint files you link to': 'Namen verlinkter OneDrive- und SharePoint-Dateien zeigen',
   'Send files too large for mail as links to your OneDrive': 'Dateien, die für eine Nachricht zu groß sind, als Links zu deinem OneDrive senden',
   'This sign-in has expired. Start it again in Dispatch.': 'Diese Anmeldung ist abgelaufen. Starte sie in Dispatch noch einmal.',
+  'Paste the whole address of the page that doesn’t load, starting with http://.': 'Füge die ganze Adresse der Seite ein, die nicht lädt, beginnend mit http://.',
+  'That address is from another sign-in. Paste the one from the tab that just opened.': 'Diese Adresse gehört zu einer anderen Anmeldung. Füge die aus dem Tab ein, der sich gerade geöffnet hat.',
   '{provider} hasn’t allowed it. At work or school, your organization’s admin may have to approve it first.':
     '{provider} hat es nicht erlaubt. Bei der Arbeit oder an der Hochschule muss es vielleicht erst der Admin deiner Organisation genehmigen.',
   '{provider} hasn’t given Dispatch access. If you asked your admin to approve it, sign in again once they have.':

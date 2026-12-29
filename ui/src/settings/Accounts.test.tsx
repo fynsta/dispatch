@@ -260,7 +260,7 @@ describe('signing in with Google or Microsoft', () => {
   async function toSignIn(provider: 'google' | 'microsoft', status: Route) {
     serve({
       'POST /api/discover': () => ({ body: { ...found, kind: provider } }),
-      'POST /api/oauth': () => ({ body: { state: 's1', url: 'https://accounts.example.com' } }),
+      'POST /api/oauth': () => ({ body: { state: 's1', url: 'https://accounts.example.com', opened: true } }),
       'GET /api/oauth/s1': status,
     })
     vi.useFakeTimers()
@@ -314,6 +314,69 @@ describe('signing in with Google or Microsoft', () => {
     await settle()
     await act(() => vi.advanceTimersByTimeAsync(1200))
     expect(screen.getByText('The sign-in did not finish.')).toBeInTheDocument()
+  })
+
+  describe('where the server opens no browser', () => {
+    const callback = 'http://127.0.0.1:4517/oauth/callback?state=s1&code=c1'
+    async function toPasting(pasted: Route) {
+      let status = 'waiting'
+      const open = vi.fn()
+      vi.stubGlobal('open', open)
+      const { onChanged } = await toSignIn('google', () => ({ body: { status, accountId: status === 'done' ? '5' : undefined } }))
+      routes['POST /api/oauth'] = () => ({ body: { state: 's1', url: 'https://accounts.example.com/sign-in', opened: false } })
+      routes['POST /api/oauth/s1/callback'] = async (body) => {
+        const reply = await pasted(body)
+        if (!reply.status && !(reply.body as { next?: string }).next) status = 'done'
+        return reply
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+      await settle()
+      return { open, onChanged }
+    }
+    const paste = async (address: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Address of the page that doesn’t load' }), { target: { value: address } })
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      await settle()
+    }
+
+    it('opens the provider’s page in a tab and finishes from the address pasted', async () => {
+      const { open, onChanged } = await toPasting(() => ({ body: {} }))
+      expect(open.mock.calls).toEqual([['https://accounts.example.com/sign-in', '_blank', 'noopener,noreferrer']])
+      expect(screen.getByText(/Sign in with Google in the new tab, then paste the address of the page that doesn’t load\./)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Open the sign-in page' })).toHaveAttribute('href', 'https://accounts.example.com/sign-in')
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+      await paste(callback)
+      expect(requests.at(-1)).toEqual({ method: 'POST', path: '/api/oauth/s1/callback', body: { address: callback } })
+      await act(() => vi.advanceTimersByTimeAsync(1200))
+      expect(onChanged).toHaveBeenCalledOnce()
+    })
+
+    it('says why an address pasted was refused', async () => {
+      const { onChanged } = await toPasting(() => ({ status: 400, body: { error: 'That address is from another sign-in. Paste the one from the tab that just opened.' } }))
+      await paste('http://127.0.0.1:4517/oauth/callback?state=other&code=c1')
+      expect(screen.getByRole('alert')).toHaveTextContent('That address is from another sign-in.')
+      await act(() => vi.advanceTimersByTimeAsync(1200))
+      expect(onChanged).not.toHaveBeenCalled()
+    })
+
+    it('goes on to the page the provider is asked again on', async () => {
+      const { open } = await toPasting(() => ({ body: { next: 'https://login.example.com/again' } }))
+      await paste('http://127.0.0.1:4517/oauth/callback?state=s1&error=access_denied')
+      expect(open).toHaveBeenLastCalledWith('https://login.example.com/again', '_blank', 'noopener,noreferrer')
+      expect(screen.getByRole('link', { name: 'Open the sign-in page' })).toHaveAttribute('href', 'https://login.example.com/again')
+      expect(screen.getByRole('textbox', { name: 'Address of the page that doesn’t load' })).toHaveValue('')
+    })
+  })
+
+  it('opens no tab and asks for no address where the server opens the browser', async () => {
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    await toSignIn('google', () => ({ body: { status: 'waiting' } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await settle()
+    expect(open).not.toHaveBeenCalled()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open the sign-in page' })).toBeNull()
   })
 
   it('shows why the sign-in could not start', async () => {

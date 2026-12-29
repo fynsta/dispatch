@@ -3,13 +3,16 @@ import { Send } from 'lucide-react'
 import { t } from './i18n'
 import { SECOND_MS } from '../../server/text/dates.ts'
 
-type Shown = { text: string; undo?: boolean; sent?: boolean; leaving?: boolean } | null
+type Action = { label: string; run: () => void }
+type Shown = { text: string; undo?: boolean; sent?: boolean; action?: Action; leaving?: boolean } | null
 
 const FADING = 180
+const OFFERED = 60 * SECOND_MS
 export type Toasting = {
   notify: (text: string, undo?: boolean, duration?: number) => void
   notifySent: (text: string) => void
   notifyAfter: (text: string) => void
+  offer: (text: string, action: Action) => void
   clearToast: () => void
 }
 
@@ -54,6 +57,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       notify: (text: string, undo = false, duration?: number) => show({ text, undo }, duration),
       notifySent: (text: string) => show({ text, sent: true }),
       notifyAfter: (text: string) => (showing.current ? (next.current = text) : show({ text }, 5 * SECOND_MS)),
+      offer: (text: string, action: Action) => show({ text, action }, OFFERED),
       clearToast: () => (clearTimeout(timer.current), gone()),
     }
   }, [])
@@ -84,6 +88,7 @@ export function ToastLine({ undo, undoKey }: { undo?: () => void; undoKey?: Reac
           {t('Undo')} {undoKey}
         </button>
       )}
+      {shown.action && <button onClick={shown.action.run}>{shown.action.label}</button>}
     </div>
   )
 }

@@ -220,9 +220,14 @@ docker compose exec dispatch cat /data/token   # the token to link with
 
 `compose.yaml` keeps the data in a volume and the key apart as a Docker secret; set `TZ`. It listens on that machine
 alone: reach it over Tailscale or a proxy with HTTPS that passes on only `/api/link`, `/api/events` and `/book`
-(`deploy/nginx.conf`). `DISPATCH_UI=1` serves the app's page too. `DISPATCH_TRUST_PROXY` names the proxy whose
-`X-Forwarded-For` the booking pages' limits go by (Express's `trust proxy`: addresses, subnets, `loopback`,
-`uniquelocal`); `compose.yaml` and `deploy/dispatch-server.service` set it, and without it nobody's is taken.
+(`deploy/nginx.conf`). `DISPATCH_TRUST_PROXY` names the proxy whose `X-Forwarded-For` and `X-Forwarded-Proto` the server
+goes by (Express's `trust proxy`: addresses, subnets, `loopback`, `uniquelocal`); `compose.yaml` and
+`deploy/dispatch-server.service` set it, and without it nobody's is taken.
+
+`DISPATCH_UI=1` serves the app's page too (`compose.yaml`, or the `Environment` line of the service); behind nginx,
+also uncomment the page's lines in `deploy/nginx.conf`. Sign in there with the server's token. Signing in is refused
+over plain `http://`, except on the machine itself without Docker, so give the page an `https://` address. A browser
+stays signed in until it signs out or goes 30 days unused (`server/browsers.ts`).
 
 ### Without Docker
 
@@ -244,5 +249,5 @@ certbot --nginx -d <its address> --redirect
 systemctl enable dispatch-server
 ```
 
-`scripts/deploy-server.sh <ssh host>` then bundles the server, copies it to `/opt/dispatch-server` and starts it, after
-every change. The token is in `/var/lib/dispatch/token`.
+`scripts/deploy-server.sh <ssh host>` then builds the server and its page, copies them to `/opt/dispatch-server` and
+starts it, after every change. The token is in `/var/lib/dispatch/token`.

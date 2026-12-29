@@ -1,5 +1,6 @@
 import { AtSign, Bell, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useAbilities } from '../abilities'
 import { addressKey, isAddress } from '../../../server/text/addresses.ts'
 import { SourceRow } from './Connections'
 import { Avatar } from '../components/Avatar'
@@ -34,7 +35,27 @@ export const notificationsSection: SectionEntry = {
   ],
 }
 
+function TabPermission() {
+  const [permission, setPermission] = useState(Notification.permission)
+  if (permission === 'granted') return null
+  return (
+    <Group>
+      <div className="stacked inline">
+        <span>{t('This browser')}</span>
+        {permission === 'denied' ? (
+          <p className="setting-status">{t('Allow notifications for this site in your browser’s settings.')}</p>
+        ) : (
+          <button className="ghost" onClick={() => void Notification.requestPermission().then(setPermission)}>
+            {t('Allow notifications…')}
+          </button>
+        )}
+      </div>
+    </Group>
+  )
+}
+
 export function NotificationSettings({ settings, accounts, onSave }: { settings: Settings; accounts: Account[]; onSave: (changes: SettingsChange) => void }) {
+  const { tab } = useAbilities()
   const { notifications } = settings
   const { on, left: leftOut, reminderSound } = notifications
   const set = (change: Partial<Notifications>) => onSave({ notifications: { ...notifications, ...change } })
@@ -44,6 +65,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   return (
     <div className="notifications connections">
       <h2>{t('Notifications')}</h2>
+      {tab && 'Notification' in window && <TabPermission />}
       <Group title={t('Mail')}>
         <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
         {on && (

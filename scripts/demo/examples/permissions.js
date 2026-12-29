@@ -16,7 +16,7 @@ async ({ sleep, $, say, press, keydown, setValue, pointAt, click }) => {
     if (method === 'POST' && path === 'oauth') {
       asked.push(JSON.parse(init.body))
       waiting = 2
-      return json({ state: 'demo', url: 'https://login.microsoftonline.com/' })
+      return json({ state: 'demo', url: 'https://login.microsoftonline.com/', opened: true })
     }
     if (path === 'oauth/demo') {
       if (--waiting > 0) return json({ status: 'waiting' })

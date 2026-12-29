@@ -1,6 +1,33 @@
-import type { CSSProperties } from 'react'
+import { ArrowRight } from 'lucide-react'
+import type { ComponentProps, CSSProperties, FormEvent, ReactNode } from 'react'
+import { titled } from '../keys'
 
-export function WelcomeArt() {
+type WelcomeStartProps = {
+  field: ComponentProps<'input'>
+  action: string
+  working: string
+  busy: boolean
+  ready: boolean
+  onSubmit: (e: FormEvent) => void
+  children?: ReactNode
+}
+
+export function WelcomeStart({ field, action, working, busy, ready, onSubmit, children }: WelcomeStartProps) {
+  return (
+    <form className="welcome-start" onSubmit={onSubmit}>
+      <WelcomeArt />
+      <div className="text-frame welcome-field">
+        <input {...field} className="text-frame-input" autoFocus />
+        <button className="go" aria-label={busy ? working : action} title={titled(action, '↵')} disabled={busy || !ready}>
+          {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
+        </button>
+      </div>
+      {children}
+    </form>
+  )
+}
+
+function WelcomeArt() {
   return (
     <div className="welcome-art" aria-hidden="true">
       <svg className="welcome-letter" viewBox="0 0 320 200">

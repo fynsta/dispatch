@@ -7,7 +7,7 @@ import { MAIL_ACCEPT } from '../mail/mailfiles'
 import { folderName, NO_FOLDERS, viewedFolder, viewOf } from '../mail/folders'
 import { takesMail } from '../../../server/mail/foldernames.ts'
 import { number, t, tn } from '../i18n'
-import { printDocument } from '../mail/print'
+import { printDocument, printInFrame } from '../mail/print'
 import { messageFileName } from '../../../server/text/filenames.ts'
 import { shownFiles, type QuickLook } from '../mail/FileViewer'
 import { lookOf } from '../../../server/mail/filekinds.ts'
@@ -63,12 +63,20 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
     return printDocument(subject, summaries.map((summary, i) => ({ summary, message: messages[i], images: images.shows(summary, messages[i]) })))
   }
 
+  const printPage = desktop.tab
+    ? ({ html }: Page) => printInFrame(html)
+    : desktop.print
+      ? (page: Page, title: string) => call('POST /api/print', { ...page, title })
+      : undefined
+
   async function print(one = false) {
     const asked = printed(one)
-    if (!asked) return
-    await pageOf(asked.subject, asked.messages)
-      .then((page) => call('POST /api/print', { ...page, title: asked.subject }))
-      .catch(showFailure)
+    if (!asked || !printPage) return
+    try {
+      await printPage(await pageOf(asked.subject, asked.messages), asked.subject)
+    } catch (e) {
+      showFailure(e)
+    }
   }
 
   async function savePdf(one = false) {
@@ -156,10 +164,11 @@ export function useMailFiles({ reader, images }: { reader: RefObject<ReaderContr
 
   const exportFolder = (account: string, folder: Folder) => download(mboxUrl({ account, folder: folder.path, name: folderName(folder) }))
 
-  return { look, showFileNamed, showListedFile, print, savePdf, saveEml, saveMbox, messageWithFiles, saveAttachments, folderShown, importFiles, importIntoChosen, importInput, pickImport, exportFolder }
+  return { look, showFileNamed, showListedFile, print, prints: Boolean(printPage), savePdf, saveEml, saveMbox, messageWithFiles, saveAttachments, folderShown, importFiles, importIntoChosen, importInput, pickImport, exportFolder }
 }
 
 type Attached = Message['attachments'][number]
+type Page = ReturnType<typeof printDocument>
 
 function downloadEach(summary: Summary, files: Attached[]) {
   for (const file of files) download(attachmentUrl(summary, file.index), file.filename)

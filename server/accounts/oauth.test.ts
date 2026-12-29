@@ -6,7 +6,7 @@ import { resetData, userData } from '../../test/platform.ts'
 import { getSecret, hasSecret, setSecret } from '../secrets.ts'
 import { listAccounts, removeAccount, saveAccount } from './accounts.ts'
 import { GRAPH_SEND_SCOPE } from './graph.ts'
-import { accessToken, finishSignIn, hasScope, permissions, signInStatus, startSignIn } from './oauth.ts'
+import { accessToken, finishSignIn, hasScope, pastedCallback, permissions, signInStatus, startSignIn } from './oauth.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_WRITE_SCOPE } from './google.ts'
 
 const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
@@ -111,6 +111,38 @@ describe('signInStatus', () => {
   it('waits until the provider comes back', () => {
     const { state } = startSignIn('google', '', 4517)
     expect(signInStatus(state).status).toBe('waiting')
+  })
+})
+
+describe('pastedCallback', () => {
+  it('reads what the provider came back with from the address pasted', () => {
+    const { state } = startSignIn('google', '', 4517)
+    expect(pastedCallback(state, ` http://127.0.0.1:4517/oauth/callback?state=${state}&code=the-code&scope=openid `)).toMatchObject({ state, code: 'the-code' })
+    expect(pastedCallback(state, `http://127.0.0.1:4517/oauth/callback?state=${state}&error=access_denied&error_description=Not%20allowed`)).toMatchObject({ state, error: 'access_denied', error_description: 'Not allowed' })
+  })
+
+  it('refuses a sign-in this server did not start', () => {
+    expect(() => pastedCallback('nope', 'http://127.0.0.1:4517/oauth/callback?state=nope&code=c')).toThrow(expect.objectContaining({ status: 400, message: 'This sign-in has expired. Start it again in Dispatch.' }))
+  })
+
+  it('refuses an address that is not the page the sign-in ends on', () => {
+    const { state, url } = startSignIn('microsoft', '', 4517)
+    for (const address of ['', 'the-code', url, `http://localhost:4517/?state=${state}&code=c`, `https://evil.example/oauth/callback?state=${state}&code=c`, `http://127.0.0.1:4517/oauth/callback?state=${state}&code=c`]) {
+      expect(() => pastedCallback(state, address), address).toThrow(expect.objectContaining({ status: 400, message: 'Paste the whole address of the page that doesn’t load, starting with http://.' }))
+    }
+  })
+
+  it('refuses the address another sign-in ended on', () => {
+    const { state } = startSignIn('google', '', 4517)
+    const other = startSignIn('google', '', 4517)
+    expect(() => pastedCallback(state, `http://127.0.0.1:4517/oauth/callback?state=${other.state}&code=c`)).toThrow(expect.objectContaining({ status: 400, message: 'That address is from another sign-in. Paste the one from the tab that just opened.' }))
+    expect(signInStatus(other.state).status).toBe('waiting')
+  })
+
+  it('goes by the sign-in asked for when the address names a second', () => {
+    const { state } = startSignIn('google', '', 4517)
+    const other = startSignIn('google', '', 4517)
+    expect(pastedCallback(state, `http://127.0.0.1:4517/oauth/callback?state=${state}&code=c&state=${other.state}`).state).toBe(state)
   })
 })
 

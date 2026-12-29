@@ -1,6 +1,7 @@
 import { Server } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
-import { call } from '../api'
+import { call, signOut } from '../api'
+import { shortDate } from '../times'
 import { useCalled } from '../useCalled'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
@@ -10,6 +11,7 @@ import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { hostOf } from '../../../server/net/hosts.ts'
 import type { ServerState } from '../../../server/api/link.ts'
+import type { SignedInBrowser } from '../../../server/api/session.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
 
@@ -21,6 +23,44 @@ export const serverSection: SectionEntry = {
     { label: phrase('Dispatch server'), also: 'docker self-hosted own server sleep snooze send later link token' },
     { label: phrase('Booking links'), also: 'booking public address domain reverse proxy https' },
   ],
+}
+
+export const WHERE_THE_TOKEN_IS = phrase('On the server, cat /var/lib/dispatch/token shows the token; in Docker, docker compose exec dispatch cat /data/token.')
+
+const browserName = ({ browser, system }: SignedInBrowser) => [browser, system].filter(Boolean).join(' · ') || t('Unknown browser')
+
+export function SignedInBrowsers() {
+  const [browsers, setBrowsers] = useState<SignedInBrowser[]>([])
+  const { busy, error, run } = useWork()
+
+  useCalled('GET /api/browsers', [], [], (answer) => setBrowsers(answer.browsers))
+
+  const signOutOf = (browser: SignedInBrowser) =>
+    run(async () => {
+      if (browser.here) return signOut()
+      await call('DELETE /api/browsers/:id', { id: browser.id })
+      setBrowsers((all) => all.filter((b) => b.id !== browser.id))
+    })
+
+  return (
+    <div className="server-settings">
+      <h2>{t('Dispatch server')}</h2>
+      <Group title={t('Signed-in browsers')}>
+        {browsers.map((browser) => (
+          <div key={browser.id} className="source-row">
+            <div className="source-about">
+              <span>{browserName(browser)}</span>
+              <span className="muted small">{browser.here ? t('This browser') : t('Last used {when}', { when: shortDate(browser.used, { inSentence: true }) })}</span>
+            </div>
+            <button className="ghost" aria-label={t('Sign out {browser}', { browser: browserName(browser) })} disabled={busy} onClick={() => signOutOf(browser)}>
+              {t('Sign out')}
+            </button>
+          </div>
+        ))}
+      </Group>
+      {error && <p className="setting-warning">{error}</p>}
+    </div>
+  )
 }
 
 export function ServerSettings() {
@@ -77,7 +117,7 @@ export function ServerSettings() {
             <span>{t('Token')}</span>
             <TextBox type="password" value={token} autoComplete="off" spellCheck={false} onChange={(e) => setToken(e.target.value)} onKeyDown={onField} />
           </label>
-          <Hint>{t('On the server, cat /var/lib/dispatch/token shows the token; in Docker, docker compose exec dispatch cat /data/token.')}</Hint>
+          <Hint>{t(WHERE_THE_TOKEN_IS)}</Hint>
           <div className="server-actions">
             <button className="primary" disabled={busy || !url.trim() || !token.trim()} onClick={link}>
               {busy ? t('Linking…') : computer(t('Link this Mac'))}

@@ -4,14 +4,28 @@ import { Updates } from './api/desktop.ts'
 import { Item } from './api/mail.ts'
 
 /**
+ * What a click on a notification opens: its message and the inbox split it belongs to, if any; an event; a task in
+ * Tasks, or Today without an id.
+ */
+export const Opening = v.variant('type', [
+  v.object({ type: v.literal('open'), id: v.string(), accountId: v.optional(v.string()), messageId: v.optional(v.nullable(v.string())), split: v.optional(v.string()) }),
+  v.object({ type: v.literal('task'), id: v.optional(v.string()) }),
+  v.object({ type: v.literal('event'), id: v.string(), start: v.string() }),
+])
+export type Opening = v.InferOutput<typeof Opening>
+
+/**
  * Every event the server sends to the windows on /api/events. Senders are checked against it (`npm run typecheck`);
  * the window reads it in ui/src/app/useServerEvents.ts. `Draft` is the draft a draft window hands over to send.
  */
 export const ServerEvent = v.variant('type', [
   v.object({ type: v.literal('link-safety') }),
   v.object({ type: v.literal('mail'), accountId: v.string() }),
-  // A notification was clicked: its message and the inbox split it belongs to, if any.
-  v.object({ type: v.literal('open'), id: v.string(), accountId: v.optional(v.string()), messageId: v.optional(v.nullable(v.string())), split: v.optional(v.string()) }),
+  // A notification was clicked.
+  ...Opening.options,
+  // A notification for a browser's tab to show, where no app shows it. `id`: it replaces the one shown with that id; `silent`: it makes no
+  // sound; `onScreen`: its mail is in the list the tab shows, so a tab in front leaves it out; `opens`: what a click on it opens.
+  v.object({ type: v.literal('notification'), id: v.optional(v.string()), title: v.string(), body: v.string(), silent: v.boolean(), onScreen: v.optional(v.boolean()), opens: v.optional(Opening) }),
   v.object({ type: v.literal('scheduled') }),
   v.object({ type: v.literal('outbox') }),
   // An account began downloading folders it holds no whole copy of, or has them all.
@@ -34,9 +48,6 @@ export const ServerEvent = v.variant('type', [
   v.object({ type: v.literal('people') }),
   // `renamed`: maps the temporary IDs of tasks created locally to the IDs their server assigned.
   v.object({ type: v.literal('tasks'), renamed: v.optional(v.record(v.string(), v.string())) }),
-  // A task notification was clicked: opens that task in Tasks, or Today without an id.
-  v.object({ type: v.literal('task'), id: v.optional(v.string()) }),
-  v.object({ type: v.literal('event'), id: v.string(), start: v.string() }),
   // From a draft window: the draft to send now or at `at`, and that it closed with the draft saved in Drafts.
   v.object({ type: v.literal('send'), draft: Draft, at: v.optional(v.string()) }),
   v.object({ type: v.literal('drafts') }),

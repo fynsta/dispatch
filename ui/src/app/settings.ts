@@ -57,6 +57,14 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     }
   }
 
+  function openMailLinksHere() {
+    try {
+      navigator.registerProtocolHandler('mailto', `${location.origin}${location.pathname}?mailto=%s`)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   const saveIdentities = (changes: Pick<Settings, 'identities' | 'signatures'>) => saveSettings(changes, refreshIdentities)
 
   async function saveAccount(id: string, { account, signature }: AccountChanges) {
@@ -87,5 +95,5 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     else addToSetting('dismissedWarnings', how.messageId, recheckSafety)
   }
 
-  return { openAtLogin, updateDispatch, makeDefault, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
+  return { openAtLogin, updateDispatch, makeDefault, openMailLinksHere, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
 }

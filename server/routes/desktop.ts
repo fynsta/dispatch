@@ -129,6 +129,7 @@ export function desktopRoutes(server: Express, { broadcast, desktop, lastUnread,
       spotlight: spotlight.available(),
       handoff: Boolean(desktop?.reading),
       browser: (await desktop?.browser?.()) ?? null,
+      tab: !desktop,
     }),
   )
 

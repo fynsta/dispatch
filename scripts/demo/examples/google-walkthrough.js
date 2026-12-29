@@ -77,7 +77,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   window.fetch = async (url, init = {}) => {
     const path = String(url).replace(/^\/api\//, '').split('?')[0]
     if ((init.method ?? 'GET') === 'POST' && path === 'discover' && JSON.parse(init.body).email.endsWith('@gmail.com')) return json({ kind: 'google' })
-    if ((init.method ?? 'GET') === 'POST' && path === 'oauth') return json({ state: 'demo', url: 'https://accounts.google.com/' })
+    if ((init.method ?? 'GET') === 'POST' && path === 'oauth') return json({ state: 'demo', url: 'https://accounts.google.com/', opened: true })
     if (path === 'oauth/demo') return json({ status: 'waiting' })
     return real(url, init)
   }

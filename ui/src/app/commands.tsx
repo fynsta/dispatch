@@ -4,6 +4,7 @@ import { named, type Command } from '../components/Palette'
 import { TOURS } from './tours'
 import { translatableOf } from '../ai/Translation'
 import { t } from '../i18n'
+import { signedInByToken, signOut } from '../api'
 import { toClipboard } from '../clipboard'
 import { feedName, folderName, hasRole, NO_FOLDERS, roleName, TOGETHER, viewOf } from '../mail/folders'
 import { labelsAreFolders } from '../../../server/mail/providers.ts'
@@ -129,7 +130,7 @@ function conversationCommands(scope: CommandsScope): Command[] {
 
 function readingCommands(scope: CommandsScope): Command[] {
   const { openThread, oldestOnTop } = scope.list
-  const { print, savePdf } = scope.files
+  const { print, prints, savePdf } = scope.files
   const { saveSettings, desktop, bodies } = scope.data
   const { mailOnly, inContacts, inFeeds, openConversationLength, reader, trashed } = scope
   const code = () => {
@@ -140,7 +141,7 @@ function readingCommands(scope: CommandsScope): Command[] {
     ...offer(scope, 'find-in'),
     ...(trashed.messages.length ? [{ id: 'trashed', label: trashed.shown ? t('Hide messages in Trash') : t('Show messages in Trash'), group: t('Actions'), run: trashed.toggle }] : []),
     ...offer(scope, 'print'),
-    ...(openThread && desktop.print && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message…'), group: t('Actions'), run: () => print(true) }] : []),
+    ...(openThread && prints && openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message…'), group: t('Actions'), run: () => print(true) }] : []),
     ...offer(scope, 'save-pdf'),
     ...(openThread && desktop.pdf && openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF…'), group: t('Actions'), run: () => savePdf(true) }] : []),
     ...offer(scope, 'save-eml'),
@@ -234,6 +235,7 @@ function settingsCommands(scope: CommandsScope): Command[] {
             : { id: 'update-check', label: t('Check for updates'), group: t('Settings'), run: () => updateDispatch('check') },
         ]
       : []),
+    ...(desktop.tab && !signedInByToken ? [{ id: 'sign-out', label: t('Sign out'), group: t('Settings'), run: () => void signOut().catch((e: Error) => scope.data.notify(e.message)) }] : []),
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: t('Make Dispatch the default mail app'), group: t('Settings'), run: () => makeDefault('mailApp') }] : []),
     ...(desktop.calendarApp === 'other' && calendar.calendarOn ? [{ id: 'calendar-app', label: t('Open calendar links in Dispatch'), group: t('Settings'), run: () => makeDefault('calendarApp') }] : []),
     {

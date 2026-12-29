@@ -328,6 +328,22 @@
   margin: 0 0 var(--s3);
 }
 
+.allow-access > .pasted-callback,
+.permissions > .pasted-callback {
+  margin-top: var(--s3);
+}
+
+.pasted-callback-field {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.pasted-callback-field > .text-box {
+  flex: 1;
+  min-width: 0;
+}
+
 .permissions {
   padding: var(--s3) var(--s4);
   border: 1px solid var(--line);

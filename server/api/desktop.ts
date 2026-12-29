@@ -82,6 +82,8 @@ export const Desktop = v.object({
   spotlight: v.optional(v.boolean()),
   handoff: v.optional(v.boolean()),
   browser: v.optional(v.nullable(v.string())),
+  /** Whether the page shows in a browser's tab, with no app around it. */
+  tab: v.boolean(),
 })
 export type Desktop = v.InferOutput<typeof Desktop>
 const Counts = v.record(v.string(), v.number())

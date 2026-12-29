@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import * as v from 'valibot'
 import { ServerEvent } from '../../../server/events.ts'
-import { events } from '../api'
+import { events, mailtoAsked } from '../api'
 import { fileOf } from '../files'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { askGroupAddressesAgain } from '../people/groups'
 import { useData } from './data'
+import { offerNewerPage } from './newerPage'
 import { useList, useLists } from './listing'
 import { useScreen } from './screen'
 import { listKey, useView } from './view'
@@ -27,9 +28,9 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const lists = useLists()
   const { reload, refresh, reading, setConversationAsked } = useList()
   const { viewRole, search, show } = useView()
-  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshDownloading, refreshAccounts, refreshFolders, refreshMuted, refreshSettings } = useData()
+  const { accounts, settingsLoaded, foldersLoaded, desktop, setDesktop, notify, offer, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshDownloading, refreshAccounts, refreshFolders, refreshMuted, refreshSettings } = useData()
   const { setOverlay } = useScreen()
-  const waiting = useRef<ServerEvent[]>([])
+  const waiting = useRef<ServerEvent[]>(mailtoAsked ? [{ type: 'mailto', url: mailtoAsked }] : [])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   const draftsChanged = () => {
@@ -57,6 +58,13 @@ export function useServerEvents(scope: UseServerEventsScope) {
     lists.mail.pendingOpen.current = { id, where: listKey(where, '') }
     show(where)
   }
+  function showInTab({ id, title, body, silent, onScreen, opens }: EventOf<'notification'>) {
+    if (globalThis.Notification?.permission !== 'granted' || (onScreen && document.hasFocus())) return
+    new Notification(title, { body, tag: id, silent }).onclick = () => {
+      window.focus()
+      if (opens) onEvent.current(opens)
+    }
+  }
   const catchUp = useRef(() => {})
   catchUp.current = () => {
     refreshAccounts()
@@ -70,6 +78,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     tasks.refreshTasks()
     people.peopleChanged()
     booking.refreshBooking()
+    if (desktop.tab) offerNewerPage(offer)
   }
   onEvent.current = (event) => {
     if (fromTheDesktop(event) && !ready) return void waiting.current.push(event)
@@ -100,6 +109,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
         return mailChanged()
       case 'open':
         return openNotified(event)
+      case 'notification':
+        return showInTab(event)
       case 'calendar':
         bodies.outdateCalendared()
         return calendar.refreshCalendars(event.renamed)

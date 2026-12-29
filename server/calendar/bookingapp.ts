@@ -46,8 +46,7 @@ const lengthAsked = (about: { lengths: number[] }, asked: unknown) => (about.len
 
 export type Page = (req: any, res: any, next: () => void) => unknown
 
-export function bookingPages(app: { set(name: string, value: unknown): void; use(path: string, page: Page): void; get(path: string, page: Page): void; post(path: string, ...pages: Page[]): void }, { trustProxy }: { trustProxy?: unknown }) {
-  if (trustProxy) app.set('trust proxy', trustProxy)
+export function bookingPages(app: { use(path: string, page: Page): void; get(path: string, page: Page): void; post(path: string, ...pages: Page[]): void }) {
   const lang = (req: any) => languageOf(req.get('accept-language'))
   const form = express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 })
   app.use('/book', (req, res, next) => {

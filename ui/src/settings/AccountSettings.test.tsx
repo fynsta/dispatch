@@ -126,7 +126,7 @@ describe('AccountSettings', () => {
       },
       { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], granted: false, admin: true },
     ]
-    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in' }
+    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in', opened: true }
     answers['GET oauth/s1'] = { status: 'waiting' }
     setup()
     expect(await screen.findByText('Send mail')).toBeInTheDocument()
@@ -146,12 +146,27 @@ describe('AccountSettings', () => {
     expect(screen.getByRole('button', { name: 'Allow everything' })).toBeDisabled()
   })
 
+  it('asks for the address the sign-in ended on where the server opens no browser', async () => {
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    answers['GET accounts/a2/permissions'] = [{ id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: false, admin: false }]
+    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in', opened: false }
+    answers['GET oauth/s1'] = { status: 'waiting' }
+    setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Ask' }))
+    const address = 'http://localhost:4517/oauth/callback?state=s1&code=c1'
+    await user.type(await screen.findByRole('textbox', { name: 'Address of the page that doesn’t load' }), `${address}{Enter}`)
+    expect(open).toHaveBeenCalledWith('https://login.example.com/sign-in', '_blank', 'noopener,noreferrer')
+    expect(sent.find((s) => s.key === 'POST oauth/s1/callback')?.body).toEqual({ address })
+  })
+
   it('asks for every one missing at once', async () => {
     answers['GET accounts/a2/permissions'] = [
       { id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: false, admin: false },
       { id: 'settings', what: 'Change the auto-reply and filters', scopes: ['https://graph.microsoft.com/Mail.ReadBasic'], granted: false, admin: false },
     ]
-    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in' }
+    answers['POST oauth'] = { state: 's1', url: 'https://login.example.com/sign-in', opened: true }
     answers['GET oauth/s1'] = { status: 'waiting' }
     setup()
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Allow everything' }))

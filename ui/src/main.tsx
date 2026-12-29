@@ -5,6 +5,7 @@ import { call, draftWindow, menubarWindow, openSession } from './api'
 import { App } from './App'
 import { ComposeWindow } from './compose/ComposeWindow'
 import { MenuBar } from './menubar/MenuBar'
+import { SignIn } from './settings/SignIn'
 import { holdComposingKeys, zoomOf } from './keys'
 import { logUncaught } from './uncaught'
 import './styles.css'
@@ -17,7 +18,10 @@ window.addEventListener('keydown', (e) => {
   if (by !== undefined && !e.defaultPrevented) call('POST /api/zoom', { by }).catch(() => {})
 })
 
-if (draftWindow || menubarWindow) document.getElementById('splash')?.remove()
+const dropSplash = () => document.getElementById('splash')?.remove()
 
-await openSession()
-createRoot(document.getElementById('root')!).render(draftWindow ? <ComposeWindow id={draftWindow} /> : menubarWindow ? <MenuBar /> : <App />)
+if (draftWindow || menubarWindow) dropSplash()
+
+const signedIn = await openSession()
+if (!signedIn) dropSplash()
+createRoot(document.getElementById('root')!).render(!signedIn ? <SignIn /> : draftWindow ? <ComposeWindow id={draftWindow} /> : menubarWindow ? <MenuBar /> : <App />)

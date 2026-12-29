@@ -1,5 +1,6 @@
 import { language } from '../text/words.ts'
 import { SECOND_MS } from '../text/dates.ts'
+import { appleMaps, googleMaps } from './mapsLinks.ts'
 
 const photon = () => process.env.DISPATCH_PHOTON || 'https://photon.komoot.io/api/'
 const TIMEOUT = 5 * SECOND_MS
@@ -20,7 +21,4 @@ export async function places(text: string, limit = 6, fetcher = fetch): Promise<
   return [...new Set<string>(features.map(lineOf).filter(Boolean))].slice(0, limit)
 }
 
-export function mapsLink(place: string, platform = process.platform) {
-  const query = encodeURIComponent(place.trim())
-  return platform === 'darwin' ? `maps://?q=${query}` : `https://www.google.com/maps/search/?api=1&query=${query}`
-}
+export const mapsLink = (place: string, platform = process.platform) => (platform === 'darwin' ? appleMaps(place) : googleMaps(place))

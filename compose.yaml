@@ -3,7 +3,7 @@
 # kept apart from the data:
 #   openssl rand -base64 32 > dispatch.key && chmod 600 dispatch.key
 # It listens on this machine alone; reach it through an SSH tunnel or Tailscale, or put a proxy with HTTPS in front
-# (Caddy, Traefik) before opening the port to the internet: the token goes with every request.
+# (Caddy, Traefik) before opening the port to the internet: the token goes with a linked Mac's every request.
 services:
   dispatch:
     build: .
@@ -17,8 +17,7 @@ services:
       # Who asks is who the proxy in front says, which the booking pages' limits go by: it connects from Docker's network.
       # Take it out if the port is opened to the internet without a proxy, where anyone could say who they are.
       DISPATCH_TRUST_PROXY: uniquelocal
-      # Its page for a browser too, at http://<server>:4517/?token=<token>; without it, only what a linked Mac calls and
-      # the booking pages answer.
+      # Its page for a browser too, where you sign in with the token; signing in needs the proxy's https:// address.
       # DISPATCH_UI: "1"
     secrets:
       - dispatch_key

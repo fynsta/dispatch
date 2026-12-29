@@ -35,7 +35,7 @@ export let sendHeld
 beforeAll(async () => {
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
   const listen = vi.spyOn(Server.prototype, 'listen')
-  const started = await startServer({ port: 0, token, staticDir, ...caller })
+  const started = await startServer({ port: 0, token, staticDir, ...caller, desktop: {} })
   server = listen.mock.contexts[0]
   listen.mockRestore()
   base = new URL(started.url).origin

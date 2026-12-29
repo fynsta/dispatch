@@ -1,0 +1,10 @@
+.sign-in-error {
+  margin: 0;
+}
+
+.sign-in-hint {
+  max-width: min(380px, 84vw);
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

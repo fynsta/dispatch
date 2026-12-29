@@ -132,12 +132,109 @@ describe('call', () => {
       },
     )
     api.events()
-    expect(opened).toEqual(['/api/events?'])
+    expect(opened).toEqual([expect.stringMatching(/^\/api\/events\?main=\w+$/)])
   })
 
   it('builds a route’s address from its path’s parts and its query', () => {
     expect(api.urlOf('GET /api/feeds/:id/icon', { id: 'a/b' }, { v: '2' })).toBe('/api/feeds/a%2Fb/icon?v=2')
     expect(api.urlOf('GET /api/feeds/opml')).toBe('/api/feeds/opml')
+  })
+})
+
+describe('the events stream', () => {
+  const opened: string[] = []
+
+  beforeEach(() => {
+    opened.length = 0
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        constructor(url: string) {
+          opened.push(url)
+        }
+      },
+    )
+  })
+
+  const listening = async (address: string, window?: string) => ((await load(address)).events(window), opened.at(-1))
+
+  it('names a tab as a main window of its own', async () => {
+    const first = await listening('/')
+    expect(first).toMatch(/^\/api\/events\?main=\w+$/)
+    expect(await listening('/')).not.toBe(first)
+  })
+
+  it('keeps the name the app gave its window', async () => {
+    expect(await listening('/?main=m1')).toBe('/api/events?main=m1')
+  })
+
+  it('names no draft or menu bar window as a main one', async () => {
+    expect(await listening('/?window=d1', 'd1')).toBe('/api/events?window=d1')
+    expect(await listening('/?menubar=1')).toBe('/api/events?')
+  })
+})
+
+describe('a browser signed in', () => {
+  const reload = vi.fn()
+  const answering = (statusOf: (url: string) => number) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => new Response(JSON.stringify(statusOf(url) < 400 ? [] : { error: 'Not authorized.' }), { status: statusOf(url) })),
+    )
+
+  async function signedIn() {
+    const api = await load('/')
+    reload.mockReset()
+    vi.stubGlobal('location', { ...location, reload })
+    answering(() => 200)
+    await api.openSession()
+    return api
+  }
+
+  it('must sign in when the server refuses a page without a token', async () => {
+    answering(() => 401)
+    expect(await (await load('/')).openSession()).toBe(false)
+    answering(() => 429)
+    expect(await (await load('/')).openSession()).toBe(false)
+    answering(() => 200)
+    expect(await (await load('/')).openSession()).toBe(true)
+    answering(() => 401)
+    expect(await (await load('/?token=abc')).openSession()).toBe(true)
+  })
+
+  it('keeps a mail link it was opened with through signing in, and no longer', async () => {
+    sessionStorage.clear()
+    const link = 'mailto:anna@example.com'
+    answering(() => 401)
+    const signedOut = await load(`/?mailto=${encodeURIComponent(link)}`)
+    await signedOut.openSession()
+    answering(() => 200)
+    const reloaded = await load('/')
+    expect(reloaded.mailtoAsked).toBe(link)
+    await reloaded.openSession()
+    expect((await load('/')).mailtoAsked).toBeNull()
+  })
+
+  it('reloads once its session has ended', async () => {
+    const api = await signedIn()
+    answering(() => 401)
+    await expect(api.call('GET /api/accounts')).rejects.toThrow('Not authorized.')
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('stays when a route answers 401 with the session still open', async () => {
+    const api = await signedIn()
+    answering((url) => (url === '/api/session' ? 200 : 401))
+    await expect(api.call('GET /api/accounts')).rejects.toThrow()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('does not reload before it has signed in', async () => {
+    const api = await signedIn()
+    answering(() => 401)
+    await api.openSession()
+    await expect(api.call('POST /api/sign-in', { token: 'wrong' })).rejects.toThrow()
+    expect(reload).not.toHaveBeenCalled()
   })
 })
 

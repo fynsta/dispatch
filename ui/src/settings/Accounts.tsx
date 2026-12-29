@@ -1,22 +1,21 @@
-import { ArrowRight, AtSign, ChevronRight, Plus } from 'lucide-react'
+import { AtSign,ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { Back, Group } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
 import { t } from '../i18n'
-import { titled } from '../keys'
 import { call, type ServerError } from '../api'
 import { ACCOUNT_KINDS, accountDetail, accountName } from '../../../server/accounts/names.ts'
 import { ServiceIcon, type Service } from './Services'
-import { useSignInEnd } from './Access'
+import { PastedCallback, startSignIn, useSignInEnd } from './Access'
 import { HOSTS, type HostId } from '../../../server/accounts/services.ts'
 import { AccountMark } from '../components/AccountMark'
-import { WelcomeArt } from './Welcome'
+import { WelcomeStart } from './Welcome'
 import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
 import { isAddress, mostOften, nameInAddress } from '../../../server/text/addresses.ts'
-import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.ts'
+import type { Account, Discovery, NewAccount, Server, StartedSignIn } from '../../../server/api/accounts.ts'
 
 export const accountsSection: SectionEntry = {
   id: 'accounts',
@@ -32,7 +31,7 @@ export const accountsSection: SectionEntry = {
 type Step =
   | { name: 'list' }
   | { name: 'email' }
-  | { name: 'oauth'; email: string; provider: 'google' | 'microsoft'; state?: string; error?: string }
+  | { name: 'oauth'; email: string; provider: 'google' | 'microsoft'; signIn?: StartedSignIn; error?: string }
   | { name: 'password'; email: string; discovery: Discovery }
   | { name: 'settings'; id: string }
 
@@ -78,14 +77,14 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   }
 
   useSignInEnd(
-    step.name === 'oauth' ? step.state : undefined,
+    step.name === 'oauth' ? step.signIn?.state : undefined,
     async (accountId) => {
       if (accountId && step.name === 'oauth' && step.provider === 'google') {
         await Promise.allSettled([call('POST /api/accounts/:id/calendar', { id: accountId }), call('POST /api/accounts/:id/tasks', { id: accountId })])
       }
       finish(accountId)
     },
-    (error) => step.name === 'oauth' && setStep({ ...step, state: undefined, error }),
+    (error) => step.name === 'oauth' && setStep({ ...step, signIn: undefined, error }),
   )
 
   function finish(accountId?: string) {
@@ -114,10 +113,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
           busy={busy}
           onBack={toEmail}
           onContinue={() =>
-            run(async () => {
-              const { state } = await call('POST /api/oauth', { provider: step.provider, email: step.email })
-              setStep({ ...step, state, error: undefined })
-            })
+            run(async () => setStep({ ...step, signIn: await startSignIn({ provider: step.provider, email: step.email }), error: undefined }))
           }
         />
       )}
@@ -205,15 +201,14 @@ function useAddressForm(onSubmit: (email: string) => void) {
 function WelcomeStep({ busy, onSubmit }: { busy: boolean; onSubmit: (email: string) => void }) {
   const { field, ready, submit } = useAddressForm(onSubmit)
   return (
-    <form className="welcome-start" onSubmit={submit}>
-      <WelcomeArt />
-      <div className="text-frame welcome-field">
-        <input {...field} className="text-frame-input" autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} />
-        <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={titled(t('Continue'), '↵')} disabled={busy || !ready}>
-          {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
-        </button>
-      </div>
-    </form>
+    <WelcomeStart
+      field={{ ...field, 'aria-label': t('Your email address'), placeholder: t('you@example.com') }}
+      action={t('Continue')}
+      working={t('Looking it up…')}
+      busy={busy}
+      ready={ready}
+      onSubmit={submit}
+    />
   )
 }
 
@@ -238,7 +233,9 @@ function OAuthStep({ step, busy, onBack, onContinue }: { step: Extract<Step, { n
     <>
       <Back onClick={onBack} />
       <ServiceHead service={step.provider} email={step.email} />
-      {step.state ? (
+      {step.signIn && !step.signIn.opened ? (
+        <PastedCallback signIn={step.signIn} provider={provider} />
+      ) : step.signIn ? (
         <p className="muted">
           <span className="spinner inline" /> {t('Finish signing in with {provider} in your browser, then come back here.', { provider })}
         </p>

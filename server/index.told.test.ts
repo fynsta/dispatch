@@ -71,6 +71,7 @@ const QUIET = {
   'POST /api/feeds/find': 'only reads',
   'POST /api/accounts/:id/shared': 'tells `accounts` once the shared mailbox is added (onAccountsChanged in shared.ts)',
   'POST /api/oauth': 'opens the browser to sign in; the account tells `accounts` once it is signed in',
+  'POST /api/oauth/:state/callback': 'finishes the sign-in; the account tells `accounts` once it is signed in',
   'POST /api/tasks/refresh': 'tells `tasks` when the fetch brought a change, as each round of fetches does',
 }
 

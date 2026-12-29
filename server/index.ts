@@ -20,6 +20,7 @@ import { reputation } from './trust/reputation.ts'
 import { startRunning, type Running } from './running.ts'
 import * as schedule from './mail/schedule.ts'
 import { answerTaskReminder } from './system/reminding.ts'
+import { tabNotifications } from './system/tabNotifications.ts'
 import * as scheduler from './scheduler.ts'
 import * as stalls from './stalls.ts'
 import * as sync from './mail/sync.ts'
@@ -49,6 +50,9 @@ import type { NextFunction as Next, Request as Req, Response as Res } from 'expr
 import type { Abilities } from './api/desktop.ts'
 import type { AddressInfo } from 'node:net'
 import * as connections from './mail/connections.ts'
+import { DAY_MS, SECOND_MS } from './text/dates.ts'
+
+const YEAR_S = (365 * DAY_MS) / SECOND_MS
 
 type Options = Omit<Running, 'broadcast' | 'tell' | 'bookingPages'> & {
   platform?: Platform
@@ -105,7 +109,8 @@ export async function startServer({
 
   const events = eventStream()
   const { broadcast, tell, toWindow } = events
-  const running = startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, bookingPages, keepCache })
+  const notifying = desktop ? { onNewMail, onRead, onReminder, onTaskReminder, onTasksDue } : tabNotifications(tell, events.heard)
+  const running = startRunning({ broadcast, tell, onAlert, onBadge, ...notifying, bookingPages, keepCache })
 
   app.use((req: Req, res: Res, next: Next) => (anyHost || /^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
   app.get('/source', (req: Req, res: Res) => {
@@ -113,14 +118,11 @@ export async function startServer({
     res.redirect(/^https?:\/\//i.test(target) ? target : 'https://github.com/fynsta/dispatch')
   })
 
-  if (bookingPages) servePages(app, { trustProxy })
+  if (trustProxy) app.set('trust proxy', trustProxy)
+  if (bookingPages) servePages(app)
 
-  const { shortcutsKey, authorize, startSession } = authorizing({ token, listening: () => listeningPort })
-  app.use('/api', authorize)
-  const sessionApp = serving(app, session)
-  sessionApp.post('/api/session', startSession)
-
-  sessionApp.get('/api/events', (req, res) => {
+  const { shortcutsKey } = authorizing(app, { token, listening: () => listeningPort })
+  serving(app, session).get('/api/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
     events.listen(res, { window: req.query.window || undefined, main: req.query.main || undefined }, (closed) => req.on('close', closed))
   })
@@ -153,8 +155,12 @@ export async function startServer({
   extensionsRoutes(app)
   voiceRoutes(app, ctx)
 
-  const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self' blob:"
-  app.use((req: Req, res: Res, next: Next) => (res.set('Content-Security-Policy', policy), next()))
+  const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self' blob:; frame-ancestors 'self'"
+  app.use((req: Req, res: Res, next: Next) => {
+    res.set({ 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' })
+    if (req.secure) res.set('Strict-Transport-Security', `max-age=${YEAR_S}`)
+    next()
+  })
   if (staticDir) app.use(express.static(staticDir))
 
   app.use((error: any, req: Req, res: Res, next: Next) => {

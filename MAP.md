@@ -44,7 +44,7 @@ Use these rather than writing another:
 | Folder | What it holds |
 | --- | --- |
 | `main.ts`, `desktop/` | The Electron app: windows, menu bar, tray, notifications, printing, links, starting the server in its own process |
-| `server/` | The local server: what the whole app runs on (store, queue, scheduler, settings, events, search language, keys) |
+| `server/` | The local server: what the whole app runs on (store, queue, scheduler, settings, events, search language, keys), and who may call it (`authorizing.ts`: the token, and the browsers signed in with it, `browsers.ts`) |
 | `server/api/` | The route contracts as schemas, one file per area, with the classes of what they carry (`Occurrence`, `CalendarEvent`, `Task`, `TaskList`, `Folders`); `contract.ts` what they are made with, `person.ts` and `bookings.ts` what several areas share; `server/events.ts` the events |
 | `server/routes/` | The HTTP routes, one file per area |
 | `server/accounts/` | Accounts, signing in to Google and Microsoft, requests to their APIs |
@@ -72,7 +72,7 @@ Use these rather than writing another:
 | `ui/src/compose/editor/` | The text editor: its schema, reading and writing Markdown, formats, tables, links, pasting |
 | `ui/src/calendar/`, `ui/src/tasks/`, `ui/src/people/` | Their sections, editors and menus |
 | `ui/src/ai/`, `ui/src/voice/`, `ui/src/extensions/` | The window's side of those areas |
-| `ui/src/settings/` | Settings, one file per section, the welcome, About |
+| `ui/src/settings/` | Settings, one file per section, the welcome, About, the server page's sign-in (`SignIn.tsx`) |
 | `ui/src/menubar/` | The menu bar's popover |
 | `ui/src/styles/`, `ui/src/locales/` | Styles; translations |
 | `extensions/` | Extensions that come with Dispatch; `dispatch.d.ts` their API |

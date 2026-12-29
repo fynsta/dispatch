@@ -184,6 +184,8 @@ export default {
   'Show on Google Maps': 'In Google Maps zeigen',
   'Show original': 'Original anzeigen',
   'Sign new mail with it': 'Neue Nachrichten damit signieren',
+  'Sign out': 'Abmelden',
+  'This browser': 'Dieser Browser',
   Snooze: 'Zurückstellen',
   'Split off a search': 'Suche als Bereich abtrennen',
   'Split off a search…': 'Suche als Bereich abtrennen …',

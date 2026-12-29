@@ -24,7 +24,7 @@ import { AppearanceSettings } from '../settings/Appearance'
 import { GeneralSettings } from '../settings/General'
 import { NotificationSettings } from '../settings/Notifications'
 import { ReadingSettings } from '../settings/Reading'
-import { ServerSettings } from '../settings/ServerSettings'
+import { ServerSettings, SignedInBrowsers } from '../settings/ServerSettings'
 import { ExtensionSettings } from '../settings/Extensions'
 import { ExtensionDialog } from '../extensions/ExtensionDialogs'
 import { BookingSettings } from '../calendar/BookingSettings'
@@ -257,7 +257,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
   const { settings, desktop, setSettings, saveSettings, identities, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
   const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
-  const { openAtLogin, updateDispatch, makeDefault, saveIdentities, saveAccount, turnSection } = scope.settingsOps
+  const { openAtLogin, updateDispatch, makeDefault, openMailLinksHere, saveIdentities, saveAccount, turnSection } = scope.settingsOps
   const { refresh } = scope.list
   const { bookable } = booking
   const { accounts, inFeeds } = scope
@@ -267,7 +267,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} settings={settings} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (closeOverlay(), booking.refreshBooking())}>
           {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={() => makeDefault('mailApp')} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={() => makeDefault('mailApp')} onMailLinksHere={openMailLinksHere} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
           {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
@@ -358,7 +358,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
             />
           )}
           {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} />}
-          {overlay.section === 'server' && <ServerSettings />}
+          {overlay.section === 'server' && (desktop.tab ? <SignedInBrowsers /> : <ServerSettings />)}
           {overlay.section === 'extensions' && <ExtensionSettings extensions={scope.extensions.extensions} onTurn={scope.extensions.turn} />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken.includes('ai') ? undefined : () => (closeOverlay(), setTouring('ai'))} />}
         </SettingsWindow>

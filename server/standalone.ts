@@ -34,7 +34,6 @@ const server = await startServer({
   port,
   token,
   staticDir: process.env.DISPATCH_UI === '1' ? join(appDir, 'dist', 'ui') : undefined,
-  openExternal: () => {},
   keepLog: true,
   keepCache: true,
 })

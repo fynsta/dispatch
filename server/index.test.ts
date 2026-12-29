@@ -223,8 +223,15 @@ describe('who may ask', () => {
     expect(response.status).toBe(200)
     expect(await response.text()).toContain('<title>Dispatch</title>')
     expect(response.headers.get('content-security-policy')).toBe(
-      "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self' blob:",
+      "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self' blob:; frame-ancestors 'self'",
     )
+  })
+
+  it('serves the UI with its types fixed and no referrer', async () => {
+    const { headers } = await fetch(`${base}/`)
+    expect(headers.get('x-content-type-options')).toBe('nosniff')
+    expect(headers.get('referrer-policy')).toBe('no-referrer')
+    expect(headers.get('strict-transport-security')).toBeNull()
   })
 
   it('answers an unknown error as JSON', async () => {
@@ -347,12 +354,34 @@ describe('sign-in', () => {
     const { body } = await api('oauth', { provider: 'google', email: 'me@gmail.com' })
     expect(oauth.startSignIn).toHaveBeenCalledWith('google', 'me@gmail.com', port, undefined)
     expect(caller.openExternal).toHaveBeenCalledWith('https://accounts.example.com/sign-in')
-    expect(body).toEqual({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })
+    expect(body).toEqual({ state: 'state-1', url: 'https://accounts.example.com/sign-in', opened: true })
   })
 
   it('signs in again for what an account lacks', async () => {
     await api('oauth', { provider: 'microsoft', email: 'me@work.org', ask: ['send', 'settings'] })
     expect(oauth.startSignIn).toHaveBeenCalledWith('microsoft', 'me@work.org', port, ['send', 'settings'])
+  })
+
+  it('finishes a sign-in from the address its page ended on', async () => {
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
+    const address = 'http://127.0.0.1:4517/oauth/callback?state=s1&code=c1'
+    const { status, body } = await api('oauth/s1/callback', { address })
+    expect([status, body]).toEqual([200, {}])
+    expect(oauth.pastedCallback).toHaveBeenCalledWith('s1', address)
+    expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', code: 'c1' })
+    expect(saved.forget).toHaveBeenCalledWith('a1')
+  })
+
+  it('answers with the sign-in page the provider is asked again on', async () => {
+    oauth.finishSignIn.mockResolvedValue({ next: 'https://login.example.com/again' })
+    expect((await api('oauth/s1/callback', { address: 'http://localhost:4517/oauth/callback?state=s1&error=access_denied' })).body).toEqual({ next: 'https://login.example.com/again' })
+    expect(saved.forget).not.toHaveBeenCalled()
+  })
+
+  it('takes no pasted address without the server’s token', async () => {
+    const response = await fetch(`${base}/api/oauth/s1/callback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: 'http://127.0.0.1:4517/oauth/callback?state=s1&code=c1' }) })
+    expect(response.status).toBe(401)
+    expect(oauth.finishSignIn).not.toHaveBeenCalled()
   })
 
   it('says how a sign-in stands, and nothing else about it', async () => {
@@ -2321,10 +2350,25 @@ describe('a server of its own without the UI', () => {
     expect((await fetch(`${bare}/index.html`)).status).toBe(404)
   })
 
+  it('keeps a browser that reached it over HTTPS to HTTPS', async () => {
+    expect((await fetch(`${bare}/`, { headers: { 'x-forwarded-proto': 'https' } })).headers.get('strict-transport-security')).toBe('max-age=31536000')
+    expect((await fetch(`${bare}/`)).headers.get('strict-transport-security')).toBeNull()
+  })
+
   it('still answers the linked Mac and the people booking', async () => {
     expect((await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
     expect((await fetch(`${bare}/api/link`)).status).toBe(401)
     expect((await fetch(`${bare}/book`)).headers.get('x-dispatch')).toBe('booking')
+  })
+
+  it('says its page shows in a browser’s tab', async () => {
+    const desktop = await fetch(`${bare}/api/desktop`, { headers: { 'x-dispatch-token': 'bare-token' } })
+    expect((await desktop.json()).tab).toBe(true)
+  })
+
+  it('leaves the provider’s sign-in page for the page asking to open', async () => {
+    const started = await fetch(`${bare}/api/oauth`, { method: 'POST', headers: { 'x-dispatch-token': 'bare-token', 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'google' }) })
+    expect(await started.json()).toEqual({ state: 'state-1', url: 'https://accounts.example.com/sign-in', opened: false })
   })
 
   const hand = (method, path, body) => fetch(`${bare}/api/link${path}`, { method, headers: { 'x-dispatch-token': 'bare-token', 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
@@ -2389,6 +2433,80 @@ describe('a server of its own without the UI', () => {
     expect((await from('203.0.113.10', 'bare-token')).status).toBe(200)
     for (let i = 0; i < 21; i++) await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'wrong' } })
     expect((await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
+  })
+
+  describe('signing a browser in', () => {
+    const https = (ip) => ({ 'x-forwarded-for': ip, 'x-forwarded-proto': 'https' })
+    const signIn = (given, headers = https('203.0.113.20')) =>
+      fetch(`${bare}/api/sign-in`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ token: given }) })
+    const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0]
+    const fromPage = (cookie) => ({ cookie, 'x-dispatch-token': '', 'content-type': 'application/json' })
+    const reads = async (cookie) => (await fetch(`${bare}/api/settings`, { headers: { cookie } })).status
+    const browsers = async (headers) => (await (await fetch(`${bare}/api/browsers`, { headers })).json()).browsers
+
+    it('signs a browser in with the token, for thirty days', async () => {
+      const res = await signIn('bare-token')
+      const set = res.headers.get('set-cookie')
+      expect(res.status).toBe(200)
+      expect(set).toMatch(/^dispatch-browser-\d+=[\w-]{43};/)
+      for (const part of ['Max-Age=2592000', 'Path=/api', 'HttpOnly', 'Secure', 'SameSite=Strict']) expect(set.split('; ')).toContain(part)
+      expect(set).not.toContain('bare-token')
+      expect(await reads(cookieOf(res))).toBe(200)
+    })
+
+    it('lets the page write with the cookie, and no form of another site', async () => {
+      const cookie = cookieOf(await signIn('bare-token'))
+      const write = (headers) => fetch(`${bare}/api/session`, { method: 'POST', headers })
+      const written = await write(fromPage(cookie))
+      expect([written.status, written.headers.get('set-cookie')]).toEqual([200, null])
+      expect((await write({ cookie })).status).toBe(401)
+      expect((await write(fromPage('dispatch-browser-1=made-up'))).status).toBe(401)
+    })
+
+    it('takes no other token, and counts the tries', async () => {
+      const wrong = await signIn('a guess', https('203.0.113.21'))
+      expect([wrong.status, wrong.headers.get('set-cookie'), (await wrong.json()).error]).toEqual([401, null, 'That isn’t this server’s token.'])
+      for (let i = 0; i < 19; i++) await signIn(`guess ${i}`, https('203.0.113.21'))
+      expect((await signIn('bare-token', https('203.0.113.21'))).status).toBe(429)
+    })
+
+    it('counts no page that is not signed in as a guess', async () => {
+      const from = { 'x-forwarded-for': '203.0.113.23' }
+      for (let i = 0; i < 25; i++) expect((await fetch(`${bare}/api/settings`, { headers: { ...from, ...fromPage('dispatch-browser-1=signed-out') } })).status).toBe(401)
+      expect((await fetch(`${bare}/api/link`, { headers: { ...from, 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
+    })
+
+    it('signs in over https, or on the machine itself', async () => {
+      const plain = await signIn('bare-token', { 'x-forwarded-for': '203.0.113.22' })
+      expect([plain.status, plain.headers.get('set-cookie'), (await plain.json()).error]).toEqual([400, null, 'Open this page with https:// to sign in.'])
+      const here = await signIn('bare-token', {})
+      expect(here.status).toBe(200)
+      expect(here.headers.get('set-cookie').split('; ')).not.toContain('Secure')
+    })
+
+    it('takes a page asked for by another name as not on the machine itself', async () => {
+      const status = await new Promise((resolve, reject) => {
+        const req = request(`${bare}/api/sign-in`, { method: 'POST', headers: { host: 'mail.example', 'content-type': 'application/json' } }, (res) => (res.resume(), resolve(res.statusCode)))
+        req.on('error', reject)
+        req.end(JSON.stringify({ token: 'bare-token' }))
+      })
+      expect(status).toBe(400)
+    })
+
+    it('lists the browsers signed in, and signs each out', async () => {
+      const [here, other] = [cookieOf(await signIn('bare-token')), cookieOf(await signIn('bare-token'))]
+      const listed = await browsers({ cookie: here })
+      expect(listed.filter((browser) => browser.here)).toEqual([{ id: expect.any(String), browser: null, system: null, since: expect.any(String), used: expect.any(String), here: true }])
+      expect((await browsers({ 'x-dispatch-token': 'bare-token' })).map((browser) => browser.here)).toEqual(listed.map(() => false))
+
+      const { id } = (await browsers({ cookie: other })).find((browser) => browser.here)
+      expect((await fetch(`${bare}/api/browsers/${id}`, { method: 'DELETE', headers: fromPage(here) })).status).toBe(200)
+      expect([await reads(other), await reads(here)]).toEqual([401, 200])
+
+      const out = await fetch(`${bare}/api/sign-out`, { method: 'POST', headers: fromPage(here) })
+      expect(out.headers.get('set-cookie')).toMatch(/^dispatch-browser-\d+=;/)
+      expect(await reads(here)).toBe(401)
+    })
   })
 
   it('says booking links need an address people reach it by', async () => {
@@ -2514,7 +2632,7 @@ describe('templates', () => {
 })
 
 describe('the Mac app', () => {
-  it('offers nothing of it in a browser', async () => {
+  it('offers nothing an app can’t do', async () => {
     expect((await api('desktop')).body).toEqual({
       quickLook: false,
       thumbnails: false,
@@ -2524,6 +2642,7 @@ describe('the Mac app', () => {
       print: false,
       pdf: false,
       windows: false,
+      tab: false,
       open: false,
       saveAll: false,
       menuBar: false,
@@ -2615,6 +2734,7 @@ describe('the Mac app', () => {
         print: true,
         pdf: true,
         windows: true,
+        tab: false,
         open: true,
         saveAll: true,
         menuBar: true,

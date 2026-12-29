@@ -11,8 +11,14 @@ const token = new URLSearchParams(location.search).get('token') ?? sessionStorag
 sessionStorage.setItem('token', token)
 export const draftWindow = new URLSearchParams(location.search).get('window')
 export const menubarWindow = new URLSearchParams(location.search).get('menubar') === '1'
-const mainWindow = new URLSearchParams(location.search).get('main')
-export const poppedOut = Boolean(mainWindow) && new URLSearchParams(location.search).get('poppedOut') === '1'
+const appWindow = new URLSearchParams(location.search).get('main')
+export const poppedOut = Boolean(appWindow) && new URLSearchParams(location.search).get('poppedOut') === '1'
+// crypto.randomUUID is missing on a page that isn't served securely.
+const mainWindow = appWindow ?? (draftWindow || menubarWindow ? null : Math.random().toString(36).slice(2))
+export const mailtoAsked = new URLSearchParams(location.search).get('mailto') ?? sessionStorage.getItem('mailto')
+if (mailtoAsked) sessionStorage.setItem('mailto', mailtoAsked)
+export const signedInByToken = token !== ''
+let signedInByCookie = false
 history.replaceState(
   null,
   '',
@@ -20,8 +26,8 @@ history.replaceState(
     ? `${location.pathname}?window=${encodeURIComponent(draftWindow)}`
     : menubarWindow
       ? `${location.pathname}?menubar=1`
-    : mainWindow
-      ? `${location.pathname}?main=${encodeURIComponent(mainWindow)}${poppedOut ? '&poppedOut=1' : ''}`
+    : appWindow
+      ? `${location.pathname}?main=${encodeURIComponent(appWindow)}${poppedOut ? '&poppedOut=1' : ''}`
       : location.pathname,
 )
 
@@ -33,6 +39,7 @@ async function request(route: keyof All, url: string, { json, bytes, signal }: {
     signal,
   })
   if (response.ok) return response
+  if (response.status === 401 && signedInByCookie && (await sessionStatus()) === 401) location.reload()
   const data = await response.json().catch(() => ({}))
   const fields: Omit<ServerError, keyof Error> = {
     status: response.status,
@@ -100,7 +107,21 @@ export async function apiFile<K extends keyof All>(route: K, body: Body<K>): Pro
 }
 
 
-export const openSession = () => call('POST /api/session').catch(() => {})
+const sessionStatus = () =>
+  fetch(address('POST /api/session'), { method: 'POST', headers: { 'x-dispatch-token': token } }).then(
+    (response) => response.status,
+    () => undefined,
+  )
+
+export async function openSession() {
+  const status = await sessionStatus()
+  signedInByCookie = !signedInByToken && status !== 401 && status !== 429
+  const signedIn = signedInByToken || signedInByCookie
+  if (signedIn) sessionStorage.removeItem('mailto')
+  return signedIn
+}
+
+export const signOut = () => call('POST /api/sign-out').then(() => location.reload())
 
 export const eventFileUrl = (id: string) => urlOf('GET /api/event/ics', { id })
 

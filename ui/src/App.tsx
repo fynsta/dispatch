@@ -51,6 +51,7 @@ import { useSettingsActions } from './app/settings'
 import { useNavigation } from './app/useNavigation'
 import { useLinks } from './app/useLinks'
 import { useServerEvents } from './app/useServerEvents'
+import { useTab } from './app/useTab'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
 import type { Draft, Saved } from '../../server/api/compose.ts'
@@ -201,6 +202,8 @@ function Main() {
     writeTo, openLink, openFiles: fileDrop.openFiles, replyFromNotification, runCommand, sendLater, openWindow, send,
     recheckSafety, mailArrived, openMail, calendar, tasks, inboxFor, people, booking,
   })
+
+  useTab({ sending: composer.sending })
 
   useEffect(() => {
     if (!poppedOut || !arrived) return

@@ -2264,7 +2264,7 @@ describe('asking before sending', () => {
             if (!allowed) throw Object.assign(new Refusal('Google hasn’t allowed Dispatch to put files in this account’s Drive.', 403), { access: 'google', permission: 'uploads' })
             return { link, scope: 'anyone' }
           })
-          server.on('POST oauth', () => ({ state: 'again', url: 'https://accounts.example.com/sign-in' }))
+          server.on('POST oauth', () => ({ state: 'again', url: 'https://accounts.example.com/sign-in', opened: true }))
           server.on('GET oauth/again', () => ({ status: allowed ? 'done' : 'waiting' }))
         })
         await waitFor(() => expect(note()).not.toBeNull())

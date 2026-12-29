@@ -54,7 +54,14 @@ export async function start(server = inbox()) {
   return server
 }
 
-export const onScreen = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest('[hidden]'))
+export async function startInTab(server = inbox()) {
+  server.desktop.tab = true
+  await start(server)
+  await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+  return server
+}
+
+export const onScreen= (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest('[hidden]'))
 export const firstShown = (selector: string) => onScreen(selector)[0] ?? null
 export const rows = () => onScreen('.list-row')
 export const subjects = () => onScreen('.list-row .subject').map((s) => s.textContent)

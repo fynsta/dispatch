@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as v from 'valibot'
-import { badgeOf, snoozeUntil, toNotify } from './notifications.ts'
+import { snoozeUntil, toNotify } from './notifications.ts'
 import { Settings } from '../api/settings.ts'
 
 const account = { id: 'a1' }
@@ -75,15 +75,5 @@ describe('snoozeUntil', () => {
     expect(snoozeUntil(8, new Date(2026, 9, 24, 18, 59))).toEqual(new Date(2026, 9, 24, 21))
     expect(snoozeUntil(8, new Date(2026, 9, 24, 19, 5))).toEqual(new Date(2026, 9, 25, 8))
     expect(snoozeUntil(7, new Date(2026, 9, 31, 23, 30))).toEqual(new Date(2026, 10, 1, 7))
-  })
-})
-
-describe('badgeOf', () => {
-  it('shows the count, a dot or nothing', () => {
-    expect(badgeOf('count', 7)).toBe('7')
-    expect(badgeOf('dot', 7)).toBe('•')
-    expect(badgeOf('none', 7)).toBe('')
-    expect(badgeOf('count', 0)).toBe('')
-    expect(badgeOf('dot', 0)).toBe('')
   })
 })

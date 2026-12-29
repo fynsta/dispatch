@@ -85,3 +85,16 @@ header { margin-bottom: 10pt; font-size: 9.5pt; color: ${muted}; }
 img { max-width: 100%; }
 `
 const MAIL_STYLE = `:host { display: block; color: ${ink}; } img { max-width: 100%; height: auto; } a { color: ${link}; } ${quoteStyle(MAIL_COLOURS.light)}`
+
+export function printInFrame(html: string) {
+  const frame = document.createElement('iframe')
+  frame.hidden = true
+  frame.setAttribute('sandbox', 'allow-same-origin allow-modals')
+  frame.srcdoc = html
+  frame.addEventListener('load', () => {
+    const page = frame.contentWindow!
+    page.addEventListener('afterprint', () => frame.remove())
+    page.print()
+  })
+  document.body.append(frame)
+}

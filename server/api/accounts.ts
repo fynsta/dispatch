@@ -88,6 +88,14 @@ export type NewAccount = v.InferOutput<typeof NewAccount>
 export const SignIn = v.object({ status: v.picklist(['waiting', 'done', 'failed', 'unknown']), error: v.optional(v.string()), accountId: v.optional(v.string()) })
 export type SignIn = v.InferOutput<typeof SignIn>
 
+/** `ask`: IDs of the permissions to sign in again for; a new account requests those requested at sign-in. */
+export const SignInAsked = v.object({ provider: v.picklist(['google', 'microsoft']), email: v.optional(v.string()), ask: v.optional(v.array(v.string())) })
+export type SignInAsked = v.InferOutput<typeof SignInAsked>
+
+/** A browser sign-in begun: `url` is the provider's page, and `opened` whether the server opened it in a browser; where it didn't, the page asking does. */
+export const StartedSignIn = v.object({ state: v.string(), url: v.string(), opened: v.boolean() })
+export type StartedSignIn = v.InferOutput<typeof StartedSignIn>
+
 /** How many bytes an account's mail takes on its server, and how many it may; on Gmail, with Drive and Photos. */
 export const Storage = v.object({ used: v.number(), limit: v.number() })
 export type Storage = v.InferOutput<typeof Storage>
@@ -107,9 +115,10 @@ export const routes = {
   'GET /api/accounts/:id/largest': { answer: v.object({ largest: v.nullable(v.number()) }) },
   'GET /api/accounts/:id/storage': { answer: v.object({ storage: v.nullable(Storage) }) },
   'DELETE /api/accounts/:id': { answer: nothing },
-  // `ask`: IDs of the permissions to sign in again for; a new account requests those requested at sign-in.
-  'POST /api/oauth': { body: v.object({ provider: v.picklist(['google', 'microsoft']), email: v.optional(v.string()), ask: v.optional(v.array(v.string())) }), answer: v.object({ state: v.string(), url: v.string() }) },
+  'POST /api/oauth': { body: SignInAsked, answer: StartedSignIn },
   'GET /api/oauth/:state': { answer: SignIn },
+  // Finishes a sign-in from the address its browser ended on, where that browser can't reach `GET /oauth/callback`. `next`: the provider's page to sign in on once more.
+  'POST /api/oauth/:state/callback': { body: v.object({ address: v.string() }), answer: v.object({ next: v.optional(v.string()) }) },
   // Where the provider sends the browser back to, without the token: a page that says whether it worked.
   'GET /oauth/callback': { query: v.object({ state: v.optional(v.string()), code: v.optional(v.string()), error: v.optional(v.string()), error_description: v.optional(v.string()) }), answer: elsewhere },
 } satisfies Contracts

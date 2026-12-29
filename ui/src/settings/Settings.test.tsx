@@ -48,7 +48,7 @@ describe('Reading', () => {
 describe('General', () => {
   it('sets the hour mornings start at', () => {
     const onSave = vi.fn()
-    render(<GeneralSettings settings={DEFAULT_SHOWN_SETTINGS} mailApp={null} login={null} updates={null} onMakeDefault={vi.fn()} onLogin={vi.fn()} onUpdates={vi.fn()} onSave={onSave} />)
+    render(<GeneralSettings settings={DEFAULT_SHOWN_SETTINGS} mailApp={null} login={null} updates={null} onMakeDefault={vi.fn()} onMailLinksHere={vi.fn()} onLogin={vi.fn()} onUpdates={vi.fn()} onSave={onSave} />)
     const hours = within(screen.getByRole('radiogroup', { name: 'Mornings start at' }))
     expect(hours.getByRole('radio', { name: '8:00 AM' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(hours.getByRole('radio', { name: '7:00 AM' }))

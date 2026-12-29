@@ -1,4 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react'
+import { useAbilities } from '../abilities'
 import { Choice, Group, Switch } from '../components/Controls'
 import { LANGUAGES, t } from '../i18n'
 import { computer, system } from '../platform'
@@ -37,6 +38,7 @@ export function GeneralSettings({
   spotlight = false,
   menuBar = false,
   onMakeDefault,
+  onMailLinksHere,
   onLogin,
   onUpdates,
   onSave,
@@ -49,10 +51,24 @@ export function GeneralSettings({
   spotlight?: boolean
   menuBar?: boolean
   onMakeDefault: () => void
+  onMailLinksHere: () => void
   onLogin: (on: boolean) => void
   onUpdates: (action: 'check' | 'install') => void
   onSave: (changes: SettingsChange) => void
 }) {
+  const { tab } = useAbilities()
+  const mailLinks =
+    mailApp === 'default' ? (
+      <p className="setting-status">{computer(t('Dispatch opens mailto: links on this Mac.'))}</p>
+    ) : mailApp ? (
+      <button className="ghost" onClick={onMakeDefault}>
+        {t('Make Dispatch the default mail app')}
+      </button>
+    ) : tab ? (
+      <button className="ghost" onClick={onMailLinksHere}>
+        {t('Open this browser’s mail links in Dispatch…')}
+      </button>
+    ) : null
   return (
     <div className="general">
       <h2>{t('General')}</h2>
@@ -71,16 +87,10 @@ export function GeneralSettings({
           onChange={(language) => onSave({ language })}
         />
         <Choice label={t('Mornings start at')} value={settings.morning} options={MORNINGS.map((hour) => [hour, clock(new Date(2000, 0, 1, hour))])} onChange={(morning) => onSave({ morning })} />
-        {mailApp && (
+        {mailLinks && (
           <div className="stacked inline">
             <span>{t('Mail links')}</span>
-            {mailApp === 'default' ? (
-              <p className="setting-status">{computer(t('Dispatch opens mailto: links on this Mac.'))}</p>
-            ) : (
-              <button className="ghost" onClick={onMakeDefault}>
-                {t('Make Dispatch the default mail app')}
-              </button>
-            )}
+            {mailLinks}
           </div>
         )}
         {login !== null && <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />}
@@ -89,7 +99,7 @@ export function GeneralSettings({
 
       <Group title={t('Unread mail')}>
         <Choice
-          label={t(BADGE_PLACE[system])}
+          label={tab ? t('Tab') : t(BADGE_PLACE[system])}
           value={settings.badge}
           options={[
             ['count', t('Number unread')],

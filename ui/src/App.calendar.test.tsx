@@ -730,7 +730,7 @@ describe('managing calendars', () => {
       server.calendars.push({ id: 'g1:mine', source: 'g1', name: 'Mine', color: '#9fe1e7', writable: true, hidden: false, error: null, checked: null })
       return Object.assign(google, { calendar: 'https://www.googleapis.com/calendar/v3' })
     })
-    server.on('POST oauth', () => ({ state: 'signing-in', url: 'https://accounts.example.com/sign-in' }))
+    server.on('POST oauth', () => ({ state: 'signing-in', url: 'https://accounts.example.com/sign-in', opened: true }))
     server.on('GET oauth/signing-in', () => ((allowed = true), { status: 'done' }))
     await start(server)
     press('k', { metaKey: true })
@@ -753,7 +753,7 @@ describe('Microsoft calendars', () => {
     server.on('POST accounts/m1/calendar', () => {
       throw Object.assign(new Refusal('Sign in again to let Dispatch read this account’s calendars. At work or school, an admin may need to approve it first.', 403), { access: 'microsoft', permission: 'calendars' })
     })
-    server.on('POST oauth', () => ({ state: 'waiting', url: 'https://login.example.com/sign-in' }))
+    server.on('POST oauth', () => ({ state: 'waiting', url: 'https://login.example.com/sign-in', opened: true }))
     server.on('GET oauth/waiting', () => ({ status: 'waiting' }))
     await start(server)
     press('k', { metaKey: true })

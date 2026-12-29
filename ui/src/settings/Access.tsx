@@ -1,8 +1,11 @@
 import { Check, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
+import { browse } from '../browser'
 import { t } from '../i18n'
-import type { Account, Permission } from '../../../server/api/accounts.ts'
+import { TextBox } from '../components/TextBox'
+import { useWork } from '../useWork'
+import type { Account, Permission, SignInAsked, StartedSignIn } from '../../../server/api/accounts.ts'
 import { ACCOUNT_KINDS } from '../../../server/accounts/names.ts'
 
 export function useSignInEnd(waiting: string | undefined, onDone: (accountId?: string) => void, onFailed: (error: string) => void) {
@@ -19,25 +22,74 @@ export function useSignInEnd(waiting: string | undefined, onDone: (accountId?: s
   }, [waiting])
 }
 
+export async function startSignIn(asked: SignInAsked): Promise<StartedSignIn> {
+  const signIn = await call('POST /api/oauth', asked)
+  if (!signIn.opened) browse(signIn.url)
+  return signIn
+}
+
+export function PastedCallback({ signIn, provider }: { signIn: StartedSignIn; provider: string }) {
+  const [page, setPage] = useState(signIn.url)
+  const [address, setAddress] = useState('')
+  const { busy, error, run } = useWork()
+  const finish = () =>
+    run(async () => {
+      const { next } = await call('POST /api/oauth/:state/callback', { state: signIn.state }, { address })
+      if (!next) return
+      setPage(next)
+      setAddress('')
+      browse(next)
+    })
+  return (
+    <div className="pasted-callback">
+      <p className="muted small">
+        {t('Sign in with {provider} in the new tab, then paste the address of the page that doesn’t load.', { provider })}{' '}
+        <a href={page} target="_blank" rel="noopener noreferrer">
+          {t('Open the sign-in page')}
+        </a>
+      </p>
+      <div className="pasted-callback-field">
+        <TextBox
+          autoFocus
+          spellCheck={false}
+          aria-label={t('Address of the page that doesn’t load')}
+          placeholder="http://127.0.0.1…"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && address.trim() && !busy && (e.preventDefault(), finish())}
+        />
+        <button type="button" className="primary" disabled={busy || !address.trim()} onClick={finish}>
+          {t('Continue')}
+        </button>
+      </div>
+      {error && (
+        <p className="error small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function useSignInAgain(account: Account, onDone: () => void) {
-  const [state, setState] = useState<{ waiting?: string; asking?: string[]; error?: string }>({})
-  useSignInEnd(state.waiting, () => (onDone(), setState({})), (error) => setState({ error }))
+  const [state, setState] = useState<{ waiting?: StartedSignIn; asking?: string[]; error?: string }>({})
+  useSignInEnd(state.waiting?.state, () => (onDone(), setState({})), (error) => setState({ error }))
 
   async function ask(permissions: string[]) {
     if (account.kind === 'password') return
     try {
-      const { state: waiting } = await call('POST /api/oauth', { provider: account.kind, email: account.email, ask: permissions })
-      setState({ waiting, asking: permissions })
+      setState({ waiting: await startSignIn({ provider: account.kind, email: account.email, ask: permissions }), asking: permissions })
     } catch (e) {
       setState({ error: (e as Error).message })
     }
   }
 
-  return { ...state, ask }
+  const pasting = state.waiting && !state.waiting.opened && <PastedCallback signIn={state.waiting} provider={ACCOUNT_KINDS[account.kind]} />
+  return { ...state, ask, pasting }
 }
 
 export function AllowAccess({ account, permission, hint, onAllowed }: { account: Account; permission: string | undefined; hint?: string; onAllowed: () => void }) {
-  const { waiting, error, ask } = useSignInAgain(account, onAllowed)
+  const { waiting, error, ask, pasting } = useSignInAgain(account, onAllowed)
   const provider = ACCOUNT_KINDS[account.kind]
   return (
     <div className="allow-access">
@@ -48,6 +100,7 @@ export function AllowAccess({ account, permission, hint, onAllowed }: { account:
       <button type="button" className="primary" onClick={() => ask(permission ? [permission] : [])} disabled={Boolean(waiting)}>
         {waiting ? t('Waiting for {provider}…', { provider }) : t('Sign in to {provider} again', { provider })}
       </button>
+      {pasting}
       {error && <p className="error small">{error}</p>}
     </div>
   )
@@ -61,7 +114,7 @@ export function Permissions({ account }: { account: Account }) {
       .then((p) => (setPermissions(p), setFailed('')))
       .catch((e) => setFailed(e.message))
   useEffect(() => void load(), [account.id])
-  const { waiting, asking, error, ask } = useSignInAgain(account, load)
+  const { waiting, asking, error, ask, pasting } = useSignInAgain(account, load)
   const provider = ACCOUNT_KINDS[account.kind]
   const askButton = (ids: string[], label: string, className: string, tip?: string) => (
     <button type="button" className={className} onClick={() => ask(ids)} disabled={Boolean(waiting)} title={tip}>
@@ -98,6 +151,7 @@ export function Permissions({ account }: { account: Account }) {
         ))}
       </ul>
       {missing.length > 0 && account.kind === 'microsoft' && <p className="muted small hint">{t('At work or school, your organization’s admin decides; Microsoft offers to ask them.')}</p>}
+      {pasting}
       {error && <p className="error small">{error}</p>}
     </div>
   )

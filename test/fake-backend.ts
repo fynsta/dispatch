@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react'
 import * as v from 'valibot'
 import { vi } from 'vitest'
+import { NO_ABILITIES } from '../ui/src/abilities'
 import { formatPerson } from '../server/text/addresses.ts'
 import { byFolder, FEEDS, listedId, pageOrder } from '../server/mail/listed.ts'
 import { FOLDER, folderPath, SPANNING } from '../server/feeds/spanning.ts'
@@ -109,8 +110,6 @@ const answer = (status: number, data: unknown) =>
   ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data, blob: async () => (data instanceof Blob ? data : new Blob([JSON.stringify(data)])) }) as unknown as Response
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 const inThread = (m: Summary, threadId: string | null, ids: string[]) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))
-
-const noDesktop: Desktop = { quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true }
 
 export class FakeServer {
   accounts: Account[]
@@ -440,7 +439,7 @@ export class FakeServer {
       return { deleted: gone.length }
     },
     'GET settings': () => this.settings,
-    'GET desktop': (): Desktop => ({ ...noDesktop, ...this.desktop }),
+    'GET desktop': (): Desktop => ({ ...NO_ABILITIES,...this.desktop }),
     'POST desktop/default-app': ({ body }) => (Object.assign(this.desktop, { [(body as { app: string }).app]: 'default' }), { mailApp: this.desktop.mailApp, calendarApp: this.desktop.calendarApp }),
     'POST open': () => ({}),
     'POST desktop/updates': ({ body }) => ({ updates: (this.desktop.updates = body.action === 'check' ? { status: 'current', version: this.desktop.updates!.version } : this.desktop.updates!) }),

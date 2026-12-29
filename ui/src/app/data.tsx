@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Abilities, NO_ABILITIES } from '../abilities'
 import { call } from '../api'
 import { useAnswer } from '../useCalled'
 import { accountName } from '../../../server/accounts/names.ts'
@@ -20,7 +21,7 @@ import { labelsAreFolders } from '../../../server/mail/providers.ts'
 import { useOwnAddresses } from '../useOwnAddresses'
 import { DEFAULT_SHOWN_SETTINGS, type Settings, type SettingsChange } from '../../../server/api/settings.ts'
 import { defaultSendingAccountOf } from '../../../server/accounts/sending.ts'
-import type { Desktop, Unread } from '../../../server/api/desktop.ts'
+import type { Unread } from '../../../server/api/desktop.ts'
 import { SECOND_MS } from '../../../server/text/dates.ts'
 
 export type Data = ReturnType<typeof useAppData>
@@ -31,7 +32,6 @@ const DataContext = createContext<Data | null>(null)
 
 const NO_ACCOUNTS: Account[] = []
 const NO_COUNTS: Unread = { total: 0, accounts: {}, loud: {}, splits: {}, shared: {}, drafts: {}, replies: {}, feeds: {} }
-const NO_ABILITIES: Desktop = { quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true }
 
 export function useData(): Data {
   const data = useContext(DataContext)
@@ -42,7 +42,11 @@ export function useData(): Data {
 export function DataProvider({ children }: { children: ReactNode }) {
   const data = useAppData()
   const value = useMemo(() => data, Object.values(data))
-  return <DataContext.Provider value={value}>{children}</DataContext.Provider>
+  return (
+    <DataContext.Provider value={value}>
+      <Abilities.Provider value={data.desktop}>{children}</Abilities.Provider>
+    </DataContext.Provider>
+  )
 }
 
 function useAppData() {
@@ -198,7 +202,7 @@ function useAppData() {
   return {
     accounts, accountIds, accountOf, defaultSendingAccount, setAccounts, refreshAccounts, folders, labels, foldersLoaded, refreshFolders, makeFolder, nameOf, folderLabelOf, isOwn, inOwnOrganisation,
     bodies, conversations, settings, settingsLoaded, language, setSettings, saveSettings, addToSetting, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
-    unread: counts.accounts, feedUnread: counts.feeds, draftCounts: counts.drafts, draftReplies: counts.replies, splitUnread: counts.splits, sharedUnread: counts.shared, refreshUnread, countUnread, uncountDrafts,
+    unread: counts.accounts, loudUnread: counts.total, feedUnread: counts.feeds, draftCounts: counts.drafts, draftReplies: counts.replies, splitUnread: counts.splits, sharedUnread: counts.shared, refreshUnread, countUnread, uncountDrafts,
     scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, downloading, refreshDownloading, muted, refreshMuted, notifyEach, ...toasting,
   }
 }

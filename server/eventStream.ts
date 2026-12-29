@@ -38,5 +38,7 @@ export function eventStream() {
     onClose(() => (listeners.delete(res), main && mains.get(main) === res && mains.delete(main)))
   }
 
-  return { broadcast, tell, toWindow, listen }
+  const heard = () => listeners.size > 0
+
+  return { broadcast, tell, toWindow, listen, heard }
 }

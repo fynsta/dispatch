@@ -1,5 +1,6 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useAbilities } from '../abilities'
 import { call } from '../api'
 import { useWork } from '../useWork'
 import { size } from '../../../server/text/sizes.ts'
@@ -289,6 +290,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
 function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceState | undefined; onVoice: (voice: VoiceState) => void; onSetup?: () => void }) {
   const { got, start, stop } = useDownload()
   const { error, run } = useWork()
+  const { tab } = useAbilities()
   const problem = d.problem!
 
   const fetchModel = (what: VoiceDownload, engine?: VoiceEngine) =>
@@ -370,7 +372,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
       <>
         <MicOff size={14} />
         <span className={problem.reason === 'silence' ? 'said' : 'error'}>{problem.text}</span>
-        {(problem.reason === 'microphone' || problem.reason === 'recognition') && desktopSettings(problem.reason)}
+        {!tab && (problem.reason === 'microphone' || problem.reason === 'recognition') && desktopSettings(problem.reason)}
         {problem.needs === 'provider' && onSetup && (
           <button className="ghost small" onClick={() => (d.clear(), onSetup())}>
             {t('Open Settings')}

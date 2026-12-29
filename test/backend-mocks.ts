@@ -101,6 +101,7 @@ export const mocks = (() => {
     },
     oauth: {
       finishSignIn: fn(async () => ({})),
+      pastedCallback: fn((state, address) => Object.fromEntries(new URL(address).searchParams)),
       permissions: fn(async () => []),
       hasScope: fn(async () => true),
       signInStatus: fn(() => ({ status: 'unknown' })),

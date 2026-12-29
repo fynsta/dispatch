@@ -4,7 +4,7 @@ import { discover } from '../accounts/discover.ts'
 import { notice } from '../accounts/notice.ts'
 import { forgetAccount } from '../removing.ts'
 import * as log from '../log.ts'
-import { finishSignIn, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
+import { finishSignIn, pastedCallback, permissions, signInStatus, startSignIn, type Callback, type SignIn } from '../accounts/oauth.ts'
 import { addShared, onAccountsChanged } from '../mail/sharedMailboxes.ts'
 import * as smtp from '../mail/send.ts'
 import { storageOf } from '../mail/storage.ts'
@@ -61,7 +61,7 @@ export function accountsRoutes(server: Express, { broadcast, listening, openExte
   app.post('/api/oauth', (req, res) => {
     const { state, url } = startSignIn(req.body.provider, req.body.email, listening() as number, req.body.ask)
     openExternal?.(url)
-    res.json({ state, url })
+    res.json({ state, url, opened: Boolean(openExternal) })
   })
 
   app.get('/api/oauth/:state', (req, res) => {
@@ -69,13 +69,24 @@ export function accountsRoutes(server: Express, { broadcast, listening, openExte
     res.json({ status, error, accountId })
   })
 
+  async function cameBack(callback: Callback): Promise<{ next: string } | { signIn: SignIn & { accountId: string } }> {
+    const { next } = await finishSignIn(callback)
+    if (next) return { next }
+    const signIn = signInStatus(callback.state) as SignIn & { accountId: string }
+    arrived(signIn.accountId).catch((error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
+    return { signIn }
+  }
+
+  app.post('/api/oauth/:state/callback', async (req, res) => {
+    const back = await cameBack(pastedCallback(req.params.state, req.body.address))
+    res.json('next' in back ? back : {})
+  })
+
   app.get('/oauth/callback', async (req, res) => {
     try {
-      const { next } = await finishSignIn(req.query as Parameters<typeof finishSignIn>[0])
-      if (next) return res.redirect(next)
-      const signIn = signInStatus(String(req.query.state)) as SignIn & { accountId: string }
-      arrived(signIn.accountId).catch((error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
-      const missing = await leftOut(signIn).catch(() => [])
+      const back = await cameBack(req.query as Callback)
+      if ('next' in back) return res.redirect(back.next)
+      const missing = await leftOut(back.signIn).catch(() => [])
       res.send(
         notice({
           title: t('You are signed in'),

@@ -47,7 +47,7 @@
               <li>Snoozed mail comes back, scheduled messages go out and <em>Remind me if no reply</em> fires on time.</li>
               <li>It moves muted conversations and runs filters on mail as it arrives.</li>
               <li>It shows the <a href="calendar.html#booking">booking pages</a> people book time with you on.</li>
-              <li>Optionally, with <code>DISPATCH_UI=1</code>, the whole app in a browser.</li>
+              <li>Optionally, the app <a href="#browser">in a browser</a>.</li>
             </ul>
             
 
@@ -119,8 +119,14 @@ systemctl enable dispatch-server</code></pre>
 
             <h3 id="browser">Using it in a browser</h3>
             <p>
-              With <code>DISPATCH_UI=1</code> set, the server also serves the app at <code>http://&lt;server&gt;:4517/?token=&lt;token&gt;</code>. Keep that page off the internet.
+              Set <code>DISPATCH_UI=1</code> (in <code>compose.yaml</code>, or on the <code>Environment</code> line of the service); behind nginx, also uncomment
+              the page's lines in <code>deploy/nginx.conf</code>. Then open the server's <code>https://</code> address and sign in with its token.
             </p>
+            <ul>
+              <li>A browser stays signed in until you sign out or leave it unused for 30 days. <strong>Settings → Dispatch server</strong> there lists the signed-in browsers.</li>
+              <li>To add a Google or Microsoft account, sign in, then copy the address of the page that fails to load and paste it into Dispatch.</li>
+              <li>Drafts don't open in windows of their own, and new mail is announced only while a tab is open.</li>
+            </ul>
 
             <h3 id="update">Updating</h3>
             <p>With Docker, in the repository: <code>git pull &amp;&amp; docker compose up -d --build</code>. Without it, run <code>scripts/deploy-server.sh &lt;ssh host&gt;</code> again.</p>
