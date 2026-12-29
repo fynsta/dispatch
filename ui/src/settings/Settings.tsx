@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { SheetSearch } from '../components/SheetSearch'
 import { SwitchToggle } from '../components/Controls'
 import { t } from '../i18n'
+import { composingKey, fieldTypedIn, inField, keyOf, Keys, useWindowKeydown } from '../keys'
 import { stepOf, stepped } from '../listKeys'
 import { rank } from '../meaning'
 import { SubpageSlot } from './SetAside'
 import { GROUPS, SECTIONS, type Findable, type Section } from './sections'
+import { commanded } from '../../../server/keys.ts'
 import { sectionOn, type Switched } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { Desktop } from '../../../server/api/desktop.ts'
@@ -43,6 +45,7 @@ export function SettingsWindow({
   accounts,
   hidden = [],
   onSection,
+  onUndo,
   onClose,
   children,
 }: {
@@ -52,9 +55,11 @@ export function SettingsWindow({
   accounts: Account[]
   hidden?: Section[]
   onSection: (section: Section) => void
+  onUndo?: () => void
   onClose: () => void
   children: ReactNode
 }) {
+  const keymap = useContext(Keys)
   const tabs = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
@@ -94,6 +99,15 @@ export function SettingsWindow({
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
   }, [])
+
+  useWindowKeydown((e) => {
+    const asking = document.querySelector('[role="alertdialog"]')
+    const key = keyOf(e) ?? ''
+    const fieldsOwn = commanded(key) ? fieldTypedIn(e.target) : inField(e.target)
+    if (!onUndo || asking || composingKey(e) || fieldsOwn || !keymap.undo?.includes(key)) return
+    e.preventDefault()
+    onUndo()
+  })
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement) return

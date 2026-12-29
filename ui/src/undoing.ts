@@ -1,7 +1,7 @@
 import { t } from './i18n'
 
 export type Undoing = {
-  undoable: <T>(change: Promise<T>, putBack: (changed: T) => Promise<unknown>) => Promise<T>
+  undoable: <T>(change: Promise<T>, putBack: (changed: T) => Promise<unknown>, typedIn?: Element | null) => Promise<T>
   cannotUndo: <T>(change: Promise<T>) => Promise<T>
 }
 

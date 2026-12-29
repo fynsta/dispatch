@@ -128,11 +128,15 @@ async function edit(account: Account, contact: string, fields: Fields) {
   })
 }
 
-async function remove(account: Account, contact: string, into: string) {
+async function remove(account: Account, contact: string, into?: string) {
+  if (into) await copyLabels(account, contact, into)
+  await peopleApi(account, `${contact}:deleteContact`, { method: 'DELETE', absent: [404] })
+}
+
+async function copyLabels(account: Account, contact: string, into: string) {
   const person = await peopleApi(account, `${contact}?personFields=memberships`, { absent: [404] })
   const labels: string[] = (person?.memberships ?? []).map((m: { contactGroupMembership?: { contactGroupResourceName?: string } }) => m.contactGroupMembership?.contactGroupResourceName).filter((g: string | undefined) => g && g !== 'contactGroups/myContacts')
   for (const label of labels) await peopleApi(account, `${label}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [into] } })
-  await peopleApi(account, `${contact}:deleteContact`, { method: 'DELETE' })
 }
 
 async function photo(account: Account, contact: string): Promise<Picture | null> {

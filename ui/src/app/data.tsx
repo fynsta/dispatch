@@ -109,12 +109,14 @@ function useAppData() {
     (changes: SettingsChange, saved?: () => void) => {
       settingsSaving.current++
       setSettings((s) => ({ ...s, ...changes }))
-      call('POST /api/settings', changes)
+      const saving = call('POST /api/settings', changes)
+      saving
         .then(saved, (e) => notify(e.message))
         .finally(() => {
           settingsSaving.current--
           refreshSettings()
         })
+      return saving
     },
     [notify, refreshSettings],
   )

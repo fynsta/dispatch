@@ -27,6 +27,7 @@ export const routes = {
   'DELETE /api/browsers/:id': { answer: nothing },
   // Sets the cookie that replaces the token for URLs the app's page fetches by itself.
   'POST /api/session': { answer: nothing },
-  // The server's events (server/events.ts) as they happen; `window` identifies a draft window, `main` a main window.
-  'GET /api/events': { query: v.object({ window: v.optional(v.string()), main: v.optional(v.string()) }), answer: elsewhere },
+  // The server's events (server/events.ts) as they happen; `window` identifies a draft window, `main` a main window
+  // and `page` one load of either, which every request names as `x-dispatch-page`.
+  'GET /api/events': { query: v.object({ page: v.optional(v.string()), window: v.optional(v.string()), main: v.optional(v.string()) }), answer: elsewhere },
 } satisfies Contracts

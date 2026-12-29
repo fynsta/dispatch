@@ -14,7 +14,7 @@ function setup(set: Partial<ShownSettings> = {}, templates: TemplateInfo[] = [],
   const settings = { ...DEFAULT_SHOWN_SETTINGS, ...set }
   const onSave = vi.fn()
   const onTemplates = vi.fn()
-  const view = render(<WritingSettings settings={settings} accounts={added} defaultSendingAccount={settings.defaultSendingAccount ?? added[0].id} templates={templates} onSave={onSave} onTemplates={onTemplates} />)
+  const view = render(<WritingSettings settings={settings} accounts={added} defaultSendingAccount={settings.defaultSendingAccount ?? added[0].id} templates={templates} onSave={(changes) => onSave(changes)}onTemplates={onTemplates} />)
   return { onSave, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 

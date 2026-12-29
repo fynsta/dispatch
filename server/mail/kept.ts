@@ -10,7 +10,7 @@ import { t } from '../text/words.ts'
 import type { Draft, KeptDraft, Saved } from '../api/compose.ts'
 import { SECOND_MS } from '../text/dates.ts'
 
-export type Kept = { id: string; draft: Draft; open: boolean; at: string; version: string; error?: string; quit?: boolean }
+export type Kept = { id: string; draft: Draft; open: boolean; page?: string; at: string; version: string; error?: string; quit?: boolean }
 
 const RETRY = 30 * SECOND_MS
 const dir = () => join(dataDir(), 'kept')
@@ -45,10 +45,17 @@ export const closed = (): KeptDraft[] =>
     .filter((entry) => !entry.open)
     .map(({ id, draft, at, error }) => ({ id, accountId: draft.accountId, to: draft.to ?? '', subject: draft.subject ?? '', at, error: error ?? null }))
 
-export function keep(id: string, draft: Draft, { open = true } = {}) {
+export function keep(id: string, draft: Draft, { open = true, page }: { open?: boolean; page?: string } = {}) {
   if (!valid(id)) throw new Error(t('A kept draft needs an ID.'))
-  write({ id, draft, open, at: new Date().toISOString(), version: randomUUID() })
+  write({ id, draft, open, page, at: new Date().toISOString(), version: randomUUID() })
   if (!open) settleSoon()
+}
+
+export function closeLeftBy(page: string) {
+  const left = list().filter((kept) => kept.open && kept.page === page)
+  for (const kept of left) write({ ...kept, open: false })
+  if (left.length) settleSoon()
+  return left.length > 0
 }
 
 export function forget(id: string) {

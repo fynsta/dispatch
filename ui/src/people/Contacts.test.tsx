@@ -530,8 +530,39 @@ describe('saving someone to contacts', () => {
     expect(await screen.findByText('Saved Anna Weber')).toBeInTheDocument()
     press('z')
     await waitFor(() => expect(server.requests('PATCH contacts')[1]?.body).toMatchObject({ address: 'anna@acme.example', name: 'Anna Schmidt' }))
-    press('z')
+  })
+
+  const acme = { name: 'Anna Schmidt', organization: 'Acme GmbH', savedIn: 'me@work.example', saved: true }
+  const details = { phones: [], places: [], birthday: null, websites: [], notes: '' }
+  async function saveThenUndo(now: Partial<PersonInfo>) {
+    const server = await start({}, [work])
+    server.on('POST contacts/save', () => ({ saved: true }))
+    server.on('DELETE contacts', () => ({ id: 'd1' }))
+    await openContacts()
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Saved Anna Schmidt/))
+    server.on('GET person', () => ({ ...info(people[0]), ...acme, ...now }))
+    fireEvent.click(screen.getByRole('button', { name: /^Undo/ }))
+    return server
+  }
+
+  it.each([
+    ['as it was saved', { title: null, details }],
+    ['while it is still being saved', { title: null, details: null }],
+  ])('deletes it again with Undo, %s', async (_, now) => {
+    const server = await saveThenUndo(now)
+    await waitFor(() => expect(server.requests('DELETE contacts')[0]?.body).toEqual({ address: 'anna@acme.example' }))
+  })
+
+  it.each([
+    ['with copies kept in sync', { title: null, details, syncedWith: ['me@outlook.com'] }],
+    ['changed since', { title: null, details: { ...details, notes: 'Tea' } }],
+    ['saved elsewhere now', { title: null, details, savedIn: 'me@outlook.com' }],
+  ])('leaves a contact %s', async (_, now) => {
+    const server = await saveThenUndo(now)
     expect(await screen.findByText('That can’t be undone.')).toBeInTheDocument()
+    expect(server.requests('DELETE contacts')).toEqual([])
   })
 
   it('adds the address to a saved contact from the panel instead', async () => {
@@ -624,7 +655,7 @@ describe('a new contact', () => {
     fill('Organization', 'Vogel & Co')
     fireEvent.change(within(sheet()).getByLabelText('Save to'), { target: { value: 'account:a2' } })
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lea Vogel to me@outlook.com’s contacts'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved Lea Vogel to me@outlook.com’s contacts'))
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a2', addresses: ['lea@vogel.example'], name: 'Lea Vogel', organization: 'Vogel & Co', title: '' })
     expect(screen.queryByRole('dialog', { name: 'New contact' })).toBeNull()
     expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet', 'Lea Vogel'])
@@ -734,7 +765,7 @@ describe('address books', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ bookId: 'b2', addresses: ['lena@example.com'], name: 'Lena Kraus', organization: 'Example GmbH' })
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lena Kraus to me@icloud.com'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved Lena Kraus to me@icloud.com'))
     expect(document.querySelector('.list-row.contact[data-selected] .date')?.textContent).toBe('Saved')
   })
 
@@ -1146,6 +1177,76 @@ describe('editing a contact', () => {
       }),
     )
     await waitFor(() => expect(document.querySelector('.contact-edit')).toBeNull())
+  })
+})
+
+describe('deleting a contact', () => {
+  const work = { ...account('a3', 'me@gmail.com'), kind: 'google' as const }
+  const zoe = () => document.querySelectorAll('.list-row.contact')[2]
+  const startSaved = (syncedWith: string[] = []) =>
+    start({}, [work], (s) => {
+      s.on('GET person', ({ params }) => {
+        const person = people.find((c) => c.address === params.get('address'))!
+        return { ...info(person), ...(person.saved && { savedIn: 'me@gmail.com', syncedWith }) }
+      })
+      s.on('DELETE contacts', () => ({ id: 'd1' }))
+      s.on('POST contacts/undelete', () => ({}))
+    })
+  async function askToDelete() {
+    await openContacts()
+    fireEvent.click(zoe())
+    await waitFor(() => expect(panel()?.querySelector('.person-saved-in')).toBeTruthy())
+    fireEvent.contextMenu(zoe(), { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete contact…' }))
+    return screen.findByRole('alertdialog', { name: 'Delete Zoë Quiet?' })
+  }
+
+  it('asks first, naming every place it goes from, and Z puts it back', async () => {
+    const server = await startSaved(['me@northwind.test'])
+    const dialog = await askToDelete()
+    expect(dialog).toHaveTextContent('The contact is deleted from me@gmail.com and me@northwind.test.')
+    expect(server.requests('DELETE contacts')).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Delete contact/ }))
+    expect(await screen.findByText('Deleted Zoë Quiet')).toBeInTheDocument()
+    expect(server.requests('DELETE contacts')[0].body).toEqual({ address: 'zoe@quiet.example' })
+    press('z')
+    await waitFor(() => expect(server.requests('POST contacts/undelete')[0]?.body).toEqual({ id: 'd1' }))
+    expect(await screen.findByText('Undone')).toBeInTheDocument()
+  })
+
+  it('is in ⌘K for a saved contact alone', async () => {
+    await startSaved()
+    await openContacts()
+    const offered = async () => {
+      fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+      fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'from contacts' } })
+      const labels = [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+      return labels.some((l) => l?.includes('from contacts…'))
+    }
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    expect(await offered()).toBe(false)
+    fireEvent.click(zoe())
+    await waitFor(() => expect(panel()?.querySelector('.person-saved-in')).toBeTruthy())
+    expect(await offered()).toBe(true)
+  })
+
+  it('says why it was refused', async () => {
+    const server = await startSaved()
+    server.on('DELETE contacts', () => {
+      throw new Error('iCloud is read-only.')
+    })
+    fireEvent.click(within(await askToDelete()).getByRole('button', { name: /^Delete contact/ }))
+    expect(await screen.findByText('iCloud is read-only.')).toBeInTheDocument()
+  })
+
+  it('asks the account for the permission it lacks', async () => {
+    const server = await startSaved()
+    server.on('DELETE contacts', () => {
+      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google', permission: 'save-contacts', accountId: 'a3' })
+    })
+    fireEvent.click(within(await askToDelete()).getByRole('button', { name: /^Delete contact/ }))
+    expect(await screen.findByRole('button', { name: 'Sign in to Google again' })).toBeInTheDocument()
   })
 })
 

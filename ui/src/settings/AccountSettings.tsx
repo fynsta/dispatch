@@ -1,6 +1,7 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
+import { useSettingsUndo } from './undoing'
 import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
@@ -20,8 +21,15 @@ import type { Account } from '../../../server/api/accounts.ts'
 const ACCOUNT_FIELDS = ['label', 'name', 'color', 'pictogram'] as const
 type Fields = { label: string; name: string; color: number; pictogram: PictogramId; signature: string }
 export type AccountChanges = { account: Partial<Pick<Account, (typeof ACCOUNT_FIELDS)[number]>>; signature?: string }
+export type SaveAccount = (changes: AccountChanges, was: AccountChanges, typedIn: Element | null) => void
+
+const changesBetween = (one: Fields, other: Fields): AccountChanges => ({
+  account: Object.fromEntries(ACCOUNT_FIELDS.filter((field) => other[field] !== one[field]).map((field) => [field, other[field]])),
+  ...(other.signature !== one.signature && { signature: other.signature }),
+})
 
 function SharedMailboxes({ account, shared, onChanged, onOpen }: { account: Account; shared: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
+  const { cannotUndo } = useSettingsUndo()
   const [address, setAddress] = useState('')
   const { busy: adding, failure, setError, run } = useWork(onChanged)
   const needsAccess = Boolean(failure?.error.access)
@@ -30,7 +38,7 @@ function SharedMailboxes({ account, shared, onChanged, onOpen }: { account: Acco
   function add() {
     if (!address.trim() || adding) return
     run(async () => {
-      await call('POST /api/accounts/:id/shared', { id: account.id }, { email: address.trim() })
+      await cannotUndo(call('POST /api/accounts/:id/shared', { id: account.id }, { email: address.trim() }))
       setAddress('')
     })
   }
@@ -91,7 +99,7 @@ export function AccountSettings({
   account: Account
   accounts: Account[]
   signature: string
-  onSave: (changes: AccountChanges) => void
+  onSave: SaveAccount
   onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
   onChanged?: () => void
@@ -103,10 +111,8 @@ export function AccountSettings({
   const stored: Fields = { label: account.label ?? '', name: account.name, color: accountHue(account), pictogram: accountPictogram(account), signature }
   const [removing, setRemoving] = useState(false)
   const removed = useRef(false)
-  const [fields, setFields] = useSavedWhileTyping(stored, (f) => ({ ...f, label: f.label.trim(), name: f.name.trim() }), (after) => {
-    if (removed.current) return
-    const changed = Object.fromEntries(ACCOUNT_FIELDS.filter((field) => after[field] !== stored[field]).map((field) => [field, after[field]])) as AccountChanges['account']
-    onSave({ account: changed, ...(after.signature !== stored.signature && { signature: after.signature }) })
+  const [fields, setFields] = useSavedWhileTyping(stored, (f) => ({ ...f, label: f.label.trim(), name: f.name.trim() }), (after, typedIn) => {
+    if (!removed.current) onSave(changesBetween(stored, after), changesBetween(after, stored), typedIn)
   })
 
   const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }))

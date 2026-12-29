@@ -6,6 +6,7 @@ import { useCalled } from '../useCalled'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
 import { useWork } from '../useWork'
+import { useSettingsUndo } from './undoing'
 import { Group, Hint } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
@@ -67,6 +68,7 @@ export function ServerSettings() {
   const [state, setState] = useState<ServerState | null>(null)
   const [url, setUrl] = useState('')
   const [token, setToken] = useState('')
+  const { undoable, cannotUndo } = useSettingsUndo()
   const { busy, error, run } = useWork()
   const [stuck, setStuck] = useState(false)
   const [address, setAddress] = useState<string | null>(null)
@@ -78,19 +80,24 @@ export function ServerSettings() {
   function link() {
     if (!url.trim() || !token.trim()) return
     run(async () => {
-      setState(await call('POST /api/server', { url, token }))
+      setState(await cannotUndo(call('POST /api/server', { url, token })))
       setUrl('')
       setToken('')
     })
   }
 
-  const unlink = (anyway = false) => run(async () => setState(await call('DELETE /api/server', { anyway }))).then((done) => setStuck(!done))
+  const unlink = (anyway = false) => run(async () => setState(await cannotUndo(call('DELETE /api/server', { anyway })))).then((done) => setStuck(!done))
+
+  async function putPublic(value: string) {
+    const saved = await call('PUT /api/server/public', { address: value })
+    setState((s) => (s?.linked ? { ...s, public: saved.public } : s))
+    setAnswers(saved.answers)
+  }
 
   const savePublic = (value: string) =>
     run(async () => {
-      const saved = await call('PUT /api/server/public', { address: value })
-      setState((s) => (s?.linked ? { ...s, public: saved.public } : s))
-      setAnswers(saved.answers)
+      const was = (state?.linked && state.public) || ''
+      await undoable(putPublic(value), () => putPublic(was))
       setAddress(null)
       setChanging(false)
     })

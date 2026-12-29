@@ -5,7 +5,7 @@ import { moved } from '../order'
 import { sectionOrder } from './sections'
 import type { SectionId, Switched } from '../../../server/sections.ts'
 import type { AccountChanges } from '../settings/AccountSettings'
-import type { Appearance, Settings } from '../../../server/api/settings.ts'
+import type { Appearance } from '../../../server/api/settings.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { useData } from './data'
 
@@ -29,33 +29,22 @@ const NOT_YET = {
 
 export function useSettingsActions({ recheckSafety }: { recheckSafety: () => void }) {
   const { setDesktop, notify, saveSettings, addToSetting, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
-  async function openAtLogin(on: boolean) {
-    try {
-      const { login } = await call('POST /api/desktop/login', { on })
-      setDesktop((d) => ({ ...d, login }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
+  const tellingRefusal = (change: Promise<void>) => {
+    change.catch((e) => notify(e.message))
+    return change
   }
 
-  async function updateDispatch(action: 'check' | 'install') {
-    try {
-      const { updates } = await call('POST /api/desktop/updates', { action })
-      setDesktop((d) => ({ ...d, updates }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
+  const openAtLogin = (on: boolean) => tellingRefusal(call('POST /api/desktop/login', { on }).then(({ login }) => setDesktop((d) => ({ ...d, login }))))
 
-  async function makeDefault(app: 'mailApp' | 'calendarApp') {
-    try {
-      const apps = await call('POST /api/desktop/default-app', { app })
-      setDesktop((d) => ({ ...d, ...apps }))
-      notify(apps[app] === 'default' ? t(OPENS_NOW[app]) : t(NOT_YET[app][system]))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
+  const updateDispatch = (action: 'check' | 'install') => tellingRefusal(call('POST /api/desktop/updates', { action }).then(({ updates }) => setDesktop((d) => ({ ...d, updates }))))
+
+  const makeDefault = (app: 'mailApp' | 'calendarApp') =>
+    tellingRefusal(
+      call('POST /api/desktop/default-app', { app }).then((apps) => {
+        setDesktop((d) => ({ ...d, ...apps }))
+        notify(apps[app] === 'default' ? t(OPENS_NOW[app]) : t(NOT_YET[app][system]))
+      }),
+    )
 
   function openMailLinksHere() {
     try {
@@ -65,19 +54,13 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     }
   }
 
-  const saveIdentities = (changes: Pick<Settings, 'identities' | 'signatures'>) => saveSettings(changes, refreshIdentities)
-
-  async function saveAccount(id: string, { account, signature }: AccountChanges) {
-    if (signature !== undefined) saveSettings({ signatures: { ...settings.signatures, [id]: signature } })
-    if (!Object.keys(account).length) return
+  function saveAccount(id: string, account: AccountChanges['account']) {
     setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
-    try {
-      await call('PATCH /api/accounts/:id', { id }, account)
+    const saving = call('PATCH /api/accounts/:id', { id }, account).then(() => {
       if (account.name !== undefined) refreshIdentities()
-    } catch (e) {
-      notify((e as Error).message)
-      refreshAccounts()
-    }
+    })
+    saving.catch(refreshAccounts)
+    return tellingRefusal(saving)
   }
 
   function turnSection(id: Switched, on: boolean) {
@@ -95,5 +78,5 @@ export function useSettingsActions({ recheckSafety }: { recheckSafety: () => voi
     else addToSetting('dismissedWarnings', how.messageId, recheckSafety)
   }
 
-  return { openAtLogin, updateDispatch, makeDefault, openMailLinksHere, saveIdentities, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
+  return { openAtLogin, updateDispatch, makeDefault, openMailLinksHere, saveAccount, turnSection, moveSection, placeReader, dismissWarning }
 }

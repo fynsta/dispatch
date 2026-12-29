@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { addressKey, isRobot } from '../text/addresses.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
@@ -10,16 +9,13 @@ import { savedRecords } from './saved.ts'
 import { contactPicture, lineOf, mayChange, placeName } from './save-contact.ts'
 import { contactLinks, link, linked, linkedWith, saveLinks, syncLinks, unlink } from './links.ts'
 import type { Link } from './links.ts'
-import { callOff, told, wait, waitingOf } from './writing.ts'
+import { callOffTogether, told, UNDO_WINDOW, waitingOf, waitTogether } from './writing.ts'
 import { t } from '../text/words.ts'
 import * as log from '../log.ts'
-import { SECOND_MS } from '../text/dates.ts'
-
-const UNDO_WINDOW = 10 * SECOND_MS
 
 function laidOver(records: ContactRecord[]): ContactRecord[] {
   const merging = waitingOf('edit').filter((a) => a.merge)
-  const gone = new Set(merging.flatMap((a) => (a.remove ?? []).map(recordId)))
+  const gone = new Set([...merging.flatMap((a) => a.remove ?? []), ...waitingOf('delete').map((a) => a.place)].map(recordId))
   return records
     .filter((r) => !gone.has(r.id))
     .map((r) => {
@@ -57,14 +53,13 @@ export async function mergeContacts(keep: string, others: string[], hold = UNDO_
   const lacking = plan.some((p) => !p.stays.photo)
   const from = chosen.find((r) => r.photo)
   const picture = lacking && from ? await contactPicture(from.place).catch((error) => (log.warn('contacts: merging without the picture', { error }), null)) : null
-  const merge = randomUUID()
   const after = Date.now() + hold
-  undone.set(merge, contactLinks())
+  const linksBefore = contactLinks()
   const linkId = plan.length > 1 ? link(plan.map((p) => p.stays.place)) : undefined
-  for (const { stays, gone } of plan) {
-    wait({
+  const id = waitTogether(
+    plan.map(({ stays, gone }) => ({
       kind: 'edit',
-      merge,
+      merge: true,
       ...(linkId && { link: linkId }),
       line: lineOf(stays.place),
       place: stays.place,
@@ -80,14 +75,15 @@ export async function mergeContacts(keep: string, others: string[], hold = UNDO_
       was: contentOf(stays),
       at: new Date().toISOString(),
       after,
-    })
-  }
+    })),
+  )
+  undone.set(id, linksBefore)
   told()
-  return { id: merge }
+  return { id }
 }
 
 export function undoMerge(id: string) {
-  if (!callOff((a) => a.merge === id).length) throw new Error(t('That merge is done already.'))
+  if (!callOffTogether(id)) throw new Error(t('That merge is done already.'))
   const before = undone.get(id)
   if (before) saveLinks(before)
   told()

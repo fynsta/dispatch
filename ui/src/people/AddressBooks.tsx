@@ -9,7 +9,9 @@ import { TextBox } from '../components/TextBox'
 import { SetAside } from '../settings/SetAside'
 import { t, tn } from '../i18n'
 import { shortDate } from '../times'
+import { refuseUndo } from '../undoing'
 import { useWork } from '../useWork'
+import { useSettingsUndo } from '../settings/undoing'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.ts'
@@ -51,6 +53,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   const [allowing, setAllowing] = useState<string | null>(null)
   const [adding, setAdding] = useState<Adding | null>(null)
 
+  const { undoable, cannotUndo, undosDone } = useSettingsUndo()
   const { busy, working, error, setError, run } = useWork(() => reload().then(onChanged))
   const reload = (): Promise<unknown> =>
     Promise.all([call('GET /api/address-books'), call('GET /api/account-contacts').catch(() => [])])
@@ -58,11 +61,20 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
       .catch((e) => setError(e.message))
   useEffect(() => {
     reload()
-  }, [])
+  }, [undosDone])
 
-  const add = (form: Adding) => run(() => call('POST /api/address-books', form), form.account).then((done) => done && setAdding(null))
-  const findFor = (account: Account) =>
-    run(() => call('POST /api/address-books', { kind: 'carddav', account: account.id }), account.id).then((done) => !done && setAdding(blank('carddav', account.id)))
+  const remove = ({ id }: AddressBook) => call('DELETE /api/address-books/:id', { id })
+  const save = (book: NewAddressBook & { account?: string }) =>
+    run(
+      () =>
+        undoable(call('POST /api/address-books', book), (added) => {
+          const signedInAgain = books?.some(({ id }) => id === added.id)
+          return signedInAgain ? refuseUndo() : remove(added).then(onChanged)
+        }),
+      book.account,
+    )
+  const add = (form: Adding) => save(form).then((done) => done && setAdding(null))
+  const findFor = (account: Account) => save({ kind: 'carddav', account: account.id }).then((done) => !done && setAdding(blank('carddav', account.id)))
   const refreshAccount = (account: Account) => run(() => call('POST /api/account-contacts/:id/refresh', { id: account.id }), account.id)
 
   function submit(e: FormEvent) {
@@ -138,7 +150,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
       error={book.error}
       status={status(book)}
       refresh={{ title: t('Read again'), label: t('Read {name} again', { name: book.name }), run: () => run(() => call('POST /api/address-books/:id/refresh', { id: book.id }), book.id) }}
-      remove={{ title: t('Remove'), label: t('Remove {name}', { name: book.name }), ask: t('Remove {name}?', { name: book.name }), run: () => run(() => call('DELETE /api/address-books/:id', { id: book.id }), book.id) }}
+      remove={{ title: t('Remove'), label: t('Remove {name}', { name: book.name }), ask: t('Remove {name}?', { name: book.name }), run: () => run(() => cannotUndo(remove(book)), book.id) }}
     />
   )
 

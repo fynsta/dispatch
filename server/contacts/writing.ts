@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto'
 import { CALLED_OFF, queue, standIns } from '../queue.ts'
 import { t } from '../text/words.ts'
 import { hookable } from '../hookable.ts'
 import * as db from './db.ts'
 import type { Broadcast } from '../events.ts'
+import { SECOND_MS } from '../text/dates.ts'
+
+export const UNDO_WINDOW = 10 * SECOND_MS
 
 const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
 const { hooks } = written
@@ -40,6 +44,19 @@ export function callOff(which: (action: Action) => boolean) {
   const off = waiting().filter((a) => which(a) && lines.doing(a.line) !== a.id)
   for (const { id } of off) db.waiting.drop(id)
   return off
+}
+
+export function waitTogether(actions: NewAction[]) {
+  const together = randomUUID()
+  for (const action of actions) wait({ ...action, together, parts: actions.length })
+  return together
+}
+
+export function callOffTogether(together: string) {
+  const parts = waiting().filter((a) => a.together === together)
+  if (!parts.length || parts.length < parts[0].parts || parts.some((a) => lines.doing(a.line) === a.id)) return false
+  callOff((a) => a.together === together)
+  return true
 }
 
 export function rewrite(change: (action: Action) => Action) {

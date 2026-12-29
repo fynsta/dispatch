@@ -39,6 +39,13 @@ describe('a draft reopened from Drafts', () => {
     expect(await reopened(await compose(account, draft, { forDrafts: true }))).toMatchObject({ forwarding: '<1@x>', forward: true, quote: '<p>Agenda</p>' })
   })
 
+  it('is still a forward of mail without a Message-ID', async () => {
+    const draft = { to: '', cc: '', bcc: '', subject: 'Fwd: Agenda', text: 'See below', quote: '<p>Agenda</p>', forward: true, attachments: [] }
+    const again = await reopened(await compose(account, draft, { forDrafts: true }))
+    expect(again).toMatchObject({ forward: true, quote: '<p>Agenda</p>' })
+    expect(again).not.toHaveProperty('forwarding')
+  })
+
   it('knows whom the message it answers was between', async () => {
     const answering = { sender: 'Jörg Müller <joerg@example.com>', people: Array.from({ length: 40 }, (_, i) => `person${i}@example.com`), list: { name: 'Team ☂', addresses: ['team@example.com'] } }
     const raw = await compose(account, { to: '', cc: '', bcc: '', subject: 'Re: Agenda', text: 'Hi', inReplyTo: '<1@x>', answering, attachments: [] }, { forDrafts: true })

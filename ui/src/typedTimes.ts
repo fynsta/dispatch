@@ -14,6 +14,10 @@ const MOST_WORDS_IN_A_TIME = 10
 const whole = (source: string) => new RegExp(`^(?:${source})$`, 'u')
 const spaced = (source: string) => new RegExp(` (?:${source}) `, 'u')
 
+type WrittenDate = { year?: number; month: number; day: number; named?: boolean; certain?: boolean }
+
+const fullYear = (y?: string) => (!y ? undefined : y.length === 2 ? 2000 + Number(y) : Number(y))
+
 const compiled = new Map<Language, ReturnType<typeof compile>>()
 function wordsHere() {
   const tongue = language()
@@ -45,8 +49,19 @@ function compile(tongue: Language) {
     pm: words.pm ? whole(words.pm) : null,
     relative: new RegExp(`^ (?:${words.in} )?(\\d+(?:\\.\\d+)?|(?:${words.one})(?= )) ?(\\p{L}+) $`, 'u'),
     ahead: new RegExp(` (?:${words.in} )?(\\d+|(?:${words.one})(?= )) ?(${words.day}|${words.week}) `, 'u'),
-    dayMonth: new RegExp(` (\\d{1,2})(?:${words.ordinal})? (${month})\\.?(?: (\\d{4}))? `, 'u'),
-    monthDay: new RegExp(` (${month})\\.? (\\d{1,2})(?:${words.ordinal})?(?: (\\d{4}))? `, 'u'),
+    dates: [
+      [/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => ({ year: Number(m[1]), month: Number(m[2]), day: Number(m[3]), certain: true })],
+      [/ (\d{1,2})\.(\d{1,2})(?:\.( 20\d{2}(?= \d{1,2}:\d{2} )|\d{4}|\d{2})?)? /, (m) => ({ year: fullYear(m[3]), month: Number(m[2]), day: Number(m[1]), certain: /(?:\.|\d{4}) $/.test(m[0]) })],
+      [
+        / (\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))? /,
+        (m) => {
+          const monthFirst = monthComesFirst(Number(m[1]), Number(m[2]), tongue === 'en') ?? navigator.language === 'en-US'
+          return { year: fullYear(m[3]), month: Number(monthFirst ? m[1] : m[2]), day: Number(monthFirst ? m[2] : m[1]), certain: m[3]?.length === 4 }
+        },
+      ],
+      [new RegExp(` (\\d{1,2})(?:${words.ordinal})? (${month})\\.?(?: (\\d{4}))? `, 'u'), (m) => ({ year: fullYear(m[3]), month: months.get(m[2])! + 1, day: Number(m[1]), named: true })],
+      [new RegExp(` (${month})\\.? (\\d{1,2})(?:${words.ordinal})?(?: (\\d{4}))? `, 'u'), (m) => ({ year: fullYear(m[3]), month: months.get(m[1])! + 1, day: Number(m[2]), named: true })],
+    ] as [RegExp, (match: RegExpMatchArray) => WrittenDate][],
     namedDays: ([[words.today, 0], [words.dayAfterTomorrow, 2], [words.tomorrow, 1], [words.yesterday, -1], [words.dayBeforeYesterday, -2]] as const).flatMap(([name, days]) => (name ? [[spaced(name), days] as const] : [])),
     nextWeek: spaced(words.nextWeek),
     weekend: spaced(words.weekend),
@@ -103,34 +118,26 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     use(match)
     text = text.replace(match[0], ' ')
   }
-  const date = (year: number, month: number, day: number, yearGiven: boolean) => {
-    const make = (y: number) => (isDayOf(y, month + 1, day) ? new Date(y, month, day, morning()) : null)
-    let found = make(year)
-    if (!yearGiven) {
-      found = null
-      for (let y = year; y <= year + 8 && !found; y++) {
+  const date = ({ year, month, day }: WrittenDate) => {
+    const make = (y: number) => (isDayOf(y, month, day) ? new Date(y, month - 1, day, morning()) : null)
+    let found = year === undefined ? null : make(year)
+    if (year === undefined) {
+      const thisYear = now.getFullYear()
+      for (let y = thisYear; y <= thisYear + 8 && !found; y++) {
         const candidate = make(y)
-        if (candidate && (y > year || on(candidate, past ? 8 : 1, 0) > now)) found = candidate
+        if (candidate && (y > thisYear || on(candidate, past ? 8 : 1, 0) > now)) found = candidate
       }
     }
     if (!found) return void (got.wrong = true)
     takeDay(found)
   }
-  const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
 
   take(here.ahead, (m) => {
     const unit = here.units.find(([pattern]) => pattern.test(m[2]))![1]
     const count = here.one.test(m[1]) ? 1 : Number(m[1])
     takeDay(on(now, (count * unit) / DAY_MS, morning()))
   })
-  take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
-  take(/ (\d{1,2})\.(\d{1,2})(?:\.( 20\d{2}(?= \d{1,2}:\d{2} )|\d{4}|\d{2})?)? /,(m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
-  take(/ (\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))? /, (m) => {
-    const monthFirst = monthComesFirst(Number(m[1]), Number(m[2]), language() === 'en') ?? navigator.language === 'en-US'
-    date(fullYear(m[3]), Number(monthFirst ? m[1] : m[2]) - 1, Number(monthFirst ? m[2] : m[1]), Boolean(m[3]))
-  })
-  take(here.dayMonth, (m) => date(fullYear(m[3]), here.months.get(m[2])!, Number(m[1]), Boolean(m[3])))
-  take(here.monthDay, (m) => date(fullYear(m[3]), here.months.get(m[1])!, Number(m[2]), Boolean(m[3])))
+  for (const [pattern, written] of here.dates) take(pattern, (m) => date(written(m)))
   for (const [name, days] of here.namedDays) take(name, () => takeDay(on(now, days, morning())))
   take(here.nextWeek, () => (takeDay(nextWeek(now)), (got.severalDays = true)))
   take(here.weekend, () => (takeDay(weekendDay(now)), (got.severalDays = true)))
@@ -166,11 +173,41 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   return result > now || past ? { at: result, timed: hour !== null, dated: true } : null
 }
 
+const isMissing = ({ year, month, day, certain }: WrittenDate) => !isDayOf(year ?? null, month, day) && month >= 1 && month <= 12 && day >= 1 && (certain || day <= 31)
+
+function missingDays(words: string[]) {
+  const missing: WrittenDate[] = []
+  const pieces = words.flatMap((word) => (/^\d{4}-/.test(word) ? [word] : word.split(new RegExp(DASH, 'u'))))
+  let rest = ` ${pieces.join(' ').toLowerCase().replace(/[,\s]+/g, ' ').trim()} `
+  while (rest.trim()) {
+    let length = rest.indexOf(' ', 1)
+    for (const [pattern, written] of wordsHere().dates) {
+      const match = rest.match(pattern)
+      if (match?.index !== 0) continue
+      const date = written(match)
+      if (isMissing(date)) missing.push(date)
+      length = match[0].length - 1
+      break
+    }
+    rest = rest.slice(length)
+  }
+  return missing
+}
+
+function namesMissingDay(words: string[], now: Date) {
+  const missing = missingDays(words)
+  if (!missing.length) return false
+  if (missing.some((date) => date.named)) return true
+  const other = longestTimeIn(words, now, { range: false, without: (word) => missingDays([word]).length > 0 })
+  return !other || (other.timed && !other.dated)
+}
+
 export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }
 
 export function parseEvent(input: string, now = new Date()): EventLine {
   const here = wordsHere()
   const typed = input.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+  if (namesMissingDay(typed, now)) return { summary: typed.join(' '), location: '', start: null, end: null, allDay: false, repeat: null }
   const { repeat, rest: once } = repeatIn(typed, now, { aloneFrom: 1 })
   let text = ` ${once.join(' ')} `
   let length: number | null = null
@@ -386,6 +423,7 @@ export function parseTask(input: string, now = new Date()): TaskLine {
       if (i === 0 && w.startsWith('!')) return (important = true), [w.replace(/^!+/, '')]
       return [w]
     })
+  if (namesMissingDay(typed, now)) return { title: typed.join(' '), due: null, timed: false, important, repeat: null }
   const { repeat, rest: words } = repeatIn(typed, now)
   const found = timeIn(words, now) ?? { at: repeat && now, timed: false, rest: words }
   const due = found.at && !found.timed ? startOfDay(found.at) : found.at

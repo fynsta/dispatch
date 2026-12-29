@@ -13,6 +13,7 @@ import { labelsAreFolders, providerOf } from './providers.ts'
 import { BODY_MOST, BULK_HEADERS, summaries } from './messages.ts'
 import { addressesOf } from './identities.ts'
 import { ownBy } from '../text/addresses.ts'
+import type { Place } from './cacheSearch.ts'
 import type { SearchObject, StatusObject } from 'imapflow'
 
 export type Listed = Awaited<ReturnType<typeof summaries>>[number]
@@ -92,6 +93,8 @@ export async function searchPage(account: MailAccount, path: string, query: stri
   return { messages, next: left ? serverCursor.write(next) : null, left }
 }
 
+type SearchedPlace = Place & { also?: string }
+
 export async function searchFolders(account: MailAccount, path: string, query: string) {
   const gmail = labelsAreFolders(account)
   const folders = await knownFolders(account)
@@ -100,10 +103,9 @@ export async function searchFolders(account: MailAccount, path: string, query: s
     folders.byRole(place) ?? folders.all.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
   const binned = folders.all.filter(deletesForGood)
   const kept = folders.all.filter((f) => (gmail ? f.role === 'all' : f.role !== 'starred' && !deletesForGood(f)))
-  type Place = { path: string | undefined; also?: string; outOf?: string }
-  const where = (places ?? [null]).flatMap((place): Place[] => {
+  const where = (places ?? [null]).flatMap((place): SearchedPlace[] => {
     if (!place) return [{ path }, ...kept.map((f) => ({ path: f.path }))]
-    if (gmail && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
+    if (gmail && place === 'archive') return kept.map((f) => ({ path: f.path, also: '-in:inbox -in:sent -in:drafts', outOf: 'INBOX', notAlsoIn: ['sent', 'drafts'].flatMap((role) => folders.byRole(role)?.path ?? []) }))
     if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
     const folder = named(place)
     if (!folder && Object.hasOwn(ROLE_NAMES, place)) return []
@@ -111,7 +113,7 @@ export async function searchFolders(account: MailAccount, path: string, query: s
     return [{ path: folder.path }]
   })
   const ruledOut = new Set(without.map((place) => named(place)?.path))
-  return (where.filter((w, i) => w.path && !ruledOut.has(w.path) && where.findIndex((v) => v.path === w.path) === i) as { path: string, also?: string, outOf?: string }[])
+  return where.filter((w, i) => w.path && !ruledOut.has(w.path) && where.findIndex((v) => v.path === w.path) === i)
 }
 
 export async function conversation(account: MailAccount, path: string, { threadId, ids }: { threadId?: string | null; ids?: string[] }) {

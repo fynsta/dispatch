@@ -2,7 +2,8 @@ import { findAccount, getAccount } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { accountName } from '../accounts/names.ts'
-import { doer, say, told, wait } from './writing.ts'
+import { callOff, doer, rewrite, say, told, wait } from './writing.ts'
+import type { Action } from './writing.ts'
 import * as log from '../log.ts'
 import { addressKey, isAddress } from '../text/addresses.ts'
 import { forget, recordAt, savedContacts } from './saved.ts'
@@ -31,7 +32,7 @@ type Target = Account | { book: string }
 const inBook = (target: Target): target is { book: string } => Boolean((target as { book?: string }).book)
 type Given = { name?: string; organization?: string; title?: string; addresses?: string[]; labels?: AddressLabels; details?: Partial<ContactDetails> }
 type SaveAction = Fields & { place: Where; address: string }
-type EditAction = SaveAction & { remove?: Where[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
+type EditAction = SaveAction & { remove?: Where[]; picture?: Picture; after?: number; merge?: boolean; link?: string; was?: Content; at?: string }
 
 function fieldsOf(given: Given): Fields {
   const addresses = [...new Set((given.addresses ?? []).map(addressKey).filter(Boolean))]
@@ -111,12 +112,21 @@ doer<SaveAction>('save', {
       return
     }
     const { account, source } = writerAt(place)
-    await source.save(account, fields)
+    const contact = await source.save(account, fields)
+    const deletes = deletesSaved({ place, address: fields.address })
+    rewrite((a) => (deletes(a) ? { ...a, place: { ...place, contact } } : a))
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
-  refused: (action, error) => say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message })),
+  refused(action, error) {
+    callOff(deletesSaved(action))
+    say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: placeName(action.place), error: error.message }))
+  },
 })
+
+const deletesSaved =
+  ({ place, address }: Pick<SaveAction, 'place' | 'address'>) =>
+  (a: Action) => a.kind === 'delete' && a.line === lineOf(place) && !a.place.contact && a.addresses.includes(address)
 
 export async function editContact(address: string, given: Given) {
   address = addressKey(address)
@@ -143,7 +153,7 @@ doer<EditAction>('edit', {
   async run({ place, address, remove = [], picture, after, merge, link, was, at, ...fields }) {
     await change(place, address, was ? await onTopOf(place, was, fields, at ?? null) : fields)
     if (picture) await setPicture(place, picture)
-    for (const gone of remove) await deleteContact(gone, place)
+    for (const gone of remove) await removeAt(gone, address, place)
   },
   refused: (action, error) =>
     say(t(action.merge ? phrase('Couldn’t merge {name} in {place}: {error}') : action.link ? phrase('Couldn’t keep {name} in sync in {place}: {error}') : phrase('Couldn’t change {name} in {place}: {error}'), { name: action.name || action.address, place: placeName(action.place), error: error.message })),
@@ -161,19 +171,24 @@ async function onTopOf(place: Where, before: Content, fields: Fields, at: string
 async function change(place: Where, address: string, fields: Fields) {
   if (place.book) return addressBooks.editContact(place.book, address, fields, place.contact)
   const { account, source } = writerAt(place)
-  const contact = place.contact ?? (await source.find(account, address))
-  if (!contact) throw new Error(t('{name} is no longer among the contacts there.', { name: address }))
-  await source.edit(account, contact, fields)
+  await source.edit(account, await contactAt(place, address), fields)
   forget(account.id)
   log.info('contacts: changed someone', { account: account.id })
 }
 
-async function deleteContact(place: Where, into: Where) {
-  if (place.book) return addressBooks.deleteContact(place.book, place.contact!, into.contact!)
+async function contactAt(place: Where, address: string) {
   const { account, source } = writerAt(place)
-  await source.remove(account, place.contact!, into.contact!)
+  const contact = place.contact ?? (await source.find(account, address))
+  if (!contact) throw new Error(t('{name} is no longer among the contacts there.', { name: address }))
+  return contact
+}
+
+export async function removeAt(place: Where, address: string, into?: Where) {
+  if (place.book) return addressBooks.deleteContact(place.book, address, place.contact, into?.contact)
+  const { account, source } = writerAt(place)
+  await source.remove(account, await contactAt(place, address), into?.contact)
   forget(account.id)
-  log.info('contacts: deleted a duplicate', { account: account.id })
+  log.info('contacts: deleted someone', { account: account.id })
 }
 
 export async function contactPicture(place: Where): Promise<Picture | null> {

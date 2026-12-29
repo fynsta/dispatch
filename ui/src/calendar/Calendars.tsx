@@ -14,9 +14,10 @@ import { SubscribeForm } from '../components/SubscribeForm'
 import { shortDate, weekdayName } from '../times'
 import { useWork } from '../useWork'
 import { colorOf } from '../placing'
+import { useSettingsUndo } from '../settings/undoing'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
-import type { CalendarInfo } from '../../../server/api/calendar.ts'
+import type { CalendarChange, CalendarInfo } from '../../../server/api/calendar.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 import { sectionOn } from '../../../server/sections.ts'
 
@@ -64,6 +65,7 @@ export function CalendarSettings({
   weekStart,
   onWeekStart,
   onSubscribe,
+  onChange,
   onChanged,
 }: {
   accounts: Account[]
@@ -77,8 +79,10 @@ export function CalendarSettings({
   declinedHidden: boolean
   onDeclinedHidden?: (hidden: boolean) => void
   onSubscribe: () => void
+  onChange: (calendar: CalendarInfo, change: CalendarChange) => Promise<unknown>
   onChanged: () => Promise<unknown>
 }) {
+  const { undoable, cannotUndo } = useSettingsUndo()
   const { busy, working, error, failure, run } = useWork(onChanged)
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
   const [coloring, setColoring] = useState<CalendarInfo | null>(null)
@@ -86,15 +90,16 @@ export function CalendarSettings({
 
   function rename(calendar: CalendarInfo, name: string) {
     if (name.trim() === calendar.name) return
-    run(() => call('PATCH /api/calendars/:id', { id: calendar.id }, { name }), calendar.id)
+    run(() => onChange(calendar, { name }), calendar.id)
   }
 
+  const hideFor = ({ id }: Account) => call('DELETE /api/accounts/:id/calendar', { id })
   const showFor = (account: Account, url = '') =>
     run(async () => {
-      await call('POST /api/accounts/:id/calendar', { id: account.id }, { url })
+      await undoable(call('POST /api/accounts/:id/calendar', { id: account.id }, { url }), () => hideFor(account).then(onChanged))
       setAsking(null)
     }, account.id)
-  const stopFor = (account: Account) => run(() => call('DELETE /api/accounts/:id/calendar', { id: account.id }), account.id)
+  const stopFor = (account: Account) => run(() => cannotUndo(hideFor(account)), account.id)
 
   const row = (calendar: CalendarInfo) => (
     <SourceRow
@@ -120,7 +125,7 @@ export function CalendarSettings({
       refresh={{ title: t('Fetch now'), label: t('Fetch {name} now', { name: calendar.name }), run: () => run(() => call('POST /api/calendars/refresh', { id: calendar.id }), calendar.id) }}
       remove={
         calendar.source === 'subscription'
-          ? { title: t('Unsubscribe'), label: t('Unsubscribe from {name}', { name: calendar.name }), ask: t('Unsubscribe from {feed}?', { feed: calendar.name }), run: () => run(() => call('DELETE /api/calendars/:id', { id: calendar.id }), calendar.id) }
+          ? { title: t('Unsubscribe'), label: t('Unsubscribe from {name}', { name: calendar.name }), ask: t('Unsubscribe from {feed}?', { feed: calendar.name }), run: () => run(() => cannotUndo(call('DELETE /api/calendars/:id', { id: calendar.id })), calendar.id) }
           : undefined
       }
     />
@@ -208,7 +213,7 @@ export function CalendarSettings({
       </div>
       {coloring && (
         <Palette
-          {...colorChoices(coloring.name, (chosen) => run(() => call('PATCH /api/calendars/:id', { id: coloring.id }, { color: chosen && chosen.shown }), coloring.id))}
+          {...colorChoices(coloring.name, (chosen) => run(() => onChange(coloring, { color: chosen && chosen.shown }), coloring.id))}
           onClose={() => setColoring(null)}
         />
       )}

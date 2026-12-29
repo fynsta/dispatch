@@ -7,6 +7,7 @@ import { windowsShown } from './onScreen.ts'
 import { onSettingsChanged, settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import * as cached from './mail/cacheReading.ts'
+import * as kept from './mail/kept.ts'
 import * as mailFolders from './mail/folders.ts'
 import * as outbox from './mail/outbox.ts'
 import { bookingPages as servePages } from './calendar/bookingapp.ts'
@@ -107,7 +108,9 @@ export async function startServer({
   }
   shownByApp(settings())
 
-  const events = eventStream()
+  const events = eventStream((page) => {
+    if (kept.closeLeftBy(page)) broadcast({ type: 'kept' })
+  })
   const { broadcast, tell, toWindow } = events
   const notifying = desktop ? { onNewMail, onRead, onReminder, onTaskReminder, onTasksDue } : tabNotifications(tell, events.heard)
   const running = startRunning({ broadcast, tell, onAlert, onBadge, ...notifying, bookingPages, keepCache })
@@ -124,7 +127,7 @@ export async function startServer({
   const { shortcutsKey } = authorizing(app, { token, listening: () => listeningPort })
   serving(app, session).get('/api/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
-    events.listen(res, { window: req.query.window || undefined, main: req.query.main || undefined }, (closed) => req.on('close', closed))
+    events.listen(res, { page: req.query.page, window: req.query.window || undefined, main: req.query.main || undefined }, (closed) => req.on('close', closed))
   })
 
   const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files|calendars\/[^/]+\/import|contacts\/import)$/

@@ -14,7 +14,7 @@ export function useExtensions({
   notify,
   remember,
   keymap,
-}: Pick<Host, 'notify' | 'remember'> & { settings: ShownSettings; saveSettings: (changes: SettingsChange) => void; keymap: Keymap }) {
+}: Pick<Host, 'notify' | 'remember'> & { settings: ShownSettings; saveSettings: (changes: SettingsChange) => Promise<unknown>; keymap: Keymap }) {
   const [extensions, setExtensions] = useState<Extension[]>([])
   const [asked, setAsked] = useState<Asked | null>(null)
   const [loaded, setLoaded] = useState<Map<string, Added[]>>(new Map())

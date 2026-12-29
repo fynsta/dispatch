@@ -1317,6 +1317,35 @@ describe('drafts', () => {
     stream.close()
     expect((await api('kept')).body).toEqual([])
   })
+
+  it('saves what a page that went away was writing, once even if it comes back late', async () => {
+    const draft = { accountId: one.id, kept: 'left', to: '', text: 'Hello', attachments: [], cc: '', bcc: '', subject: 'Plans' }
+    const stream = await events()
+    const headers = { 'x-dispatch-token': token, 'x-dispatch-page': 'p1', 'content-type': 'application/json' }
+    const left = new AbortController()
+    await fetch(`${base}/api/events?page=p1`, { headers, signal: left.signal })
+    await fetch(`${base}/api/kept`, { method: 'POST', headers, body: JSON.stringify({ id: 'left', draft }) })
+    mail.saveDraft.mockResolvedValueOnce({ folder: 'Drafts', uid: 21 })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      left.abort()
+      await vi.waitFor(() => {
+        vi.advanceTimersByTime(1000)
+        expect(mail.saveDraft).toHaveBeenCalledTimes(1)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(smtp.compose.mock.calls[0][1]).toMatchObject({ subject: 'Plans', text: 'Hello' })
+    let event
+    do event = await stream.next()
+    while (event.type !== 'notice')
+    expect(event.text).toBe('“Plans” is in Drafts now.')
+    stream.close()
+    expect(keptHere.list()).toEqual([])
+    await api('drafts', { ...draft, text: 'Hello again' })
+    expect(mail.saveDraft.mock.calls[1][2]).toEqual({ accountId: one.id, folder: 'Drafts', uid: 21 })
+  })
 })
 
 describe('sending', () => {

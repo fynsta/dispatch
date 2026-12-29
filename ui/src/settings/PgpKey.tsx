@@ -4,6 +4,7 @@ import { call } from '../api'
 import { useFilePicker } from '../useFilePicker'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
+import { useSettingsUndo } from './undoing'
 import { t } from '../i18n'
 import { dayText } from '../times'
 import { useCopied } from '../clipboard'
@@ -20,6 +21,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const [chosen, setChosen] = useState<{ name: string; text: string } | null>(null)
   const [removing, setRemoving] = useState(false)
   const { copied, copy } = useCopied()
+  const { undoable, cannotUndo } = useSettingsUndo()
   const { busy, error, setError, run } = useWork()
   const picker = useFilePicker(async ([picked]) => (setChosen({ name: picked.name, text: await picked.text() }), setError(null)), {
     accept: '.asc,.gpg,.key,.txt,application/pgp-keys',
@@ -29,9 +31,10 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   useCalled('GET /api/accounts/:id/pgp', [{ id: account.id }], [account.id], (k) => setKey(k?.fingerprint ? k : null), { failed: (e) => setError(e.message) })
 
   const added = (k: PgpKey) => (setKey(k), setChosen(null), onChanged?.())
-  const make = () => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { generate: true })))
-  const setSigning = (sign: boolean) => run(async () => (setKey(await call('PATCH /api/accounts/:id/pgp', { id: account.id }, { sign })), onChanged?.()))
-  const remove = () => run(async () => (await call('DELETE /api/accounts/:id/pgp', { id: account.id }), setKey(null), onChanged?.()))
+  const make = () => run(async () => added(await cannotUndo(call('POST /api/accounts/:id/pgp', { id: account.id }, { generate: true }))))
+  const sign = async (on: boolean) => (setKey(await call('PATCH /api/accounts/:id/pgp', { id: account.id }, { sign: on })), onChanged?.())
+  const setSigning = (on: boolean) => run(() => undoable(sign(on), () => sign(!on)))
+  const remove = () => run(async () => (await cannotUndo(call('DELETE /api/accounts/:id/pgp', { id: account.id })), setKey(null), onChanged?.()))
   const copyPublicKey = () =>
     run(async () => {
       const { key: armored } = await call('GET /api/accounts/:id/pgp/public', { id: account.id })
@@ -91,7 +94,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
           label={t('Passphrase for {file}, if it has one', { file: chosen.name })}
           add={t('Add key')}
           busy={busy}
-          onAdd={(passphrase) => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { key: chosen.text, passphrase })))}
+          onAdd={(passphrase) => run(async () => added(await cannotUndo(call('POST /api/accounts/:id/pgp', { id: account.id }, { key: chosen.text, passphrase }))))}
           onCancel={() => (setChosen(null), setError(''))}
         />
       ) : (

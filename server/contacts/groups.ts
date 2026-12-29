@@ -40,6 +40,7 @@ export async function contactGroups() {
     if (changed && rename) changed.name = rename
     else if (changed) found.splice(found.indexOf(changed), 1)
   }
+  for (const { line, addresses } of waitingOf('delete')) for (const g of found) if (lineOf(g.place) === line) g.members = g.members.filter((m) => !addresses.includes(m.address))
   return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => inNameOrder(a.name, b.name))
 }
 

@@ -321,6 +321,10 @@ describe('parseEvent', () => {
     expect(event('Party sat 10pm-1am')).toMatchObject({ start: at(10, 24, 22).getTime(), end: at(10, 25, 1).getTime() })
   })
 
+  it('ends the next day where a range ends before it starts', () => {
+    expect(event('Shift tomorrow 3pm-2pm')).toMatchObject({ summary: 'Shift', start: at(10, 22, 15).getTime(), end: at(10, 23, 14).getTime() })
+  })
+
   it('is all day for a day alone, or as long as the days it lasts', () => {
     expect(event('Mum’s birthday nov 3')).toMatchObject({ summary: 'Mum’s birthday', allDay: true, start: at(11, 3, 0).getTime(), end: at(11, 4, 0).getTime() })
     expect(event('Conference in Lisbon next week for 3 days')).toMatchObject({ summary: 'Conference in Lisbon', allDay: true, start: at(10, 26, 0).getTime(), end: at(10, 29, 0).getTime() })
@@ -447,6 +451,37 @@ describe('two days in one line', () => {
     expect(read('friday next week')).toBe(at(10, 30, 8).getTime())
     expect(read('tomorrow 6.11.')).toBeNull()
     expect(read('mon 6.11.')).toBeNull()
+  })
+})
+
+describe('a line with a day the month does not have', () => {
+  const reads = (line: string) => {
+    expect(parseEvent(line, now)).toEqual({ summary: line, location: '', start: null, end: null, allDay: false, repeat: null })
+    expect(parseTask(line, now)).toEqual({ title: line, due: null, timed: false, important: false, repeat: null })
+  }
+
+  it('stays as typed', () => {
+    for (const day of ['31 February', '31 February 2027', 'Feb 30', '31 April', '29 February 2027', '31.2.', '31.2', '31.2.2027', '29.2.2027', '32.1.', '31/2', '2027-02-30']) {
+      reads(`Dinner ${day}`)
+      reads(`Dinner ${day} 10:00 at Rosa`)
+    }
+    reads('Trip 1 February to 31 February')
+    reads('Trip 1.2.-31.2.')
+    reads('Yoga every monday until 31 February')
+    reads('Dinner tomorrow or 31 February')
+    setLanguage('de')
+    reads('Essen 31. Februar um 10 Uhr')
+  })
+
+  it('is read where the number is no date', () => {
+    const day = at(10, 22, 0)
+    for (const title of ['Run 31.2 km', 'Split 50/50', 'Ship 2.0.10', 'Ship 1.0', 'Run 42.2 km', 'Party for 40 may be late', 'Sales March 90', 'Read 5.13.', 'Read 9/31 pages', 'Update to iOS 30.2.', 'Pay 30/2 split']) expect(parseTask(`${title} tomorrow`, now)).toMatchObject({ title, due: day })
+    expect(parseTask('Release 31.4.10 friday', now)).toMatchObject({ title: 'Release 31.4.10', due: at(10, 23, 0) })
+    expect(parseTask('Read 9/31 pages in 3 days', now)).toMatchObject({ title: 'Read 9/31 pages', due: at(10, 24, 0) })
+    expect(parseTask('Chapter 2/30 tomorrow 5pm', now)).toMatchObject({ title: 'Chapter 2/30', due: at(10, 22, 17), timed: true })
+    expect(parseEvent('Chapter 2/30 tomorrow 5pm', now)).toMatchObject({ summary: 'Chapter 2/30', start: at(10, 22, 17) })
+    expect(parseEvent('Party 3 November 31 people', now)).toMatchObject({ summary: 'Party 31 people', start: at(11, 3, 0) })
+    expect(parseEvent('Party 29 February', now)).toMatchObject({ summary: 'Party', start: at(2, 29, 0, 0, 2028) })
   })
 })
 

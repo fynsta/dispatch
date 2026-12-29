@@ -12,7 +12,7 @@ import type { Position } from './cursors.ts'
 
 const FOUND = 200
 
-export type Place = { path: string; outOf?: string | null }
+export type Place = { path: string; outOf?: string; notAlsoIn?: string[] }
 
 export const positionOf = (last: Summary): Position => ({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId, bytes: attachedBytes(last) })
 
@@ -36,12 +36,12 @@ export function withAddress(accountId: string, address: string, skip: string[] =
 }
 
 function matchingIn(accountId: string, places: Place[], text: string, now: Date, own: string[]) {
-  const notIn = (folder: string) => (column: 'message_id' | 'thread_id'): Condition => ({
+  const notIn = (folder: string, column: 'message_id' | 'thread_id'): Condition => ({
     sql: `coalesce(${column}, '') NOT IN (SELECT ${column} FROM messages WHERE account = ? AND folder = ? AND ${column} IS NOT NULL)`,
     params: [accountId, folder],
   })
-  const inPlace = ({ path, outOf }: Place): Condition =>
-    allOf([{ sql: 'folder = ?', params: [path] }, ...(outOf ? (['message_id', 'thread_id'] as const).map(notIn(outOf)) : [])])
+  const inPlace = ({ path, outOf, notAlsoIn = [] }: Place): Condition =>
+    allOf([{ sql: 'folder = ?', params: [path] }, ...(outOf ? [notIn(outOf, 'message_id'), notIn(outOf, 'thread_id')] : []), ...notAlsoIn.map((folder) => notIn(folder, 'message_id'))])
   return allOf([{ sql: 'account = ?', params: [accountId] }, anyOf(places.map(inPlace)), matching(text, now, own)])
 }
 

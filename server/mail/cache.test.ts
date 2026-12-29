@@ -634,6 +634,20 @@ describe('search in the copy', () => {
     expect(search('offsite', [{ path: 'All', outOf: 'INBOX' }])).toEqual(['Offsite last year'])
   })
 
+  it('leaves your own sent mail and drafts out of Done, on every page', () => {
+    const at = (day: number) => `2026-10-0${day}T10:00:00.000Z`
+    const sent = record({ uid: 105, subject: 'Offsite news?', threadId: 't1', date: at(5) })
+    const draft = record({ uid: 104, subject: 'Offsite plan', threadId: 't2', date: at(4) })
+    const reply = record({ uid: 103, subject: 'Re: Offsite', threadId: 't3', date: at(3) })
+    cache.put('a', 'Sent', [sent, reply])
+    cache.put('a', 'Drafts', [draft])
+    cache.put('a', 'All', [sent, draft, reply, record({ uid: 102, subject: 'Offsite', threadId: 't3', date: at(2) }), record({ uid: 101, subject: 'Offsite last year', date: at(1) })])
+    const places = [{ path: 'All', outOf: 'INBOX', notAlsoIn: ['Sent', 'Drafts'] }]
+    const first = cacheSearch.searchPage('a', places, 'offsite', { most: 1 })
+    expect(first).toMatchObject({ messages: [{ subject: 'Offsite' }], left: 1 })
+    expect(cacheSearch.searchPage('a', places, 'offsite', { most: 1, after: cacheSearch.positionOf(first.messages[0]) })).toMatchObject({ messages: [{ subject: 'Offsite last year' }], left: 0 })
+  })
+
   it('takes a search of over a thousand words', () => {
     expect(search(`budget q2${' -nowhere'.repeat(1100)}`)).toEqual(['Budget for Q2'])
   })

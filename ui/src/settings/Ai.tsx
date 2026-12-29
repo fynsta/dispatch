@@ -7,7 +7,7 @@ import { sideStepOf, stepped } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { CardEmpty, Group, Hint, Switch, SwitchToggle } from '../components/Controls'
 import { TextArea, TextBox } from '../components/TextBox'
-import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
+import { answering, CheckedLine, KeyField, ModelField, useProviderSaving, type Checked } from './ProviderFields'
 import { useWork } from '../useWork'
 import { AI_PROVIDERS } from '../../../server/ai/providers.ts'
 import type { SectionEntry } from './sections'
@@ -35,7 +35,9 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   const [catalog, setCatalog] = useState<AiCatalog | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
   const { error, run } = useWork()
-  const save = (changes: AiChange) => run(async () => onChange(await call('PUT /api/ai', changes)))
+  const put = async (changes: AiChange) => onChange(await call('PUT /api/ai', changes))
+  const saveUndoably = useProviderSaving(state, put, ['model', 'quick', 'url'])
+  const save = (changes: AiChange) => run(() => saveUndoably(changes))
   const tabs = useId()
   const key = useKey()
   const provider = state.provider ? AI_PROVIDERS[state.provider] : null
@@ -54,7 +56,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
       const { models } = listed
       setCatalog(listed)
       setChecked(state.provider === 'other' ? answering(models) : { ok: true, text: tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.') })
-      if (!state.model && models[0]) save({ model: models[0] })
+      if (!state.model && models[0]) run(() => put({ model: models[0] }))
     },
     { failed: (e) => (setCatalog(null), setChecked({ ok: false, text: e.message })) },
   )

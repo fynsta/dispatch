@@ -35,6 +35,19 @@ describe('drafts kept on this Mac', () => {
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ id: 'closed', draft: { ...draft('Closed offline'), saved: { accountId: 'a1', folder: 'Drafts', uid: 9 } } }))
   })
 
+  it('saves to Drafts what a page that went away left open', async () => {
+    const save = vi.fn(async () => ({ accountId: 'a1', folder: 'Drafts', uid: 9 }))
+    kept.start(save)
+    kept.keep('left', draft('Left open'), { page: 'p1' })
+    kept.keep('other', draft('In another window'), { page: 'p2' })
+    kept.keep('moved', draft('Handed over'), { page: 'p1' })
+    kept.keep('moved', draft('Handed over'), { page: 'p2' })
+    expect(kept.closeLeftBy('p1')).toBe(true)
+    await vi.waitFor(() => expect(kept.list().map((k) => k.id).sort()).toEqual(['moved', 'other']))
+    expect(save.mock.calls.map(([d]) => d.subject)).toEqual(['Left open'])
+    expect(kept.closeLeftBy('p1')).toBe(false)
+  })
+
   it('keeps what Drafts can’t take yet', async () => {
     kept.start(async () => {
       throw Object.assign(new Error('imap.example.com can’t be reached.'), { code: 'ECONNREFUSED' })

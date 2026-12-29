@@ -5,6 +5,7 @@ import { readFile } from '../files'
 import { useFilePicker } from '../useFilePicker'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
+import { useSettingsUndo } from './undoing'
 import { t } from '../i18n'
 import { dayText } from '../times'
 import { shown } from '../keys'
@@ -23,6 +24,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const [certificate, setCertificate] = useState<Certificate | null | undefined>(undefined)
   const [chosen, setChosen] = useState<File | null>(null)
   const [removing, setRemoving] = useState(false)
+  const { undoable, cannotUndo } = useSettingsUndo()
   const { busy, error, setError, run } = useWork()
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
   const picker = useFilePicker(([picked]) => (setChosen(picked), setError(null)), { accept: '.p12,.pfx,application/x-pkcs12', label: t('Certificate file') })
@@ -40,19 +42,20 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const add = (picked: File, password: string) =>
     run(async () => {
       const { content } = await readFile(picked)
-      setCertificate(await call('POST /api/accounts/:id/smime', { id: account.id }, { file: content, password }))
+      setCertificate(await cannotUndo(call('POST /api/accounts/:id/smime', { id: account.id }, { file: content, password })))
       setChosen(null)
       onChanged?.()
     })
 
   const useFromKeychain = (id: string) =>
     run(async () => {
-      setCertificate(await call('POST /api/accounts/:id/smime', { id: account.id }, { keychain: id }))
+      setCertificate(await cannotUndo(call('POST /api/accounts/:id/smime', { id: account.id }, { keychain: id })))
       onChanged?.()
     })
 
-  const setSigning = (sign: boolean) => run(async () => (setCertificate(await call('PATCH /api/accounts/:id/smime', { id: account.id }, { sign })), onChanged?.()))
-  const remove = () => run(async () => (await call('DELETE /api/accounts/:id/smime', { id: account.id }), setCertificate(null), onChanged?.()))
+  const sign = async (on: boolean) => (setCertificate(await call('PATCH /api/accounts/:id/smime', { id: account.id }, { sign: on })), onChanged?.())
+  const setSigning = (on: boolean) => run(() => undoable(sign(on), () => sign(!on)))
+  const remove = () => run(async () => (await cannotUndo(call('DELETE /api/accounts/:id/smime', { id: account.id })), setCertificate(null), onChanged?.()))
 
   if (certificate === undefined && !error) return <span className="spinner" />
   return (

@@ -415,7 +415,7 @@ describe('the account list', () => {
     await user.type(screen.getByLabelText('Name in Dispatch'), 'Host')
     await user.click(screen.getByRole('button', { name: /Back/ }))
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
-    expect(onSave).toHaveBeenCalledWith('2', { account: { label: 'Host' }, signature: undefined })
+    expect(onSave).toHaveBeenCalledWith('2', { account: { label: 'Host' } }, { account: { label: '' } }, expect.any(HTMLInputElement))
   })
 
   it("opens on one account’s settings when asked", async () => {

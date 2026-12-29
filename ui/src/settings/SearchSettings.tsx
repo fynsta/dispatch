@@ -26,7 +26,7 @@ export const searchesSection: SectionEntry = {
 type Props = {
   searches: SavedSearch[]
   whereOf: (search: SavedSearch) => string
-  onSave: (searches: SavedSearch[]) => void
+  onSave: (searches: SavedSearch[], typedIn: Element | null) => void
   onFilter: (search: SavedSearch) => void
   splitsShown: NonNullable<Settings['splitsShown']>
   onSplitsShown: (shown: NonNullable<Settings['splitsShown']>) => void

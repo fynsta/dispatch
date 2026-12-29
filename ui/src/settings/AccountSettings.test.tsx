@@ -28,7 +28,7 @@ afterEach(() => vi.unstubAllGlobals())
 function setup(account = work, signature = '') {
   const onSave = vi.fn()
   const onRemove = vi.fn()
-  const view = render(<AccountSettings account={account} accounts={[home, work]} signature={signature} onSave={onSave} onRemove={onRemove} />)
+  const view = render(<AccountSettings account={account} accounts={[home, work]} signature={signature} onSave={(changes) => onSave(changes)}onRemove={onRemove} />)
   return { ...view, onSave, onRemove }
 }
 

@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { t, tn } from '../i18n'
 import { dayText, lengthText, weekdayName } from '../times'
+import { before } from '../undoing'
 import { useCalled } from '../useCalled'
 import { useWork } from '../useWork'
+import { useSettingsUndo } from '../settings/undoing'
 import { Action } from '../components/Action'
 import { CardEmpty, Checkbox, Choice, ChoiceToggles, Group, Hint, Switch } from '../components/Controls'
 import { DatePicker } from '../components/DatePicker'
@@ -72,7 +74,8 @@ function WeekdayHours({ day, ranges, onChange }: { day: number; ranges: Range[];
   )
 }
 
-export function BookingSettings({ calendars, accounts, onCopy }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void }) {
+export function BookingSettings({ calendars, accounts, onCopy, onUndone }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void; onUndone: () => Promise<unknown> }) {
+  const { undoable, cannotUndo, undosDone } = useSettingsUndo()
   const [state, setState] = useState<BookingState | null>(null)
   const [writable, setWritable] = useState<CalendarInfo[]>([])
   const { error, setError, run } = useWork()
@@ -84,7 +87,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     call('GET /api/booking')
       .then(setState)
       .catch((e) => setError(e.message))
-  useEffect(() => void reload(), [])
+  useEffect(() => void reload(), [undosDone])
   useCalled('GET /api/calendars/writable', [], [], setWritable)
 
   if (!state) return <div className="booking-settings">{error ? <p className="setting-warning">{error}</p> : <span className="spinner" />}</div>
@@ -97,13 +100,15 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     )
 
   const s = state.settings
+  const { open } = state.personal
   async function save(changes: BookingChange) {
     setState((st) => (st?.available ? { ...st, settings: { ...st.settings, ...changes }, ...(changes.personal && { personal: { ...st.personal, ...changes.personal } }) } : st))
-    if (!(await run(() => call('PUT /api/booking', changes)))) reload()
+    const was = before({ ...s, personal: { open } }, changes)
+    if (!(await run(() => undoable(call('PUT /api/booking', changes), () => call('PUT /api/booking', was).then(onUndone))))) reload()
   }
   async function renew() {
     setRenewing(false)
-    if (await run(() => call('POST /api/booking/renew'))) reload()
+    if (await run(() => cannotUndo(call('POST /api/booking/renew')))) reload()
   }
 
   function setCountsAsBusy(c: CalendarInfo, on: boolean) {
@@ -127,8 +132,8 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
 
       <Group title={t('Your booking link')} hint={t('Type {booking_link} in a signature, snippet or template to insert it.')}>
         <div className="booking-link">
-          <code className={state.personal.open ? '' : 'closed'}>{state.url}</code>
-          <Action icon={<Copy size={15} />} label={t('Copy booking link')} tip={t('Copy')} disabled={!state.personal.open} onClick={() => onCopy(state.url)} />
+          <code className={open ? '' : 'closed'}>{state.url}</code>
+          <Action icon={<Copy size={15} />} label={t('Copy booking link')} tip={t('Copy')} disabled={!open} onClick={() => onCopy(state.url)} />
           {renewing ? (
             <button className="ghost danger" onClick={renew}>
               {t('Make a new one')}
@@ -137,7 +142,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             <Action icon={<RotateCw size={15} />} label={t('Make a new one')} tip={t('Make a new one; the old one stops working')} onClick={() => setRenewing(true)} />
           )}
         </div>
-        <Switch label={t('Open for booking')} checked={state.personal.open} onChange={(open) => save({ personal: { open } })} />
+        <Switch label={t('Open for booking')} checked={open} onChange={(open) => save({ personal: { open } })} />
       </Group>
 
       <Group title={t('When')}>
@@ -199,7 +204,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             </label>
             <label className="stacked">
               <span>{t('Title')}</span>
-              <TextBox defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
+              <TextBox key={s.title} defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
             </label>
             <Hint>{t('{name} is the name of whoever books.')}</Hint>
             <Choice
@@ -213,11 +218,11 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
               onChange={(where) => save({ place: placeFor(where, s.place) })}
             />
             {whereOf(s.place) === 'place' && (
-              <TextBox aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
+              <TextBox key={s.place} aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => e.target.value.trim() !== s.place.trim() && save({ place: e.target.value.trim() || ' ' })} />
             )}
             <label className="stacked">
               <span>{t('Notes')}</span>
-              <TextBox defaultValue={s.notes} onBlur={(e) => e.target.value !== s.notes && save({ notes: e.target.value })} />
+              <TextBox key={s.notes} defaultValue={s.notes} onBlur={(e) => e.target.value !== s.notes && save({ notes: e.target.value })} />
             </label>
           </>
         ) : (
@@ -228,11 +233,11 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       <Group title={t('What the page says')}>
         <label className="stacked">
           <span>{t('Your name')}</span>
-          <TextBox defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value.trim() })} />
+          <TextBox key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value.trim() })} />
         </label>
         <label className="stacked">
           <span>{t('A sentence')}</span>
-          <TextBox defaultValue={s.line} placeholder={t('Pick a time for a call.')} onBlur={(e) => e.target.value !== s.line && save({ line: e.target.value.trim() })} />
+          <TextBox key={s.line} defaultValue={s.line} placeholder={t('Pick a time for a call.')} onBlur={(e) => e.target.value !== s.line && save({ line: e.target.value.trim() })} />
         </label>
       </Group>
 

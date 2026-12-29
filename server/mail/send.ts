@@ -136,6 +136,7 @@ export async function compose(account: MailAccount, draft: Outgoing, { keepBcc =
     headers: {
       ...(autocrypt && { Autocrypt: { prepared: true, value: autocrypt } }),
       ...(draft.forwarding && { 'X-Forwarded-Message-Id': draft.forwarding }),
+      ...(forDrafts && draft.forward && { 'X-Dispatch-Forward': 'yes' }),
       ...(draft.receipt && { 'Disposition-Notification-To': from.address }),
       ...(forDrafts && draft.remind && { 'X-Dispatch-Remind': draft.remind }),
       ...(forDrafts && typeof draft.sign === 'boolean' && { 'X-Dispatch-Sign': draft.sign ? 'yes' : 'no' }),

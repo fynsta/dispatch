@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('a shared mailbox', () => {
   it('shows its calendars as its account does', async () => {
-    render(<CalendarSettings accounts={[work, info]} calendars={[]} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChanged={async () => {}} />)
+    render(<CalendarSettings accounts={[work, info]} calendars={[]} onZone={() => {}} weekStart={1} onWeekStart={() => {}} doneHidden declinedHidden onSubscribe={() => {}} onChange={async () => {}} onChanged={async () => {}} />)
     expect(await screen.findAllByRole('button', { name: /Access its calendars/ })).toHaveLength(2)
   })
 

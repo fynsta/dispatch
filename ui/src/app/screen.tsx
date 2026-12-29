@@ -41,7 +41,7 @@ export type Overlay =
   | { name: 'duplicates' }
   | null
 
-export type Undo = { run: () => Promise<void> | void }
+export type Undo = { run: () => Promise<void> | void; typedIn?: Element | null }
 
 export type Shared = Pick<Data, 'accounts' | 'accountOf' | 'settings' | 'setSettings' | 'saveSettings' | 'notify' | 'k'> & Pick<Screen, 'setOverlay' | 'openSettings' | 'remember'> & Undoing
 
@@ -83,8 +83,9 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
   const remember = useCallback((undo: Undo) => void (undos.current = [...undos.current.slice(-19), undo]), [])
   const forget = useCallback((undo: Undo) => void (undos.current = undos.current.filter((u) => u !== undo)), [])
   const rememberUnlessRefused = useCallback(
-    <T,>(change: Promise<T>, run: Undo['run']) => {
-      const undo = { run }
+    <T,>(change: Promise<T>, run: Undo['run'], typedIn?: Undo['typedIn']) => {
+      if (typedIn && undos.current.at(-1)?.typedIn === typedIn) return change
+      const undo = { run, typedIn }
       remember(undo)
       change.catch(() => forget(undo))
       return change
@@ -92,11 +93,15 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
     [remember, forget],
   )
   const undoable = useCallback<Screen['undoable']>(
-    (change, putBack) =>
-      rememberUnlessRefused(change, async () => {
-        await putBack(await change)
-        notify(t('Undone'))
-      }),
+    (change, putBack, typedIn) =>
+      rememberUnlessRefused(
+        change,
+        async () => {
+          await putBack(await change)
+          notify(t('Undone'))
+        },
+        typedIn,
+      ),
     [notify, rememberUnlessRefused],
   )
   const cannotUndo = useCallback<Screen['cannotUndo']>((change) => rememberUnlessRefused(change, refuseUndo), [rememberUnlessRefused])

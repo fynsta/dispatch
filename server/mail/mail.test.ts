@@ -242,6 +242,21 @@ describe('search', () => {
     expect(second).toMatchObject({ messages: [{ subject: 'Done with' }], next: null })
   })
 
+  it('leaves your own sent mail and drafts out of Gmail’s Done, on every page', async () => {
+    const sent = { subject: 'Any news?', messageId: '<sent@x>', threadId: 't1', date: day(5) }
+    const draft = { subject: 'Not yet', messageId: '<draft@x>', threadId: 't2', date: day(4) }
+    const reply = { subject: 'Re: Lunch', messageId: '<reply@x>', threadId: 't3', date: day(3) }
+    gmail.add('[Gmail]/Sent Mail', [reply, sent])
+    gmail.add('[Gmail]/Drafts', draft)
+    gmail.add('[Gmail]/All Mail', [{ subject: 'Invoice', threadId: 't4', date: day(1) }, { subject: 'Lunch', threadId: 't3', date: day(2) }, reply, draft, sent])
+    const account = gmailAccount()
+    const first = await finding.searchPage(account, 'INBOX', 'in:done', null, [], 1)
+    expect(first).toMatchObject({ messages: [{ subject: 'Lunch' }], left: 1 })
+    const second = await finding.searchPage(account, 'INBOX', 'in:done', first.next, [], 1)
+    expect(second).toMatchObject({ messages: [{ subject: 'Invoice' }], next: null })
+    expect((await finding.search(account, 'INBOX', 'in:sent')).map((m) => m.subject)).toEqual(['Any news?', 'Re: Lunch'])
+  })
+
   it('returns the newest 50 matches of a folder', async () => {
     host.add('INBOX', Array.from({ length: 60 }, () => ({ subject: 'Match' })))
     const found = await finding.search(imapAccount(), 'INBOX', 'match')

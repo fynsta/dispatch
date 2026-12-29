@@ -32,6 +32,20 @@ describe('searchFolders', () => {
     expect(paths).toEqual(expect.arrayContaining(['Trash', 'Shared/anna/Trash', 'Shared/anna/Junk']))
   })
 
+  it('leaves Gmail’s inbox, Sent and Drafts out of Done', async () => {
+    standIn(folders, {
+      knownFolders: async () => new Folders([
+        { path: 'INBOX', name: 'INBOX', role: 'inbox' },
+        { path: '[Gmail]/All Mail', name: 'All Mail', role: 'all' },
+        { path: '[Gmail]/Gesendet', name: 'Gesendet', role: 'sent' },
+        { path: '[Gmail]/Entwürfe', name: 'Entwürfe', role: 'drafts' },
+      ]),
+    })
+    expect(await searchFolders({ ...account, kind: 'google' }, 'INBOX', 'in:done')).toEqual([
+      { path: '[Gmail]/All Mail', also: '-in:inbox -in:sent -in:drafts', outOf: 'INBOX', notAlsoIn: ['[Gmail]/Gesendet', '[Gmail]/Entwürfe'] },
+    ])
+  })
+
   it('finds nothing in Snoozed before anything was snoozed', async () => {
     expect(await searchFolders(account, 'INBOX', 'in:snoozed')).toEqual([])
     await expect(searchFolders(account, 'INBOX', 'in:receipts')).rejects.toThrow('has no folder “receipts”')

@@ -61,4 +61,16 @@ describe('writing to a CardDAV book', () => {
     await expect(books.changeGroupCard(id, `${id} g1`, {})).rejects.toThrow('changed elsewhere')
     await books.changeGroupCard(id, `${id} g1`, {})
   })
+
+  it('takes a deleted contact out of its groups', async () => {
+    const card = { href: 'https://cloud.example/dav/a/anna.vcf', book: 'a', uid: 'anna', etag: '"1"', name: 'Anna', addresses: ['anna@acme.example'], card: '' }
+    const club = { href: 'https://cloud.example/dav/a/club.vcf', book: 'a', uid: 'g1', etag: '"1"', name: 'Club', members: [{ uid: 'anna' }], card: 'BEGIN:VCARD\r\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:anna\r\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:ben\r\nEND:VCARD\r\n' }
+    server.cards = [card, { ...card, href: 'https://cloud.example/dav/a/ben.vcf', uid: 'ben', addresses: ['ben@acme.example'] }]
+    server.groups = [club]
+    standIn(carddav, { changeGroup: async () => {} })
+    const { id } = await books.add({ kind: 'carddav', url: 'https://cloud.example', username: 'fynn', password: 'a' })
+    await books.deleteContact(id, 'anna@acme.example')
+    expect(carddav.changeGroup).toHaveBeenCalledExactlyOnceWith(expect.anything(), club, { remove: ['urn:uuid:anna'] })
+    expect(carddav.remove).toHaveBeenLastCalledWith(expect.anything(), card)
+  })
 })

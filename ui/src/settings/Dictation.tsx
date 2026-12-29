@@ -9,7 +9,8 @@ import { computer } from '../platform'
 import { Choice, Group, Hint, Radio, Switch } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { Downloading, ownName, useDownload } from '../voice/Dictation'
-import { answering, CheckedLine, KeyField, ModelField, type Checked } from './ProviderFields'
+import { answering, CheckedLine, KeyField, ModelField, useProviderSaving, type Checked } from './ProviderFields'
+import { useSettingsUndo } from './undoing'
 import { useWork } from '../useWork'
 import { SPEECH_PROVIDERS } from '../../../server/voice/providers.ts'
 import type { AiState } from '../../../server/api/ai.ts'
@@ -29,9 +30,11 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
   const checking = useWork()
   const { got, start } = useDownload()
   const provider = state.provider ? SPEECH_PROVIDERS[state.provider] : null
-  const save = (changes: VoiceChange) => run(async () => onChange(await call('PUT /api/voice', changes)))
+  const { cannotUndo } = useSettingsUndo()
+  const saveUndoably = useProviderSaving(state, async (changes: VoiceChange) => onChange(await call('PUT /api/voice', changes)), ['providerModel', 'url'])
+  const save = (changes: VoiceChange) => run(() => saveUndoably(changes))
   const fetchModel = (what: VoiceDownload) => run(async () => (await start(what)) && onChange(await call('GET /api/voice')))
-  const removeModel = (model: 'turbo' | 'small') => run(async () => onChange(await call('DELETE /api/voice/models/:model', { model })))
+  const removeModel = (model: 'turbo' | 'small') => run(async () => onChange(await cannotUndo(call('DELETE /api/voice/models/:model', { model }))))
 
   useEffect(() => {
     call('GET /api/voice').then(onChange, () => {})

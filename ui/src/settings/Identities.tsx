@@ -52,7 +52,7 @@ export function IdentitySettings({
   accounts: Account[]
   identities: Record<string, Identity[]>
   settings: Settings
-  onSave: (changes: Changes) => void
+  onSave: (changes: Changes, typedIn: Element | null) => void
 }) {
   const [typed, setTyped] = useSavedWhileTyping<Changes>({ identities: settings.identities, signatures: settings.signatures }, cleaned, onSave)
 

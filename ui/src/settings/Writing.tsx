@@ -1,6 +1,7 @@
 import { Paperclip, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
+import { useSettingsUndo, type SaveSettings } from './undoing'
 import { useSavedWhileTyping } from './useSavedWhileTyping'
 import { useWork } from '../useWork'
 import { t, tn, tx } from '../i18n'
@@ -10,7 +11,7 @@ import { Confirm } from '../components/Confirm'
 import { CardEmpty, Choice, Group, Switch } from '../components/Controls'
 import { TextArea } from '../components/TextBox'
 import type { SectionEntry } from './sections'
-import type { SettingsChange, ShownSettings, Snippet } from '../../../server/api/settings.ts'
+import type { ShownSettings, Snippet } from '../../../server/api/settings.ts'
 import type { TemplateInfo } from '../../../server/api/compose.ts'
 import type { VoiceState } from '../../../server/api/voice.ts'
 import type { Account } from '../../../server/api/accounts.ts'
@@ -43,13 +44,13 @@ type Props = {
   accounts: Account[]
   defaultSendingAccount: string | undefined
   templates: TemplateInfo[]
-  onSave: (changes: SettingsChange) => void
+  onSave: SaveSettings
   onTemplates: (templates: TemplateInfo[]) => void
   onVoice?: (voice: VoiceState) => void
 }
 
 export function WritingSettings({ settings, accounts, defaultSendingAccount, templates, onSave, onTemplates, onVoice }: Props) {
-  const [snippets, setSnippets] = useSavedWhileTyping(settings.snippets, cleaned, (after) => onSave({ snippets: after }))
+  const [snippets, setSnippets] = useSavedWhileTyping(settings.snippets, cleaned, (after, typedIn) => onSave({ snippets: after }, typedIn))
 
   const edit = (i: number, change: Partial<Snippet>) => setSnippets((list) => list.map((s, j) => (j === i ? { ...s, ...change } : s)))
 
@@ -120,9 +121,12 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
   const [removing, setRemoving] = useState(false)
   useEffect(() => void setName(template.name), [template.name])
   const files = filesOf(template.attachments)
+  const { undoable, cannotUndo } = useSettingsUndo()
+
+  const renameTo = (name: string) => call('PATCH /api/templates/:id', { id: template.id }, { name }).then(onTemplates)
 
   function rename() {
-    if (name.trim() && name.trim() !== template.name) run(() => call('PATCH /api/templates/:id', { id: template.id }, { name }).then(onTemplates))
+    if (name.trim() && name.trim() !== template.name) run(() => undoable(renameTo(name), () => renameTo(template.name)))
     else setName(template.name)
   }
 
@@ -140,7 +144,7 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
           confirm={t('Remove {name}', { name: template.name })}
           cancel={t('Keep')}
           danger
-          onConfirm={() => run(() => call('DELETE /api/templates/:id', { id: template.id }).then(onTemplates))}
+          onConfirm={() => run(() => cannotUndo(call('DELETE /api/templates/:id', { id: template.id })).then(onTemplates))}
           onClose={() => setRemoving(false)}
         />
       )}

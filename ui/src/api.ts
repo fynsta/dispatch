@@ -15,6 +15,7 @@ const appWindow = new URLSearchParams(location.search).get('main')
 export const poppedOut = Boolean(appWindow) && new URLSearchParams(location.search).get('poppedOut') === '1'
 // crypto.randomUUID is missing on a page that isn't served securely.
 const mainWindow = appWindow ?? (draftWindow || menubarWindow ? null : Math.random().toString(36).slice(2))
+const page = crypto.getRandomValues(new Uint32Array(4)).join('-')
 export const mailtoAsked = new URLSearchParams(location.search).get('mailto') ?? sessionStorage.getItem('mailto')
 if (mailtoAsked) sessionStorage.setItem('mailto', mailtoAsked)
 export const signedInByToken = token !== ''
@@ -34,7 +35,7 @@ history.replaceState(
 async function request(route: keyof All, url: string, { json, bytes, signal }: { json?: unknown; bytes?: BodyInit; signal?: AbortSignal } = {}): Promise<Response> {
   const response = await fetch(url, {
     method: route.split(' ')[0],
-    headers: { 'x-dispatch-token': token, 'content-type': bytes === undefined ? 'application/json' : 'application/octet-stream' },
+    headers: { 'x-dispatch-token': token, 'x-dispatch-page': page, 'content-type': bytes === undefined ? 'application/json' : 'application/octet-stream' },
     body: bytes ?? (json === undefined ? undefined : JSON.stringify(json)),
     signal,
   })
@@ -158,7 +159,7 @@ export const feedPageIconUrl = (uid: number) => urlOf('GET /api/feeds/items/:uid
 export const opmlUrl = () => urlOf('GET /api/feeds/opml')
 export const settingsFileUrl = () => urlOf('GET /api/settings/file')
 
-export const events = (window?: string) => new EventSource(urlOf('GET /api/events', window ? { window } : mainWindow ? { main: mainWindow } : {}))
+export const events = (window?: string) => new EventSource(urlOf('GET /api/events', { page, ...(window ? { window } : mainWindow && { main: mainWindow }) }))
 
 export const itemOf = (m: Pick<Summary, 'accountId' | 'folder' | 'uid' | 'messageId'>) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 

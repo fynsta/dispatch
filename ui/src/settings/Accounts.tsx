@@ -1,6 +1,7 @@
 import { AtSign,ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { AccountSettings, type AccountChanges } from './AccountSettings'
+import { AccountSettings, type SaveAccount } from './AccountSettings'
+import { useSettingsUndo } from './undoing'
 import { Back, Group } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import type { SectionEntry } from './sections'
@@ -54,7 +55,7 @@ type Props = {
   accounts: Account[]
   start?: Extract<Step, { name: 'email' | 'settings' }>
   signatures?: Record<string, string>
-  onSave?: (accountId: string, changes: AccountChanges) => void
+  onSave?: (accountId: string, ...saved: Parameters<SaveAccount>) => void
   onMailbox?: (accountId: string, sheet: 'autoreply' | 'filters') => void
   onChanged: () => void
   onCertificate?: () => void
@@ -62,6 +63,7 @@ type Props = {
 
 export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onCertificate }: Props) {
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
+  const { cannotUndo } = useSettingsUndo()
   const work = useWork()
   const { busy, error } = work
   const [serversWrong, setServersWrong] = useState(false)
@@ -88,6 +90,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   )
 
   function finish(accountId?: string) {
+    if (accountId) void cannotUndo(Promise.resolve())
     onChanged()
     setStep(accountId ? { name: 'settings', id: accountId } : { name: 'list' })
   }
@@ -137,9 +140,9 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
               account={editing}
               accounts={accounts}
               signature={signatures[editing.id] ?? ''}
-              onSave={(changes) => onSave(editing.id, changes)}
+              onSave={(...saved) => onSave(editing.id, ...saved)}
               onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
-              onRemove={() => run(async () => (await call('DELETE /api/accounts/:id', { id: editing.id }), onChanged(), leave()))}
+              onRemove={() => run(async () => (await cannotUndo(call('DELETE /api/accounts/:id', { id: editing.id })), onChanged(), leave()))}
               onChanged={onChanged}
               onOpen={(id) => setStep({ name: 'settings', id })}
               onCertificate={onCertificate}

@@ -175,7 +175,7 @@ export const outlook: ContactSource = {
   save,
   find,
   edit,
-  remove: (account, contact) => contactsApi(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' }),
+  remove: (account, contact) => contactsApi(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE', absent: [404] }),
   photo,
   setPhoto,
 }

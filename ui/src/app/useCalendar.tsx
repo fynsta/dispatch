@@ -124,12 +124,14 @@ export function useCalendar() {
   }
 
   const patch = (calendar: CalendarInfo, change: CalendarChange) => call('PATCH /api/calendars/:id', { id: calendar.id }, change)
-  const changeCalendar = (calendar: CalendarInfo, change: CalendarChange, done: string) => {
+  const saveCalendar = (calendar: CalendarInfo, change: CalendarChange) => {
     const save = (to: CalendarChange) => patch(calendar, to).then(() => refreshCalendars())
-    undoable(save(change), () => save(before({ ...calendar, name: calendar.named ? calendar.name : '' }, change)))
+    return undoable(save(change), () => save(before({ ...calendar, name: calendar.named ? calendar.name : '' }, change)))
+  }
+  const changeCalendar = (calendar: CalendarInfo, change: CalendarChange, done: string) =>
+    void saveCalendar(calendar, change)
       .then(() => notify(done, true))
       .catch((e) => notify((e as Error).message))
-  }
   function showFollowed(calendar: CalendarInfo) {
     void undoable(Promise.resolve(calendar), ({ id }) => call('DELETE /api/calendars/:id', { id }).then(() => refreshCalendars()))
     void refreshCalendars()
@@ -140,10 +142,8 @@ export function useCalendar() {
     const wereHidden = settings.calendarTasksHidden
     const sameTasks = tasksHidden.join() === wereHidden.join()
     if (!changing.length && sameTasks) return
-    const show = (hidden: (calendar: CalendarInfo) => boolean, lists: string[]) => {
-      if (!sameTasks) saveSettings({ calendarTasksHidden: lists })
-      return Promise.all(changing.map((c) => patch(c, { hidden: hidden(c) }))).then(() => refreshCalendars())
-    }
+    const show = (hidden: (calendar: CalendarInfo) => boolean, lists: string[]) =>
+      Promise.all([!sameTasks && saveSettings({ calendarTasksHidden: lists }), ...changing.map((c) => patch(c, { hidden: hidden(c) }))]).then(() => refreshCalendars())
     undoable(
       show((c) => !isShown(c), tasksHidden),
       () => show((c) => c.hidden, wereHidden),
@@ -171,6 +171,7 @@ export function useCalendar() {
     viewed,
     setViewed,
     refreshCalendars,
+    saveCalendar,
     changeCalendar,
     showFollowed,
     showInCalendars,

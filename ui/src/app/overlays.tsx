@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { SaveContactAccess } from '../people/SaveContact'
 import { NewContactSheet } from '../people/NewContact'
 import { DuplicateContacts } from '../people/DuplicateContacts'
@@ -48,20 +49,63 @@ import type { AppScope } from './scope'
 import { ToastLine } from '../toast'
 import { useKeyHints } from './keyHints'
 import { toClipboard } from '../clipboard'
-import { sectionOn } from '../../../server/sections.ts'
+import { SettingsUndo, useSettingsUndoing, useSettingsWriting, type SaveSettings } from '../settings/undoing'
+import { sectionOn, type Switched } from '../../../server/sections.ts'
+import type { AccountChanges } from '../settings/AccountSettings'
+import type { Undoing } from '../undoing'
+import type { SavedSearch } from '../../../server/api/settings.ts'
 
 export function AppOverlays(scope: AppOverlaysScope) {
   const hintKey = useKeyHints()
+  const undoing = useSettingsUndoing(scope.screen)
+  const changes = useSettingsChanges(scope, undoing)
   return (
-    <>
+    <SettingsUndo.Provider value={undoing}>
       {tourOverlay(scope)}
       {sheetOverlays(scope)}
-      {settingsOverlay(scope)}
+      {settingsOverlay(scope, changes)}
       {writingOverlays(scope)}
       {scope.extensions.asked && <ExtensionDialog asked={scope.extensions.asked} onClose={scope.extensions.closeAsked} />}
       <Tooltip onClicked={hintKey} />
-    </>
+    </SettingsUndo.Provider>
   )
+}
+
+function useSettingsChanges(scope: AppOverlaysScope, { undoable, cannotUndo }: Undoing) {
+  const { settings, saveSettings, refreshUnread, refreshIdentities } = scope.data
+  const latest = useRef(scope)
+  latest.current = scope
+  const writing = useSettingsWriting({ settings, saveSettings })
+  const saving =
+    (saved?: () => void): SaveSettings =>
+    (changes, typedIn) => {
+      const { changesNothing, write, putBack } = writing(changes, saved)
+      if (!changesNothing) void undoable(write(), putBack, typedIn)
+    }
+  const save = saving()
+  const now = () => latest.current.settingsOps
+  const turnExtension = async (id: string, on: boolean) => latest.current.extensions.turn(id, on)
+  function saveAccount(id: string, { account, signature }: AccountChanges, was: AccountChanges, typedIn: Element | null) {
+    const signatures = signature === undefined ? null : writing({ signatures: { ...settings.signatures, [id]: signature } })
+    const patch = async (fields: AccountChanges['account']) => {
+      if (Object.keys(fields).length) await now().saveAccount(id, fields)
+    }
+    const putBack = async () => {
+      await signatures?.putBack()
+      await patch(was.account)
+    }
+    void undoable(Promise.all([signatures?.write(), patch(account)]), putBack, typedIn)
+  }
+  return {
+    save,
+    saveSearches: (searches: SavedSearch[], typedIn: Element | null) => saving(refreshUnread)({ searches }, typedIn),
+    saveIdentities: saving(refreshIdentities),
+    turnSection: (section: Switched, on: boolean) => save({ [section]: on }),
+    saveAccount,
+    openAtLogin: (on: boolean) => void undoable(now().openAtLogin(on), () => now().openAtLogin(!on)),
+    makeDefault: () => void cannotUndo(now().makeDefault('mailApp')),
+    turnExtension: (id: string, on: boolean) => void undoable(turnExtension(id, on), () => turnExtension(id, !on)),
+  }
 }
 
 function tourOverlay(scope: AppOverlaysScope) {
@@ -252,13 +296,14 @@ function sheetOverlays(scope: AppOverlaysScope) {
   )
 }
 
-function settingsOverlay(scope: AppOverlaysScope) {
+function settingsOverlay(scope: AppOverlaysScope, changes: ReturnType<typeof useSettingsChanges>) {
   const { tasks, people, calendar, booking } = scope
   const { templates, refreshTemplates, setTemplates } = scope.composer
-  const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
-  const { settings, desktop, setSettings, saveSettings, identities, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
-  const { overlay, setOverlay, closeOverlay, openSettings } = scope.screen
-  const { openAtLogin, updateDispatch, makeDefault, openMailLinksHere, saveIdentities, saveAccount, turnSection } = scope.settingsOps
+  const { searches, whereOf, filterIn, splitsShown } = scope.saved
+  const { settings, desktop, setSettings, identities, refreshAccounts, refreshFolders, refreshUnread, defaultSendingAccount } = scope.data
+  const { overlay, setOverlay, closeOverlay, openSettings, undoLast } = scope.screen
+  const { save: saveSettings, saveSearches, saveIdentities, saveAccount, turnSection, openAtLogin, makeDefault, turnExtension } = changes
+  const { updateDispatch, openMailLinksHere } = scope.settingsOps
   const { refresh } = scope.list
   const { bookable } = booking
   const { accounts, inFeeds } = scope
@@ -266,9 +311,9 @@ function settingsOverlay(scope: AppOverlaysScope) {
   return (
     <>
       {overlay?.name === 'settings' && (
-        <SettingsWindow section={overlay.section} settings={settings} desktop={desktop} accounts={accounts} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (closeOverlay(), booking.refreshBooking())}>
+        <SettingsWindow section={overlay.section} settings={settings} desktop={desktop} accounts={accounts} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onUndo={() => void undoLast()} onClose={() => (closeOverlay(), booking.refreshBooking())}>
           {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={() => makeDefault('mailApp')} onMailLinksHere={openMailLinksHere} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={makeDefault} onMailLinksHere={openMailLinksHere} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
           {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
@@ -299,6 +344,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               declinedHidden={calendar.declinedHidden}
               onDeclinedHidden={(calendarDeclinedHidden) => saveSettings({ calendarDeclinedHidden })}
               onSubscribe={() => setOverlay({ name: 'subscribe-calendar', fromSettings: true })}
+              onChange={calendar.saveCalendar}
               onChanged={() => Promise.all([calendar.refreshCalendars(), refreshAccounts()])}
             />
           )}
@@ -358,9 +404,9 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}
             />
           )}
-          {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} />}
+          {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} onUndone={booking.refreshBooking} />}
           {overlay.section === 'server' && (desktop.tab ? <SignedInBrowsers /> : <ServerSettings />)}
-          {overlay.section === 'extensions' && <ExtensionSettings extensions={scope.extensions.extensions} onTurn={scope.extensions.turn} />}
+          {overlay.section === 'extensions' && <ExtensionSettings extensions={scope.extensions.extensions} onTurn={turnExtension} />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken.includes('ai') ? undefined : () => (closeOverlay(), setTouring('ai'))} />}
         </SettingsWindow>
       )}

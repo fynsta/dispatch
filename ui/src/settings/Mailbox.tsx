@@ -4,6 +4,7 @@ import { call, type ServerError } from '../api'
 import { accountName } from '../../../server/accounts/names.ts'
 import { AllowAccess } from './Access'
 import { useWork } from '../useWork'
+import { useSettingsUndo } from './undoing'
 import { Action } from '../components/Action'
 import { CloseButton, Dialog } from '../components/Dialog'
 import { Confirm } from '../components/Confirm'
@@ -81,6 +82,7 @@ function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all: Accoun
 
 export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: { accounts: Account[]; all?: Account[]; onSaved: (reply: AutoReply, count: number) => void; onClose: () => void }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/autoreply', { account: a.id }))
+  const { cannotUndo } = useSettingsUndo()
   const [reply, setReply] = useState<AutoReply | null>(null)
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Problem[] } | null>(null)
 
@@ -99,6 +101,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
       usable.map(({ account }) => call('PUT /api/autoreply', { accountId: account.id, ...reply }).then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
     )
     const problems = results.filter(failed)
+    if (problems.length < results.length) void cannotUndo(Promise.resolve())
     if (!problems.length) {
       onSaved(reply, usable.length)
       return onClose()
@@ -321,15 +324,17 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
   const [loaded, setLoaded] = useState(start)
   const [editing, setEditing] = useState<Draft | null>(null)
   const [deleting, setDeleting] = useState<{ id: string; filter: string } | null>(null)
+  const { cannotUndo } = useSettingsUndo()
   const { busy, failure, setError, run } = useWork()
   const problem = failure && { account, error: failure.error }
 
-  const change = (work: () => Promise<Filters>) =>
+  const load = (work: () => Promise<Filters>) =>
     run(async () => {
       setLoaded({ account, value: await work() })
       setEditing(null)
     })
-  const reload = () => change(() => call('GET /api/filters', { account: account.id }))
+  const reload = () => load(() => call('GET /api/filters', { account: account.id }))
+  const change = (work: () => Promise<Filters>) => load(() => cannotUndo(work()))
   const save = (draft: Draft) => {
     const { id, ...rule } = draft
     change(() => (id ? call('PUT /api/filters/:id', { id }, { accountId: account.id, rule }) : call('POST /api/filters', { accountId: account.id, rule })))
@@ -426,6 +431,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   onClose: () => void
 }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
+  const { cannotUndo } = useSettingsUndo()
   const [start, setStart] = useState(initialQuery ?? '')
   const [edited, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Problem[] } | null>(null)
@@ -455,6 +461,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
     const saved = [...done, ...results.filter((r) => !failed(r)).map((r) => r.account.id)]
     setDone(saved)
     const problems = results.filter(failed)
+    if (problems.length < results.length) void cannotUndo(Promise.resolve())
     if (!problems.length) {
       onSaved(saved.length)
       return onClose()

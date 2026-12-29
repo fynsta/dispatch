@@ -312,13 +312,13 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
-  it('keeps the reminder, the choice of signing and whom it answers in Drafts only', async () => {
-    const choices = { remind: '2026-11-02T09:00:00.000Z', sign: false, answering: { sender: 'anna@example.com', people: ['anna@example.com'] } }
+  it('keeps the reminder, the choice of signing, that it forwards and whom it answers in Drafts only', async () => {
+    const choices = { remind: '2026-11-02T09:00:00.000Z', sign: false, forward: true, answering: { sender: 'anna@example.com', people: ['anna@example.com'] } }
     const saved = (await simpleParser(await compose(account(), draft(choices), { forDrafts: true }))).headers
     expect([saved.get('x-dispatch-remind'), saved.get('x-dispatch-sign')]).toEqual(['2026-11-02T09:00:00.000Z', 'no'])
-    expect(saved.has('x-dispatch-answering')).toBe(true)
+    expect([saved.has('x-dispatch-forward'), saved.has('x-dispatch-answering')]).toEqual([true, true])
     const sent = (await simpleParser(await compose(account(), draft(choices)))).headers
-    expect([sent.has('x-dispatch-remind'), sent.has('x-dispatch-sign'), sent.has('x-dispatch-answering')]).toEqual([false, false, false])
+    expect([...sent.keys()].filter((name) => name.startsWith('x-dispatch'))).toEqual([])
     expect((await simpleParser(await compose(account(), draft(), { forDrafts: true }))).headers.has('x-dispatch-sign')).toBe(false)
   })
 

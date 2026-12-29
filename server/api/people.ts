@@ -225,6 +225,9 @@ export const routes = {
     body: v.object({ address: v.string(), name: v.string(), organization: v.string(), title: v.string(), addresses: v.array(v.string()), labels: AddressLabels, details: v.optional(ContactDetails) }),
     answer: v.object({ changed: v.literal(true) }),
   },
+  // Deletes the saved contact with `address` and the copies kept in sync with it, after a few seconds; `id` cancels it until then.
+  'DELETE /api/contacts': { body: v.object({ address: v.string() }), answer: v.object({ id: v.string() }) },
+  'POST /api/contacts/undelete': { body: v.object({ id: v.string() }), answer: nothing },
   'GET /api/contacts/duplicates': { answer: v.array(DuplicateGroup) },
   // Marks a group's contacts as different people; it isn't listed again unless they change.
   'POST /api/contacts/duplicates/apart': { body: v.object({ id: v.string() }), answer: nothing },

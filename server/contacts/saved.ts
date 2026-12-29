@@ -50,8 +50,9 @@ export async function profileOf(address: string): Promise<Profile | undefined> {
 export async function savedContacts(): Promise<Map<string, Profile>> {
   const lists = [...(await everyonesPeople()).map((p) => p.profiles), await savedInBooks()]
   const saved: Map<string, Profile> = new Map()
-  for (const profiles of lists) for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
-  for (const { address, name, organization, place } of waitingOf('save')) if (!saved.has(address)) saved.set(address, { saved: true, place, ...(name && { name }), ...(organization && { organization }) })
+  const deleted = beingDeleted()
+  for (const profiles of lists) for (const [address, profile] of profiles) if (profile.saved && !saved.has(address) && !deleted(address, profile.place)) saved.set(address, profile)
+  for (const { address, name, organization, place } of waitingOf('save')) if (!saved.has(address) && !deleted(address, place)) saved.set(address, { saved: true, place, ...(name && { name }), ...(organization && { organization }) })
   for (const { address, name, organization, title, addresses, labels, details, place } of waitingOf('edit')) {
     const existing = saved.get(address)
     if (!existing) continue
@@ -60,6 +61,12 @@ export async function savedContacts(): Promise<Map<string, Profile>> {
   }
   keepSavedNames(saved)
   return saved
+}
+
+function beingDeleted() {
+  const deletes = waitingOf('delete')
+  return (address: string, place?: Where) =>
+    deletes.some((d) => d.place.account === place?.account && d.place.book === place?.book && (d.place.contact ? d.place.contact === place?.contact : d.addresses.includes(address)))
 }
 
 export async function googleGroups() {

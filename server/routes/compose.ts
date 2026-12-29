@@ -53,14 +53,14 @@ export function composeRoutes(server: Express, { broadcast }: Context) {
   app.post('/api/kept', (req, res) => {
     const { id, draft, open } = req.body
     if (schedule.holds(id)) return res.json({})
-    kept.keep(id, { ...draft, kept: id }, { open })
+    kept.keep(id, { ...draft, kept: id }, { open, page: req.get('x-dispatch-page') })
     if (open === false) broadcast({ type: 'kept' })
     res.json({})
   })
   app.post('/api/kept/:id/open', (req, res) => {
     const found = kept.list().find((entry) => entry.id === req.params.id)
     if (!found) throw refusal(404, t('That draft is in Drafts by now.'))
-    kept.keep(found.id, found.draft)
+    kept.keep(found.id, found.draft, { page: req.get('x-dispatch-page') })
     broadcast({ type: 'kept' })
     res.json(found.draft)
   })

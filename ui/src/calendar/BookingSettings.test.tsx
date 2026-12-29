@@ -37,10 +37,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const settle = () => act(async () => {})
+const show = () => render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} onUndone={async () => {}} />)
 
 describe('Busy in', () => {
   it('counts the calendars shown, and keeps only what differs', async () => {
-    render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
+    show()
     await settle()
     await settle()
     const box = (name: string) => screen.getByRole('switch', { name }) as HTMLInputElement
@@ -58,7 +59,7 @@ describe('Busy in', () => {
 
   it('says why a change wasn’t saved, and takes it back', async () => {
     refused = 'The disk is full.'
-    render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
+    show()
     fireEvent.click(await screen.findByRole('switch', { name: 'Side project' }))
     expect(screen.getByRole('switch', { name: 'Side project' })).not.toBeChecked()
     expect(await screen.findByText('The disk is full.')).toBeInTheDocument()
@@ -70,7 +71,7 @@ describe('Busy in', () => {
 describe('When', () => {
   it('saves a time picked for the hours, and adds today as a day off', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 20, 12) })
-    render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
+    show()
     await settle()
     await settle()
     const from = screen.getByRole('combobox', { name: 'From' })

@@ -90,7 +90,7 @@ export function usePeople({
   useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, peopleVersion], (groups) => setDuplicates(groups.length))
 
   const { unblockPerson, blockingCommands } = useBlocking({ listAgain: list.listAgain })
-  const { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands } = useContactSaving({
+  const { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, deleteContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands } = useContactSaving({
     people,
     setPeople,
     list,
@@ -98,6 +98,7 @@ export function usePeople({
     contactsChanged,
     askAgain,
     afterSaving: (address) => address === shownAddress && personVisible && setEditing(address),
+    afterDeleting: () => (setEditing(null), contactsChanged()),
   })
 
   function writeToPerson(person = shownPerson) {
@@ -170,6 +171,7 @@ export function usePeople({
       ...savingCommands(who),
       ...groupingCommands({ ...who, inGroup: person.inGroup }, inContacts),
       ...blockingCommands(who),
+      ...(people[address]?.savedIn ? [{ id: 'person-delete', short: t('Delete contact…'), long: named('Delete {name} from contacts…', { name }), danger: true, run: () => deleteContact(who) }] : []),
     ].map(({ short, long, ...command }) => ({ ...command, ...(inMenu ? { label: short } : long), group: t('People') }))
   }
 

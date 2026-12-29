@@ -19,7 +19,7 @@ const found: Record<string, Identity[]> = {
 function setup(set: Partial<Settings> = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...set }
   const onSave = vi.fn()
-  const view = render(<IdentitySettings accounts={accounts} identities={found} settings={settings} onSave={onSave} />)
+  const view = render(<IdentitySettings accounts={accounts} identities={found} settings={settings} onSave={(changes) => onSave(changes)} />)
   return { onSave, close: () => view.unmount(), user: userEvent.setup() }
 }
 

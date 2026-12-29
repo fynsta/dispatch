@@ -258,9 +258,11 @@ export const changeGroupCard = (id: string, group: string, { rename }: { rename?
     await (rename ? carddav.rewrite(book, target, withName(target.card, rename)) : carddav.remove(book, target))
   })
 
+const cardOf = (contacts: BookContents['contacts'], address: string, href?: string) => contacts.find((c) => (href ? c.href === href : c.addresses.includes(address)))
+
 export const editContact = (id: string, address: string, fields: Parameters<typeof withContact>[1], href?: string) =>
   writeTo(id, async (book) => {
-    const card = (await contactsOf(book)).contacts.find((c) => (href ? c.href === href : c.addresses.includes(address)))
+    const card = cardOf((await contactsOf(book)).contacts, address, href)
     if (!card) throw new Error(t('{name} is no longer in {book}.', { name: address, book: book.name }))
     await carddav.rewrite(book, card, withContact(card.card, fields))
   })
@@ -270,15 +272,15 @@ export const addContact = (id: string, person: Parameters<typeof carddav.add>[2]
     await carddav.add(book, (await writableIn(book)).remote, person)
   })
 
-export const deleteContact = (id: string, href: string, into: string) =>
+export const deleteContact = (id: string, address: string, href?: string, into?: string) =>
   writeTo(id, async (book) => {
     const { contacts, groups } = await contactsOf(book)
-    const card = contacts.find((c) => c.href === href)
+    const card = cardOf(contacts, address, href)
     if (!card) return
-    const kept = contacts.find((c) => c.href === into)
-    if (card.uid && kept?.uid)
+    const kept = into && contacts.find((c) => c.href === into)?.uid
+    if (card.uid && (kept || !into))
       for (const group of groups.filter((g) => g.book === card.book && g.members.some((m) => 'uid' in m && m.uid === card.uid)))
-        await carddav.changeGroup(book, group, { add: `urn:uuid:${kept.uid}`, remove: [`urn:uuid:${card.uid}`] })
+        await carddav.changeGroup(book, group, { ...(kept && { add: `urn:uuid:${kept}` }), remove: [`urn:uuid:${card.uid}`] })
     await carddav.remove(book, card)
   })
 

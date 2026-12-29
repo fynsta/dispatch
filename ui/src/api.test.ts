@@ -76,7 +76,7 @@ describe('call', () => {
     await expect(api.call('GET /api/accounts')).resolves.toEqual([account])
     expect(fetch).toHaveBeenCalledWith('/api/accounts', {
       method: 'GET',
-      headers: { 'x-dispatch-token': 'abc', 'content-type': 'application/json' },
+      headers: { 'x-dispatch-token': 'abc', 'x-dispatch-page': expect.any(String), 'content-type': 'application/json' },
       body: undefined,
     })
   })
@@ -121,7 +121,7 @@ describe('call', () => {
     expect(api.attachmentUrl(summary, 2)).toBe('/api/attachment?account=a&folder=INBOX&uid=7&index=2')
   })
 
-  it('listens to the server’s events without the token', () => {
+  it('listens to the server’s events without the token, as the page its requests name', async () => {
     const opened: string[] = []
     vi.stubGlobal(
       'EventSource',
@@ -131,8 +131,17 @@ describe('call', () => {
         }
       },
     )
+    const fetch = respond(200, {})
+    vi.stubGlobal('fetch', fetch)
+    const pageOf = async (api: Api) => {
+      await api.call('POST /api/session')
+      return (fetch.mock.lastCall![1] as { headers: Record<string, string> }).headers['x-dispatch-page']
+    }
+    const page = await pageOf(api)
     api.events()
-    expect(opened).toEqual([expect.stringMatching(/^\/api\/events\?main=\w+$/)])
+    api.events('w1')
+    expect(opened).toEqual([expect.stringMatching(new RegExp(`^/api/events\\?page=${page}&main=\\w+$`)), `/api/events?page=${page}&window=w1`])
+    expect(await pageOf(await load('/'))).not.toBe(page)
   })
 
   it('builds a route’s address from its path’s parts and its query', () => {
@@ -160,17 +169,17 @@ describe('the events stream', () => {
 
   it('names a tab as a main window of its own', async () => {
     const first = await listening('/')
-    expect(first).toMatch(/^\/api\/events\?main=\w+$/)
+    expect(first).toMatch(/^\/api\/events\?page=[\d-]+&main=\w+$/)
     expect(await listening('/')).not.toBe(first)
   })
 
   it('keeps the name the app gave its window', async () => {
-    expect(await listening('/?main=m1')).toBe('/api/events?main=m1')
+    expect(await listening('/?main=m1')).toMatch(/^\/api\/events\?page=[\d-]+&main=m1$/)
   })
 
   it('names no draft or menu bar window as a main one', async () => {
-    expect(await listening('/?window=d1', 'd1')).toBe('/api/events?window=d1')
-    expect(await listening('/?menubar=1')).toBe('/api/events?')
+    expect(await listening('/?window=d1', 'd1')).toMatch(/^\/api\/events\?page=[\d-]+&window=d1$/)
+    expect(await listening('/?menubar=1')).toMatch(/^\/api\/events\?page=[\d-]+$/)
   })
 })
 

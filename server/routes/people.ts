@@ -9,6 +9,7 @@ import { groupAddresses, groupMembers } from '../contacts/groupAddresses.ts'
 import { pictureOf } from '../contacts/pictures.ts'
 import { accountContacts, readContactsAgain } from '../contacts/saved.ts'
 import { editContact, importContacts, saveContact } from '../contacts/save-contact.ts'
+import { deleteContact, undoDelete } from '../contacts/delete-contact.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from '../contacts/merge.ts'
 import { syncLinks } from '../contacts/links.ts'
 import { keepApart, keepCopy } from '../contacts/copies.ts'
@@ -76,6 +77,9 @@ export function peopleRoutes(server: Express, { broadcast }: Context) {
     await editContact(address, { name, organization, title, addresses, labels, details })
     res.json({ changed: true })
   })
+
+  app.delete('/api/contacts', async (req, res) => res.json(await deleteContact(req.body.address)))
+  app.post('/api/contacts/undelete', (req, res) => (undoDelete(req.body.id), res.json({})))
 
   app.get('/api/contacts/duplicates', async (req, res) => res.json(await duplicates()))
   app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(req.body.id), res.json({})))

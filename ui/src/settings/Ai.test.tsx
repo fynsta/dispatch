@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { AiSettings } from './Ai'
+import { SettingsUndo } from './undoing'
+import type { Undoing } from '../undoing'
 import { setLanguage } from '../i18n'
 import { Keys, keymapOf } from '../keys'
 import { AI_OFF, type AiState } from '../../../server/api/ai.ts'
@@ -30,6 +32,49 @@ afterEach(() => {
   vi.unstubAllGlobals()
   cleanup()
   setLanguage('en')
+})
+
+describe('undoing in Settings → AI', () => {
+  function openUndoing(start: Partial<AiState>) {
+    const server = new FakeServer({ accounts: [me] }).install()
+    const state: AiState = { ...AI_OFF, on: true, provider: 'openai', model: 'big', quick: null, key: '1234', ...start }
+    server.on('PUT ai', () => state)
+    server.on('POST ai/check', () => ({ models: ['big'], names: {}, families: [], resolved: { model: null, quick: null } }))
+    const undos: (() => Promise<unknown>)[] = []
+    const refused = vi.fn()
+    const cannotUndo: Undoing['cannotUndo'] = (change) => (refused(), change)
+    const undoable: Undoing['undoable'] = (change, putBack) => (undos.push(async () => putBack(await change)), change)
+    render(
+      <SettingsUndo.Provider value={{ undoable, cannotUndo, undosBegun: 0, undosDone: 0 }}>
+        <AiSettings state={state} accounts={[me]} onChange={vi.fn()} />
+      </SettingsUndo.Provider>,
+    )
+    const sent = () => server.requests('PUT ai').map((request) => request.body)
+    return { undos, refused, sent }
+  }
+
+  it('puts the provider back with its models', async () => {
+    const { undos, refused, sent } = openUndoing({})
+    fireEvent.click(screen.getByRole('tab', { name: /Anthropic|Claude/ }))
+    await undos[0]()
+    expect(sent()).toEqual([{ provider: 'anthropic' }, { provider: 'openai', model: 'big', quick: '', url: '' }])
+    expect(refused).not.toHaveBeenCalled()
+  })
+
+  it('can’t bring back a removed key', async () => {
+    const { undos, refused, sent } = openUndoing({})
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(sent()).toEqual([{ key: '' }]))
+    expect(refused).toHaveBeenCalledOnce()
+    expect(undos).toEqual([])
+  })
+
+  it('remembers no undo for the model it picks itself', async () => {
+    const { undos, refused, sent } = openUndoing({ model: null })
+    await waitFor(() => expect(sent()).toEqual([{ model: 'big' }]))
+    expect(undos).toEqual([])
+    expect(refused).not.toHaveBeenCalled()
+  })
 })
 
 describe('Settings → AI', () => {

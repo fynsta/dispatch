@@ -6,9 +6,27 @@ import { Action } from '../components/Action'
 import { Hint } from '../components/Controls'
 import { TextBox } from '../components/TextBox'
 import { Suggestions } from '../components/Suggestions'
+import { useSettingsUndo } from './undoing'
 import type { AiCatalog } from '../../../server/api/ai.ts'
 import type { Provider } from '../../../server/ai/providers.ts'
 import { hasWords } from '../../../server/text/fold.ts'
+
+const CAN_BE_EMPTY = ['model', 'quick', 'providerModel', 'url']
+
+export function useProviderSaving<Changes extends { provider?: string | null; key?: string }>(
+  state: { [field in Exclude<keyof Changes, 'key'>]?: unknown },
+  save: (changes: Changes) => Promise<unknown>,
+  resetByProvider: Exclude<keyof Changes, 'key'>[],
+) {
+  const { undoable, cannotUndo } = useSettingsUndo()
+  return (changes: Changes) => {
+    const fields = [...Object.keys(changes), ...(changes.provider ? resetByProvider : [])] as (keyof typeof state & string)[]
+    const neverSet = fields.some((field) => state[field] === null && !CAN_BE_EMPTY.includes(field))
+    if (changes.key !== undefined || neverSet) return cannotUndo(save(changes))
+    const was = Object.fromEntries(fields.map((field) => [field, state[field] ?? ''])) as Changes
+    return undoable(save(changes), () => save(was))
+  }
+}
 
 export type Checked = { ok: boolean; text: string }
 

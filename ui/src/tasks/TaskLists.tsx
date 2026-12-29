@@ -11,6 +11,7 @@ import { useWork } from '../useWork'
 import { onThisMac, ownName } from './tasks'
 import { ColorDot } from '../components/SideNav'
 import { colorOf } from '../placing'
+import { useSettingsUndo } from '../settings/undoing'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.ts'
 import type { TaskList } from '../../../server/api/tasks.ts'
@@ -28,6 +29,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const [lists, setLists] = useState<TaskList[] | null>(null)
   const [reminders, setReminders] = useState({ here: false, shown: false })
 
+  const { undoable, cannotUndo, undosDone } = useSettingsUndo()
   const { busy, working, failure, setError, run } = useWork(() => reload().then(onChanged))
   const needsAccess = failure?.error.access ? failure.key : null
   const refused = Boolean(failure?.error.privacy)
@@ -38,12 +40,14 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
       .catch((e) => setError(e.message))
   useEffect(() => {
     reload()
-  }, [])
+  }, [undosDone])
 
-  const showFor = (account: Account) => run(() => call('POST /api/accounts/:id/tasks', { id: account.id }), account.id)
-  const stopFor = (account: Account) => run(() => call('DELETE /api/accounts/:id/tasks', { id: account.id }), account.id)
-  const showReminders = () => run(() => call('POST /api/tasks/reminders'), 'reminders')
-  const stopReminders = () => run(() => call('DELETE /api/tasks/reminders'), 'reminders')
+  const hideFor = ({ id }: Account) => call('DELETE /api/accounts/:id/tasks', { id })
+  const showFor = (account: Account) => run(() => undoable(call('POST /api/accounts/:id/tasks', { id: account.id }), () => hideFor(account).then(onChanged)), account.id)
+  const stopFor = (account: Account) => run(() => cannotUndo(hideFor(account)), account.id)
+  const hideReminders = () => call('DELETE /api/tasks/reminders')
+  const showReminders = () => run(() => undoable(call('POST /api/tasks/reminders'), () => hideReminders().then(onChanged)), 'reminders')
+  const stopReminders = () => run(() => cannotUndo(hideReminders()), 'reminders')
 
   const row = (list: TaskList) => <SourceRow key={list.id} mark={<ColorDot color={colorOf(list, accounts)} />} name={<span>{ownName(list)}</span>} error={list.error} />
   const rowsOr = (shown: TaskList[], none = t('No lists yet.')) => (

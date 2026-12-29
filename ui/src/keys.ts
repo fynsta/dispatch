@@ -29,6 +29,8 @@ export const holdComposingKeys = (target: Window) =>
 export const inField = (target: EventTarget | null) =>
   Boolean((target as Element | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
 
+export const fieldTypedIn = (target: EventTarget | null) => (inField(target) && !(target as Element).matches('select, [type=checkbox], [type=radio]') ? (target as Element) : null)
+
 export const commandHeld = (e: { metaKey: boolean; ctrlKey: boolean }) => (mac ? e.metaKey : e.ctrlKey)
 
 export const keymapOf =(changed: Keymap = {}): Keymap => keymap(changed, mac)

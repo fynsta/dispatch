@@ -126,6 +126,16 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(requests).toEqual([])
   })
 
+  it('can’t be undone once one account has merged, and finishes in the others', async () => {
+    const { id } = await mergeAll()
+    rewrite((action) => (action.place.account === google.id ? { ...action, after: Date.now() } : action))
+    resume()
+    await vi.waitFor(() => expect(waitingOf('edit')).toHaveLength(2))
+    expect(() => undoMerge(id)).toThrow('That merge is done already.')
+    expect(waitingOf('edit')).toHaveLength(2)
+    expect(contactLinks()).toHaveLength(1)
+  })
+
   it('keeps a change made on the phone while the merge waits', async () => {
     await mergeAll(60_000)
     const later = new Date(Date.now() + 1000).toISOString()

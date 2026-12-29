@@ -4,6 +4,7 @@ import { call, settingsFileUrl } from '../api'
 import { Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
 import { ExportMail } from './ExportMail'
+import { useSettingsUndo } from './undoing'
 import { useImport } from './useImport'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.ts'
@@ -81,8 +82,9 @@ export function AdvancedSettings({
 }
 
 function SettingsFile({ onImported }: { onImported?: (shown: ShownSettings) => void }) {
+  const { cannotUndo } = useSettingsUndo()
   const { busy, error, imported, button } = useImport({ label: t('Import…'), kind: t('Settings file'), accept: '.json,application/json' }, async (text) => {
-    const result = await call('POST /api/settings/file', { text })
+    const result = await cannotUndo(call('POST /api/settings/file', { text }))
     onImported?.(result.shown)
     return result
   })

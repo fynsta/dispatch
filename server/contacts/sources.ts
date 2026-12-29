@@ -35,7 +35,7 @@ export type ContactSource = {
   save(account: Account, fields: Fields): Promise<string>
   find(account: Account, address: string): Promise<string | undefined>
   edit(account: Account, contact: string, fields: Fields): Promise<void>
-  remove(account: Account, contact: string, into: string): Promise<unknown>
+  remove(account: Account, contact: string, into?: string): Promise<unknown>
   photo(account: Account, contact: string): Promise<Picture | null>
   setPhoto(account: Account, contact: string, picture: Picture): Promise<void>
 }

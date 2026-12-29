@@ -2,7 +2,10 @@ import type { Dispatch, SetStateAction } from 'react'
 import { call, type ServerError } from '../api'
 import { accountBeside, accountName } from '../../../server/accounts/names.ts'
 import { displayName } from '../../../server/text/addresses.ts'
-import { number, t, tn } from '../i18n'
+import { noDetails } from '../../../server/contacts/details.ts'
+import { fingerprint } from '../../../server/contacts/duplicates.ts'
+import { listed, number, t, tn } from '../i18n'
+import { refuseUndo } from '../undoing'
 import { named } from '../components/Palette'
 import { placesFor, type ContactPlace } from '../people/NewContact'
 import { contactOf, type ContactFields } from '../people/ContactForm'
@@ -15,6 +18,14 @@ import type { AddressBook, PersonInfo } from '../../../server/api/people.ts'
 import type { Answer } from '../../../server/api/routes.ts'
 import type { Person } from '../../../server/api/person.ts'
 
+type SavedFields = Pick<ContactFields, 'name' | 'organization' | 'addresses'> & Partial<ContactFields>
+
+function isAsSaved(info: PersonInfo, { name, organization, addresses, title = '', labels = {}, details = noDetails() }: SavedFields) {
+  const stillSaving = !info.details
+  const saved = stillSaving ? { name, organization, addresses: addresses.slice(0, 1), title: '', labels: {}, details: noDetails() } : { name, organization, addresses, title, labels, details }
+  return fingerprint({ ...saved, photo: false }) === fingerprint({ ...contactOf(info), details: info.details ?? noDetails(), photo: false })
+}
+
 export function useContactSaving({
   people,
   setPeople,
@@ -23,6 +34,7 @@ export function useContactSaving({
   contactsChanged,
   askAgain,
   afterSaving,
+  afterDeleting,
 }: {
   people: Record<string, PersonInfo>
   setPeople: Dispatch<SetStateAction<Record<string, PersonInfo>>>
@@ -31,6 +43,7 @@ export function useContactSaving({
   contactsChanged: () => void
   askAgain: () => void
   afterSaving: (address: string) => void
+  afterDeleting: () => void
 }) {
   const { accounts, notify } = useData()
   const { setOverlay, remember, undoable, cannotUndo } = useScreen()
@@ -50,8 +63,44 @@ export function useContactSaving({
       run: () => run(place),
     }))
 
-  const saveIn = (place: ContactPlace, fields: Pick<ContactFields, 'name' | 'organization' | 'addresses'> & Partial<ContactFields>) =>
-    cannotUndo(call('POST /api/contacts/save', { ...target(place), ...fields }))
+  const saveIn = (place: ContactPlace, fields: SavedFields) => undoable(call('POST /api/contacts/save', { ...target(place), ...fields }), () => unsave(place, fields))
+
+  async function unsave(place: ContactPlace, fields: SavedFields) {
+    const [address] = fields.addresses
+    const info = await call('GET /api/person', { address })
+    const there = info.savedIn === ('email' in place ? accountName(place) : place.name)
+    return there && !info.syncedWith.length && isAsSaved(info, fields) ? remove(address) : refuseUndo()
+  }
+
+  const remove = (address: string) =>
+    call('DELETE /api/contacts', { address }).then((deleted) => {
+      afterDeleting()
+      return deleted
+    })
+
+  function deleteContact(person: { name: string; address: string }) {
+    const { savedIn, syncedWith } = people[person.address]
+    setOverlay({
+      name: 'confirm',
+      title: t('Delete {name}?', { name: person.name }),
+      detail: t('The contact is deleted from {places}.', { places: listed([savedIn!, ...syncedWith]) }),
+      confirm: t('Delete contact'),
+      cancel: t('Keep'),
+      danger: true,
+      run: () => void confirmDelete(person),
+    })
+  }
+
+  async function confirmDelete(person: { name: string; address: string }) {
+    const { name, address } = person
+    try {
+      await undoable(remove(address), ({ id }) => call('POST /api/contacts/undelete', { id }).then(contactsChanged))
+      notify(t('Deleted {name}', { name }), true)
+    } catch (e) {
+      const account = accounts?.find((a) => a.id === (e as ServerError).accountId)
+      if (!account || !askedAccess(e, account, t('Delete contact'), () => void confirmDelete(person))) notify((e as Error).message)
+    }
+  }
 
   async function importContactFiles(files: File[]) {
     const places = contactPlaces()
@@ -127,7 +176,7 @@ export function useContactSaving({
     setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
     list.listSaved({ name, address, organization }, added)
     const shown = name || address
-    notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
+    notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }), true)
   }
 
   function chooseWhereToSave(person: Person) {
@@ -201,7 +250,7 @@ export function useContactSaving({
     ]
   }
 
-  return { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands }
+  return { contactPlaces, importContactFiles, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, deleteContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts, savingCommands }
 }
 
 function importedNotice({ added, known, withoutAddress, failed }: Answer<'POST /api/contacts/import'>, place: string) {
