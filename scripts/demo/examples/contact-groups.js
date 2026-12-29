@@ -3,7 +3,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, re
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
-  const nextGroup = () => press('⇧⌘5', () => keydown(document.body, '5', { metaKey: true, shiftKey: true, code: 'Digit5' }))
+  const nextGroup = () => press('⇧⌘6', () => keydown(document.body, '6', { metaKey: true, shiftKey: true, code: 'Digit6' }))
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1200)
 
@@ -35,7 +35,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, field, re
   await until('a group', () => $('.section-head-heading')?.textContent.startsWith('Board'))
   await sleep(900)
   seen.push(`Board: ${rows().join(' | ')}`)
-  await say('⇧⌘5 goes from one group to the next', 1800)
+  await say('⇧⌘6 goes from one group to the next', 1800)
   await nextGroup()
   await until('the next group', () => $('.section-head-heading')?.textContent.startsWith('Book club'))
   await sleep(900)

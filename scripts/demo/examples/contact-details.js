@@ -60,8 +60,8 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
   await sleep(900)
   seen.push(`Jonas's panel: ${facts().join(' | ')}`)
 
-  await say('⇧⌘4: People by their next birthday', 1800)
-  await key('⇧⌘4', '4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+  await say('⇧⌘5: People by their next birthday', 1800)
+  await key('⇧⌘5', '5', { metaKey: true, shiftKey: true, code: 'Digit5' })
   await until('the birthdays', () => $('.section-head-heading')?.textContent.startsWith('Birthdays'))
   await sleep(1400)
   seen.push(`by birthday: ${rows().join(', ')}`)

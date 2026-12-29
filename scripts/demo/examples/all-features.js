@@ -85,8 +85,8 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, pointAt, 
     const path = String(url).replace(/^\/api\//, '').split('?')[0]
     if ((init.method ?? 'GET') === 'POST' && path === 'discover') {
       const email = JSON.parse(init.body).email
-      if (email.endsWith('@gmail.test')) return new Response(JSON.stringify({ kind: 'google' }), { status: 200, headers: { 'content-type': 'application/json' } })
-      if (email.endsWith('@fieldwork.test')) return new Response(JSON.stringify({ kind: 'microsoft' }), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (email.endsWith('@gmail.test')) return new Response(JSON.stringify({ kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (email.endsWith('@fieldwork.test')) return new Response(JSON.stringify({ kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }), { status: 200, headers: { 'content-type': 'application/json' } })
     }
     return real(url, init)
   }

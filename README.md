@@ -83,12 +83,13 @@ In the [Google Cloud console](https://console.cloud.google.com), create a projec
   - `https://mail.google.com/`, mail;
   - `https://www.googleapis.com/auth/gmail.settings.basic`, changing the auto-reply, filters and signatures (restricted);
   - `https://www.googleapis.com/auth/contacts.readonly` and `…/contacts.other.readonly`, contacts and their pictures;
-  - `https://www.googleapis.com/auth/contacts`, Save to contacts, asked for when first used;
+  - `https://www.googleapis.com/auth/contacts`, saving and changing contacts;
   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `…/calendar.events`, calendars;
   - `https://www.googleapis.com/auth/calendar.events.freebusy`, when guests are busy;
+  - `https://www.googleapis.com/auth/tasks`, Google Tasks;
   - `https://www.googleapis.com/auth/drive.metadata.readonly`, the names of Drive files pasted as links and who may open them (restricted);
   - `https://www.googleapis.com/auth/drive.file`, files too large to send put in Drive and linked to.
-- *APIs & Services → Library*: enable the Gmail API (sending and settings), People API, Calendar API and Drive API.
+- *APIs & Services → Library*: enable the Gmail API (sending and settings), People API, Calendar API, Tasks API and Drive API.
 - *Clients*: create a *Desktop app* client and copy its ID and secret.
 - *Branding*: a homepage and privacy policy on a domain you own, the domain under *Authorized domains*. `site/` has
   both, served at [dispatch.fynnstarke.com](https://dispatch.fynnstarke.com/).

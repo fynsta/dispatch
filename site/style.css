@@ -75,7 +75,8 @@ h1 span {
 }
 nav {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 8px 28px;
   font-size: 0.9rem;
 }
 nav a {
@@ -204,8 +205,8 @@ footer a:hover {
     padding: 25px 0;
   }
   nav {
-    gap: 17px;
-    font-size: 0.875rem;
+    gap: 8px 14px;
+    font-size: 0.8125rem;
   }
   .intro {
     padding: 62px 0 56px;

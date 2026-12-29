@@ -9,7 +9,7 @@ async ({ sleep, until, $, say, press, keydown, keyHere, typeIn, click, recipient
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)
 
-  await say('⌘K → Address books', 1000)
+  await say('⌘K → Manage address books', 1000)
   await key('⌘K', 'k', { metaKey: true })
   await until('the palette', () => $('.palette input'))
   await typeIn($('.palette input'), 'address books', 60)

@@ -12,7 +12,7 @@ async ({ sleep, $, say, press, keydown, setValue, pointAt, click }) => {
     const path = String(url).replace(/^\/api\//, '').split('?')[0]
     const query = new URLSearchParams(String(url).split('?')[1] ?? '')
     const method = init.method ?? 'GET'
-    if (method === 'POST' && path === 'discover' && JSON.parse(init.body).email === work.email) return json({ kind: 'microsoft' })
+    if (method === 'POST' && path === 'discover' && JSON.parse(init.body).email === work.email) return json({ kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
     if (method === 'POST' && path === 'oauth') {
       asked.push(JSON.parse(init.body))
       waiting = 2
