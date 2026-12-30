@@ -216,6 +216,51 @@ describe('a change to an event', () => {
     expect(waiting).toEqual([`"${ics(lunch).length}"`])
   })
 
+  describe('changed again before the copy has it as its server does', () => {
+    const dentist = () => calendars.between(soon - HOUR, soon + 24 * HOUR).find((o) => o.summary.startsWith('Dentist'))
+    const makeDentist = () => writing.create(sources.writableCalendars()[0].id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    const whileMailing = (change) => {
+      let first = true
+      writing.onWrite({ changed: (event) => told.push(event), notice: (text) => notices.push(text), mailGuests: async () => void (first && ((first = false), await change())) })
+    }
+    const whileFetching = (change) => {
+      slow = { held: Promise.resolve(), begun: () => ((slow = null), change()) }
+    }
+
+    it('goes to a new event while its guests are mailed', async () => {
+      whileMailing(() => writing.change(dentist().id, { summary: 'Dentist, later' }))
+      const { id } = await makeDentist()
+      gate.open()
+      await writing.settled()
+      expect(notices).toEqual([])
+      expect(summaries()).toEqual(['Lunch', 'Dentist, later'])
+      expect(reading.event(id)).toMatchObject({ id: dentist().id, summary: 'Dentist, later' })
+    })
+
+    it('goes to a new event while it is fetched', async () => {
+      whileFetching(() => writing.change(dentist().id, { summary: 'Dentist, later' }))
+      const { id } = await makeDentist()
+      gate.open()
+      await writing.settled()
+      expect(notices).toEqual([])
+      expect(summaries()).toEqual(['Lunch', 'Dentist, later'])
+      expect(reading.event(id)).toMatchObject({ id: dentist().id, summary: 'Dentist, later' })
+    })
+
+    it('has the ETag the first change left', async () => {
+      const lunchId = calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id
+      whileMailing(() => writing.change(lunchId, { summary: 'Dinner' }))
+      await writing.change(lunchId, { summary: 'Brunch' })
+      gate.open()
+      await writing.settled()
+      whileFetching(() => writing.change(lunchId, { summary: 'Supper' }))
+      await writing.change(lunchId, { summary: 'Tea' })
+      await writing.settled()
+      expect(asked.slice(1).map((a) => a[2])).toEqual(['"Brunch"', expect.any(String), '"Tea"'])
+      expect(summaries()).toEqual(['Supper'])
+    })
+  })
+
   describe('an Outlook series, an occurrence each', () => {
     const series = `AAMkAGI2TG93AAA${'x'.repeat(120)}=`
     const occurrence = (n, ...more) => [

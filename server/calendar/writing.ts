@@ -244,6 +244,12 @@ const promised: Map<number, { resolve: (done: Done) => void; reject: (error: unk
 
 export type Entry = { id: number; calendar: string; action: Action; result?: Written; uid?: string; shown?: OccurrenceRow[] }
 
+const leftAhead: Map<string, ((target: Target) => Target)[]> = new Map()
+
+const asServerHas = (target: Target) => (leftAhead.get(target.calendar) ?? []).reduce((now, asLeft) => asLeft(now), target)
+
+const stillStoodIn: Map<string, Ran<Entry>['done']> = new Map()
+
 const entryOf = (row: { seq: number; calendar: string; action: Action }): Entry => ({ id: row.seq, calendar: row.calendar, action: row.action })
 
 function take(seq: number) {
@@ -277,7 +283,7 @@ const calendars = queue({
   callOff: (entry: Entry) => (unqueue(entry, new Error(t(CALLED_OFF))), hooks.changed({ type: 'calendar' })),
   async end(id: string, { done, refused, stopped }: Ran<Entry>) {
     if (!done.length && !refused.length) return
-    const before = done
+    const before = [...(stillStoodIn.get(id) ?? []), ...done]
       .filter((d) => d.result?.made)
       .map((d) => {
         const href = d.action.kind === 'create' ? d.action.href : d.action.made
@@ -289,13 +295,15 @@ const calendars = queue({
     for (const d of before) {
       const made = madeIn(id, d.result?.made)
       if (!made) continue
-      if (d.action.ours?.length) keepReminders(id, made.uid, d.action.ours)
+      if (d.action.ours?.length && !d.uid) keepReminders(id, made.uid, d.action.ours)
       for (const o of d.shown) {
         const madeOccurrence = (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND key = ?').get(id, made.uid, o.key) as OccurrenceRow | undefined)
         if (madeOccurrence) renamed(idOf(o), (renamedIds[idOf(o)] = idOf(madeOccurrence)))
       }
       d.uid = made.uid
     }
+    stillStoodIn.set(id, before.filter((d) => d.shown.some((o) => occurrencesAt(id, o.href).length)))
+    if (!waiting.has(id)) leftAhead.delete(id)
     for (const d of done) {
       if (d.action.kind === 'update' && d.action.kept && !d.result?.made) keepReminders(id, d.action.resource.uid, d.action.kept)
       take(d.id)?.resolve({ uid: before.find((b) => b.id === d.id)?.uid ?? null, mail: d.result?.mail ?? [] })
@@ -317,6 +325,8 @@ export const held = (id: string) => calendars.held(id)
 export const settled = calendars.settled
 
 function wait(calendar: Pick<CalendarRow, 'id'>, action: Action) {
+  if (action.resource) action.resource = asServerHas(action.resource)
+  if (action.kind === 'create' && action.movedFrom) action.movedFrom = asServerHas(action.movedFrom)
   const seq = waiting.add(calendar.id, action)
   const done: Promise<Done> = new Promise((resolve, reject) => promised.set(seq, { resolve, reject }))
   done.catch(() => {})
@@ -351,8 +361,9 @@ async function replay({ id: replayed, calendar: id, action }: Entry): Promise<Wr
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }
   const asLeft = (target: Target): Target => {
     if (made && target.href === made.from && made.to?.href) return { ...target, href: made.to.href, ...(made.to.uid && { uid: made.to.uid }), etag: made.to.etag ?? null }
-    return resource && target.href === resource.href ? { ...target, etag: result?.etag ?? null } : target
+    return resource && target.href === resource.href && target.etag === resource.etag ? { ...target, etag: result?.etag ?? null } : target
   }
+  leftAhead.set(id, [...(leftAhead.get(id) ?? []), asLeft])
   for (const { seq, calendar: line, action: next } of waiting.all()) {
     if (seq === replayed) continue
     if (line === id && next.resource) next.resource = asLeft(next.resource)
